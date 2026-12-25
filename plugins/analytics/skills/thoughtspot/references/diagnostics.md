@@ -9,7 +9,7 @@
 **Diagnostic Steps**:
 
 1. **Check the Performance Tracking Liveboard**: navigate to the built-in Performance Tracking Liveboard to review query execution metrics.
-2. **Review AI/BI Stats data model**: create custom Answers against the AI/BI Stats model that captures query performance metrics for every query executed against external databases.
+2. **Review the TS: AI and BI Stats Model**: create custom Answers against it that captures query performance metrics for every query executed against external databases.
 3. **Analyze query patterns**: identify which Models, columns, or join paths produce slow queries.
 4. **Examine warehouse query logs**: check the target data warehouse's query history for ThoughtSpot-generated SQL to identify bottlenecks.
 
@@ -55,7 +55,7 @@
 **Remediation**:
 
 - Use unique, descriptive column names
-- Add FQN parameters to TML references
+- Add FQN parameters (or `obj_id`) to TML references
 - Simplify or disambiguate join paths in Models
 
 ## Data Connectivity Diagnostics
@@ -78,7 +78,7 @@
 
 | Issue | Remediation |
 |---|---|
-| OAuth token expiration | Refresh tokens or reconfigure OAuth with Azure AD/Okta |
+| OAuth token expiration | Refresh tokens or reconfigure OAuth with Microsoft Entra ID/Okta |
 | Warehouse suspended | Ensure Snowflake warehouse is set to auto-resume |
 | Role permissions | Verify service account role has access to required schemas and tables |
 | PrivateLink DNS | Confirm DNS resolution for the PrivateLink endpoint |
@@ -96,7 +96,7 @@
 | Issue | Remediation |
 |---|---|
 | Cluster state | Ensure Databricks cluster or SQL warehouse is running |
-| Token validity | Verify personal access tokens are current |
+| Token validity | Verify personal access tokens or service-principal credentials are current |
 | Unity Catalog permissions | Confirm catalog and schema access for the service principal |
 
 ### Data Sync Issues
@@ -108,13 +108,13 @@
 1. **Check connection status**: verify the connection is active and not in an error state.
 2. **Review table metadata**: compare ThoughtSpot table definitions with source warehouse schemas.
 3. **Validate column mappings**: ensure data types match between source and ThoughtSpot.
-4. **Check SpotCache freshness**: if using SpotCache, verify cache refresh schedule and last refresh timestamp.
+4. **Check SpotCache freshness**: if using Data Cache or SpotCache, verify the refresh schedule and last refresh timestamp.
 
 **Remediation**:
 
 - Re-sync table metadata from the connection
-- Update column data types in the Model/Worksheet
-- Manually refresh SpotCache datasets
+- Update column data types in the table and Model
+- Manually refresh the cache (Data Cache: Caching tab > Refresh now) or the SpotCache dataset
 - Recreate the connection if persistent issues occur
 
 ### Multiple Configuration Management
@@ -123,7 +123,7 @@
 
 **Remediation**:
 
-- Use ThoughtSpot's multiple configurations per connection feature (Snowflake, Databricks, BigQuery)
+- Use ThoughtSpot's multiple configurations per connection feature (documented for Snowflake and Databricks)
 - Route high-cost queries to appropriately sized compute resources
 - Configure default and override connection settings
 
@@ -144,11 +144,11 @@
 
 | Cause | Remediation |
 |---|---|
-| CORS policy blocking requests | Configure ThoughtSpot to allow the host application's domain |
+| CORS policy blocking requests | Add the host domain to the CORS allowlist (also covers `/agents` routes from 26.12.0.cl) |
 | Third-party cookie blocking | Switch to cookieless trusted authentication |
 | Incorrect `thoughtSpotHost` URL | Verify the ThoughtSpot instance URL (include `https://`) |
 | SDK version mismatch | Update to the latest Visual Embed SDK version |
-| CSP frame-src restriction | Add ThoughtSpot domain to Content Security Policy `frame-src` |
+| CSP frame restrictions | Add the host domain to ThoughtSpot's CSP visual embed hosts, and ThoughtSpot to the host app's `frame-src` |
 
 ### Authentication Failures in Embedded Context
 
@@ -180,7 +180,7 @@
 
 **Remediation**:
 
-- Apply `customCssUrl` in SDK configuration with appropriate style overrides
+- Apply `customizations.style.customCSSUrl` in SDK `init` with style overrides
 - Set explicit dimensions on the embed container element
 - Use CSS `resize: both` or responsive units for the container
 - Test across target devices and screen sizes
@@ -191,14 +191,14 @@
 
 **Diagnostic Steps**:
 
-1. **Verify action registration**: confirm the custom action is registered in the Developer Portal.
+1. **Check how the action was created**: code-based (`customActions`) or a legacy UI/REST action (deprecated 26.12.0.cl).
 2. **Check event listeners**: ensure the host application has registered event listeners for callback actions.
 3. **Review action context**: verify the action is configured for the correct visualization/object type.
-4. **Test in Playground**: use the Developer Portal Playground to validate action behavior.
+4. **Test in Playground**: use the Visual Embed Playground to validate action behavior.
 
 **Remediation**:
 
-- Re-register the custom action with correct callback/URL configuration
+- Define the action in code with a unique `id` and handle `EmbedEvent.CustomAction`
 - Add or fix event listeners in the host application code
 - Verify CORS and CSP settings allow the action URL domain
 - Check that required data columns are included in the action payload
@@ -216,14 +216,16 @@
 3. **Review column selections**: ensure SpotIQ is analyzing the right measures and attributes.
 4. **Check user feedback history**: review thumbs-up/thumbs-down ratings to understand learning trajectory.
 
+**Limitation**: SpotIQ cannot analyze a visualization that contains a group aggregation function.
+
 **Tuning Parameters**:
 
 | Parameter | Effect | Recommendation |
 |---|---|---|
-| Outlier multiplier | Higher = fewer outliers flagged | Increase to 2.5-3.0 for noisy data |
-| Maximum P-Value | Lower = more statistically significant only | Set to 0.01 for high-confidence insights |
+| Outlier multiplier | Higher = fewer outliers flagged | Raise for noisy data |
+| Maximum P-Value | Lower = more statistically significant only | Lower (e.g., 0.01, rule of thumb) for high-confidence insights |
 | Min rows for analysis | Minimum data points required | Increase for small, volatile datasets |
-| Max insight count | Insights per algorithm type | Reduce to 5-10 for focused output |
+| Max insight count | Insights per algorithm type | Reduce for focused output |
 | Exclude nulls/zeros | Remove empty/zero values | Enable for cleaner results |
 
 ### SpotIQ Performance Issues
@@ -242,7 +244,7 @@
 - Restrict analysis to the current result set rather than the full dataset
 - Auto-tune date boundaries to reduce temporal analysis scope
 - Schedule SpotIQ analyses during off-peak hours
-- Use SpotCache for frequently analyzed datasets to reduce warehouse costs
+- Use caching for frequently analyzed data to reduce warehouse costs
 
 ### SpotIQ Learning Not Improving
 
@@ -250,15 +252,13 @@
 
 **Diagnostic Steps**:
 
-1. Check that users are providing thumbs-up/thumbs-down feedback
-2. Verify sufficient feedback volume for the learning algorithm
-3. Review if multiple users with different preferences are conflicting
+1. Check that the affected user is rating insights (feedback is per user)
+2. Check custom-analysis column selection and default preferences
 
 **Remediation**:
 
-- Encourage consistent user feedback on insights
-- Train users on which insights to upvote/downvote
-- Consider user-specific SpotIQ preferences for different roles
+- Encourage like/dislike feedback with the reason questions
+- Set each user's SpotIQ default preferences
 
 ## Cluster Health (ThoughtSpot Software / On-Premises)
 
@@ -266,22 +266,12 @@
 
 #### System Liveboards
 
-- **Overview Board**: summarizes essential cluster information and user activity (Admin > System Health > Overview)
-- **System charts**: generated in real-time from internal system data
-- **System Worksheets**: underlying data models updated hourly from internal monitoring tables
-- **Performance Tracking Liveboard**: detailed cluster performance metrics
+- **System Liveboards and system Models**: monitoring data updated hourly; visible to administrators by default
+- **Performance Tracking Liveboard**: query latency, database latency, query timeouts, user traffic (Admin settings)
 
 #### Log Collection
 
-ThoughtSpot logs are organized by component:
-
-| Component | Logs Include |
-|---|---|
-| **Falcon** | In-memory engine operations, query execution, data loading |
-| **Sage** | Search engine operations, query parsing, token resolution |
-| **Orion Core** | Cluster management, node health, service coordination |
-| **HDFS** | Distributed file system operations, data storage |
-| **ZooKeeper** | Cluster coordination, configuration management |
+- Use *Report Problem* / trace download from the error message, or collect a log bundle as ThoughtSpot Support directs
 
 ### Common Cluster Health Issues
 
@@ -338,24 +328,24 @@ ThoughtSpot logs are organized by component:
 
 ### Cloud-Specific Monitoring
 
-- **System Liveboards**: cluster health views available in cloud
-- **AI/BI Stats**: query performance data model for custom monitoring
+- **System Liveboards**: AI and BI, Performance Tracking, User Adoption, Object Usage
+- **TS: AI and BI Stats**: query performance data model for custom monitoring
 - **Connection health**: monitor status of cloud data warehouse connections
-- **SpotCache status**: track cache freshness, size utilization, and refresh schedules
+- **Cache status**: Data Cache state and View history on the Model's Caching tab; SpotCache dataset schedules in Analyst Studio
 
 ### Cloud Performance Issues
 
 **Diagnostic Steps**:
 
-1. Review query performance via AI/BI Stats data model
+1. Review query performance via TS: AI and BI Stats Model
 2. Check data warehouse connection latency
-3. Monitor SpotCache hit rates and freshness
+3. Check cache state and freshness
 4. Review ThoughtSpot status page for platform-wide issues
 
 **Remediation**:
 
 - Optimize warehouse compute sizing for ThoughtSpot query patterns
-- Enable SpotCache for high-frequency query patterns
+- Enable Data Cache for eligible high-traffic Models
 - Review and optimize Model join paths
 - Contact ThoughtSpot support for cluster-level issues (cloud-managed infrastructure)
 

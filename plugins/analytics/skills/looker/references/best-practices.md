@@ -232,9 +232,12 @@ Looker automatically routes queries to aggregate tables when dimensions and meas
 ### Embed SDK Integration
 
 ```javascript
-LookerEmbedSDK.init('https://your-instance.looker.com')
+import { getEmbedSDK } from '@looker/embed-sdk'
 
-LookerEmbedSDK.createDashboardWithId(dashboardId)
+getEmbedSDK().init('your-instance.looker.app', '/auth') // '/auth' signs the embed URL
+
+getEmbedSDK()
+  .createDashboardWithId(dashboardId)
   .appendTo('#dashboard-container')
   .withFilters({ 'region': userRegion })
   .on('dashboard:filters:changed', handleFilterChange)
@@ -248,10 +251,10 @@ LookerEmbedSDK.createDashboardWithId(dashboardId)
 - **Use the Embed SDK** over raw iframes for event handling and programmatic control
 - **Pass user attributes** through embed URLs to drive row-level security
 - **Minimize exposed fields**: Create embed-specific Explores with only relevant fields
-- **Use Spartan mode** (`/spartan` URL prefix) for navigation-free embedded experiences
+- **Use Spartan mode** (`/spartan/{project::application_id}`) to show an extension without Looker navigation
 - **Leverage Extensions Only groups**: Restrict embedded users to specific extensions/dashboards
 - **Cache effectively**: Embedded dashboards often serve many users with similar queries; tune caching accordingly
-- **Handle iframe communication**: Use postMessage API for bi-directional events
+- **Handle iframe communication**: Use Embed SDK events and connection methods (built on postMessage)
 
 ### Multi-Tenant Embedding
 
@@ -333,6 +336,7 @@ Looker uses a layered permission system:
 - **Build PDTs before deploying**: Ensure all modified PDTs are built so tables are immediately available
 - **Run validation before merge**: Catch LookML errors before they reach production
 - **Run data tests**: Verify assertions about data quality and business rules
+- **Automate checks**: Use Looker Continuous Integration suites on pull requests (the standalone Spectacles service was discontinued 2026-11-30)
 - **Use feature branches**: Develop large changes on dedicated branches, not personal dev branches
 - **Resolve conflicts promptly**: Conflict markers in production will break the model
 

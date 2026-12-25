@@ -205,9 +205,9 @@ Use `final: yes` to prevent further refinements and catch conflicts at validatio
 |---|---|---|---|
 | **Looker (Google Cloud Core)** | Google | GCP IAM, VPC, Vertex AI, simplified management | No customer filesystem access |
 | **Customer-Hosted (single VM)** | Customer | Full filesystem and JVM access | Manual scaling, backups |
-| **Customer-Hosted (Kubernetes)** | Customer | Helm-based, horizontal scaling, HA | Operational overhead |
+| **Customer-Hosted (Kubernetes)** | Customer | Horizontal scaling, HA | Operational overhead |
 
-Google strongly recommends Kubernetes-based architecture for customer-hosted deployments.
+Customer-hosted instances must track supported releases: as of 2026-12-25 only 26.24 and the 26.18 ESR are supported. OpenJDK 11 support ends 2027-01-14; Google documents the move to OpenJDK 21.
 
 ### Internal Components
 
@@ -228,7 +228,7 @@ Looker does NOT extract or store source data. It generates optimized SQL and sen
 - Source database must be performant enough to handle Looker-generated queries
 - Query performance depends on source database optimization (indexes, partitions, clustering)
 
-### Supported Databases (50+)
+### Supported Databases (examples)
 
 | Category | Databases |
 |---|---|
@@ -300,18 +300,22 @@ datagroup: etl_datagroup {
 ### SSO Embed (Signed URL)
 
 1. User authenticates with your application
-2. Server generates a signed Looker embed URL with user-specific parameters (user attributes, permissions, model access)
+2. Server generates a signed Looker embed URL with user-specific parameters (user attributes, permissions, model access), with the embed secret or the `create_sso_embed_url` API. A signed URL can be used only once
 3. Embed URL is loaded in an iframe in your application
 4. Looker validates the signature and creates/updates a temporary embed user
 5. Row-level security applied automatically via user attributes in the signed URL
 
 ### Embed SDK
 
-JavaScript SDK for programmatic iframe embedding:
+JavaScript SDK (`@looker/embed-sdk`, 2.x) for programmatic iframe embedding. Use `getEmbedSDK()`; the static `LookerEmbedSDK` class is deprecated:
 - Bi-directional communication via events
 - Event listeners: filter changes, drill events, tile loads, page changes
 - Programmatic control of filters, navigation, dashboard state
-- Consistent user experience across embedded contexts
+- Content types: dashboards, Looks, Explores, reports, extensions, query visualizations, Conversational Analytics
+
+### Cookieless Embed
+
+For hosts on a different domain where third-party cookies are blocked. The host server calls `acquire_embed_cookieless_session` and `generate_tokens_for_cookieless_session`; keep the `session_reference_token` server-side and never send it to the browser. Initialize the SDK with `initCookieless`.
 
 ### Extension Framework
 
@@ -319,8 +323,8 @@ Custom JavaScript/React/TypeScript applications running within Looker:
 - Leverages Looker's existing auth (password, LDAP, SAML, OpenID Connect)
 - Full Looker API access via Extension SDK
 - Pre-built UI components via Looker Components Library
-- Dashboard tile extensions (Looker 24.0+)
-- Spartan mode for navigation-free embedded experiences
+- Mount points: standalone, dashboard tile, Explore visualization as a tile, dashboard tile popup
+- Spartan mode (`/spartan/{project::application_id}`) shows an extension without Looker chrome
 - Marketplace distribution for shared extensions
 
 ### Security Model
@@ -337,45 +341,50 @@ All embedding methods enforce LookML-defined governance:
 
 ### Open SQL Interface
 
-- Exposes LookML Explores as virtual database tables via JDBC
-- Any JDBC-compatible tool can query the semantic layer directly
-- Based on BigQuery with automatic SQL translation
-- Supported by Tableau, Python, R, and custom applications
+- Exposes LookML Explores as virtual database tables via JDBC (Apache Calcite Avatica protocol)
+- JDBC-capable tools and custom applications query the semantic layer directly; check the Open SQL Interface page for driver and SQL syntax support
+- The matching API 4.0 endpoints (`/sql_interface_queries`) are marked beta
 
 ### BI Connectors
 
-- **Tableau Connector**: GA custom-built connector for querying LookML models
-- **Power BI Connector**: Direct connectivity from Power BI
+- **Tableau Connector**: Looker-Tableau connector for querying LookML models
+- **Power BI Connector**: Looker-Power BI connector
+- **ThoughtSpot Connector**: Looker-ThoughtSpot connector
 - **Google Sheets Connector**: Native integration for spreadsheet-based analysis
-- **Looker Studio Connector**: Connect Looker Studio reports to LookML models
+- **Looker connector for Data Studio**: Connect Data Studio (formerly Looker Studio) reports to LookML models
 
 ### Conversational Analytics API
 
 - Enables partner tools and custom applications to leverage the semantic layer for natural language querying
 - Grounded in LookML definitions to reduce hallucination and ensure metric consistency
-- Powered by Gemini with retrieval-augmented generation
+- Powered by Gemini
+- Looker API 4.0 also exposes beta endpoints for agents, conversations and `conversational_analytics_chat`
+
+### MCP Server
+
+The Looker-managed MCP server (GA October 2026) lets AI agents query data and work with content and LookML projects. Tools are enabled individually, and some write; grant only what is needed. Admins manage OAuth clients for it in the Admin panel.
 
 ---
 
-## Looker Studio vs Looker
+## Data Studio vs Looker
 
-| Aspect | Looker | Looker Studio |
+Looker Studio was renamed back to Data Studio in April 2026.
+
+| Aspect | Looker | Data Studio |
 |---|---|---|
-| **Type** | Enterprise BI platform | Free visualization tool |
+| **Type** | Enterprise BI platform | Self-service reporting and ad-hoc exploration |
 | **Data modeling** | LookML semantic layer | Basic calculated fields, data blending |
-| **Data access** | Direct query to 50+ SQL databases | 1,300+ connectors (often extracts data) |
+| **Data access** | Direct query to SQL databases | Connectors (live or extracted data) |
 | **Governance** | Row-level security, field-level access, centralized metrics | Share-based access control |
-| **Target users** | Data teams, analysts, enterprises | Marketers, business users, SMBs |
-| **Pricing** | Premium subscription (custom) | Free; optional Pro tier |
-| **Scalability** | Petabyte-scale | Small-to-medium data |
+| **Target users** | Data teams, analysts, enterprises | Individuals and teams doing ad-hoc analysis |
+| **Pricing** | Annual platform edition (Standard, Enterprise or Embed) with 10 Standard and 2 Developer users included; quote only | Free edition; Pro edition |
 | **Learning curve** | Steep (SQL/LookML required) | Low (drag-and-drop) |
-| **Embedded analytics** | Full API/SDK support | Limited embedding |
+| **Embedded analytics** | Full API/SDK support | Report embedding |
 
-### Unification (2025-2026)
+### Using Them Together
 
-- **Looker Studio in Looker**: Preview -- create Looker Studio reports within the Looker interface
-- **Complementary licensing**: Each Looker license includes one Looker Studio Pro license
-- **Shared governance**: Looker Studio Pro reports can inherit LookML governance
+- Data Studio reports connect to LookML models through the Looker connector, so metrics stay governed in LookML
+- Complimentary Data Studio Pro licenses are not available for Looker (Google Cloud core) instances created after 2026-08-01
 
 ---
 
@@ -388,17 +397,26 @@ All embedding methods enforce LookML-defined governance:
 | **BigQuery** | Primary warehouse integration; optimized SQL generation, OAuth per-user, BI Engine |
 | **Cloud IAM** | Identity and access management for Looker Core instances |
 | **VPC / Private Networking** | Secure connectivity to data sources |
-| **Vertex AI** | Powers Gemini AI features (Conversational Analytics, LookML Assistant) |
+| **Gemini** | Powers Conversational Analytics and other assisted features |
 | **Cloud Monitoring** | Instance health and performance monitoring |
 | **Pub/Sub** | Event-driven data pipeline integration |
 
 ### AI Features (Gemini-Powered)
 
-| Feature | Capability | Version |
+| Feature | Capability | Status (checked 2026-12-25) |
 |---|---|---|
-| **Conversational Analytics** | Multi-turn NL querying grounded in LookML | 25.0+ |
-| **LookML Assistant** | Generate LookML code from natural language | 25.2+ |
-| **Visualization Assistant** | NL chart customization | 25.2+ |
-| **Code Interpreter** | Python generation for forecasting/anomaly detection | Experimental |
+| **Conversational Analytics** | Multi-turn NL querying grounded in LookML | Verified queries GA |
+| **LookML Assistant** | Generate LookML code from natural language | Confirm launch stage in docs |
+| **Visualization Assistant** | NL chart customization | GA |
+| **Expression Assistant** | NL to calculated field expressions | GA |
+| **Code Interpreter** | Python generation for forecasting/anomaly detection | Confirm launch stage in docs |
 
-**Requirement:** All AI features require Looker-hosted instances (Google Cloud Core) and Vertex AI API activation.
+**Availability:** documented for Google-hosted instances; check the Gemini in Looker overview for setup requirements and for customer-hosted support. Gemini-assisted feature billing starts 2027-02-01.
+
+---
+
+## Related Tooling (2026)
+
+- Looker extension for VS Code: GA (September 2026)
+- Looker Continuous Integration: built into Looker; the standalone Spectacles service was discontinued 2026-11-30. CI suites and runs are also in API 4.0 (`/projects/{project_id}/continuous_integration/...`)
+- Looker Explore Assistant (looker-open-source repository) is deprecated and archived; use native Conversational Analytics

@@ -4,7 +4,7 @@
 
 ### Star Schema Design
 
-Star schema is the foundation of performant Power BI data models. The VertiPaq engine is specifically optimized for star schema patterns -- proper dimension/fact separation can reduce model size by 60% and improve query speed by 10x or more.
+Star schema is the foundation of performant Power BI data models. The VertiPaq engine is optimized for star schema patterns; proper dimension/fact separation reduces model size and improves query speed.
 
 **Core principles:**
 
@@ -13,7 +13,7 @@ Star schema is the foundation of performant Power BI data models. The VertiPaq e
 3. **Integer surrogate keys**: Use integers as primary keys, not natural business keys -- they compress far better in VertiPaq
 4. **Dedicated date table**: Mark as date table; include all needed date attributes (Year, Quarter, Month, MonthName, Day, WeekDay, FiscalYear, etc.); no gaps in date range
 5. **Narrow fact tables**: Remove descriptive columns from fact tables; keep only foreign keys and measure columns
-6. **Disable auto date/time**: Model > Options > Data Load > uncheck "Auto date/time" to prevent hidden date tables that bloat the model
+6. **Disable auto date/time**: File > Options and settings > Options > Data Load > uncheck "Auto date/time" to prevent hidden date tables that bloat the model
 
 ### Relationships
 
@@ -39,13 +39,13 @@ Star schema is the foundation of performant Power BI data models. The VertiPaq e
 
 ### Use Native Aggregation Functions
 
-Native functions (SUM, COUNT, AVERAGE, MIN, MAX) run in the multithreaded Storage Engine. Iterator functions (SUMX, COUNTX, AVERAGEX) run in the single-threaded Formula Engine.
+Native aggregations (SUM, COUNT, AVERAGE, MIN, MAX) are handled by the multithreaded Storage Engine. Iterators (SUMX, COUNTX, AVERAGEX) can also be pushed there when the row expression is simple, but complex expressions and context transition fall back to the single-threaded Formula Engine. Measure before rewriting.
 
 ```dax
--- SLOW: Iterator on large table (single-threaded FE)
+-- Iterator: can be slow if the row expression is complex
 Bad_Total_Sales = SUMX(Sales, Sales[Quantity] * Sales[UnitPrice])
 
--- FAST: Pre-computed column + native SUM (multithreaded SE)
+-- Alternative: pre-computed column + native SUM
 Good_Total_Sales = SUM(Sales[SalesAmount])
 ```
 
@@ -113,7 +113,7 @@ SUMMARIZECOLUMNS generates better query plans and is the function Power BI itsel
 - Remove unused measures and calculated columns (they consume processing time and model space)
 - Prefer measures over calculated columns when possible (measures evaluate at query time, don't consume storage)
 - Test with DAX Studio Server Timings to understand SE vs FE split
-- Target: >90% of query time in Storage Engine for optimal performance
+- Rule of thumb: most query time should be in the Storage Engine
 - Use DIVIDE instead of `/` to handle division by zero gracefully
 - Use ISBLANK or ISEMPTY for null/empty checks rather than `= BLANK()`
 
@@ -155,7 +155,7 @@ Query folding is the most critical Power Query optimization. It translates trans
 
 ### Performance-Oriented Design
 
-- **Limit visuals per page**: No more than 8 visuals per page; reducing from many visuals to 8 can cut load time by 50%+
+- **Limit visuals per page**: Rule of thumb, no more than about 8; each visual issues its own query
 - **One table/matrix per page**: Tables and matrices are the most expensive visual types
 - **Use report backgrounds**: Static images as backgrounds instead of multiple shape/textbox visuals
 - **Minimize slicers**: Use hierarchy slicers or dropdowns instead of dozens of individual slicers; filter pane is more performance-efficient than visible slicers
@@ -183,23 +183,23 @@ Let users dynamically switch measures/dimensions without requiring multiple visu
 - Use 3+ stages: Development, Test, Production (up to 10 stages supported)
 - Configure deployment rules for environment-specific parameters (connection strings, data sources)
 - Automate with the deployment pipeline REST API
-- PPU can back Dev/Test stages; Premium/Fabric for Production
-- Supports continuous deployment for Org Apps (2025+)
+- PPU or any F capacity can back stages; size Production for its consumers
+- Org apps can be deployed through pipelines
 
 ### XMLA Endpoint
 
-- Read/write access to semantic models via XMLA protocol
+- Access to semantic models via XMLA protocol (writes need read/write enabled)
 - Enables third-party tools: Tabular Editor, ALM Toolkit, DAX Studio
 - Supports scripted deployments and incremental refresh via TMSL
-- Available in PPU and F64+ capacities
+- Available for PPU, Embedded, and capacity workspaces (including small F SKUs)
 - Use for CI/CD scenarios with Azure DevOps or GitHub Actions
 
 ### PBIR Format (Git Integration)
 
 - JSON-based report format for meaningful source control diffs
-- Becoming default in April 2026
+- GA and the default; editing and saving a PBIR-Legacy report converts it
 - Enables branch-based development workflows
-- Combine with Fabric git integration for full DevOps
+- Combine with Fabric git integration for full DevOps (semantic model Git support is still marked preview, checked 2026-12-25)
 - TMDL for semantic model definitions in source control alongside PBIR reports
 
 ### ALM Toolkit
@@ -229,8 +229,9 @@ Let users dynamically switch measures/dimensions without requiring multiple visu
 - Restricts data access at the row level based on user identity
 - **Static RLS**: Hardcoded values in DAX filter (`[Region] = "West"`)
 - **Dynamic RLS**: Uses USERPRINCIPALNAME() or CUSTOMDATA() to filter based on logged-in user
-- Defined in Desktop or Service; tested with "View as" role feature
-- Always test with DAX Studio or "View as" before production deployment
+- Define roles in Desktop (or web modeling); assign members in the Service; applies to workspace Viewers only
+- Service principals cannot be RLS role members; embed scenarios pass an effective identity
+- Test with "View as" (Desktop) or "Test as role" (Service) before production deployment
 
 ```dax
 -- Dynamic RLS filter expression on the Sales table
@@ -241,12 +242,13 @@ Let users dynamically switch measures/dimensions without requiring multiple visu
 
 - Hides entire tables or specific columns from unauthorized users
 - Unlike RLS (filters rows), OLS hides schema elements
-- Only enforced in Premium/PPU/Fabric capacity (not shared)
-- Define via Tabular Editor or XMLA endpoint (not available in Desktop UI)
+- Applies to workspace Viewers only
+- Define in Desktop with TMDL view (`metadataPermission: none`) or Tabular Editor
+- Not supported with Quick insights or Smart narrative visuals
 
 ### Workspace Role Best Practices
 
-- Use Azure AD/Entra ID groups, not individual users
+- Use Microsoft Entra ID groups, not individual users
 - Apply principle of least privilege
 - Viewer role for consumers; Contributor for report authors; Admin only for workspace managers
 - Review access quarterly
@@ -255,8 +257,9 @@ Let users dynamically switch measures/dimensions without requiring multiple visu
 
 | Level | Who Can Apply | Purpose |
 |---|---|---|
-| **Promoted** | Any workspace member with write access | Signal content is valuable and ready for use |
+| **Promoted** | Anyone with write permission on the item | Signal content is valuable and ready for use |
 | **Certified** | Designated certifiers only (admin-configured) | Official quality standard; authoritative and reliable |
+| **Master data** | Authorized reviewers only | Single source of truth; data items such as semantic models |
 
 ### Certification Checklist
 
@@ -284,15 +287,15 @@ Before certifying a semantic model:
 ### Incremental Refresh
 
 - Only refresh changed/new data instead of full reload
-- Reduces refresh time dramatically (e.g., 2+ hours down to minutes)
+- Reduces refresh time by loading only changed partitions
 - Configure with RangeStart/RangeEnd parameters in Power Query
-- Supports real-time mode: latest time window via DirectQuery, older data stays imported (hybrid tables)
+- Works in Pro; real-time mode (latest window via DirectQuery, older data imported) needs PPU, Premium/Fabric or Embedded
 - Combine with XMLA endpoint for programmatic partition management
 
 ### Aggregations
 
 - Pre-aggregated tables for common query patterns
-- 95% of queries can be served from aggregations without touching detail data
+- Well-designed aggregations serve most summary queries without touching detail data
 - Use Dual storage mode for aggregation tables
 - Automatic aggregations available in Premium/Fabric
 
@@ -300,13 +303,12 @@ Before certifying a semantic model:
 
 - Mix Import (fast, cached) with DirectQuery (real-time, on-demand)
 - Detail queries hit source on demand; aggregate queries served from memory
-- Reduced model size: e.g., 4 GB down to 400 MB active memory
-- Composite models on Analysis Services: GA with multi-role RLS support
+- Reduces the in-memory footprint compared with importing all detail
 
 ### Capacity Planning
 
 - Stagger refresh schedules across 2-hour windows (not all at midnight)
 - Remove unused columns and tables from models
 - Limit visuals to 8-12 per page
-- Upgrade capacity SKU when sustained CU utilization exceeds 80% during business hours
+- Rule of thumb: consider a larger SKU when CU utilization stays above about 80% in business hours
 - Separate dev/test workloads onto different capacities

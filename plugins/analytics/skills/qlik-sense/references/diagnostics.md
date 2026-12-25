@@ -8,9 +8,6 @@
 |---|---|
 | **Operations Monitor** | Hardware utilization (memory, CPU), active users, reload task activity, errors/warnings, log analysis |
 | **License Monitor** | License usage, token allocation, access pass consumption |
-| **Log Monitor** | Centralized log viewing across all Qlik services |
-| **Sessions Monitor** | Active user sessions, session duration, concurrent usage patterns |
-| **Reloads Monitor** | Reload history, success/failure rates, duration trends |
 
 ### Qlik Cloud Monitoring
 
@@ -22,7 +19,7 @@
 ### In-App Diagnostic Tools
 
 - **Data Model Viewer**: Inspect table relationships, field cardinality, synthetic keys, circular references, and data islands
-- **Performance Profiler**: Measure calculation time per object on a sheet (available in developer tools)
+- **App performance evaluation** (Qlik Cloud): measures app and object performance; from the CLI, `qlik analytics app evaluation`
 - **Load Script Debugger**: Step through script execution line by line in the Data Load Editor
 
 ### External Monitoring Tools
@@ -44,10 +41,12 @@
 
 **1. Measure App Baseline Metrics**
 
+Thresholds below are rules of thumb, not Qlik limits.
+
 | Metric | How to Check | Concern Threshold |
 |---|---|---|
 | Disk size | QMC > Apps > File size column | > 500 MB warrants investigation |
-| RAM footprint | Restart engine, note RAM before/after opening app | > 4 GB on SaaS (5 GB limit); proportional to server RAM on-prem |
+| RAM footprint | Restart engine, note RAM before/after opening app | Near the per-app size limit of the subscription on SaaS; proportional to server RAM on-prem |
 | Total rows | `Sum($Rows)` in a KPI | > 100M rows; performance depends on hardware |
 | Total fields | `Sum($Fields)` in a KPI | > 200 fields suggests cleanup needed |
 | Total tables | `Count(DISTINCT $Table)` | > 20 tables; check for unnecessary complexity |
@@ -64,7 +63,7 @@ Open the **Data Model Viewer** and check for:
 
 **3. Expression Profiling**
 
-- Enable the **Performance Profiler** to measure calculation time per object
+- Run **app performance evaluation** (Qlik Cloud), or time objects individually, to measure calculation cost
 - Identify objects with the longest calculation times
 - Look for `If()` conditions inside aggregations that should be converted to set analysis
 - Check for nested `Aggr()` functions, especially with multiple dimensions
@@ -105,7 +104,7 @@ Open the **Data Model Viewer** and check for:
 - **Per-app memory**: Open apps one at a time, measuring RAM delta for each
 - **Concurrent user impact**: Monitor memory growth as users connect and make selections
 
-**2. Memory Usage Guidelines**
+**2. Memory Usage Guidelines** (rules of thumb)
 
 | Usage Level | Recommendation |
 |---|---|
@@ -122,9 +121,9 @@ Open the **Data Model Viewer** and check for:
 
 **4. Qlik Cloud Memory Limits**
 
-- Default per-app memory limit: **5 GB**
-- Apps exceeding the limit fail to open or reload
-- Additional capacity can be purchased
+- Each app is subject to a per-app size limit that depends on the subscription
+- Apps exceeding the limit fail to open (for example "App size exceeds Standard limit")
+- Larger apps need large app support (see the help page of that name)
 - Use ODAG or segmentation to break large datasets into manageable apps
 
 ### Common Fixes
@@ -244,14 +243,14 @@ SET ErrorMode=1;
 
 **3. Session Analysis**
 
-- Use the Sessions Monitor to identify peak usage times
+- Use the Operations Monitor to identify peak usage times
 - Correlate performance degradation with specific times or user activity spikes
 - Check for "heavy" users running complex selections across large apps during peak hours
 
 **4. Qlik Cloud Engine Diagnostics**
 
 - Monitor reload duration trends in the Management Console
-- Check for apps approaching the 5 GB memory limit
+- Check for apps approaching the per-app size limit
 - Review the auto-scaling behavior: if engines are scaling frequently, workloads may be uneven
 - Use Qlik Automate to build alerting workflows for engine health metrics
 

@@ -14,7 +14,7 @@
 
 **1. Use the Query Inspector**
 
-Open the affected panel > click the panel title > select **Inspect > Query**:
+Open the affected panel's menu and select **Inspect > Query**:
 - Analyze query execution time, response size, and number of data points returned
 - Identify which specific queries are slow vs fast
 - Check the "Stats" tab for request duration and response byte count
@@ -38,7 +38,7 @@ enabled = true
 
 Key metrics to monitor:
 - `grafana_api_response_status_total`: API response codes and counts
-- `grafana_ds_query_total`: Data source query counts and durations
+- `grafana_plugin_request_total` / `grafana_plugin_request_duration_seconds`: Data source (backend plugin) request counts, status, and duration
 - `grafana_alerting_rule_evaluations_total`: Alert evaluation performance
 - `grafana_page_response_status_total`: Page load performance
 
@@ -58,7 +58,7 @@ Key metrics to monitor:
 | Cause | Symptom | Solution |
 |---|---|---|
 | Too many panels (30+) | All panels slow; high page load time | Split into focused dashboards or use tabs; keep to 10-15 panels |
-| Inefficient queries | Individual panels slow; high SE time in inspector | Add label filters; use `topk()`; use recording rules |
+| Inefficient queries | Individual panels slow; long query time in inspector | Add label filters; use `topk()`; use recording rules |
 | Excessive time range | Large data transfers; slow rendering | Per-panel time range overrides; recording rules for trends |
 | Auto-refresh too frequent | Constant load on data sources | 30s-60s for operational; 5m-15m for trends |
 | High-cardinality queries | Thousands of time series per query | Aggregate: `sum by (service)` instead of per-instance |
@@ -82,7 +82,7 @@ Key metrics to monitor:
 
 **1. Test Data Source Connectivity**
 
-Navigate to **Configuration > Data Sources** > select the source > **Save & Test**:
+Navigate to **Connections > Data sources** > select the source > **Save & test** (**Test** on provisioned, read-only sources):
 - Tests authentication, network connectivity, and basic query capability
 - Check the error message for specific failure details
 
@@ -163,17 +163,17 @@ Navigate to **Alerting > Alert Rules**:
 
 **3. Check Alert Evaluation Logs**
 
-Enable alerting debug logging:
+Enable alerting debug logging for the scheduler only:
 ```ini
-[unified_alerting]
-log_level = debug
+[log]
+filters = ngalert.scheduler:debug
 ```
 
 Look for:
 - Evaluation timeout errors
 - Query failures during evaluation
 - Expression evaluation errors
-- `evaluation took longer than the schedule` warnings
+- Scheduler falling behind (`grafana_alerting_scheduler_behind_seconds`)
 
 **4. Verify Notification Pipeline**
 
@@ -187,12 +187,12 @@ Look for:
 | Issue | Cause | Solution |
 |---|---|---|
 | Evaluation timeouts | Alert queries exceed timeout (default 30s) | Optimize queries; increase `evaluation_timeout`; use recording rules |
-| NoData state | Data source returns no data points | Configure `nodata_state` to `KeepLastState` for intermittent metrics |
-| DatasourceError alerts | Data source connectivity or query errors | Fix data source issues; set `error_state` to `KeepLastState` for transient failures |
+| NoData state | Data source returns no data points | Set `noDataState: KeepLast` for intermittent metrics |
+| DatasourceError alerts | Data source connectivity or query errors | Fix data source issues; set `execErrState: KeepLast` for transient failures |
 | Notifications not delivered | Contact point integration failure | Test individually; check webhook URLs, API keys, network connectivity |
 | Wrong notification routing | Alert labels don't match policy matchers | Review policy tree; verify label matchers; use policy preview |
 | Silenced alerts | Forgotten silences or misconfigured mute timings | Review active silences; set expiration times; check mute timings on each policy level |
-| Mute timing not working | Expected inheritance from parent | Mute timings are NOT inherited; apply at each relevant policy level |
+| Mute timing not working | Expected inheritance from parent | Mute timings are NOT inherited; apply on each relevant child policy |
 
 ---
 
@@ -218,7 +218,7 @@ Scrape the `/metrics` endpoint with Prometheus:
 | `go_memstats_alloc_bytes` | Go runtime memory allocation | Growing unbounded |
 | `go_goroutines` | Active goroutines (concurrent operations) | Abnormally high |
 | `grafana_http_request_duration_seconds` | API response latency | P95 > 5 seconds |
-| `grafana_ds_query_total` | Data source query rate | Rate indicates load |
+| `grafana_plugin_request_total` | Data source request rate and errors | Rate indicates load |
 
 **2. Check Database Performance**
 
@@ -239,33 +239,31 @@ kubectl describe pod <grafana-pod> -n grafana
 
 **4. Profile Grafana**
 
-Enable Go pprof endpoint:
-```ini
-[diagnostics]
-profiling_enabled = true
-profiling_addr = 0.0.0.0
-profiling_port = 6060
+Enable the Go pprof endpoint with environment variables (or the `-profile` flags):
+```bash
+GF_DIAGNOSTICS_PROFILING_ENABLED=true
+GF_DIAGNOSTICS_PROFILING_ADDR=127.0.0.1   # never expose pprof publicly
+GF_DIAGNOSTICS_PROFILING_PORT=6060
 ```
 
 - CPU profile: `http://grafana:6060/debug/pprof/profile`
 - Heap profile: `http://grafana:6060/debug/pprof/heap`
 
-### Memory Usage Baselines
+### Sizing Baselines
 
-| Deployment Size | Users | Expected Memory |
-|---|---|---|
-| Small | 5-10 | 200-500 MB |
-| Medium | 10-50 | 500 MB - 2 GB |
-| Large | 50-200 | 2-4 GB |
-| Enterprise | 200+ | 4-8+ GB |
+| Tier | Concurrent users | Alert rules | Per instance |
+|---|---|---|---|
+| Small | < 25 | < 100 | 2 cores, 2-4 GB |
+| Medium | 25-200 | 100-1,000 | 4-8 cores, 8-16 GB |
+| Large | 200+ | 1,000+ | 8-16+ cores, 16-32+ GB |
 
-Memory scales with: concurrent users, dashboard complexity, panel count, alert rule count, and query volume.
+Load also scales with data source type, panel count, refresh interval, and image rendering (about 1 GB per renderer worker).
 
 ### Common Causes and Solutions
 
 | Cause | Diagnostic Clue | Solution |
 |---|---|---|
-| High concurrent users | Many simultaneous dashboard loads | Scale horizontally; sticky sessions; CDN for static assets |
+| High concurrent users | Many simultaneous dashboard loads | Scale horizontally behind a load balancer; CDN for static assets |
 | Alert evaluation overhead | Hundreds/thousands of rules | Use data source-managed rules; recording rules; stagger evaluation groups |
 | Plugin resource consumption | Per-plugin metrics show high usage | Remove or replace poorly performing plugins |
 | SQLite under load | File locking errors; slow operations | Migrate to PostgreSQL or MySQL |
@@ -282,22 +280,24 @@ Create a dashboard tracking:
 
 1. **Server health**: CPU, memory, goroutines, GC pause duration
 2. **API performance**: Request rate, latency percentiles (P50/P95/P99), error rate
-3. **Data source health**: Query rate, duration, error rate per data source
+3. **Data source health**: Request rate, duration, error rate per data source
 4. **Alerting health**: Evaluation duration, missed evaluations, notification failures
 5. **Database health**: Connection pool usage, query duration, error rate
 6. **User activity**: Concurrent users, dashboard load rate, API call patterns
 
 ### Recommended Alerts
 
+Thresholds are rules of thumb; tune them to your instance.
+
 | Alert | Condition | Action |
 |---|---|---|
 | Memory high | `process_resident_memory_bytes` > 80% of limit | Investigate leak or scale |
 | API latency high | P95 request duration > 5s | Check dashboard complexity and data sources |
 | Data source errors | Error rate > 5% for any data source | Check connectivity and credentials |
-| Missed alert evaluations | Evaluation takes longer than schedule | Optimize queries or reduce rule count |
+| Alert scheduler lag | `grafana_alerting_scheduler_behind_seconds` keeps rising | Optimize queries or reduce rule count |
 | Database pool exhaustion | Active connections near max | Increase pool size or add replicas |
 
-### Grafana Advisor (12.1 GA)
+### Grafana Advisor
 
 Automated health monitoring for Grafana instances:
 - Detects plugin, data source, and SSO configuration issues

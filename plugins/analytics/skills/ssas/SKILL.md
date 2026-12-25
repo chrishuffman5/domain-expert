@@ -6,7 +6,7 @@ license: MIT
 
 # SSAS
 
-This skill covers SQL Server Analysis Services (SSAS) across all supported versions (2019, 2022, 2025):
+This skill covers SQL Server Analysis Services (SSAS) across supported versions. The latest release is SQL Server 2025 Analysis Services (17.x); 2022 and 2019 are still supported, 2017 reaches end of support in October 2027, and 2016 ended in July 2026 (checked 2026-12-25):
 
 - Tabular and Multidimensional model architecture
 - VertiPaq (xVelocity) in-memory columnar engine
@@ -30,7 +30,7 @@ When a question is version-specific, read the matching file under `references/ve
    - **DAX queries** -- Identify whether the issue is filter context, row context, CALCULATE usage, or iterator performance
    - **Processing / refresh** -- Cover partition strategy, processing types, incremental refresh, TMSL automation
 
-2. **Identify version** -- Determine which SSAS version or compatibility level the user runs. Features like calculation groups (2019+), OLS (2022+), and Horizontal Fusion (2025+) are version-gated. If version is unclear, ask.
+2. **Identify version** -- Determine which SSAS version or compatibility level the user runs. Features like calculation groups (2019+), OLS (2017+, compatibility 1400), and Horizontal Fusion (2025+) are version-gated. If version is unclear, ask.
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -76,7 +76,7 @@ SSAS operates in one of two mutually exclusive modes, selected at install time:
 - Existing investment in MDX-based reports is substantial
 - Features exclusive to Multidimensional are required (writeback, actions, linked measure groups)
 - No cloud migration is planned
-- Note: No new feature investment from Microsoft -- maintenance mode only
+- Note: No new feature investment from Microsoft -- maintenance mode only. Data mining is discontinued from SSAS 2022
 
 ### VertiPaq (xVelocity) Engine
 
@@ -173,12 +173,12 @@ MDX is the query language for Multidimensional models. Tabular models can also r
 | Process Update | Reload data + update aggregations | Modified source rows |
 | Process Clear | Drop all data | Before clean reload |
 
-**Best practice:** Process Data + Process Index separately is faster than Process Full, reduces server stress, and makes data available sooner.
+**Best practice (Multidimensional):** Process Data + Process Index separately is faster than Process Full, reduces server stress, and makes data available sooner. Process Index and Process Update do not map to Tabular: there, follow a data-only refresh with a recalculation (TMSL `refresh` types `dataOnly`, then `calculate`).
 
 ### Partition Strategy
 
 - Partition fact tables by time period (monthly or yearly)
-- Target ~100K-500K rows per partition
+- Avoid partitions much smaller than one segment (about 8 million rows); many tiny partitions hurt compression (rule of thumb)
 - Process only recent/current partitions on schedule
 - Process historical partitions only when source data changes
 - Automate partition management with TMSL or Tabular Editor
@@ -189,7 +189,9 @@ MDX is the query language for Multidimensional models. Tabular models can also r
 
 - Full feature set (Tabular + Multidimensional)
 - Self-managed infrastructure (RAM, CPU, storage)
-- Standard edition: 16 GB model RAM limit; Enterprise: unlimited
+- Standard edition has no multiple partitions or perspectives in Tabular models; partition strategies need Enterprise
+- Standard edition memory per instance: 16 GB Tabular, 64 GB MOLAP; Enterprise: OS maximum. Standard in 2025 also limits SSAS to 16 physical cores
+- SSAS 2025 removed Power Pivot for SharePoint mode from setup (discontinued since 2022)
 - Licensed through SQL Server
 
 ### Azure Analysis Services (AAS)
@@ -198,7 +200,7 @@ MDX is the query language for Multidimensional models. Tabular models can also r
 - Managed PaaS with SKU-based pricing
 - Scale up/down and pause/resume
 - Same XMLA protocol as on-prem
-- Microsoft recommends migrating to Power BI/Fabric
+- No retirement notice on the service overview page (checked 2026-12-25); Microsoft publishes migration guidance to Power BI/Fabric, so prefer that for new work
 
 ### Power BI Premium / Fabric Semantic Models
 
@@ -226,9 +228,9 @@ Microsoft is consolidating analytical platforms toward Power BI/Fabric:
 - **Existing AAS** -- Microsoft actively recommends migration to Fabric
 
 **Migration from Multidimensional to Tabular:**
-- Requires complete redesign (not a conversion) -- expect 60-80% of original development time
+- Requires complete redesign (not a conversion) -- budget it as a new build
 - Convert MDX queries to DAX manually (no automated converter)
-- Run both systems in parallel for 1-2 weeks before cutover
+- Run both systems in parallel before cutover and reconcile results
 - Migrate users in staged waves
 
 ## Version-Specific Guidance
@@ -236,8 +238,8 @@ Microsoft is consolidating analytical platforms toward Power BI/Fabric:
 | Version | Compat Level | Reference | What's Version-Specific |
 |---------|-------------|-----------|--------------|
 | SSAS 2019 | 1500 | `references/versions/2019.md` | Calculation groups, many-to-many relationships, query interleaving |
-| SSAS 2022 | 1600 | `references/versions/2022.md` | Parallel DirectQuery, composite models, OLS, MDX Fusion |
-| SSAS 2025 | 1700 | `references/versions/2025.md` | Horizontal Fusion, selection expressions, LINEST/LINESTX, binary XML |
+| SSAS 2022 | 1600 | `references/versions/2022.md` | Parallel DirectQuery, Power BI composite models, MDX Fusion, discontinued features |
+| SSAS 2025 | 1700 | `references/versions/2025.md` | Horizontal Fusion, visual calculations, selection expressions, INFO and LINEST functions, binary XML, breaking changes |
 
 ## Anti-Patterns
 
@@ -256,7 +258,7 @@ Microsoft is consolidating analytical platforms toward Power BI/Fabric:
 - Mixing data types in comparisons (implicit conversion is expensive)
 
 ### Processing
-- Using Process Full when Process Data + Process Index is sufficient
+- Using Process Full when a data load plus index build (Multidimensional) or recalculation (Tabular) is sufficient
 - Processing all partitions when only recent ones changed
 - No partition strategy on large fact tables
 - SELECT * in source queries
@@ -294,7 +296,7 @@ Ready-made DMV queries in `scripts/`, numbered by investigation order. Deliver t
 - `scripts/01-active-sessions.sql` -- Active sessions with user, duration, CPU, last command
 - `scripts/02-current-commands.sql` -- Commands executing right now (query vs processing, waiting vs computing)
 - `scripts/03-object-memory.sql` -- Objects ranked by memory (find the column eating the instance)
-- `scripts/04-storage-by-table.sql` -- Table/partition sizes and row counts for the current model
+- `scripts/04-storage-by-table.sql` -- Row counts per table and segment sizes per column for the current model
 - `scripts/05-connections.sql` -- Client connections (tool audit, connection leaks)
 - `scripts/06-locks-and-blocking.sql` -- Lock grants/waits (processing-commit blocking queries)
 

@@ -4,7 +4,7 @@
 
 ### Layout and Organization
 
-- **Limit charts per dashboard**: Keep dashboards to 15-25 charts maximum. Dashboards with 50+ charts cause significant rendering overhead, though Redux memoization improvements in 2025 have helped.
+- **Limit charts per dashboard**: As a rule of thumb keep dashboards to 15-25 charts; very large dashboards render slowly and fire many queries.
 - **Use tabs for large dashboards**: Split related content into tabs rather than creating extremely long scrollable dashboards. Charts in inactive tabs do not render until the tab is selected.
 - **Design for the audience**: Executive dashboards should emphasize Big Number and trend visualizations; analyst dashboards can include more detailed tables and complex charts.
 - **Use consistent color schemes**: Apply consistent color palettes across related charts. Leverage Superset 6.0's theming system for organization-wide consistency.
@@ -13,7 +13,7 @@
 
 ### Filter Strategy
 
-- **Use native filters over legacy filter boxes**: Native filters provide cascading, scoping, and cross-filter capabilities.
+- **Use native filters**: They provide cascading and scoping. The legacy filter box chart no longer exists.
 - **Scope filters appropriately**: Not every filter needs to affect every chart. Use filter scoping to target specific charts or tabs.
 - **Implement cascading filters**: When filter values depend on other selections (country -> state -> city), configure dependent filters to reduce irrelevant options.
 - **Pre-filter large datasets**: Use SQL pre-filters on filter components to limit the values shown to users.
@@ -42,8 +42,8 @@
 ### Query Management
 
 - **Save frequently used queries**: Use the "Save As" feature to create a library of reusable queries.
-- **Use query tagging**: Tag queries by domain, team, or purpose for easier discovery.
-- **Clean up query history**: Configure `QUERY_HISTORY_RETENTION_DAYS` to automatically prune old query logs.
+- **Name saved queries consistently**: Tagging (`TAGGING_SYSTEM`) is still a development flag in 6.1; it is on by default in 7.0.
+- **Clean up query history**: Schedule the `prune_query` Celery beat task with `kwargs: {"retention_period_days": 180}`.
 
 ## Chart Performance
 
@@ -80,20 +80,16 @@
 ### Analytical Database Configuration
 
 - **Use OLAP-optimized databases**: Columnar databases (ClickHouse, Snowflake, BigQuery, StarRocks) are ideal for Superset's analytical query patterns.
-- **Configure connection pools appropriately**: Set `pool_size`, `max_overflow`, and `pool_timeout` based on expected concurrency.
-- **Enable query cost estimation**: For supported databases, enable cost estimation so users can assess query impact before execution.
+- **Do not try to pool in the database Extra**: Superset uses `NullPool` for analytical connections and rejects `pool_size`, `max_overflow` and `pool_timeout`. If connection setup is costly, put a pooler (e.g. PgBouncer) in front of the database.
+- **Enable query cost estimation**: `ESTIMATE_QUERY_COST` flag plus `cost_estimate_enabled` on the database (Presto, PostgreSQL, BigQuery).
 - **Set query timeouts**: Configure `SQLLAB_TIMEOUT` and database-level timeouts to prevent runaway queries.
 
 ```python
-# Database connection extra configuration
-{
-    "engine_params": {
-        "pool_size": 10,
-        "max_overflow": 20,
-        "pool_timeout": 30,
-        "pool_recycle": 3600
-    }
-}
+# Database connection "Extra" (driver arguments only)
+{"engine_params": {"connect_args": {"connect_timeout": 10}}}
+
+# superset_config.py: pool for the METADATA database only
+SQLALCHEMY_ENGINE_OPTIONS = {"pool_size": 10, "max_overflow": 20, "pool_pre_ping": True}
 ```
 
 ### Data Modeling for Superset
@@ -143,20 +139,26 @@ FILTER_STATE_CACHE_CONFIG = {
 
 ### Cache Best Practices
 
-- **Use separate Redis databases** for different cache types to allow independent configuration and eviction policies
+- **Use separate Redis databases or key prefixes** per cache type; eviction policy is per Redis instance, so use separate instances if caches and the broker need different policies
 - **Monitor cache hit rates**: Low hit rates indicate timeouts are too short or query patterns are too diverse
-- **Set Redis maxmemory policy**: Use `allkeys-lru` to evict least recently used keys when memory is full
+- **Set Redis maxmemory policy**: Use `allkeys-lru` on a cache-only instance; not on one that also holds the Celery broker or SQL Lab results
 - **Do not use in-memory cache with GAQ**: Global Async Queries requires Redis for cache consistency between web processes and Celery workers
 - **Configure RESULTS_BACKEND separately**: SQL Lab async results need a persistent backend (Redis, S3, or filesystem), not just an in-memory cache
 
 ## Deployment at Scale with Kubernetes
 
-### Helm Chart Configuration
+### Operator and Helm Chart
+
+(checked 2026-12-25) Use the Apache Superset Kubernetes Operator for new deployments; the Helm chart is deprecated. See https://superset.apache.org/admin-docs/installation/kubernetes/. The values below are for existing Helm installs.
 
 ```yaml
-# values.yaml key configurations
+# values.yaml key configurations (existing Helm installs)
+image:
+  repository: registry.example.com/superset   # your image with drivers added
+  tag: "6.1.0"
 supersetNode:
-  replicaCount: 3              # Multiple web server replicas
+  replicas:
+    replicaCount: 3            # Multiple web server replicas
   resources:
     requests:
       cpu: "500m"
@@ -166,7 +168,8 @@ supersetNode:
       memory: "4Gi"
 
 supersetWorker:
-  replicaCount: 4              # Celery workers
+  replicas:
+    replicaCount: 4            # Celery workers
   resources:
     requests:
       cpu: "500m"
@@ -176,11 +179,13 @@ supersetWorker:
       memory: "8Gi"
 
 supersetCeleryBeat:
-  enabled: true
+  enabled: true                # Off by default; needed for alerts/reports
 
 supersetWebsockets:
-  enabled: true                # For Global Async Queries
+  enabled: false               # Only for GAQ with the ws transport
 ```
+
+Change the chart's default `admin`/`admin` user (`init.adminUser`) and set `SECRET_KEY` before first install.
 
 ### Scaling Guidelines
 
@@ -194,8 +199,9 @@ supersetWebsockets:
 
 ### Production Deployment Checklist
 
-- Use a production WSGI server: Gunicorn with multiple workers (`-w 4 --threads 4`)
-- Configure `SECRET_KEY`: Set a strong, unique secret key for session security
+- Use a production WSGI server: Gunicorn with multiple workers (`-w 4 --threads 4 -k gthread`)
+- Configure `SECRET_KEY`: strong and unique; Superset refuses to start in production with the default
+- Set `GUEST_TOKEN_JWT_SECRET` and `GLOBAL_ASYNC_QUERIES_JWT_SECRET` if you use embedding or GAQ (defaults are public)
 - Set `SUPERSET_WEBSERVER_TIMEOUT`: Match your longest expected query time
 - Enable HTTPS: Terminate TLS at the load balancer or ingress controller
 - Use external Redis and PostgreSQL: Do not use in-cluster single-instance databases for production
@@ -222,13 +228,12 @@ supersetWebsockets:
 # Strong secret key (generate with: openssl rand -base64 42)
 SECRET_KEY = "your-strong-secret-key-here"
 
-# Force HTTPS
+# Behind a TLS-terminating proxy
 ENABLE_PROXY_FIX = True
+
+# Talisman is on by default in config.py with a CSP. To change it, copy the whole
+# TALISMAN_CONFIG from config.py and edit; do not set content_security_policy to None.
 TALISMAN_ENABLED = True
-TALISMAN_CONFIG = {
-    "force_https": True,
-    "content_security_policy": None,
-}
 
 # Session security
 SESSION_COOKIE_HTTPONLY = True
@@ -238,13 +243,13 @@ SESSION_COOKIE_SAMESITE = "Lax"
 # CSRF protection
 WTF_CSRF_ENABLED = True
 
-# Disable public role by default
+# Public role gets no permissions (default)
 PUBLIC_ROLE_LIKE = None
 ```
 
 ### Authentication Best Practices
 
-- **Use OAuth/LDAP for production**: Integrate with your organization's IdP (Okta, Azure AD, Keycloak, Google)
+- **Use OAuth/LDAP for production**: Integrate with your organization's IdP (Okta, Microsoft Entra ID, Keycloak, Google)
 - **Enable `AUTH_ROLES_SYNC_AT_LOGIN`**: Automatically sync roles from LDAP/OAuth groups
 - **Map external groups to Superset roles**: Use `AUTH_ROLES_MAPPING` for consistent access control
 - **Implement MFA**: Rely on your IdP's MFA capabilities through OAuth/OIDC
@@ -252,8 +257,8 @@ PUBLIC_ROLE_LIKE = None
 ### Row-Level Security
 
 - **Define RLS rules for multi-tenant deployments**: Filter data based on user attributes
-- **Test RLS rules thoroughly**: Verify users cannot bypass filters through SQL Lab or API
-- **Use Jinja macros in RLS**: `{{ current_username() }}` and `{{ current_user_id() }}` for user-scoped data access
+- **Test RLS rules thoroughly**: SQL Lab ignores them unless `RLS_IN_SQLLAB` is enabled (testing)
+- **Use Jinja macros in RLS**: `{{ current_username() }}` and `{{ current_user_id() }}` for user-scoped data access (needs `ENABLE_TEMPLATE_PROCESSING`)
 - **Combine with dataset-level permissions**: Gamma role + dataset grants + RLS for defense in depth
 
 ### Database Connection Security
@@ -261,7 +266,7 @@ PUBLIC_ROLE_LIKE = None
 - **Use environment variables for credentials**: Never hardcode database passwords in `superset_config.py`
 - **Enable SSH tunneling** for databases not directly accessible
 - **Restrict SQL Lab access**: Only grant `sql_lab` role to users who need raw SQL access
-- **Set `PREVENT_UNSAFE_DB_CONNECTIONS`**: Block SQLite and other file-based connections in production
+- **Keep `PREVENT_UNSAFE_DB_CONNECTIONS = True`** (the default): blocks SQLite and Shillelagh connections that can read server files
 - **Configure per-database permissions**: Use schema-level and table-level access grants
 
 ## Monitoring and Observability
@@ -287,11 +292,13 @@ STATS_LOGGER = StatsdStatsLogger(
 )
 ```
 
-Key metrics emitted:
-- `superset.query.time`: Query execution duration
-- `superset.cache.hit` / `superset.cache.miss`: Cache effectiveness
-- `superset.error`: Error count by type
-- `superset.dashboard.load_time`: Dashboard rendering time
+Add the `statsd` package to your image; the release image lacks it and startup fails without it.
+
+Examples of metrics emitted (with the `superset.` prefix):
+- `superset.ChartDataRestApi.data.success` / `.warning` / `.error` / `.time`: per REST endpoint
+- `superset.loaded_from_cache` / `superset.loaded_from_source`: cache effectiveness
+- `superset.sqllab.query.time_pending` / `.time_executing_query`: SQL Lab async latency
+- `superset.health`: health check hits
 
 ### Logging Configuration
 

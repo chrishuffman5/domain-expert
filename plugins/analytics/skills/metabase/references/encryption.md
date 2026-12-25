@@ -22,8 +22,8 @@
 ## Post-quantum status
 
 - No Metabase PQC statement (security page and self-hosting guide fetched 2026-12-05).
-- Built-in Jetty HTTPS inherits the JDK: hybrid ML-KEM is on by default in JDK 27+ and 25.0.5+ (JEP 527). The JDK in the official image is [UNVERIFIED].
-- Put a PQ-capable proxy (OpenSSL 3.5+, which offers X25519MLKEM768 by default) in front for the browser leg. JDBC legs stay classical until the JDK and the database both support hybrid groups.
+- Built-in Jetty HTTPS inherits the JDK: hybrid ML-KEM is on by default in JDK 27+ and 25.0.5+ (JEP 527). The official `v0.66.3.3` image ships Temurin 25.0.5.1, and a test run of its built-in HTTPS negotiated `X25519MLKEM768` over TLS 1.3 with no extra settings (2026-12-25).
+- Put a PQ-capable proxy (OpenSSL 3.5+, which offers X25519MLKEM768 by default) in front for the browser leg. JDBC legs stay classical unless the JDK, the JDBC driver and the database all negotiate a hybrid group.
 - At-rest AES256 is symmetric (not the urgent quantum target).
 
 ## Actions
@@ -36,7 +36,7 @@
 
 ## Verification gaps
 
-- Default TLS versions/ciphers of the built-in Jetty listener, JDK version in the official image, Metabase Cloud BYOK and hosting details: not stated on the pages read as of 2026-12-05.
+- Default TLS versions/ciphers of the built-in Jetty listener, Metabase Cloud BYOK and hosting details: not stated on the pages read as of 2026-12-05.
 
 ## Sources
 

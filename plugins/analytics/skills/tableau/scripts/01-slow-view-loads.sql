@@ -3,7 +3,7 @@
 -- Read-only:      yes
 -- Inputs:         connect: psql -h __TABLEAU_HOST__ -p 8060 -U readonly workgroup
 -- How to run:     any PostgreSQL client against the repository (never write to it - unsupported)
--- Interpretation: p95 durations above ~10s make users abandon dashboards. High AvgSeconds with low Loads = a heavy
+-- Interpretation: rule of thumb - investigate p95 durations above ~10s. High AvgSeconds with low Loads = a heavy
 --                 workbook someone occasionally opens; high both = a popular slow dashboard - prioritize it. Fixes live
 --                 in the workbook (extract instead of live, fewer marks/quick filters) - see references/diagnostics.md.
 -- Next step:      02-extract-refresh-failures.sql (staleness) and 04-background-job-queue.sql (server-side pressure)

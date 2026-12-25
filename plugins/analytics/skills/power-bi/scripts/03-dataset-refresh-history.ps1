@@ -5,7 +5,7 @@
 # Prereqs:        Install-Module MicrosoftPowerBIMgmt; Connect-PowerBIServiceAccount
 # Interpretation: status Failed with serviceExceptionJson naming credentials = expired data source auth; gateway errors
 #                 name the gateway - check it with the gateway admin. Durations trending up toward the capacity's
-#                 refresh timeout (2h shared / 5h Premium) predict imminent timeout failures - consider incremental refresh.
+#                 refresh timeout (2h shared / 5h Premium, PPU, Fabric) predict imminent timeout failures - consider incremental refresh.
 # Next step:      Fix the named cause; for chronic slowness see references/diagnostics.md refresh section
 
 Set-StrictMode -Version Latest
@@ -21,13 +21,16 @@ $resp = Invoke-PowerBIRestMethod -Method Get `
 
 $resp.value |
     ForEach-Object {
+        # In-progress refreshes have no endTime and successful ones no serviceExceptionJson (StrictMode-safe access)
+        $end    = $_.PSObject.Properties['endTime']
+        $detail = $_.PSObject.Properties['serviceExceptionJson']
         [pscustomobject]@{
             StartTime  = $_.startTime
-            EndTime    = $_.endTime
-            Minutes    = if ($_.endTime) { [math]::Round(([datetime]$_.endTime - [datetime]$_.startTime).TotalMinutes, 1) } else { $null }
+            EndTime    = if ($end) { $end.Value } else { $null }
+            Minutes    = if ($end) { [math]::Round(([datetime]$end.Value - [datetime]$_.startTime).TotalMinutes, 1) } else { $null }
             Type       = $_.refreshType
             Status     = $_.status
-            Error      = if ($_.serviceExceptionJson) { ($_.serviceExceptionJson | ConvertFrom-Json).errorCode } else { '' }
+            Error      = if ($detail) { ($detail.Value | ConvertFrom-Json).errorCode } else { '' }
         }
     } |
     Format-Table -AutoSize

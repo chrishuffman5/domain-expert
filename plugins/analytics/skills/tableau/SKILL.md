@@ -6,7 +6,9 @@ license: MIT
 
 # Tableau
 
-This skill covers Tableau across all supported versions (2024.x through 2026.1):
+This skill covers Tableau across all supported versions (2024.x through 2026.3). Latest (checked 2026-12-25): Server 2026.3 (released 2026-10-23); latest Desktop patch 2026.3.3 (2026-12-18).
+
+Not every Desktop/Cloud release has a Server release: there is no Tableau Server 2025.2 or 2026.1. The Server line is 2025.1, 2025.3, 2026.2, 2026.3; from 2026.3 Server returns to a four-month major cadence with Cloud and Desktop.
 
 - VizQL engine internals and query generation
 - Data modeling: relationships (logical layer) vs joins (physical layer)
@@ -14,8 +16,9 @@ This skill covers Tableau across all supported versions (2024.x through 2026.1):
 - Dashboard design, layout containers, device-specific layouts, actions
 - Tableau Server architecture (Gateway, VizQL Server, Backgrounder, Repository)
 - Tableau Cloud (sites, projects, Bridge, Prep Conductor, Pulse)
+- Tableau Next (the Salesforce-platform analytics product, with Tableau Semantics) and Tableau MCP
 - Tableau Prep Builder (flows, clean/pivot/join/union/aggregate steps)
-- Tableau Pulse (AI-driven metrics, natural language summaries, proactive delivery)
+- Tableau Pulse (AI-driven metrics, natural language summaries, proactive delivery; Tableau Cloud)
 - Embedding API v3 (web components, Connected Apps, JWT authentication)
 - Extract optimization (.hyper files, incremental refresh, aggregation)
 - Governance (permissions, certification, content lifecycle)
@@ -35,7 +38,7 @@ When a question is version-specific, read the matching file under `references/ve
    - **Embedding** -- Load `references/architecture.md` for Embedding API v3, authentication methods, Connected Apps
    - **Prep Builder / flows** -- Load `references/architecture.md` for flow design, step types, Prep Conductor
 
-2. **Identify version** -- Determine which Tableau version the user runs. Features like VizQL Data Service (2025+), Pulse on Dashboards (2026.1), REST API Connector (2026.1), UATs (2025.3+), and AI-assisted color palettes (2026.1) are version-gated. If version is unclear, ask.
+2. **Identify version** -- Determine which Tableau version the user runs. Features like VizQL Data Service (2025.1+), REST API Connector (2026.1; on Server from 2026.2), AI-assisted color palettes (2026.1+), and Composable Data Sources (2026.2) are version-gated. UATs (December 2025) and Pulse are Tableau Cloud only. If version is unclear, ask.
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -49,7 +52,7 @@ When a question is version-specific, read the matching file under `references/ve
 
 ### Core Authoring and Analysis
 
-**Tableau Desktop** -- Primary authoring tool for creating visualizations and dashboards. Part of the Creator license. Connects to data sources, builds visualizations, publishes to Server/Cloud.
+**Tableau Desktop** -- Primary authoring tool for creating visualizations and dashboards. Included with the Creator license. A separate Free Edition/Public Edition exists; check the vendor comparison page for its limits. Connects to data sources, builds visualizations, publishes to Server/Cloud.
 
 **Tableau Server** -- Self-hosted analytics platform for sharing, governance, and collaboration. Deployed on-premises or in private/public cloud. Multi-node architecture with Gateway, VizQL Server, Application Server, Data Server, Backgrounder, and PostgreSQL Repository.
 
@@ -63,21 +66,34 @@ When a question is version-specific, read the matching file under `references/ve
 
 ### AI and Insights
 
-**Tableau Pulse** -- AI-driven insights engine delivering personalized metrics and natural language summaries via Slack, Teams, email, and Salesforce. Available on Tableau Cloud. Bi-weekly release cadence.
+**Tableau Pulse** -- AI-driven insights engine delivering personalized metrics and natural language summaries via Slack, Teams, email, and Salesforce. Available on Tableau Cloud. Its Enhanced Q&A feature was renamed Tableau Agent in Pulse (July 2026); some pricing material still says Enhanced Q&A.
 
-**Tableau Agent** -- AI assistant for creating visualizations and understanding dashboards using natural language.
+**Tableau Agent** -- AI assistant for creating visualizations and understanding dashboards using natural language. Edition-gated (Cloud+, Server+, Tableau+ Bundle for the dashboard and Pulse experiences); Tableau Agent in Dashboards was still in beta at 2026.3.
 
-**Tableau Semantics** -- Semantic layer for consistent metric definitions across the organization. GA since February 2025. Pre-built metrics for Salesforce data.
+**Tableau Next** -- Salesforce-platform analytics product with its own Creator/Consumer licenses; includes Tableau Agent and Tableau Semantics. Sold alone or with Tableau Cloud+ in the Tableau+ Bundle. Current vendor pages use this name rather than the earlier "Tableau Einstein" announcement branding.
+
+**Tableau MCP** -- Model Context Protocol server for AI clients against Tableau Cloud/Server; a Tableau-hosted option for Cloud was announced with 2026.2 (check current availability).
+
+**Tableau Semantics** -- Semantic layer for consistent metric definitions across the organization, part of Tableau Next. Pre-built metrics for Salesforce data.
+
+**Retired -- do not recommend:** Ask Data and Metrics (Cloud February 2024, Server 2024.2); Data Stories (2025.1).
 
 ### Licensing
 
-| License | Capabilities |
+| License | Capabilities | Standard | Enterprise |
+|---|---|---|---|
+| Creator | Full authoring (Desktop + Prep Builder + Server/Cloud seat) | $75 | $115 |
+| Explorer | Self-service interaction with published content | $42 | $70 |
+| Viewer | View and interact with dashboards | $15 | $35 |
+
+Tableau Cloud list prices in USD per user per month, billed annually (checked 2026-12-25; verify at https://www.tableau.com/pricing/cloud). Annual contract only; every deployment needs at least one Creator. Capacity-based Viewer Blocks are an alternative to per-Viewer licensing on Cloud (quoted by Sales).
+
+| Edition | Adds |
 |---|---|
-| Creator | Full authoring (Desktop + Prep Builder + Server/Cloud seat) |
-| Explorer | Self-service interaction with published content |
-| Viewer | View and interact with dashboards |
-| Enterprise | Extended edition with Prep Conductor, Catalog, virtual connections |
-| Tableau+ | Premium tier with Enhanced Q&A, advanced Pulse features |
+| Standard | Base Cloud or Server, Desktop, Prep Builder (Cloud also: Pulse) |
+| Enterprise | Advanced Management and Data Management (Catalog, Prep Conductor, virtual connections) |
+| Cloud+ / Server+ | Top editions, priced by Sales: Tableau Studio, Premier Success; Cloud+ adds Tableau Agent and Tableau Knowledge |
+| Tableau+ Bundle | Tableau Cloud+ combined with Tableau Next |
 
 ## VizQL Engine
 
@@ -92,7 +108,7 @@ VizQL (Visual Query Language) is Tableau's proprietary engine that translates vi
 **Key characteristics:**
 - Declarative: users describe "what" to visualize, not "how" to compute
 - Query optimization: generates efficient queries tailored to each source's dialect
-- VizQL Data Service (2025+): API for programmatic access to published data sources, bypassing visualization rendering
+- VizQL Data Service (2025.1+): API for programmatic access to published data sources, bypassing visualization rendering; 2026.3 adds querying workbook data sources
 
 ## Data Model
 
@@ -189,15 +205,15 @@ Create separate layouts for Desktop, Tablet, and Phone. Single URL serves the ap
 
 ### Embedding API v3
 - Web component-based: `<tableau-viz>` and `<tableau-authoring-viz>`
-- CDN-hosted: `https://embedding.tableauusercontent.com/tableau.embedding.3.x.min.js`
+- CDN-hosted: `https://embedding.tableauusercontent.com/tableau.embedding.3.x.min.js` (`3.x` = the minor version matching your Tableau release); for Cloud/Public prefer loading the library from the Tableau server itself. npm: `@tableau/embedding-api` (3.16.1, checked 2026-12-25)
 - Supports filtering, event listeners, toolbar customization, responsive sizing
 
 ### Authentication Methods
 | Method | Description | Version |
 |---|---|---|
 | Connected Apps (Direct Trust) | JWT-based with shared secret | 2021.4+ |
-| Connected Apps (OAuth 2.0) | External authorization server issues JWTs | Enterprise SSO |
-| Unified Access Tokens (UATs) | JWT-based via Cloud Manager | 2025.3+ |
+| Connected Apps (OAuth 2.0 trust) | External authorization server issues JWTs | See vendor docs |
+| Unified Access Tokens (UATs) | JWT-based, configured in Tableau Cloud Manager | Cloud only, 2025.3+ |
 | SAML / OpenID Connect | Redirect-based SSO | All |
 | Trusted Authentication | Legacy server-to-server token exchange | Legacy |
 
@@ -229,8 +245,10 @@ As of 2026-12, no Tableau PQC statement was found in sources available to this p
 
 | Version | Reference | What's Version-Specific |
 |---|---|---|
-| Tableau 2025.x | `references/versions/2025.x.md` | Einstein, Pulse enhancements, VizQL Data Service, Unified Access Tokens, Tableau Semantics GA |
-| Tableau 2026.1 | `references/versions/2026.1.md` | REST API Connector, AI-assisted color palettes, Pulse on Dashboards, SCIM with OIDC |
+| Tableau 2025.x | `references/versions/2025.x.md` | Data Stories retirement, VizQL Data Service, Pulse enhancements, Unified Access Tokens, Tableau MCP OAuth |
+| Tableau 2026.1 (Cloud/Desktop only) | `references/versions/2026.1.md` | REST API Connector, AI-assisted color palettes, connector removals, SCIM with OIDC |
+| Tableau 2026.2 | `references/versions/2026.2.md` | Composable Data Sources, Server catch-up for 2026.1, monthly July/August drops |
+| Tableau 2026.3 | `references/versions/2026.3.md` | Current release: Tableau Agent in Dashboards, Data Apps, internal certificates, WDC 3.0 repository removal |
 
 ## Anti-Patterns
 
@@ -246,7 +264,7 @@ As of 2026-12, no Tableau PQC statement was found in sources available to this p
 
 6. **"Ignoring the filter order of operations."** FIXED LODs execute before dimension filters. Users expect filters to affect everything. Either promote filters to context (right-click > Add to Context), or use INCLUDE/EXCLUDE which respect dimension filters.
 
-7. **"Embedding without Connected Apps."** Legacy trusted authentication requires server-to-server token exchange and is harder to secure. Connected Apps (2021.4+) with JWT are the modern, recommended approach. UATs (2025.3+) add finer-grained scope control.
+7. **"Embedding without Connected Apps."** Legacy trusted authentication requires server-to-server token exchange and is harder to secure. Connected Apps (2021.4+) with JWT are the modern, recommended approach. On Tableau Cloud, UATs (2025.3+) configure JWT trust centrally in Tableau Cloud Manager, with scopes.
 
 8. **"No extract refresh monitoring."** Extract refresh failures silently break dashboards. Set up failure alerts, monitor backgrounder queue depth, and track refresh duration trends for capacity planning.
 
@@ -261,7 +279,7 @@ Load these for deep technical detail:
 
 ## Diagnostic Scripts
 
-Ready-made SQL against the Tableau Server repository (`workgroup` database, readonly user, port 8060) in `scripts/`, numbered by investigation order. All read-only — never write to the repository. Tableau Cloud: use Admin Insights instead.
+Ready-made SQL against the Tableau Server repository (`workgroup` database, `readonly` user, port 8060 by default) in `scripts/`, numbered by investigation order. All read-only — never write to the repository. Tableau Cloud: use Admin Insights instead.
 
 - `scripts/01-slow-view-loads.sql` -- Slowest view loads (p95) from http_requests, last 7 days
 - `scripts/02-extract-refresh-failures.sql` -- Failed/cancelled extract refreshes with error excerpts

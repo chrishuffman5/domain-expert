@@ -84,7 +84,7 @@
 | Missing/outdated drivers | Install correct driver version on all server nodes |
 | Network connectivity | Verify network path and port access; check Bridge status for Cloud |
 | Resource contention | Stagger refresh schedules; optimize queries; add backgrounder resources |
-| Timeout (default 7200s) | Increase timeout via TSM; optimize query; use incremental refresh |
+| Timeout (`backgrounder.querylimit`, default 7200s) | Increase timeout via TSM; optimize query; use incremental refresh |
 | Schema changes | Update data source definition; use virtual connections for centralized management |
 | Disk space | Monitor disk usage; clean old extracts; increase storage |
 
@@ -141,8 +141,10 @@ tsm topology set-process -n <node> -pr <process> -c <count>  # Configure process
 
 **Security:**
 ```bash
-tsm security external-ssl enable   # Enable SSL
-tsm security custom-cert add       # Add custom certificate
+tsm security external-ssl enable --cert-file <file.crt> --key-file <file.key>   # Enable Gateway SSL
+tsm security custom-cert add --cert-file <file.crt>   # Trusted cert for SMTP connections only
+tsm security repository-ssl enable # Encrypt repository connections
+tsm security internal-cert list    # Internal certificates (added in 2026.3)
 ```
 
 **Legacy tabadmin** (pre-TSM, Server 2018.1 and earlier): deprecated. TSM is the current management interface.
@@ -177,7 +179,7 @@ C:\ProgramData\Tableau\Tableau Server\data\tabsvc\logs\
 **Log levels:**
 - Default: Info level (sufficient for most diagnostics)
 - Increase to Debug only when troubleshooting specific issues (per Tableau Support guidance)
-- Set: `tsm configuration set -k <service>.log.level -v debug`
+- Set: `tsm configuration set -k <service>.log.level -v debug` (e.g. `backgrounder.log.level`; check the key for your service in the `tsm configuration set` options list)
 - Reset after troubleshooting: `tsm configuration set -k <service>.log.level -v info`
 - Always apply changes: `tsm pending-changes apply`
 
@@ -209,7 +211,7 @@ C:\ProgramData\Tableau\Tableau Server\data\tabsvc\logs\
 |---|---|---|
 | Blank embedded view | Third-party cookies blocked | Configure browser to allow Tableau domain cookies, or use Connected Apps with JWT |
 | Session expires mid-use | JWT token expiration | Set appropriate token lifetime; implement token refresh logic |
-| 401/403 errors | Connected Apps misconfigured | Verify Connected App config; check JWT payload (iss, sub, aud, exp claims) |
+| 401/403 errors | Connected Apps misconfigured | Verify Connected App config; check JWT header/payload (iss, sub, aud, exp, jti, scp claims) |
 | Redirect loops | IdP misconfiguration in iframe | Verify IdP config for iframe embedding; consider Connected Apps instead |
 
 ### Sizing Issues

@@ -1,6 +1,6 @@
 ---
 name: looker
-description: "Google Cloud Looker expert. Deep expertise in LookML semantic modeling, Explores, derived tables, caching with datagroups, embedded analytics, governance, Git-based development workflows, and Gemini AI integration. WHEN: \"Looker\", \"LookML\", \"LookML model\", \"LookML view\", \"LookML explore\", \"LookML refinement\", \"LookML extends\", \"Looker Explore\", \"Looker dashboard\", \"Looker embed\", \"Looker SDK\", \"Looker API\", \"Looker Studio\", \"Looker Studio Pro\", \"Open SQL Interface\", \"Looker semantic layer\", \"datagroup\", \"PDT\", \"persistent derived table\", \"derived table\", \"aggregate table\", \"aggregate awareness\", \"Looker connection\", \"Looker permissions\", \"access_filter\", \"access_grant\", \"Looker Blocks\", \"Looker Marketplace\", \"Looker Extension\", \"Extension Framework\", \"Looker Gemini\", \"Conversational Analytics\", \"LookML Assistant\", \"Looker Core\", \"customer-hosted Looker\"."
+description: "Google Cloud Looker expert. Deep expertise in LookML semantic modeling, Explores, derived tables, caching with datagroups, embedded analytics, governance, Git-based development workflows, and Gemini AI integration. WHEN: \"Looker\", \"LookML\", \"LookML model\", \"LookML view\", \"LookML explore\", \"LookML refinement\", \"LookML extends\", \"Looker Explore\", \"Looker dashboard\", \"Looker embed\", \"Looker SDK\", \"Looker API\", \"Data Studio\", \"Data Studio Pro\", \"Looker Studio\", \"Open SQL Interface\", \"Looker semantic layer\", \"datagroup\", \"PDT\", \"persistent derived table\", \"derived table\", \"aggregate table\", \"aggregate awareness\", \"Looker connection\", \"Looker permissions\", \"access_filter\", \"access_grant\", \"Looker Blocks\", \"Looker Marketplace\", \"Looker Extension\", \"Extension Framework\", \"Looker Gemini\", \"Conversational Analytics\", \"LookML Assistant\", \"Looker Core\", \"customer-hosted Looker\"."
 license: MIT
 ---
 
@@ -14,14 +14,18 @@ This skill covers Looker, Google Cloud's enterprise business intelligence and an
 - Embedded analytics (SSO embed, Embed SDK, full-app embedding, Extension Framework, Spartan mode)
 - Governance and security (access filters, access grants, model sets, permission sets, user attributes, row-level security)
 - Git-based development (branching, pull requests, validation, data tests, deployment, Advanced Deploy Mode)
-- Universal Semantic Layer (Open SQL Interface, BI connectors for Tableau/Power BI/Sheets, Conversational Analytics API)
-- Looker Studio integration (Looker Studio Pro, Looker Studio in Looker, shared governance)
-- AI features (Conversational Analytics, LookML Assistant, Visualization Assistant, Code Interpreter -- powered by Gemini)
+- Universal Semantic Layer (Open SQL Interface, BI connectors for Tableau/Power BI/ThoughtSpot/Sheets, Conversational Analytics API)
+- Data Studio (formerly Looker Studio) integration (Looker connector, Data Studio Pro licensing)
+- AI features (Conversational Analytics, LookML Assistant, Visualization Assistant, Expression Assistant, Code Interpreter -- powered by Gemini) and the Looker-managed MCP server
 - Deployment options (Looker Google Cloud Core, customer-hosted on VMs or Kubernetes)
 - Data delivery (scheduled deliveries, conditional alerts, datagroup-triggered delivery)
 - Extension Framework and Marketplace (custom applications, Looker Blocks, custom visualizations)
 
-Looker is a managed/cloud service with continuous updates. There are no discrete version agents -- guidance applies to the current platform (Looker 25.x as of 2026).
+Looker ships numbered releases; there are no discrete version agents -- guidance applies to the current platform. Checked 2026-12-25:
+- Newest release: **26.24** (rollout began November 2026). Current Extended Support Release (ESR): **26.18** (ESR period December 2026 to February 2027).
+- Customer-hosted: a mandatory update required moving off older releases by 2026-12-16; releases earlier than 26.24 are unsupported, except 26.18 ESR. Apply the 2026-12-16 maintenance update too. Check the officially supported releases page (it covers Looker (original) only).
+- The 2026-12-02 update tightens LDAP authentication, the Liquid `sql_table_name` parameter, login endpoint credentials, SMTP OAuth secrets, tile note HTML sanitization and the `see_sql` permission. Read the release notes before upgrading.
+- Upcoming: OpenJDK 11 support ends 2027-01-14 (customer-hosted); Looker Mobile (Legacy) deprecation is 2027-01-31; billing for Gemini-assisted features starts 2027-02-01.
 
 ## How to Approach Tasks
 
@@ -33,7 +37,7 @@ Looker is a managed/cloud service with continuous updates. There are no discrete
    - **Governance / security / permissions** -- Load `references/best-practices.md` for permission model, access filters, code review workflows
    - **Git workflow / deployment** -- Load `references/best-practices.md` for version control, branching strategies, deployment best practices
 
-2. **Determine scope** -- Identify whether the question is about LookML development, Explore usage, instance administration, embedded analytics, or Looker Studio integration. Also determine if the deployment is Google Cloud Core (hosted) or customer-hosted, as AI features require hosted instances.
+2. **Determine scope** -- Identify whether the question is about LookML development, Explore usage, instance administration, embedded analytics, or Data Studio integration. Also determine if the deployment is Looker (Google Cloud core), Looker-hosted (original) or customer-hosted, as feature availability (especially Gemini features) differs.
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -77,7 +81,7 @@ Looker is a managed/cloud service with continuous updates. There are no discrete
     ┌─────────────┼──────────────────┐
     │             │                  │
 ┌───▼────┐  ┌────▼─────┐  ┌────────▼────────┐
-│BigQuery│  │Snowflake │  │ 50+ SQL DBs    │
+│BigQuery│  │Snowflake │  │ Other SQL DBs  │
 │        │  │Redshift  │  │ (PostgreSQL,   │
 │        │  │Databricks│  │  MySQL, etc.)  │
 └────────┘  └──────────┘  └────────────────┘
@@ -93,6 +97,7 @@ Looker is a managed/cloud service with continuous updates. There are no discrete
 | **Extension Framework** | Custom React/TypeScript applications running within Looker |
 | **Open SQL Interface** | JDBC access to the semantic layer for any compatible tool |
 | **Gemini AI** | Conversational Analytics, LookML Assistant, Visualization Assistant |
+| **MCP server** | Looker-managed Model Context Protocol server (GA October 2026) for AI agents and IDEs |
 
 ## LookML Fundamentals
 
@@ -152,11 +157,13 @@ Looker's semantic layer extends beyond the Looker UI:
 
 | Access Method | Protocol | Use Case |
 |---|---|---|
-| **Open SQL Interface** | JDBC | Any JDBC-compatible tool (Tableau, Python, R, custom apps) |
+| **Open SQL Interface** | JDBC (Avatica) | JDBC-capable tools and custom apps |
 | **Tableau Connector** | Custom | Native Tableau integration with LookML models |
 | **Power BI Connector** | Custom | Direct Power BI connectivity to semantic layer |
 | **Google Sheets** | Native | Spreadsheet-based analysis from LookML definitions |
-| **Looker Studio** | Native | Looker Studio reports connected to LookML models |
+| **ThoughtSpot Connector** | Custom | ThoughtSpot queries over LookML models |
+| **Data Studio** | Native (Looker connector) | Data Studio (formerly Looker Studio) reports connected to LookML models |
+| **MCP server** | MCP | AI agents and IDE assistants querying and developing in Looker |
 | **Conversational Analytics API** | REST | Partner tools building AI-powered analytics on the semantic layer |
 
 Single source of truth regardless of consumption tool.
@@ -165,7 +172,8 @@ Single source of truth regardless of consumption tool.
 
 | Method | Auth | Best For |
 |---|---|---|
-| **SSO Embed (Signed URL)** | Server-generated signed URL | Authenticated dashboards without separate Looker login |
+| **SSO Embed (Signed URL)** | Server-generated single-use signed URL | Authenticated dashboards without separate Looker login |
+| **Cookieless Embed** | Short-lived tokens from `acquire_embed_cookieless_session` | Embedding across domains where third-party cookies are blocked |
 | **Embed SDK** | JavaScript iframe embedding | Programmatic control, event handling, filter management |
 | **Public Embed** | None | Publicly accessible content (no auth required) |
 | **Extension Framework** | Looker's built-in auth | Custom React/TypeScript applications within Looker |
@@ -174,14 +182,20 @@ Single source of truth regardless of consumption tool.
 
 **Embed SDK pattern:**
 ```javascript
-LookerEmbedSDK.init('https://your-instance.looker.com')
-LookerEmbedSDK.createDashboardWithId(dashboardId)
+// @looker/embed-sdk 2.x; the static LookerEmbedSDK class is deprecated
+import { getEmbedSDK } from '@looker/embed-sdk'
+
+getEmbedSDK().init('your-instance.looker.app', '/auth') // '/auth' signs the embed URL
+getEmbedSDK()
+  .createDashboardWithId(dashboardId)
   .appendTo('#dashboard-container')
   .withFilters({ 'region': userRegion })
   .on('dashboard:filters:changed', handleFilterChange)
   .build()
   .connect()
 ```
+
+Server-side automation uses Looker API 4.0 (API 3.x is deprecated), for example through the Python SDK (`looker-sdk`, `looker_sdk.init40()`).
 
 ## Security Model
 
@@ -206,15 +220,17 @@ explore: orders {
 
 ## AI Features (Gemini-Powered)
 
-| Feature | Capability | Requirement |
+| Feature | Capability | Status (checked 2026-12-25) |
 |---|---|---|
-| **Conversational Analytics** | Natural language data querying grounded in LookML (multi-turn) | Looker 25.0+, hosted instance, Vertex AI |
-| **LookML Assistant** | Generate LookML code from natural language descriptions | Looker 25.2+, hosted instance |
-| **Visualization Assistant** | Natural language chart customization | Looker 25.2+, hosted instance |
-| **Formula Assistant** | Automated calculated field syntax generation | Hosted instance |
-| **Code Interpreter** | Python code generation for forecasting/anomaly detection | Experimental, hosted instance |
+| **Conversational Analytics** | Natural language data querying grounded in LookML (multi-turn); data agents | Verified queries GA; query timeout 5 minutes |
+| **LookML Assistant** | Generate LookML code from natural language descriptions | Confirm launch stage in the Gemini in Looker docs |
+| **Visualization Assistant** | Natural language chart customization | GA (October 2026) |
+| **Expression Assistant** | Generate calculated field expressions | GA (August 2026) |
+| **Code Interpreter** | Python code generation for forecasting/anomaly detection | Confirm launch stage in the docs |
 
-**Critical:** AI features require Looker-hosted instances (Google Cloud Core). Customer-hosted deployments cannot use Gemini features.
+Gemini features are documented for Google-hosted instances. Never promise them for a customer-hosted deployment without checking the Gemini in Looker overview. Billing for Gemini-assisted features starts 2027-02-01.
+
+**MCP:** the Looker-managed MCP server includes tools that write (LookML project files, git branches, dashboards). Enable only the tools an agent needs.
 
 ## Deployment Options
 
@@ -222,20 +238,21 @@ explore: orders {
 |---|---|---|
 | **Looker (Google Cloud Core)** | Google | Most deployments; integrated with GCP IAM, VPC, Vertex AI |
 | **Customer-hosted (single VM)** | Customer | Smaller workloads; vertically scalable |
-| **Customer-hosted (Kubernetes)** | Customer | Recommended for self-hosted; Helm-based deployment |
+| **Customer-hosted (Kubernetes)** | Customer | Clustered, horizontally scaled self-hosted deployments |
 
-## Looker vs Looker Studio
+## Looker vs Data Studio
 
-| Aspect | Looker | Looker Studio |
+Google renamed Looker Studio back to **Data Studio** in April 2026; existing reports and data sources carried over. It has a free edition and a Data Studio Pro edition.
+
+| Aspect | Looker | Data Studio |
 |---|---|---|
-| **Type** | Enterprise BI platform | Free visualization tool |
-| **Data modeling** | LookML semantic layer | Basic calculated fields, data blending |
+| **Type** | Enterprise BI platform | Self-service reporting and ad-hoc exploration |
+| **Data modeling** | LookML semantic layer | Calculated fields, data blending |
 | **Governance** | Row-level security, field-level access, centralized metrics | Share-based access control |
-| **Target users** | Data teams, analysts, enterprises | Marketers, business users, SMBs |
-| **Scalability** | Petabyte-scale datasets | Small-to-medium data |
+| **Target users** | Data teams, analysts, enterprises | Individuals and teams doing ad-hoc analysis |
 | **Learning curve** | Steep (SQL/LookML required) | Low (drag-and-drop) |
 
-**Unification (2025-2026):** Google is merging capabilities. Looker Studio in Looker (Preview) allows Looker Studio reports to connect to LookML models. Each Looker license includes one Looker Studio Pro license.
+**Using them together:** Data Studio reports connect to LookML models through the Looker connector. Complimentary Data Studio Pro licenses are not available for Looker (Google Cloud core) instances created after 2026-08-01; check entitlements for other instances rather than assuming one is included.
 
 ## Development Workflow
 
@@ -275,7 +292,7 @@ explore: orders {
 Cite and fetch only these domains for Looker; anything else needs owner vetting.
 - Vendor: Google Cloud
 - Domains: `cloud.google.com/looker`, `docs.cloud.google.com/looker`, `docs.cloud.google.com/docs/security`
-- Key pages: https://docs.cloud.google.com/looker/docs/looker-core-cmek, https://cloud.google.com/looker/product/security, https://docs.cloud.google.com/docs/security/encryption-in-transit
+- Key pages: https://docs.cloud.google.com/looker/docs/release-notes, https://docs.cloud.google.com/looker/docs/officially-supported-releases, https://docs.cloud.google.com/looker/docs/mcp, https://docs.cloud.google.com/looker/docs/sql-interface, https://docs.cloud.google.com/looker/docs/looker-core-cmek, https://cloud.google.com/looker/product/security, https://docs.cloud.google.com/docs/security/encryption-in-transit
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -288,7 +305,7 @@ As of 2026-12, Looker documentation has no PQC statement. Google states its goog
 
 ## Reference Files
 
-- `references/architecture.md` -- LookML constructs (views, models, Explores, derived tables, refinements, extends), instance architecture, database connections, caching/PDT mechanics, embedding methods, Universal Semantic Layer, Looker Studio comparison, Google Cloud integration
+- `references/architecture.md` -- LookML constructs (views, models, Explores, derived tables, refinements, extends), instance architecture, database connections, caching/PDT mechanics, embedding methods, Universal Semantic Layer, Data Studio comparison, Google Cloud integration
 - `references/best-practices.md` -- Project structure and naming conventions, Explore design (joins, fields, access control), caching/PDT strategy, aggregate awareness, embedded analytics patterns, governance (permissions, code review, content management), version control workflows
 - `references/diagnostics.md` -- Slow Explore diagnosis (bottleneck identification, generated SQL analysis, System Activity), PDT build failures (scratch schema, permissions, event log), connection issues, LookML validation errors (common errors with resolution), query performance monitoring
 - `references/encryption.md` -- Storage (stored credentials, extracts/datasets at rest, customer-managed keys) and transport encryption, post-quantum status, actions, vendor sources

@@ -20,7 +20,13 @@ This skill covers Microsoft Power BI, the business intelligence and analytics pl
 - Security (RLS, OLS, workspace roles, sensitivity labels)
 - Licensing (Free, Pro, PPU, Fabric F-SKUs)
 
-Power BI is a managed service with monthly releases. There are no discrete version agents -- guidance applies to the current platform.
+Power BI is a managed service with monthly releases. There are no discrete version agents -- guidance applies to the current platform. Latest Desktop release checked: December 2026, 2.161.732.0 (checked 2026-12-25).
+
+**Dated changes to raise when relevant** (checked 2026-12-25):
+- Q&A stops working in February 2027 (iOS/iPadOS virtual analyst on January 22, 2027); move to Copilot and "Prep data for AI"
+- Standalone Copilot support (web, Teams, mobile) is planned to end by the end of January 2027; report Copilot stays
+- R and Python visuals retire May 2027, including in published reports
+- No new push, streaming or PubNub models or streaming tiles after October 31, 2027
 
 ## How to Approach Tasks
 
@@ -46,7 +52,7 @@ Power BI is a managed service with monthly releases. There are no discrete versi
 ┌──────────────────────────────────────────────────────────┐
 │                    Microsoft Fabric                       │
 │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌────────────┐  │
-│  │  Data     │ │ Synapse  │ │ Real-Time│ │   Data     │  │
+│  │  Data     │ │ Data     │ │ Real-Time│ │  Fabric    │  │
 │  │  Factory  │ │ Eng/DS   │ │ Intel    │ │ Activator  │  │
 │  └─────┬────┘ └────┬─────┘ └────┬─────┘ └─────┬──────┘  │
 │        │           │            │              │          │
@@ -83,13 +89,13 @@ Power BI is a managed service with monthly releases. There are no discrete versi
 | **Power BI Desktop** | Report authoring, data modeling, DAX/Power Query development | Windows desktop app |
 | **Power BI Service** | Cloud sharing, collaboration, scheduled refresh, apps, web authoring | Web (app.powerbi.com) |
 | **Power BI Mobile** | Dashboard consumption, offline caching, push notifications | iOS, Android |
-| **Power BI Report Server** | On-premises report hosting; updated 3x/year; feature lag vs cloud | Windows Server |
+| **Power BI Report Server** | On-premises report hosting; releases in January, May and September; feature lag vs cloud | Windows Server |
 | **Power BI Embedded** | Embed analytics in custom apps (app-owns-data / user-owns-data) | Azure / Fabric |
 | **Microsoft Fabric** | Unified analytics platform; OneLake, Direct Lake, lakehouses | Cloud SaaS |
 
 ### Desktop vs Service Authoring
 
-Desktop remains the primary tool for production-quality reports with complex data models. Key Desktop-only features include Performance Analyzer, What-If Parameters, and the full relationship diagram view. The Service achieved core modeling parity in September 2025 (Power Query, DAX measures, RLS, calculation groups), enabling Mac users and browser-only workflows for lighter authoring scenarios.
+Desktop remains the primary tool for production-quality reports with complex data models. Web modeling covers relationships, measures, calculated columns and tables, Power Query (Import and DirectQuery), date tables and RLS roles, so browser-only workflows work for lighter authoring. It lacks "View as", Q&A setup/synonyms and feature tables; web Power Query does not handle Direct Lake tables, custom connectors or models with incremental refresh. Performance Analyzer works in both Desktop and web report editing.
 
 ## Semantic Model Architecture
 
@@ -106,7 +112,7 @@ The semantic model (formerly "dataset") is the analytical engine between raw dat
 
 **Perspectives:** Subsets of the model exposed to simplify the user experience for specific audiences. Do not provide security -- use RLS/OLS for access control.
 
-**Editing locations:** Semantic models can be created and edited in both Desktop and Service (web authoring GA Sept 2025). Desktop remains recommended for complex production models. Web authoring supports: Power Query transformations, relationship management, DAX measures, RLS definition, DAX Query View, and calculation groups.
+**Editing locations:** Semantic models can be created and edited in both Desktop and Service. Desktop remains recommended for complex production models. TMDL view (code-first model editing) is GA on the web since December 2026.
 
 ## DAX Fundamentals
 
@@ -137,8 +143,9 @@ CALCULATE([Total Sales], 'Product'[Category] = "Electronics")
 
 - **Variables (VAR/RETURN)** -- Evaluate once per query context; the single best performance optimization technique
 - **Time intelligence** -- DATESYTD, SAMEPERIODLASTYEAR, DATEADD; use only in CALCULATE filter arguments; requires a proper date table with no gaps
-- **Iterators** -- SUMX, COUNTX, AVERAGEX, FILTER run in the single-threaded Formula Engine; prefer native aggregations (SUM, COUNT) on large tables
+- **Iterators** -- SUMX, COUNTX, AVERAGEX, FILTER with complex expressions or context transition run in the single-threaded Formula Engine; prefer native aggregations (SUM, COUNT) on large tables
 - **Visual calculations** -- DAX scoped to the visual level; RUNNINGSUM, MOVINGAVERAGE, RANK; avoids complex model-level measures for visual-specific needs
+- **User-defined functions (UDFs)** -- Reusable, parameterized DAX functions; GA June 2026
 - **Calculation groups** -- Define reusable DAX patterns (e.g., YTD, PY, PY YTD) as calculation items; dramatically reduces measure count in enterprise models
 
 ### Common Measure Patterns
@@ -167,7 +174,7 @@ COUNTROWS(
 
 ### DAX Query View
 
-Available in both Desktop and Service for ad-hoc DAX exploration. Write EVALUATE queries to test measures, inspect filter context, and validate calculation logic without building visuals. Export results to tables for quick data validation.
+Available in both Desktop and Service for ad-hoc DAX exploration (result grid sorting and filtering GA June 2026). Write EVALUATE queries to test measures, inspect filter context, and validate calculation logic without building visuals. Export results to tables for quick data validation.
 
 ## Power Query (M Language)
 
@@ -188,8 +195,10 @@ Power Query is the data transformation engine, using the M functional programmin
 **Staging query pattern:** Create a staging query that folds completely to the source (filters, column selection), then build dependent queries that apply non-foldable transforms. Disable load on staging queries ("Enable load" unchecked) so they don't load into the model.
 
 **Dataflows:**
-- **Gen1** -- Legacy; moving to end of active innovation
-- **Gen2** -- Fabric-native; separated ETL/destination; Copilot-assisted; all new investment here
+- **Gen1** -- Legacy: no new feature investment, no retirement date announced; Pro/PPU users can keep using it
+- **Gen2** -- Fabric-native (needs Fabric capacity); separated ETL/destination; Copilot-assisted; all new investment here. The Dataflows Upgrade Wizard (preview) upgrades Gen1 in place; the upgrade cannot be reverted
+
+**Connector drivers:** Microsoft is moving supported connectors from ODBC to ADBC drivers; validate ADBC before it becomes the default.
 
 ## Storage Modes
 
@@ -201,13 +210,17 @@ Power Query is the data transformation engine, using the M functional programmin
 | **Dual** | Both Import + DirectQuery | Cached + source | Depends on query | Aggregation tables |
 | **Composite** | Mix of modes per table | Multiple locations | Varies | Flexibility across sources |
 
-**Import** is the default and preferred for most scenarios. Data is compressed in VertiPaq columnar store with the fastest query performance. Limited by model size (1 GB shared, 10 GB+ Premium). Requires scheduled refresh to update data.
+**Import** is the default and preferred for most scenarios. Data is compressed in VertiPaq columnar store with the fastest query performance. Limited by model size (1 GB by default and in Pro; up to 100 GB in PPU; on capacity, the large model format allows up to the SKU's memory limit). Requires scheduled refresh to update data.
 
-**DirectQuery** sends queries to the source database at runtime. No data is copied. Real-time freshness but higher latency (1-10 seconds per query). Source must be optimized with proper indexes. Each visual generates a separate source query.
+**DirectQuery** sends queries to the source database at runtime. No data is copied. Real-time freshness but higher latency than Import. Source must be optimized with proper indexes. Each visual generates a separate source query.
 
-**Direct Lake** (GA March 2026) reads Delta tables directly from OneLake without import. Combines Import-like performance with DirectQuery-like freshness. Available only in Microsoft Fabric. Uses "framing" to capture Delta table snapshots. Falls back to DirectQuery via SQL analytics endpoint when data exceeds memory. Supports composite models mixing Direct Lake + Import tables.
+**Direct Lake** reads Delta tables from OneLake without import. Fabric capacity only. "Framing" (a metadata-only refresh) pins the model to a Delta version; columns load into memory on demand. Two variants:
+- **Direct Lake on OneLake** (GA March 2026; recommended for new models) -- one or more Fabric sources; no DirectQuery fallback, so exceeding capacity guardrails fails the refresh; can be combined with Import tables
+- **Direct Lake on SQL** -- one Fabric source through its SQL analytics endpoint; falls back to DirectQuery for SQL views, SQL-endpoint RLS/OLS/masking or exceeded guardrails (control with `DirectLakeBehavior`)
 
-**Composite models** allow mixing storage modes per table within a single semantic model. Common pattern: Import for dimensions (fast filtering), DirectQuery for large fact tables (real-time). Aggregation tables in Dual mode serve 95%+ of queries from cache while detail queries hit the source on demand.
+User-context calculated columns on Direct Lake on OneLake tables are GA (December 2026); calculated tables over Direct Lake columns are preview.
+
+**Composite models** allow mixing storage modes per table within a single semantic model. Common pattern: Import for dimensions (fast filtering), DirectQuery for large fact tables (real-time). Import aggregation tables (with Dual dimensions) serve summary queries from memory while detail queries hit the source.
 
 ## Fabric Integration
 
@@ -216,22 +229,22 @@ Power BI is the analytics/visualization layer within Fabric. Microsoft's strateg
 **Key Fabric workloads integrated with Power BI:**
 - **OneLake** -- Unified data lake; Delta/Parquet format; foundation for Direct Lake mode; semantic models can write imported data to OneLake Delta tables automatically
 - **Data Factory** -- Data integration and orchestration (replaces standalone dataflows for complex ETL)
-- **Synapse Data Engineering** -- Spark-based data processing; writes Delta tables to OneLake consumed via Direct Lake
-- **Real-Time Intelligence** -- Replacing deprecated streaming datasets (push/streaming/PubNub retiring Oct 2027); use Eventstreams and KQL databases for real-time analytics
-- **Data Activator** -- Event-driven triggers from data changes; automate actions based on conditions in Power BI reports
+- **Fabric Data Engineering** -- Spark-based data processing; writes Delta tables to OneLake consumed via Direct Lake
+- **Real-Time Intelligence** -- Successor to Power BI real-time streaming; use Eventstreams and KQL databases for real-time analytics
+- **Fabric Activator** (formerly Data Activator) -- Event-driven triggers from data changes; automate actions based on conditions in Power BI reports
 
-**Standalone Power BI vs Fabric:** Standalone Pro/PPU licensing remains available, but OneLake, Direct Lake, Data Factory, Synapse, and Real-Time Intelligence are Fabric-only capabilities. Organizations with complex data engineering needs should evaluate Fabric; pure BI consumers can remain on standalone licensing.
+**Standalone Power BI vs Fabric:** Standalone Pro/PPU licensing remains available, but OneLake, Direct Lake, Data Factory, Data Engineering, and Real-Time Intelligence are Fabric-only capabilities. Organizations with complex data engineering needs should evaluate Fabric; pure BI consumers can remain on standalone licensing.
 
-**Streaming data migration:** Legacy push, streaming, and PubNub dataset types are deprecated (retiring October 2027). Migrate to Real-Time Intelligence in Fabric using Eventstreams for ingestion and KQL databases for real-time querying.
+**Streaming data migration:** Creation of push, streaming and PubNub semantic models and streaming data tiles ends after October 31, 2027; Microsoft states existing streaming models are unaffected. Build new real-time work on Real-Time Intelligence in Fabric using Eventstreams for ingestion and KQL databases for real-time querying.
 
 ## Paginated Reports
 
 Pixel-perfect, print-optimized reports using RDL (Report Definition Language) format:
-- Authored in Power BI Report Builder (free desktop tool) or web-based editor
-- Export to PDF, Excel, Word, CSV, XML, MHTML
+- Authored in Power BI Report Builder (free desktop tool) or web authoring (GA December 2026)
+- Export to PDF (including accessible PDF), Excel, Word, PowerPoint, CSV, XML, MHTML
 - Ideal for invoices, statements, regulatory reports, multi-page tabular data
 - Can connect to Power BI semantic models as data source
-- Require PPU or Fabric F64+ capacity for sharing
+- Publishing outside My workspace needs Pro or PPU (Pro workspaces are supported); free-license users can view only on F64+ or P capacity
 - Parameters allow users to filter data before rendering; cascading parameters for dependent filters
 - Subreports for nested/repeated report sections
 - Not a replacement for interactive Power BI reports -- use paginated reports when exact print layout and multi-page tabular exports are required
@@ -242,15 +255,16 @@ Two embedding scenarios with different authentication and licensing models:
 
 | Scenario | Auth Model | Licensing | Best For |
 |---|---|---|---|
-| **App-Owns-Data** (Embed for Customers) | Service principal (certificate-based) | F-SKU capacity; users need no PBI license | ISVs, customer-facing apps |
-| **User-Owns-Data** (Embed for Your Org) | User's Entra ID token | Pro license per user (or F64+ for viewers) | Internal portals, intranets |
+| **App-Owns-Data** (Embed for Customers) | Service principal (certificate-based) | F (any size), A/EM or P capacity; users need no PBI license | ISVs, customer-facing apps |
+| **User-Owns-Data** (Embed for Your Org) | User's Entra ID token | Pro/PPU per user (not needed for viewers on F64+ or P) | Internal portals, intranets |
 
 **App-Owns-Data best practices:**
 - Always use service principal authentication (no MFA, no password expiry, certificate-based)
 - Never use master user accounts in production
 - JavaScript SDK (`powerbi-client`) for iframe-based embedding
 - Enforce RLS through effective identity tokens in the embed call
-- F64 is the minimum SKU for unlimited content viewers
+- Direct Lake reports need a V2 embed token; with a service principal the model also needs a fixed-identity cloud connection
+- Q&A in embedded analytics stops with the February 2027 retirement; Microsoft lists no Copilot replacement for embed-for-customers
 
 ## Security Model
 
@@ -258,53 +272,56 @@ Two embedding scenarios with different authentication and licensing models:
 
 1. **Workspace roles** -- Admin, Member, Contributor, Viewer; controls who can access the workspace
 2. **Row-Level Security (RLS)** -- DAX filter expressions restricting which rows users see; dynamic RLS uses USERPRINCIPALNAME()
-3. **Object-Level Security (OLS)** -- Hides entire tables or columns; only enforced in Premium/PPU/Fabric capacity; define via Tabular Editor or XMLA
+3. **Object-Level Security (OLS)** -- Hides entire tables or columns; define in Desktop with TMDL view or Tabular Editor
 4. **Sensitivity labels** -- Microsoft Purview integration for data classification; carry through on export
 
 **RLS implementation:**
 - Define roles in Desktop or Service with DAX filter expressions
 - Static: `[Region] = "West"` -- hardcoded filter
 - Dynamic: `[SalesRep_Email] = USERPRINCIPALNAME()` -- filters by logged-in user
-- Always test with "View as" role before production deployment
+- RLS and OLS restrict only workspace **Viewers**; Admins, Members and Contributors are not filtered
+- Always test before production: "View as" in Desktop, "Test as role" in the Service
 - Combine with OLS when certain columns must be hidden entirely from specific roles
 
 ## AI Features
 
-- **Copilot** -- Chat-based analysis, report creation, DAX formula assistance; replacing Q&A as primary NL interface (Q&A retiring late 2026); requires PPU or Fabric capacity
+- **Copilot** -- Report creation, chat analysis, DAX assistance; needs paid Fabric F2+ or Power BI Premium P1+ capacity (or a Fabric Copilot capacity). Pro, PPU and trial capacities alone do not qualify
+- **Q&A** -- Retiring February 2027; use Copilot
 - **Key Influencers** -- Identifies factors driving a metric
 - **Decomposition Tree** -- Interactive root-cause analysis
 - **Smart Narratives** -- Auto-generated text summaries
 - **Anomaly Detection / Forecasting** -- Outlier detection and statistical predictions on time series
+- **Agentic tooling** -- Power BI agentic experiences (GA September 2026); a local authoring MCP server for models in Desktop or Fabric; hosted Authoring and Consumption MCP servers (preview)
 
-**AI governance:** Admins can control which AI features Copilot leverages via tenant settings. Mark AI visuals as "Approved for Copilot" for compliance-aware adoption.
+**AI governance:** Copilot is controlled by tenant settings; since December 8, 2026 Microsoft Copilot defaults to on and standalone Power BI Copilot to off (existing admin choices are kept). Mark semantic models "Approved for Copilot" and use "Prep data for AI" to improve answers.
 
 ## Licensing
 
-| Tier | Cost | Key Capabilities |
+| Tier | Cost (USD, paid yearly; checked 2026-12-25) | Key Capabilities |
 |---|---|---|
-| **Free** | $0 | Personal analytics in My Workspace; no sharing |
-| **Pro** | $14/user/month | Share, collaborate, 8 refreshes/day, RLS, apps, Q&A |
-| **PPU** | $24/user/month | Pro + paginated reports, 48 refreshes/day, AI visuals, Copilot, XMLA, deployment pipelines, dataflows |
-| **Fabric F64+** | ~$5,069+/month | All PPU features + unlimited viewers (no Pro needed), all Fabric workloads, Direct Lake, Azure metered billing, pause/resume |
+| **Free** | $0 | Personal analytics in My workspace; views shared content only on F64+ or P capacity |
+| **Pro** | $14/user/month | Share, collaborate, apps, RLS, paginated reports, 8 refreshes/day, 1 GB models |
+| **PPU** | $24/user/month | Pro + 100 GB models, 48 refreshes/day, XMLA, deployment pipelines, most other Premium features (not Copilot) |
+| **Fabric F SKUs** | Azure capacity billing, regional; reservation optional | All Fabric workloads, Direct Lake, XMLA, deployment pipelines, pause/resume; F64+ adds viewing by free-license users |
 
-**Critical:** F2-F32 SKUs include Fabric workloads but do NOT include Power BI Premium features (paginated reports, XMLA, deployment pipelines, unlimited viewers). F64 is the minimum for full Power BI Premium capability.
+**Critical:** F2-F32 are not missing Premium features such as XMLA, paginated reports, deployment pipelines or Copilot. They have smaller resource limits (model memory 3 GB on F2-F8, 5 GB on F16, 10 GB on F32, 25 GB on F64), and every viewer needs Pro, PPU or a trial license. Creators need Pro or PPU on any capacity size.
 
-**P-SKUs are fully retired** (late 2025). All customers transitioned to Fabric F-SKUs.
+**P SKUs are being retired:** no new purchases or renewals; each ends with the current agreement term (sovereign clouds excepted). Migrate to F SKUs.
 
 ## Power BI Service Capabilities
 
 ### Workspaces and Apps
 
-- Workspaces are organizational containers for reports, semantic models, dataflows, datamarts
+- Workspaces are organizational containers for reports, semantic models, dataflows (datamarts are retired: creation stopped June 2025, existing ones removed November 2025)
 - Apps are curated, read-only packages published from workspaces to broader audiences; support audience targeting
-- Use Azure AD/Entra ID groups for workspace role assignment, not individual users
+- Use Microsoft Entra ID groups for workspace role assignment, not individual users
 - Workspace roles: Admin > Member > Contributor > Viewer (principle of least privilege)
 
 ### Deployment and ALM
 
-- **Deployment pipelines**: Built-in ALM with 2-10 stages (Dev, Test, Prod); compare and deploy selectively; automate via REST API; requires Premium or PPU
-- **XMLA endpoint**: Read/write access for third-party tools (Tabular Editor, DAX Studio, ALM Toolkit); enables scripted CI/CD deployments; available in PPU and F64+
-- **PBIR format**: JSON-based report format for git integration; becoming default April 2026; enables meaningful diffs and branch-based development
+- **Deployment pipelines**: Built-in ALM with 2-10 stages (default Dev, Test, Prod; fixed once created); compare and deploy selectively; automate via REST API; stage workspaces need Fabric (any F, P, trial) or PPU
+- **XMLA endpoint**: Access for third-party tools (Tabular Editor, DAX Studio, ALM Toolkit) and scripted CI/CD; PPU and capacity workspaces, including small F SKUs. Microsoft announced read/write as the default from June 9, 2025, but check the capacity setting
+- **PBIR format**: JSON-based report format; GA and the default. Editing and saving a PBIR-Legacy report converts it (backup kept 30 days in Desktop, 28 in the Service). Power BI Projects (PBIP) are GA (September 2026)
 - **TMDL**: Tabular Model Definition Language for semantic model definitions in source control
 
 ### Development Tools
@@ -322,7 +339,7 @@ Two embedding scenarios with different authentication and licensing models:
 |---|---|---|
 | Bidirectional relationships everywhere | Ambiguous results, slow queries, unpredictable DAX | Single-direction cross-filter; use DAX CROSSFILTER per-measure |
 | Calculated columns instead of measures | Consumes storage, evaluated at refresh not query time | Use measures; they evaluate at query time and don't store data |
-| Iterator on multi-million-row fact table | Single-threaded Formula Engine bottleneck | Pre-compute column in Power Query or use native aggregations |
+| Iterator on multi-million-row fact table | Complex row expressions run in the single-threaded Formula Engine | Pre-compute column in Power Query or use native aggregations |
 | No date table (relying on auto date/time) | Bloated model, limited time intelligence | Create dedicated date table; mark as date table; disable auto date/time |
 | 20+ visuals per report page | Slow load, excessive parallel queries | Limit to 8 visuals per page; use drillthrough for detail |
 | FILTER on large table in CALCULATE | Materializes entire table in Formula Engine | Use column filter predicates directly in CALCULATE arguments |
@@ -370,4 +387,4 @@ Ready-made PowerShell (MicrosoftPowerBIMgmt / SqlServer modules) in `scripts/`, 
 - `scripts/01-workspace-inventory.ps1` -- Tenant-wide workspace/dataset/report inventory (admin scope)
 - `scripts/02-activity-events.ps1` -- One day of tenant activity events (usage audit, export forensics)
 - `scripts/03-dataset-refresh-history.ps1` -- Refresh history with status, duration, failure cause
-- `scripts/04-xmla-model-memory.ps1` -- Table sizes of a Premium model via XMLA DMV; the full SSAS DMV pack in the `ssas` skill's `scripts/` works against the same endpoint
+- `scripts/04-xmla-model-memory.ps1` -- Column segment sizes per table of a PPU/capacity model via XMLA DMV; the full SSAS DMV pack in the `ssas` skill's `scripts/` works against the same endpoint

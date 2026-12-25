@@ -40,7 +40,7 @@ Aim for a normalized **star schema** as the primary data model structure. The st
 
 ### QVD Best Practices
 
-- **QVD (Qlik Data) files** are Qlik's optimized binary format; reads are 10-100x faster than other sources
+- **QVD (Qlik Data) files** are Qlik's optimized binary format; reads are much faster than other sources
 - Structure data pipelines as: **Source -> QVD layer -> Application load**
 - Use **optimized QVD loads** (no transformations in the LOAD statement, no WHERE clause) for maximum speed
 - Implement **incremental QVD loading** for large datasets: load only new/changed records, concatenate with existing QVD, then store back
@@ -48,23 +48,23 @@ Aim for a normalized **star schema** as the primary data model structure. The st
 ### Incremental Load Pattern
 
 ```
-// Load existing QVD
-QVD_Orders:
-LOAD * FROM [lib://QVD/Orders.qvd] (qvd);
-
-// Get max watermark
-LET vMaxDate = Peek('ModifiedDate', -1, 'QVD_Orders');
+// Get the watermark from the existing QVD
+MaxDate:
+LOAD Max(ModifiedDate) as MaxDate FROM [lib://QVD/Orders.qvd] (qvd);
+LET vMaxDate = Timestamp(Peek('MaxDate', 0, 'MaxDate'), 'YYYY-MM-DD hh:mm:ss');
+DROP TABLE MaxDate;
 
 // Load new/changed records from source
-New_Orders:
-SQL SELECT * FROM Orders WHERE ModifiedDate > '$(vMaxDate)';
+Orders:
+SQL SELECT * FROM Orders WHERE ModifiedDate >= '$(vMaxDate)';
 
-// Concatenate
-CONCATENATE(QVD_Orders) LOAD * RESIDENT New_Orders;
-DROP TABLE New_Orders;
+// Append history, skipping keys already loaded
+CONCATENATE(Orders)
+LOAD * FROM [lib://QVD/Orders.qvd] (qvd)
+WHERE NOT EXISTS(OrderID);
 
 // Store updated QVD
-STORE QVD_Orders INTO [lib://QVD/Orders.qvd] (qvd);
+STORE Orders INTO [lib://QVD/Orders.qvd] (qvd);
 ```
 
 ### Memory and Compression
@@ -149,7 +149,7 @@ Sum({$<$(vField)={2024}>} Sales)
 
 - Set analysis is evaluated before the aggregation, making it faster than equivalent `If()` conditions
 - Avoid nested `Aggr()` with set analysis when a simpler expression exists
-- Cache frequently used set expressions in master items (same expression = calculated once)
+- Keep frequently used set expressions in master items (identical expressions can reuse cached results)
 
 ## App Design Best Practices
 
@@ -181,7 +181,7 @@ Sum({$<$(vField)={2024}>} Sales)
 ### Master Items
 
 - Define all reusable dimensions and measures as master items
-- Master items ensure **expression caching** and calculation consistency -- the same expression used in multiple places is calculated once
+- Master items ensure calculation consistency; identical expressions can reuse the engine cache
 - Use descriptive names and add descriptions/tags for discoverability
 - Group related master items with consistent naming conventions
 
@@ -200,7 +200,7 @@ Sum({$<$(vField)={2024}>} Sales)
 | Remove synthetic keys | Eliminates unintended cross-table calculations |
 | Remove circular references | Prevents ambiguous associations and loosely coupled tables |
 | Reduce field count | Drop fields not used in visualizations or calculations |
-| Use QVD files for data pipeline | 10-100x faster reads; reduces reload time significantly |
+| Use QVD files for data pipeline | Much faster reads; reduces reload time |
 | Implement incremental loading | Only process new/changed records; critical for large datasets |
 | Consolidate snowflake tables | Join small dim tables to reduce table count and association overhead |
 | Use AutoNumber for keys | Converts string keys to integers for faster lookups |
@@ -214,7 +214,7 @@ Sum({$<$(vField)={2024}>} Sales)
 | Minimize `Aggr()` usage | Nested `Aggr()` forces row-level recalculation |
 | Avoid string functions in expressions | `Match()`, `WildMatch()` are slower than numeric flag comparisons |
 | Pre-calculate in script | Move complex calculations to load script when they operate at base granularity |
-| Use master items | Enables expression caching; same expression used multiple times is calculated once |
+| Use master items | Keeps expressions identical so cached results are reused |
 | Add calculation conditions | Prevent charts from calculating over unrestricted data sets |
 
 ### Object and Sheet Optimization
@@ -279,9 +279,9 @@ Sum({$<$(vField)={2024}>} Sales)
 ### Client-Managed (On-Premises)
 
 - Deploy the repository database on a separate dedicated server for multi-node setups
-- Place all nodes within the same data center with sub-4ms latency to the file share
-- Use 10 Gbps networking between nodes and the file share
-- Configure load balancing rules to distribute engine load across RIM nodes
+- Place all nodes within the same data center with low latency to the file share
+- Use high-bandwidth networking (10 Gbps is a rule of thumb) between nodes and the file share
+- Configure load balancing rules to distribute engine load across rim nodes
 - Designate at least one failover candidate node
 - Monitor with the Operations Monitor and License Monitor apps
 - Plan server RAM to accommodate the largest apps fully loaded plus overhead for concurrent user sessions
@@ -293,4 +293,4 @@ Sum({$<$(vField)={2024}>} Sales)
 - Set up Qlik Automate workflows for operational tasks (reload monitoring, alerts)
 - Use Qlik Data Integration for centralized data pipeline management
 - Implement content tagging and organization for discoverability
-- Plan for the 5 GB per-app memory limit; use ODAG or segmentation for larger datasets
+- Plan for the per-app size limit of your subscription; use large app support, ODAG, or segmentation for larger datasets

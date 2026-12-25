@@ -148,11 +148,11 @@ With a semantic layer:
 
 | Platform | Semantic Layer | Language | Strengths |
 |---|---|---|---|
-| Power BI | Dataset (tabular model) | DAX + M | Tight integration, auto-relationships, composite models |
+| Power BI | Semantic model (tabular; formerly "dataset") | DAX + M | Tight integration, auto-relationships, composite models |
 | SSAS | Tabular or Multidimensional model | DAX or MDX | Enterprise-grade, partitioned processing, row-level security |
-| Looker | LookML | LookML (YAML-like) | Version-controlled, Git-native, strong for developer teams |
+| Looker | LookML | LookML | Version-controlled, Git-native, strong for developer teams |
 | Tableau | Data Model + calculated fields | Tableau calculations | Visual relationship editor, live + extract modes |
-| dbt | Metrics layer (dbt Semantic Layer) | YAML + SQL | Open-source, warehouse-native, tool-agnostic consumption |
+| dbt | dbt Semantic Layer (MetricFlow) | YAML + SQL | Version-controlled, warehouse-native, tool-agnostic consumption |
 | Qlik Sense | Associative data model | Qlik script | In-memory, associative exploration (green/white/gray) |
 
 ## Data Visualization Theory

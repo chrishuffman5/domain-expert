@@ -133,9 +133,9 @@ Enable JMX for JVM-level diagnostics:
 | SSH tunnel | "Connection refused" after timeout | Check SSH key permissions, bastion host availability, tunnel timeout |
 | SSL/TLS | Certificate errors in logs | Verify certificate validity; try with SSL disabled to isolate |
 | Credentials | "Authentication failed" | Verify username/password; check for password rotation |
-| Connection pool exhaustion | Intermittent failures under load | Increase max connections in database settings |
+| Connection pool exhaustion | Intermittent failures under load | Raise `MB_JDBC_DATA_WAREHOUSE_MAX_CONNECTION_POOL_SIZE` (self-hosted) |
 | Database under load | Slow connections, timeouts | Check database CPU/memory; consider read replica |
-| AWS IAM | Token refresh failures | Verify IAM role permissions and token refresh (v58+) |
+| AWS IAM | Token refresh failures | Verify IAM role permissions and SSL (self-hosted Pro/Enterprise) |
 
 ### Network Diagnostic Commands
 
@@ -146,8 +146,8 @@ nc -zv database-host 5432
 # Test through SSH tunnel
 ssh -N -L 5432:database-host:5432 bastion-host
 
-# Test SSL certificate
-openssl s_client -connect database-host:5432
+# Test SSL certificate (PostgreSQL needs STARTTLS)
+openssl s_client -starttls postgres -connect database-host:5432
 ```
 
 ---
@@ -157,7 +157,7 @@ openssl s_client -connect database-host:5432
 ### Symptoms
 
 - Users see "Permission denied" or empty results
-- Data sandboxing not filtering correctly
+- Row and column security not filtering correctly
 - Users can access data they should not see
 
 ### Diagnostic Process
@@ -174,9 +174,9 @@ openssl s_client -connect database-host:5432
 |---|---|---|
 | "All Users" unrestricted | Granular permissions have no effect | Restrict "All Users" first |
 | Permissions are additive | User sees more data than expected | Most permissive group wins; review all group memberships |
-| Native SQL on sandboxed DB | Sandboxing bypassed | Disable native query access for sandboxed databases |
+| Shared SQL questions over secured tables | Restricted users see all rows | Move those SQL questions to admin-only collections |
 | Collection vs data confusion | User sees dashboard, gets empty results | Configure both collection AND data permissions |
-| Download perms misaligned | Users download full data, bypassing RLS | Align download permissions with data access restrictions |
+| Download limits not set | Users export more than intended | Set download limits per group (Pro/Enterprise) |
 | Stale group membership | User in wrong group after role change | Audit group memberships regularly |
 
 ---
@@ -195,19 +195,22 @@ openssl s_client -connect database-host:5432
 
 | Issue | Diagnostic Clue | Solution |
 |---|---|---|
-| CORS errors | "Access-Control-Allow-Origin" errors in console | Add embedding origin URLs in Admin > Embedding settings |
+| CORS errors | "Access-Control-Allow-Origin" errors in console | Add the origin under CORS in Embedding hub > Security |
 | JWT signing failure | "Invalid token" errors | Verify secret key matches between app and Metabase |
 | Session expiry | Content loads then disappears | Check `MAX_SESSION_AGE`; implement token refresh |
 | SameSite cookies | Cookies not sent in iframe | Adjust cookie settings for cross-domain embedding |
-| SDK version mismatch | Components fail to load or behave unexpectedly | Ensure SDK npm package version matches Metabase version exactly |
+| SDK version mismatch | Type errors or missing components | Install the `@{major}-stable` package matching the instance major |
+| SDK on React 18 | SDK shows an error on 66+ | Upgrade to React 19.2+, or stay on 64 LTS |
+| Startup fails on embedding env vars | "Both deprecated and new enable-embedding env vars are set" | Remove `MB_ENABLE_EMBEDDING`, `MB_ENABLE_EMBEDDING_STATIC` and `MB_ENABLE_EMBEDDING_SIMPLE` when setting `MB_ENABLE_EMBEDDING_MODULAR` |
+| `/api/agent` returns 403 | Upgraded to 66 | Move to the MCP server (`/api/metabase-mcp`) |
 | Origin whitelist | "Origin not allowed" errors | Verify authorized origins include the embedding domain |
 | Badge appearing | "Powered by Metabase" visible | Requires Pro/Enterprise with white-labeling enabled |
-| SSR issues | Hydration errors in Next.js | SDK auto-skips SSR (v57+); ensure dynamic import if needed |
+| SSR issues | Hydration errors in Next.js | SDK components skip SSR automatically (v57+) |
 
 ### Embedding Debug Checklist
 
-1. Verify Metabase version matches SDK version
-2. Check CORS configuration in Admin > Embedding
+1. Verify the SDK package major matches the Metabase major
+2. Check CORS configuration in Embedding hub > Security
 3. Verify JWT secret key or session token validity
 4. Check browser console for JavaScript errors
 5. Check network tab for failed API requests
@@ -228,7 +231,7 @@ openssl s_client -connect database-host:5432
 
 | Issue | Solution |
 |---|---|
-| New tables not appearing | Manually trigger sync: Admin > Databases > Sync database schema now |
+| New tables not appearing | Manually trigger sync: Admin > Databases > your database > Sync database schema (or `POST /api/database/{id}/sync_schema`) |
 | Slow syncs | Disable JSON unfolding if not needed; adjust sync schedule for large databases |
 | Missing filter values | Check scan settings; ensure field scanning is enabled for relevant columns |
 | Permission errors during sync | Verify Metabase database user has schema read permissions |
@@ -250,7 +253,7 @@ openssl s_client -connect database-host:5432
 |---|---|---|
 | H2 corruption | Using H2 in production | Migrate to PostgreSQL immediately; restore from backup |
 | Slow operations | H2 limitations | Migrate from H2 to PostgreSQL; optimize PostgreSQL settings |
-| Migration failures | Interrupted migration or version jump too large | Restore from pre-upgrade backup; follow sequential upgrade path |
+| Migration failures | Interrupted migration, or upgrading from before v40 in one jump | Restore from pre-upgrade backup; follow the upgrade path below |
 | Disk space | Growing application database | Monitor size; clean up old audit/log entries |
 
 ---
@@ -270,17 +273,21 @@ openssl s_client -connect database-host:5432
 
 | Deployment | Process |
 |---|---|
-| **Cloud** | Automatic; no action needed |
-| **Docker** | Stop container, pull new image, restart |
+| **Cloud** | Automatic (major releases can lag months); SDK users are pinned and must request the upgrade |
+| **Docker** | Stop container, pull new image, start a new container from it |
 | **JAR** | Stop service, replace JAR, restart |
 
 Metabase runs database migrations automatically on startup. **Never interrupt migrations.**
 
 ### Version Upgrade Paths
 
-- **From before v40**: Must upgrade sequentially through each major version
+- **From before v40**: Upgrade release by release up to the latest 40.x, then jump to the current version
 - **Between major versions**: Use latest minor version as stepping stone (e.g., v54.5 before v55.x)
 - **Never interrupt migrations**: Can corrupt application database
+
+### Upgrading to 66
+
+See "Upgrading to 66" in `SKILL.md`. Self-hosted JAR installs need Java 25.
 
 ### Common Upgrade Issues
 
@@ -294,13 +301,13 @@ Metabase runs database migrations automatically on startup. **Never interrupt mi
 ### Rollback Options
 
 1. **Restore application database from pre-upgrade backup** (recommended)
-2. Use `migrate down` command to roll back schema changes
+2. Use `java -jar metabase.jar migrate down`, run with the newer (upgraded) JAR, to roll back schema changes
 3. **Never run older Metabase version against a migrated database** without rollback
 
 ### Post-Upgrade Verification
 
 1. Verify all dashboards and questions load correctly
-2. Test permissions and sandboxing
+2. Test permissions and row and column security
 3. Check embedding functionality (if used)
 4. Verify database connections and sync
 5. Monitor server logs for errors
@@ -332,11 +339,13 @@ Metabase runs database migrations automatically on startup. **Never interrupt mi
 
 ### Key Metrics to Monitor
 
+Thresholds are rules of thumb, not vendor limits.
+
 | Metric | Source | Warning Threshold |
 |---|---|---|
 | Average query execution time | Server logs | > 5 seconds |
 | Dashboard load time | Browser network tab | > 10 seconds |
-| Cache hit rate | Caching admin | < 50% on popular dashboards |
+| Cache hit rate | Usage analytics | < 50% on popular dashboards |
 | Queries in flight | Server logs | Sustained high count |
 | JVM heap usage | JMX | > 80% of configured max |
 | Database connection pool | Database monitoring | Near max connections |

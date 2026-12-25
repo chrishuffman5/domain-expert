@@ -4,8 +4,7 @@
 # Read-only:      yes
 # Inputs:         __GRAFANA_URL__ and __API_TOKEN__ (service account token, Viewer role)
 # Prereqs:        curl, jq
-# Interpretation: Dashboards untouched for a year+ in personal/General folders are sprawl - typical mature instances
-#                 carry 40%+ dead dashboards, which slows search and confuses on-call. Duplicated titles across folders
+# Interpretation: Dashboards untouched for a year+ in personal/General folders are sprawl, which slows search and confuses on-call. Duplicated titles across folders
 #                 usually mean copy-drift of a "golden" dashboard - consolidate to one provisioned source of truth.
 # Next step:      Move keepers into provisioned folders (as-code); archive the rest. 03-alert-rules-status.sh before deleting anything referenced by alerts
 

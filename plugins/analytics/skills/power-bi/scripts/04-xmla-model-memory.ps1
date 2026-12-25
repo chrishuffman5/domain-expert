@@ -1,9 +1,9 @@
-# Purpose:        Query a Premium/Fabric workspace's semantic model over XMLA for table sizes (rows/bytes) - VertiPaq sizing without Desktop
-# Applies to:     Power BI Premium / Fabric capacities with the XMLA endpoint enabled (read); PPU also works
+# Purpose:        Query a Premium/Fabric workspace's semantic model over XMLA for column segment sizes per table (bytes; excludes dictionaries and hierarchies) - VertiPaq sizing without Desktop
+# Applies to:     PPU, Embedded, and Fabric/Premium capacity workspaces (any F SKU) with the XMLA endpoint enabled (read)
 # Read-only:      yes
 # Inputs:         __WORKSPACE_NAME__ and __DATASET_NAME__ (the semantic model name)
 # Prereqs:        Install-Module SqlServer (provides Invoke-ASCmd); account needs Build/Read on the model
-# Interpretation: Same DMV as SSAS: USED_SIZE ranks table storage cost. One table dominating = column pruning target.
+# Interpretation: SegmentBytes ranks table data cost (use VertiPaq Analyzer for totals). One table dominating = column pruning target.
 #                 If the connection fails with "endpoint not enabled", the capacity admin must set XMLA endpoint = Read.
 # Next step:      the ssas skill's scripts/ 01-06 all work against this same endpoint for deeper diagnostics
 
@@ -13,10 +13,10 @@ $ErrorActionPreference = 'Stop'
 $workspace = '__WORKSPACE_NAME__'
 $dataset   = '__DATASET_NAME__'
 
+# DMVs do not support GROUP BY, so segments are summed client-side
 $dmv = @'
-SELECT DIMENSION_NAME, TABLE_ID, ROWS_COUNT, USED_SIZE
-FROM $SYSTEM.DISCOVER_STORAGE_TABLES
-ORDER BY USED_SIZE DESC
+SELECT DIMENSION_NAME, TABLE_ID, COLUMN_ID, USED_SIZE
+FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS
 '@
 
 [xml]$result = Invoke-ASCmd `
@@ -25,5 +25,12 @@ ORDER BY USED_SIZE DESC
     -Query $dmv
 
 $result.return.root.row |
-    Select-Object DIMENSION_NAME, ROWS_COUNT, USED_SIZE |
+    Group-Object DIMENSION_NAME |
+    ForEach-Object {
+        [pscustomobject]@{
+            Table        = $_.Name
+            SegmentBytes = ($_.Group | ForEach-Object { [long]$_.USED_SIZE } | Measure-Object -Sum).Sum
+        }
+    } |
+    Sort-Object SegmentBytes -Descending |
     Format-Table -AutoSize

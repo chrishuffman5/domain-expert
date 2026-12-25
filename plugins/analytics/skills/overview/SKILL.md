@@ -82,7 +82,7 @@ Operations that define how users interact with multidimensional data:
 A semantic layer sits between raw data and BI consumers, providing a single source of truth for metric definitions:
 
 - **Why it matters:** Without a semantic layer, every team writes their own SQL for "revenue" and gets different numbers. The semantic layer defines "revenue" once and every tool reads the same definition.
-- **Implementations:** Power BI datasets (DAX model), SSAS tabular models, Looker's LookML, dbt metrics layer, Tableau data models, AtScale, Cube.
+- **Implementations:** Power BI semantic models (DAX), SSAS tabular models, Looker's LookML, Metabase Data Studio, dbt Semantic Layer, Tableau data models, AtScale, Cube.
 - **Key components:** Metric definitions (measures + dimensions + filters), entity relationships, access controls, caching policies.
 
 ### Data Visualization Best Practices
@@ -134,13 +134,13 @@ The right balance: governed metrics layer (semantic layer) + self-service explor
 
 | Technology | Paradigm | Best For | Licensing | Trade-offs |
 |---|---|---|---|---|
-| **Power BI** | Enterprise BI | Microsoft ecosystem, DAX/M, self-service | Commercial (Pro/Premium/Fabric) | Microsoft lock-in, row limits in free tier, DAX complexity |
+| **Power BI** | Enterprise BI | Microsoft ecosystem, DAX/M, self-service | Commercial (Pro / PPU / Fabric capacity) | Microsoft lock-in, no sharing in the free tier, DAX complexity |
 | **Tableau** | Enterprise BI | Visual exploration, VizQL, storytelling | Commercial (Creator/Explorer/Viewer) | Expensive at scale, server infrastructure, Prep Builder separate |
 | **SSAS** | Enterprise BI / OLAP | Tabular/multidimensional models, DAX, MDX | Tied to SQL Server licensing | SQL Server dependency, legacy multidimensional declining |
-| **SSRS** | Reporting | Paginated reports, subscriptions, print-ready | Tied to SQL Server licensing | Legacy feel, limited interactivity, Power BI replacing |
-| **Looker** | Reporting / Governed | LookML semantic layer, embedded, Google Cloud | Google Cloud managed | LookML learning curve, Google Cloud dependency, developer-oriented |
-| **Apache Superset** | SQL Analytics | Open-source BI, SQL Lab, dashboards | Apache 2.0 | Operational overhead, visualization limitations, no semantic layer |
-| **Metabase** | SQL Analytics | Simple BI, question-based, embedding | AGPL / Commercial | Limited for complex analytics, weaker governance |
+| **SSRS** | Reporting | Existing paginated report estates, subscriptions | Tied to SQL Server licensing | SSRS 2022 is the last version; Power BI Report Server replaces it from SQL Server 2025 |
+| **Looker** | Reporting / Governed | LookML semantic layer, embedded, Google Cloud | Commercial; Google-hosted or customer-hosted | LookML learning curve, Google Cloud dependency, developer-oriented |
+| **Apache Superset** | SQL Analytics | Open-source BI, SQL Lab, dashboards | Apache 2.0 | Operational overhead, semantic layer limited to metrics defined per dataset |
+| **Metabase** | SQL Analytics | Simple BI, question-based, embedding | AGPL / Commercial | Limited for complex analytics; row security, SSO and auditing need a paid plan |
 | **Grafana** | Operational | Time-series dashboards, alerting, observability | AGPL / Commercial | Not for business BI, limited data modeling, query-heavy |
 | **Qlik Sense** | Enterprise BI | Associative engine, in-memory, explore-based | Commercial | Expensive, niche skills market, associative model unfamiliar |
 | **ThoughtSpot** | Operational / AI | AI-driven search analytics, SpotIQ, natural language | Commercial | Expensive, search paradigm not for all use cases |
@@ -153,7 +153,7 @@ The right balance: governed metrics layer (semantic layer) + self-service explor
 | Analytics Type | Description | Strong Candidates |
 |---|---|---|
 | Self-service BI | Business users explore data, build own visualizations | Power BI, Tableau, Qlik Sense |
-| Paginated reporting | Pixel-perfect, print-ready, regulatory reports | SSRS, Looker, Power BI paginated |
+| Paginated reporting | Pixel-perfect, print-ready, regulatory reports | Power BI paginated reports (cloud), Power BI Report Server (on-premises), existing SSRS |
 | Operational dashboards | Real-time monitoring, alerting, time-series | Grafana, ThoughtSpot |
 | Embedded analytics | Analytics inside a SaaS product or internal app | Metabase, Looker, Power BI Embedded, Superset |
 | Ad-hoc SQL | Data team querying warehouses directly | DuckDB, Superset, Metabase |
@@ -162,11 +162,11 @@ The right balance: governed metrics layer (semantic layer) + self-service explor
 
 | Data Source Ecosystem | Natural Fit | Rationale |
 |---|---|---|
-| SQL Server / Azure | SSAS + SSRS + Power BI | Native integration, DirectQuery, shared licensing |
+| SQL Server / Azure | Power BI, SSAS, Power BI Report Server | Native integration, DirectQuery, Report Server included with SQL Server 2025 licenses |
 | Google Cloud / BigQuery | Looker | Built-in BigQuery optimization, LookML on top of BigQuery |
-| AWS / Redshift / Athena | Superset, Metabase, QuickSight | Open-source tools connect via JDBC/ODBC; QuickSight is AWS-native |
-| Any JDBC/ODBC source | Tableau, Superset | Broadest connector libraries |
-| Parquet / CSV / local files | DuckDB | In-process, no server needed, zero-copy reads |
+| AWS / Redshift / Athena | Superset, Metabase, AWS Quick | Open-source tools have Redshift and Athena drivers; AWS Quick (formerly Amazon QuickSight) is AWS-native |
+| Many different sources | Tableau, Power BI, Superset | Broad connector libraries; Superset needs a SQLAlchemy dialect, Metabase a driver per database |
+| Parquet / CSV / local files | DuckDB | In-process, no server needed, reads files in place |
 
 ### Step 3: Who are the users?
 
@@ -183,9 +183,9 @@ The right balance: governed metrics layer (semantic layer) + self-service explor
 | Budget Tier | Options |
 |---|---|
 | Zero / open-source only | Superset, Metabase (AGPL), Grafana (AGPL), DuckDB |
-| Per-user commercial | Power BI Pro ($10/user/mo), Tableau Explorer |
-| Enterprise capacity | Power BI Premium/Fabric, Tableau Server/Cloud, Qlik, ThoughtSpot |
-| Tied to existing licenses | SSAS/SSRS (SQL Server license), Looker (Google Cloud) |
+| Per-user commercial | Power BI Pro ($14/user/mo) or PPU ($24), Tableau Cloud Standard (Creator $75, Explorer $42, Viewer $15; list prices checked 2026-12-25) |
+| Enterprise capacity | Microsoft Fabric capacity (F SKUs), Tableau Enterprise, Qlik, ThoughtSpot, Looker |
+| Tied to existing licenses | SSAS, SSRS and Power BI Report Server (SQL Server license) |
 
 ### Step 5: Team expertise?
 
@@ -208,7 +208,7 @@ Route to these technology skills for deep implementation guidance:
 | SSAS questions (tabular models, DAX, MDX, multidimensional, processing) | `ssas` skill (version nuance in its `references/versions/`) |
 | **Reporting** | |
 | SSRS questions (RDL, subscriptions, parameters, report builder) | `ssrs` skill (version nuance in its `references/versions/`) |
-| Looker questions (LookML, Explores, derived tables, embedding, Looker Studio) | `looker` skill |
+| Looker questions (LookML, Explores, derived tables, embedding, Data Studio, formerly Looker Studio) | `looker` skill |
 | **SQL Analytics** | |
 | Apache Superset questions (SQL Lab, charts, dashboards, Jinja templating) | `superset` skill |
 | Metabase questions (questions, collections, embedding, permissions) | `metabase` skill |
@@ -231,22 +231,22 @@ Route to these technology skills for deep implementation guidance:
 
 | Technology | Where | Notes |
 |---|---|---|
-| Tableau | `tableau` skill's `references/versions/2025.x.md`, `2026.1.md` | Major UI and Prep changes between versions |
+| Tableau | `tableau` skill's `references/versions/2025.x.md`, `2026.1.md`, `2026.2.md`, `2026.3.md` | Current: 2026.3; Desktop and Server do not ship the same set of releases |
 | SSAS | `ssas` skill's `references/versions/2019.md`, `2022.md`, `2025.md` | Tied to SQL Server release cycle |
-| SSRS | `ssrs` skill's `references/versions/2019.md`, `2022.md`, `2025.md` | Tied to SQL Server release cycle |
+| SSRS | `ssrs` skill's `references/versions/2019.md`, `2022.md`, `2025.md` | 2022 is the last SSRS; `2025.md` covers the move to Power BI Report Server |
 | Power BI | Managed service -- no version references | Rolling monthly updates |
-| Grafana | Single skill, rolling 12.x | Continuous release model |
-| Metabase, Superset, Looker, Qlik, ThoughtSpot | Managed / rolling -- no version references | Cloud-managed or continuous release |
+| Superset | `superset` skill's `references/versions/6.x.md`, `7.0.md` | Current: 6.1; 7.0 is a release candidate (checked 2026-12-25) |
+| Grafana, Metabase, Looker, Qlik Sense, ThoughtSpot | Release tables inside each skill | Current: Grafana 13.4, Metabase 66, Looker 26.24, Qlik Sense Enterprise on Windows November 2026, ThoughtSpot Cloud 26.12 (checked 2026-12-25) |
 
 ## Anti-Patterns
 
 1. **"Grafana for business BI."** Grafana is purpose-built for operational monitoring and time-series data (Prometheus, InfluxDB, Loki). It lacks a semantic layer, dimensional modeling support, and the self-service features business users expect. Use Grafana for ops dashboards; use Power BI, Tableau, or Superset for business analytics.
 
-2. **"Raw database access instead of a semantic layer."** Without a governed metrics layer, every team writes their own SQL for "revenue." Marketing counts revenue at booking. Finance counts at invoice. Support counts at payment. The CEO sees three different numbers. Define metrics once in a semantic layer (Power BI dataset, SSAS model, LookML, dbt metrics).
+2. **"Raw database access instead of a semantic layer."** Without a governed metrics layer, every team writes their own SQL for "revenue." Marketing counts revenue at booking. Finance counts at invoice. Support counts at payment. The CEO sees three different numbers. Define metrics once in a semantic layer (Power BI semantic model, SSAS model, LookML, dbt Semantic Layer).
 
 3. **"One dashboard to rule them all."** A dashboard designed for the CEO, the regional manager, and the warehouse supervisor simultaneously serves none of them well. Different audiences need different levels of detail, different KPIs, and different interaction patterns. Design per-persona dashboards with shared underlying metrics.
 
-4. **"Reporting on transactional tables."** Running BI queries against OLTP tables degrades application performance and produces slow reports. Build a data warehouse or mart with dimensional models. Even a simple nightly ETL into a star schema will outperform direct OLTP queries by 10-100x.
+4. **"Reporting on transactional tables."** Running BI queries against OLTP tables degrades application performance and produces slow reports. Build a data warehouse or mart with dimensional models. Even a simple nightly ETL into a star schema usually outperforms direct OLTP queries by a wide margin.
 
 5. **"No data governance."** Self-service analytics without governance produces conflicting numbers, sensitive data exposure, and dashboard sprawl. Implement data certification, row-level security, and a content management strategy (archive stale dashboards, promote certified ones).
 
@@ -269,5 +269,5 @@ Load these for deep foundational knowledge:
 - `references/concepts.md` -- Dimensional modeling, OLAP theory, semantic layers, visualization theory, dashboard design. Read for "how does X work" or "what's the right approach for Y" questions.
 - `references/paradigm-enterprise-bi.md` -- Enterprise BI platforms (Power BI, Tableau, Qlik, SSAS). Read when evaluating full-featured BI suites for large organizations.
 - `references/paradigm-sql-analytics.md` -- SQL-native analytics (DuckDB, Superset, Metabase). Read when evaluating lightweight, SQL-first tools for data teams.
-- `references/paradigm-reporting.md` -- Reporting platforms (SSRS, Looker). Read when evaluating paginated reporting, embedded analytics, or governed semantic layers.
+- `references/paradigm-reporting.md` -- Reporting platforms (SSRS, Power BI Report Server, Looker). Read when evaluating paginated reporting, embedded analytics, or governed semantic layers.
 - `references/paradigm-operational.md` -- Operational analytics (Grafana, ThoughtSpot). Read when evaluating real-time dashboards, alerting, or AI-driven analytics.

@@ -1,6 +1,6 @@
 # Qlik Sense Encryption and Post-Quantum Status
 
-> Baseline from Qlik Help documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against your deployment (Qlik Cloud, Enterprise on Windows release, or Enterprise on Kubernetes).
+> Baseline from Qlik Help documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against your deployment (Qlik Cloud, Enterprise on Windows release, or legacy Enterprise on Kubernetes).
 
 ## Storage encryption
 

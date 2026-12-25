@@ -10,7 +10,7 @@ Key characteristics:
 - **SQL-first** -- The primary interface is a SQL editor or a point-and-click abstraction that generates SQL
 - **Lightweight deployment** -- Minimal infrastructure compared to enterprise BI (often a single container or embedded library)
 - **Open-source** -- Apache 2.0, AGPL, or MIT licensing; no per-user fees for core functionality
-- **Database-agnostic** -- Connect to any database via JDBC/ODBC or native drivers
+- **Database-agnostic** -- Connect to many databases through SQLAlchemy dialects (Superset) or built-in and partner drivers (Metabase)
 - **Data-team oriented** -- Designed for analysts and engineers who are comfortable with SQL, not business users who need drag-and-drop
 
 ## Choose SQL-Native Analytics When
@@ -24,8 +24,8 @@ Key characteristics:
 ## Avoid SQL-Native Analytics When
 
 - **Business users need self-service** -- Non-technical users cannot write SQL. Enterprise BI tools with drag-and-drop interfaces (Power BI, Tableau) serve this audience better.
-- **Governed metrics are a hard requirement** -- SQL-native tools lack built-in semantic layers. Each query defines its own metric logic. Use dbt metrics + SQL-native tool as a workaround, or choose a tool with a native semantic layer (Looker, Power BI).
-- **Enterprise security integration is needed** -- SAML SSO, Active Directory group-based permissions, and row-level security are either absent or limited in open-source editions. Commercial editions (Metabase Enterprise, Superset + Preset.io) close some gaps.
+- **Governed metrics are a hard requirement** -- Semantic layers here are light: Superset defines metrics per dataset, Metabase has models, metrics and a curated Library (paid plans). For strict governance use the dbt Semantic Layer upstream, or a tool with a full semantic layer (Looker, Power BI).
+- **Enterprise security integration is needed** -- Open-source Superset includes OAuth, LDAP, role-based access and row-level security. Open-source Metabase has LDAP and Google sign-in only; SAML/JWT/SCIM, row and column security and auditing need Pro or Enterprise.
 - **Thousands of concurrent dashboard viewers** -- SQL-native tools query the database on every dashboard load (limited caching). Enterprise BI tools with in-memory models handle concurrent reads more efficiently.
 
 ## Technology Comparison Within This Paradigm
@@ -34,14 +34,14 @@ Key characteristics:
 |---|---|---|---|
 | **Category** | Embedded query engine | Full BI platform (dashboards + SQL Lab) | Simple BI platform (questions + dashboards) |
 | **Query interface** | CLI, Python, R, JDBC, ODBC | SQL Lab (browser-based SQL editor) | Question builder (point-and-click) + SQL mode |
-| **Visualization** | None built-in (use with Jupyter, Observable, BI tools) | 40+ chart types, dashboard builder | 15+ chart types, dashboard builder |
-| **Data sources** | Parquet, CSV, JSON, SQLite, PostgreSQL, MySQL, S3 | Any JDBC/ODBC database, 30+ connectors | Any JDBC/ODBC database, 20+ connectors |
-| **Semantic layer** | None (raw SQL) | None (SQL defines metrics) | Models (lightweight -- saved questions as building blocks) |
-| **Caching** | Query result caching in-process | Configurable cache (Redis-backed) | Query result caching (internal or Redis) |
-| **Embedding** | N/A (library, not a server) | Embedded dashboards (commercial via Preset.io) | iFrame + signed embedding (AGPL or commercial) |
-| **Authentication** | N/A | OIDC, LDAP, OAuth, database auth | LDAP, Google/SAML SSO, JWT (commercial) |
-| **Deployment** | pip install / library import (zero infrastructure) | Docker, Kubernetes, Helm chart, Preset.io (managed) | Docker, JAR file, Metabase Cloud (managed) |
-| **Licensing** | MIT | Apache 2.0 | AGPL / Commercial (Metabase Enterprise) |
+| **Visualization** | None built-in (use with Jupyter, Observable, BI tools) | ECharts-based charts, dashboard builder | Built-in charts plus custom visualizations, dashboard builder |
+| **Data sources** | Parquet, CSV, JSON, SQLite, PostgreSQL, MySQL, S3 | Databases with a SQLAlchemy dialect (install the driver yourself) | Databases with a Metabase driver (official, partner or community) |
+| **Semantic layer** | None (raw SQL) | Metrics and calculated columns per dataset | Models, metrics, segments, measures (Data Studio) |
+| **Caching** | No query result cache; keeps file data in memory | Configurable cache (Redis-backed) | Query results cached in the application database |
+| **Embedding** | N/A (library, not a server) | Embedded SDK with guest tokens (open source) | Guest embeds (all plans); SSO embedding (Pro/Enterprise) |
+| **Authentication** | N/A | OAuth/OIDC, LDAP, database auth | LDAP and Google (all plans); SAML, JWT, SCIM (Pro/Enterprise) |
+| **Deployment** | pip install / library import (zero infrastructure) | Docker, Kubernetes (operator; the Helm chart is deprecated), Preset (managed) | Docker, JAR file, Metabase Cloud (managed) |
+| **Licensing** | MIT | Apache 2.0 | AGPL / Commercial (Pro, Enterprise) |
 | **Best for** | Local analytics, Parquet/CSV analysis, data science pipelines | Technical teams needing full-featured open-source BI | Small teams wanting simple BI with minimal setup |
 
 ## Common Patterns
@@ -76,19 +76,21 @@ DuckDB is not a BI tool -- it is an embedded columnar query engine. Its role in 
 
 **Jinja templating in queries:**
 ```sql
+{% set tf = get_time_filter('sale_date') %}
 SELECT *
 FROM sales
-WHERE sale_date >= '{{ from_dttm }}'
-  AND sale_date < '{{ to_dttm }}'
+WHERE 1 = 1
+  {% if tf.from_expr %} AND sale_date >= {{ tf.from_expr }} {% endif %}
+  {% if tf.to_expr %} AND sale_date < {{ tf.to_expr }} {% endif %}
   {% if filter_values('region') %}
-  AND region IN ({{ "'" + "','".join(filter_values('region')) + "'" }})
+  AND region IN {{ filter_values('region') | where_in }}
   {% endif %}
 ```
 
 **Limitations to know:**
-- No semantic layer -- every chart defines its own SQL/metric. Conflicting metric definitions across dashboards are common without team discipline.
+- Metrics are defined per dataset, not shared across datasets. Conflicting metric definitions across dashboards are common without team discipline.
 - Visualization options are good but not as rich as Tableau or Power BI.
-- Permissions model is role-based but lacks row-level security in the open-source edition.
+- Role-based access and row-level security are included, but row-level rules do not apply in SQL Lab by default.
 - Operational overhead: requires PostgreSQL/MySQL, Redis, Celery, and the web app itself.
 
 ### Metabase: Simple BI for Everyone
@@ -106,7 +108,7 @@ WHERE sale_date >= '{{ from_dttm }}'
 
 **Embedding pattern:**
 ```javascript
-// Server-side: generate signed embedding URL
+// Server-side: sign a guest embed token
 const token = jwt.sign(
   {
     resource: { dashboard: 42 },
@@ -115,12 +117,14 @@ const token = jwt.sign(
   },
   METABASE_SECRET_KEY
 );
-const iframeUrl = `${METABASE_SITE_URL}/embed/dashboard/${token}#bordered=true&titled=true`;
+// Page: load ${METABASE_SITE_URL}/app/embed.js, then render
+//   <metabase-dashboard token="${token}"></metabase-dashboard>
 ```
+The older static iframe (`/embed/dashboard/<token>`) still works but is deprecated in favor of guest embeds. See the `metabase` skill for the page configuration.
 
 **Limitations to know:**
 - The visual query builder covers 80% of use cases but struggles with complex analytics (window functions, CTEs, multi-step transformations).
-- Governance features (audit logs, content verification, granular permissions) require the commercial Enterprise edition.
+- Governance features (auditing, content verification, row and column security) require Pro or Enterprise.
 - Not designed for datasets exceeding the connected database's capabilities -- no in-memory engine or caching layer beyond basic result caching.
 
 ### Connecting to Data Warehouses
@@ -129,8 +133,8 @@ All SQL-native tools share a common pattern: connect to the warehouse, query it 
 
 | Warehouse | Connection Method | Optimization Tips |
 |---|---|---|
-| Snowflake | SQLAlchemy (Superset), JDBC (Metabase) | Use a dedicated XS/S warehouse for BI queries; set statement timeout; leverage result caching |
-| BigQuery | google-cloud-bigquery driver | Set maximum bytes billed per query to prevent cost explosions; use BI Engine for sub-second response |
-| Redshift | psycopg2 / JDBC (PostgreSQL wire protocol) | Use Redshift Serverless for intermittent BI workloads; ensure distribution keys align with BI query patterns |
+| Snowflake | snowflake-sqlalchemy (Superset), built-in driver (Metabase) | Use a dedicated XS/S warehouse for BI queries; set statement timeout; leverage result caching |
+| BigQuery | sqlalchemy-bigquery (Superset), built-in driver (Metabase) | Set maximum bytes billed per query to prevent cost explosions; use BI Engine for sub-second response |
+| Redshift | sqlalchemy-redshift (Superset), built-in driver (Metabase) | Use Redshift Serverless for intermittent BI workloads; ensure distribution keys align with BI query patterns |
 | PostgreSQL | psycopg2 / JDBC | Create materialized views for common dashboard queries; use pg_stat_statements to identify slow BI queries |
 | ClickHouse | clickhouse-connect (Superset), JDBC (Metabase) | BI queries map well to ClickHouse's columnar model; use `FINAL` keyword carefully on ReplacingMergeTree |

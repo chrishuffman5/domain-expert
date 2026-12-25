@@ -9,7 +9,7 @@ VertiPaq is the in-memory columnar storage and query engine that powers Import m
 Data is stored column-by-column rather than row-by-row:
 - Each column is independently compressed using value encoding, dictionary encoding, or run-length encoding
 - VertiPaq automatically selects the optimal encoding per column based on data characteristics
-- Columnar storage enables massive compression ratios (10:1 to 100:1 depending on data cardinality)
+- Columnar storage compresses well; the ratio depends mainly on column cardinality
 - Only columns referenced by a query are scanned, not entire rows
 
 ### Compression and Cardinality
@@ -66,9 +66,9 @@ Every DAX query is processed by two engines:
 ### Memory Architecture
 
 - Each semantic model loads into memory when first queried
-- Models are evicted from memory under memory pressure (LRU eviction)
+- Models are evicted from memory under memory pressure or inactivity
 - Premium/Fabric capacity guarantees dedicated memory; shared capacity models compete for resources
-- Large model support (Premium): models exceeding physical memory can use paging to SSD
+- Large semantic model storage format (capacity and PPU): lets models exceed 1 GB; data is paged into memory on demand
 - Model memory = sum of all column data + relationship indexes + calculated tables + dictionary sizes
 
 ## DirectQuery Mechanics
@@ -85,10 +85,10 @@ In DirectQuery mode, Power BI does not store data. Instead, it generates queries
 
 ### Performance Characteristics
 
-- **Latency:** Every interaction generates a round-trip to the source database. Typical response times: 1-10 seconds depending on source optimization.
+- **Latency:** Every interaction generates a round-trip to the source database; response time depends on source optimization.
 - **Source load:** Power BI can generate dozens of concurrent queries for a single report page (one per visual). The source database must be sized to handle this.
 - **Query folding:** Not all DAX patterns translate cleanly to SQL. Complex measures may result in suboptimal source queries.
-- **Row limits:** DirectQuery visual queries are limited to 1 million rows returned by default.
+- **Row limits:** A DirectQuery source query returning more than 1 million rows fails by default; through a gateway the uncompressed response limit is 16 MB.
 
 ### Optimization for DirectQuery
 
@@ -97,73 +97,87 @@ In DirectQuery mode, Power BI does not store data. Instead, it generates queries
 3. Limit visuals per page to reduce concurrent source queries
 4. Avoid complex DAX measures that don't fold well to SQL
 5. Consider composite models: Import for dimensions, DirectQuery for large fact tables
-6. Enable query caching in the Service to reduce source hits for identical queries
 
 ## Direct Lake Architecture
 
-Direct Lake mode (GA March 2026) combines Import-like performance with DirectQuery-like freshness by reading Delta tables directly from OneLake.
+Direct Lake reads Delta tables from OneLake into VertiPaq without importing them. It requires Fabric (or P) capacity.
+
+| | Direct Lake on OneLake (recommended for new models) | Direct Lake on SQL |
+|---|---|---|
+| Sources | One or more Fabric items with Delta tables | One Fabric item with a SQL analytics endpoint |
+| DirectQuery fallback | None | Yes, controlled by `DirectLakeBehavior` |
+| Guardrail exceeded | Refresh fails, model not queryable | Falls back (refresh succeeds with warning) |
+| Composite with Import tables | Yes | No |
+| SQL views | Not supported | Served by fallback |
 
 ### How Direct Lake Works
 
 1. Data resides in OneLake as Delta/Parquet files (written by Data Factory, Spark, dataflows, or other Fabric workloads)
-2. When a query arrives, the VertiPaq engine reads Parquet columnar data directly from OneLake into memory
-3. Data is transcoded (converted from Parquet encoding to VertiPaq encoding) on demand
-4. Once in memory, query performance matches traditional Import mode
-5. When source Delta tables change, the in-memory cache is invalidated and fresh data is loaded on next query
+2. The first query that needs a column loads it from OneLake and converts it to VertiPaq form (transcoding)
+3. Once resident, query performance is comparable to Import mode
+4. Columns can be evicted by framing after source changes, inactivity, or memory pressure
 
 ### Framing
 
-"Framing" is the process of capturing a snapshot of the Delta table's state:
-- A frame is a set of Parquet files that represent the table at a point in time
-- Frames are updated automatically or manually (no traditional "refresh" needed)
-- The semantic model always reads from the current frame
-- Automatic framing detects Delta log changes and updates frames transparently
+Framing is a refresh that reads Delta log metadata and pins the model to the current table versions; it usually takes seconds.
+- Queries see data as of the last successful framing, not necessarily the latest commit
+- "Keep your Direct Lake data up to date" (on by default) frames automatically; turn it off to control when ETL results appear
+- Incremental framing keeps unchanged segments in memory; overwrite-style loads force a full reload
 
-### Fallback to DirectQuery
+### Guardrails (per table unless noted; checked 2026-12-25)
 
-If Direct Lake cannot serve a query from memory (e.g., data exceeds memory, unsupported pattern), it falls back to DirectQuery against the SQL analytics endpoint:
-- Fallback adds latency (similar to DirectQuery)
-- Monitor fallback events via capacity metrics
-- Reduce fallback by ensuring data fits in memory and avoiding patterns that force SQL execution
+| SKU | Rows (millions) | Parquet files / row groups | Model size on OneLake (GB) | Max memory (GB) |
+|---|---|---|---|---|
+| F2-F8 | 300 | 1,000 | 10 | 3 |
+| F16 / F32 | 300 | 1,000 | 20 / 40 | 5 / 10 |
+| F64 | 1,500 | 5,000 | Unlimited | 25 |
+| F128 / F256 | 3,000 / 6,000 | 5,000 | Unlimited | 50 / 100 |
+| F512 | 12,000 | 10,000 | Unlimited | 200 |
+| F1024+ | 24,000 | 10,000 | Unlimited | 400 |
 
-### Composite Models with Direct Lake
+### Fallback Diagnosis (Direct Lake on SQL)
 
-- Mix Direct Lake tables (from OneLake) with Import tables (from any connector)
-- Enables enriching lakehouse data with small reference tables from Excel, SharePoint, or other sources
-- Import tables are refreshed on schedule; Direct Lake tables update via framing
+- `DirectLakeBehavior`: `Automatic` (default), `DirectLakeOnly` (fail instead; use in development), `DirectQueryOnly`
+- Triggers: SQL RLS/OLS/dynamic data masking on the endpoint, unmaterialized views, guardrails exceeded, table not framed
+- Run `EVALUATE TABLETRAITS()` and read `[DirectLakeFallbackInfo]`
+
+### Other Limits
+
+- No gateways, no My workspace, no binary or GUID columns, source and model workspaces in the same region
+- Composite with Import tables (Direct Lake on OneLake): mix lakehouse data with reference tables from Excel, SharePoint, or other sources
 
 ## Power BI Service Architecture
 
 ### Workspaces
 
 Workspaces are organizational containers for all Power BI artifacts:
-- Reports, semantic models, dataflows, datamarts, paginated reports
-- Backed by Premium capacity, PPU, or shared (Pro) capacity
+- Reports, semantic models, dataflows, paginated reports (datamarts are retired)
+- Workspace type: Fabric (F) or Premium (P) capacity, PPU, Embedded, or Pro (shared)
 - Roles: Admin, Member, Contributor, Viewer
-- Best practice: Assign Azure AD/Entra ID groups to workspace roles, not individual users
+- Best practice: Assign Microsoft Entra ID groups to workspace roles, not individual users
 
 ### Deployment Pipelines
 
 Built-in ALM tool for promoting content across environments:
-- 2-10 configurable stages (default: Dev, Test, Prod)
+- 2-10 stages (default: Dev, Test, Prod); number and names are fixed after creation
 - Compare content between stages; deploy selectively
 - Deployment rules for environment-specific parameters (connection strings, data sources)
 - Automate via REST API for CI/CD integration
-- Requires Premium capacity or PPU
-- As of 2025: supports continuous deployment for Org Apps
+- Stage workspaces need Fabric (any F, P, trial) capacity or PPU (PPU holds Power BI items only)
+- Org apps can be deployed through pipelines
 
 ### XMLA Endpoint
 
-Read/write access to semantic models via the XMLA protocol (same protocol as SSAS):
+Access to semantic models via the XMLA protocol (same protocol as SSAS):
 - Enables third-party tools: Tabular Editor, ALM Toolkit, DAX Studio
 - Supports scripted deployments via TMSL (Tabular Model Scripting Language)
 - Programmatic partition management for incremental refresh
-- Available in PPU and F64+ capacities
+- Available for PPU, Embedded, and capacity workspaces (including small F SKUs); writes need the XMLA endpoint set to read/write
 
 ### Git Integration (PBIR Format)
 
 - PBIR: JSON-based report format designed for source control (vs binary .pbix)
-- Becoming default format as of April 2026
+- GA and the default format; PBIR-Legacy reports convert when edited and saved
 - Enables meaningful diffs and branch-based development
 - Combine with Fabric git integration for full DevOps workflow
 - TMDL (Tabular Model Definition Language) for semantic model definitions in source control
@@ -175,7 +189,7 @@ Read/write access to semantic models via the XMLA protocol (same protocol as SSA
 Power BI is the analytics/visualization layer within Microsoft Fabric. The platform investment is increasingly Fabric-centric:
 - OneLake as the universal data lake for all analytics data
 - Direct Lake as the primary high-performance storage mode for Fabric
-- Data Factory, Synapse, and Real-Time Intelligence produce data consumed by Power BI
+- Data Factory, Data Engineering, and Real-Time Intelligence produce data consumed by Power BI
 - Unified security model spanning OneLake access control, workspace roles, and RLS
 
 ### What Fabric Adds Beyond Standalone Power BI
@@ -185,13 +199,13 @@ Power BI is the analytics/visualization layer within Microsoft Fabric. The platf
 | OneLake | Not available | Unified data lake for all analytics |
 | Direct Lake | Not available | In-memory performance without import |
 | Data Factory | Limited (dataflows only) | Full ETL/ELT orchestration |
-| Synapse Data Engineering | Not available | Spark notebooks, lakehouses |
-| Real-Time Intelligence | Streaming datasets (deprecating) | Full real-time analytics engine |
-| Capacity billing | PPU per-user | F-SKU with Azure metering, pause/resume |
+| Data Engineering | Not available | Spark notebooks, lakehouses |
+| Real-Time Intelligence | Real-time streaming (no new models after Oct 31, 2027) | Full real-time analytics engine |
+| Capacity billing | Per-user (Pro/PPU) | F-SKU with Azure metering, pause/resume |
 
 ### Streaming Data (Migration)
 
-Legacy streaming dataset types (push, streaming, PubNub) are deprecated and retiring October 2027. Migration path: Real-Time Intelligence in Fabric with Eventstreams and KQL databases.
+Creation of push, streaming and PubNub semantic models and streaming tiles ends after October 31, 2027; existing streaming models are stated to be unaffected. Path for new work: Real-Time Intelligence in Fabric with Eventstreams and KQL databases.
 
 ## Embedded Analytics Architecture
 
@@ -199,14 +213,14 @@ Legacy streaming dataset types (push, streaming, PubNub) are deprecated and reti
 
 - Application authenticates via service principal (certificate-based, no MFA, no password expiry)
 - Users do not need Power BI licenses
-- Pay by capacity (F-SKU), not per user
+- Pay by capacity (F, A/EM or P SKU), not per user
 - Best for ISVs and customer-facing applications
 - Supports DirectQuery, Import, and Direct Lake models
 
 ### User-Owns-Data (Embed for Your Org)
 
-- Users authenticate with their own Azure AD/Entra ID token
-- Each user needs a Pro license (or F64+ capacity for viewers)
+- Users authenticate with their own Microsoft Entra ID token
+- Each user needs Pro or PPU (viewers need neither on F64+ or P capacity)
 - Best for internal portals and intranets
 - Simpler to implement but per-user licensing cost
 
@@ -220,8 +234,8 @@ Legacy streaming dataset types (push, streaming, PubNub) are deprecated and reti
 ## Power BI Report Server (On-Premises)
 
 On-premises reporting solution for organizations that cannot use cloud:
-- Updated 3 times per year (vs monthly for cloud)
-- Starting with SQL Server 2025, PBIRS replaces SSRS as default on-premises reporting
+- Releases in January, May and September (vs monthly for cloud); latest: September 2026 (checked 2026-12-25); each release is supported for 12 months
+- With SQL Server 2025, PBIRS replaces SSRS as the default on-premises reporting product (SSRS 2022 is supported to January 11, 2033)
 - Supports Power BI reports (.pbix) and paginated reports (.rdl)
 - Does NOT support: Copilot, AI features, Direct Lake, dataflows, deployment pipelines, apps, Q&A, monthly feature updates
-- Requires SQL Server Enterprise license with Software Assurance
+- Licensing: SQL Server 2025 Enterprise or Standard (same product key); SQL Server 2022 and earlier require Enterprise core licenses with active Software Assurance
