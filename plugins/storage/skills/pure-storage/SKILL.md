@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers Pure Storage FlashArray (marketed as Everpure since February 2026), including:
 
-- FlashArray models: //X (performance), //XL (extreme scale), //C (capacity), //E (archival), //ST (SSD-based mid-market)
+- FlashArray models: //XL R5, //X R5, //C R5 (capacity), //E (archival), //ST (ultra-high-performance block)
 - Purity OS: always-on inline data reduction, global dedup, compression, pattern removal
 - DirectFlash Modules (DFMs): proprietary flash media with no per-device controller/FTL
 - ActiveCluster: synchronous active/active replication (zero RPO/RTO)
@@ -17,10 +17,10 @@ This skill covers Pure Storage FlashArray (marketed as Everpure since February 2
 - Pure1: AIOps platform with Meta AI, Workload Planner, VM Analytics, Security Assessment
 - Evergreen subscription model: Forever, Flex, One (STaaS with 99.9999% SLA)
 - Pure Fusion: autonomous storage delivery control plane
-- CSI Driver / PSO: Kubernetes dynamic provisioning for FlashArray and FlashBlade
-- Cloud Block Store: Purity on AWS for hybrid cloud DR
+- CSI driver: Portworx CSI (PX-CSI), successor to the retired Pure Service Orchestrator (PSO)
+- Everpure Cloud Dedicated (formerly Cloud Block Store): Purity on AWS and Azure for hybrid cloud DR; Everpure Cloud Azure Native
 - Portworx: Kubernetes-native storage and data management
-- File services (NFS/SMB), S3 object protocol, vVols, NVMe-oF (RoCE/TCP)
+- File services (NFS/SMB), S3 object buckets, vVols, NVMe-oF (FC/RoCE/TCP); FlashBlade for scale-out file and object
 
 For cross-platform storage questions, see the `overview` skill.
 
@@ -31,14 +31,14 @@ For cross-platform storage questions, see the `overview` skill.
    - **Architecture / design** -- Load `references/architecture.md` for model family, Purity OS, DirectFlash, ActiveCluster, ActiveDR, Pure1, Evergreen, Fusion, CSI, FlashBlade, Portworx
    - **Best practices** -- Load `references/best-practices.md` for volume provisioning, protection groups, SafeMode, ActiveCluster design, Kubernetes integration, performance optimization
 
-2. **Identify context** -- Purity version (6.4.x vs 6.6.x), model generation (R4 vs R5), protocol (NVMe/TCP preferred from 6.4.2+).
+2. **Identify context** -- Purity version (releases move from Feature Release, about 9 months of features, to Long-Life Release, typically 3 more years of fixes; 6.10.x and 6.12.x are recent lines as of 2026-12, confirm LLR status and EOL in Purity release notes), model generation (R4 vs R5), protocol (NVMe/TCP preferred for new Ethernet).
 
 3. **Apply Pure philosophy** -- Do not manually tune garbage collection, data reduction, or QoS unless isolation is specifically required. Purity manages these globally by design.
 
 ## Core Architecture
 
 ### DirectFlash Modules (DFMs)
-Proprietary flash with no embedded controller, DRAM, or per-device FTL. All management (wear leveling, GC, bad block) done globally by Purity OS. Eliminates SSD "write cliff" and GC jitter. 75 TB and 150 TB shipping; 300 TB targeted. 39-54% fewer watts/TiB vs competitors.
+Proprietary flash with no embedded controller, DRAM, or per-device FTL. All management (wear leveling, GC, bad block) done globally by Purity OS. Eliminates SSD "write cliff" and GC jitter. DFM capacities change often: check the current datasheet. 39-54% fewer watts/TiB vs competitors.
 
 ### Always-On Data Reduction
 Inline global dedup + LZ4 compression + zero-block pattern removal on every write. Cannot be disabled. Average 5:1 effective ratio. No performance-vs-efficiency trade-off.
@@ -47,11 +47,11 @@ Inline global dedup + LZ4 compression + zero-block pattern removal on every writ
 
 | Model | Use Case | Key Differentiator |
 |---|---|---|
-| //X | Mission-critical OLTP, VDI, databases | Full DFM NVMe, R5 = 30% perf boost |
-| //XL | Extreme-scale mission-critical | Larger controller headroom |
-| //C | Enterprise file, general, secondary | Cost-optimized, 16.3 PB effective |
+| //X R5 (X20-X90; RX20 recertified) | Mission-critical OLTP, VDI, databases | Up to 4.4 PB effective |
+| //XL R5 (XL130/170/190) | Extreme-scale mission-critical | Up to 9.4 PB effective |
+| //C R5 (C50/C70/C90; RC20) | Enterprise file, general, secondary | Cost-optimized, up to 16.3 PB effective |
 | //E | Archival, cold flash | Lowest $/TB in family |
-| //ST | Mid-market | SSD-based (no DFMs), 400 TB usable |
+| //ST | Ultra-performance in-memory/OLTP | Block only, NVMe/RoCE, 18M IOPS, up to 409 TB raw |
 
 ### Replication
 
@@ -60,7 +60,7 @@ Inline global dedup + LZ4 compression + zero-block pattern removal on every writ
 | Protection Groups | Schedule-based async | Minutes | Minutes |
 | ActiveDR | Continuous async | Seconds | Minutes |
 | ActiveCluster | Synchronous active/active | Zero | Zero |
-| Cloud Block Store | Async to cloud | Minutes | Minutes |
+| Everpure Cloud Dedicated | Async to cloud | Minutes | Minutes |
 
 ActiveCluster: max 11 ms RTT, requires Pure1 Cloud Mediator or on-premises mediator, Uniform or Non-Uniform topology.
 
@@ -82,7 +82,7 @@ Immutable snapshots locked for configurable period (24h default, up to 30 days).
 3. Set host personality on every host object
 4. Group volumes by application consistency in protection groups
 5. Deploy ActiveCluster with Pure1 Cloud Mediator on third network
-6. Use NVMe/TCP for new Ethernet deployments (35% lower latency than iSCSI)
+6. Use NVMe/TCP for new Ethernet deployments (lower latency than iSCSI)
 7. Set MTU 9000 end-to-end for iSCSI and NVMe/TCP
 8. Set CSI StorageClass `reclaimPolicy: Retain` for production PVCs
 9. Use Pure1 Workload Planner quarterly for capacity/performance forecasting
@@ -91,8 +91,8 @@ Immutable snapshots locked for configurable period (24h default, up to 30 days).
 ## Official Vendor Sources
 Cite and fetch only these domains for Pure Storage; anything else needs owner vetting.
 - Vendor: Pure Storage (purestorage.com pages now redirect to everpuredata.com)
-- Domains: `support.purestorage.com`, `www.purestorage.com`, `blog.purestorage.com`, `www.everpuredata.com`, `blog.everpuredata.com`
-- Key pages: https://www.everpuredata.com/content/dam/pdf/en/white-papers/wp-flasharray-data-security-and-compliance.pdf, https://support.purestorage.com/FlashArray/FlashArray_Security/FlashArray_Certifications_and_Compliance/FIPS-140-2_Certification_and_Common_Criteria_Submission_for_Pure_Storage
+- Domains: `support.purestorage.com`, `www.purestorage.com`, `blog.purestorage.com`, `www.everpuredata.com`, `blog.everpuredata.com`, `support.everpuredata.com`, `docs.portworx.com`
+- Key pages: https://www.everpuredata.com/content/dam/pdf/en/datasheets/ds-everpure-flasharray-family.pdf, https://docs.portworx.com/portworx-csi/release-notes, https://blog.everpuredata.com/purely-technical/puritys-release-model-is-now-even-simpler-2/, https://www.everpuredata.com/content/dam/pdf/en/white-papers/wp-flasharray-data-security-and-compliance.pdf, https://support.purestorage.com/FlashArray/FlashArray_Security/FlashArray_Certifications_and_Compliance/FIPS-140-2_Certification_and_Common_Criteria_Submission_for_Pure_Storage
 
 ## Post-Quantum Cryptography (PQC)
 

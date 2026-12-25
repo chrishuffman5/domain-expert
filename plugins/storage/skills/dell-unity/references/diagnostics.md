@@ -84,7 +84,7 @@ uemcli /prot/rep/session -name <session> show -detail
 
 **Connection failure (blocks NDU)**: Update connection: `uemcli /prot/rep/connection -id <id> set -dstAddress <new-IP>`. KB 000019432, KB 000058805.
 
-**Synchronous fault**: Metro Node alerts. Restore inter-site connectivity then resync. KB 000019787.
+**Synchronous fault**: MetroSync alerts. Restore inter-site connectivity then resync. KB 000019787.
 
 ### Replication and OE Upgrades
 Failed replication health check blocks NDU. To clear: pause all sessions from source, or fix/recreate connections in error state. Retry health check.

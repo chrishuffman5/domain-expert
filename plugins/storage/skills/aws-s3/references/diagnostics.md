@@ -28,7 +28,7 @@
 | 403 despite IAM Allow | Explicit Deny in bucket policy/SCP | Review deny statements |
 | 403 with KMS | Key policy missing requester | Grant KMS permissions |
 | 403 from VPC | Endpoint policy restricts | Update endpoint policy |
-| 403 on SSE-C | Disabled by default April 2026 | Re-encrypt with SSE-S3/KMS |
+| 403 on SSE-C write | Blocked by default since April 2026 | Move to SSE-S3/KMS, or unblock with `put-bucket-encryption` (`BlockedEncryptionTypes`: `NONE`) |
 
 ## Slow Transfer Troubleshooting
 

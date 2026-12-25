@@ -15,12 +15,12 @@ This skill covers Dell Unity XT midrange unified storage running Unity OE 5.x, i
 - FAST Cache SSD-based secondary cache layer
 - Block storage: LUNs, consistency groups, VMware VMFS datastores, vVols
 - File storage: NAS servers, multiprotocol SMB/NFS, file systems, quotas
-- UnityVSA: Community Edition (4 TB) and Professional Edition (50 TB)
+- UnityVSA: Community Edition (4 TB), Professional Edition (10/25/50 TB; 350 TB dual-SP)
 - Unisphere HTML5 management, UEMCLI CLI, REST API
-- Replication: async, synchronous (Metro Node), NDMP backup, cloud tiering
-- Lifecycle: AFA end-of-sale August 2025, migration to PowerStore
+- Replication: async, synchronous (native MetroSync over FC), NDMP backup, cloud tiering
+- Lifecycle: AFA and UnityVSA past end-of-sale, hybrid ends 2028-01-28, migration to PowerStore
 
-**Critical context**: Unity XT AFA models are past end-of-sale. The platform is in sustaining mode with no new feature investment. Organizations should plan migration to Dell PowerStore.
+**Critical context**: Unity XT all-flash (2025-08-01) and UnityVSA (2025-12-31) are past end-of-sale; hybrid models can be ordered until 2028-01-28. Plan migration to Dell PowerStore and do not propose Unity for new long-life designs.
 
 For cross-platform storage questions, see the `overview` skill.
 
@@ -32,7 +32,7 @@ For cross-platform storage questions, see the `overview` skill.
    - **Best practices** -- Load `references/best-practices.md` for pool design, FAST VP scheduling, NAS design, replication, PowerStore migration
    - **Migration planning** -- Load `references/best-practices.md` for PowerStore USI migration guidance
 
-2. **Identify OE version** -- Key versions:
+2. **Identify OE version** -- As of 2026-12: latest 5.5.5.0.5.073 (2026-10), recommended target 5.5.4.0.5.037. Key versions:
    - 5.4 (Feb 2024): FIPS/STIG recertification, SMB2 disable, MFT transfer channel
    - 5.5 (Feb 2025): TLS 1.2 enforcement (TLS 1.0/1.1 must be disabled before upgrade)
 
@@ -57,23 +57,25 @@ Inline dedup + compression on AFA. Up to 5:1 claimed, 3:1 guaranteed for AFA mod
 
 ## Lifecycle Status
 
-| Milestone | Date |
-|---|---|
-| AFA models end-of-sale | August 1, 2025 |
-| Software updates | ~3 years from purchase (~2028) |
-| Hardware support | ~5 years from purchase (~2030) |
+| Product | End of sales life | End of security support |
+|---|---|---|
+| Unity XT All-Flash | 2025-08-01 | 2030-07-31 |
+| UnityVSA | 2025-12-31 | 2028-12-31 |
+| Unity XT Hybrid | 2028-01-28 | 2033-01-31 |
 
-**Migration target**: Dell PowerStore (end-to-end NVMe, 5:1 DRR, scale-out, 4M+ IOPS). Use PowerStore Universal Storage Import for non-disruptive migration.
+Hardware support end depends on the service contract; check it per serial number.
+
+**Migration target**: Dell PowerStore (end-to-end NVMe, 5:1 DRR (6:1 Gen 3), scale-out). Use PowerStore Universal Storage Import for non-disruptive migration.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Dell Unity; anything else needs owner vetting.
 - Vendor: Dell Technologies
 - Domains: `www.dell.com`, `infohub.delltechnologies.com`
-- Key pages: https://www.dell.com/en-us/infohub/articles/dell-unity-best-practices-guide-1, https://www.dell.com/support/kbdoc/en-us/000019181/dell-emc-unity-dare-keystore-backup-best-practices-user-correctable, https://www.dell.com/en-us/dt/documentation/unity-family/unity-p-security-config-guide/data-security-settings.htm
+- Key pages: https://www.dell.com/support/kbdoc/en-au/000208328/end-of-life-security-support-policy-for-converged-infrastructure-midrange-and-enterprise-storage-and-storage-networking-products, https://www.dell.com/support/kbdoc/en-us/000020641/dell-emc-unity-oe-revision-matrix, https://www.dell.com/en-us/infohub/articles/dell-unity-best-practices-guide-1, https://www.dell.com/support/kbdoc/en-us/000019181/dell-emc-unity-dare-keystore-backup-best-practices-user-correctable, https://www.dell.com/en-us/dt/documentation/unity-family/unity-p-security-config-guide/data-security-settings.htm
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Unity OE PQC support was found. Given end-of-sale (AFA, 2025-08-01) and the update horizon (about 2028), expect none. OE 5.5 enforces TLS 1.2, and TLS 1.3, which hybrid ML-KEM requires, was not confirmed. D@RE (controller-based, symmetric; AES-256 [UNVERIFIED]) is not Shor-exposed.
+As of 2026-12, no Unity OE PQC support was found. Given the end-of-sale status, expect none. OE 5.5 enforces TLS 1.2, and TLS 1.3, which hybrid ML-KEM requires, was not confirmed. D@RE (controller-based, symmetric; AES-256 [UNVERIFIED]) is not Shor-exposed.
 
 - Always tunnel inter-site replication through PQ-capable IPsec or MACsec. Unity cannot protect it against harvest-now-decrypt-later.
 - Isolate KMIP and Unisphere management. Keep certificates short-lived.

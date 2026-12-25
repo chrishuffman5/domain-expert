@@ -5,7 +5,7 @@
 - Use a single pool per system for maximum flexibility. Separate only when SLA/compliance requires strict isolation.
 - Maintain 10%+ free physical capacity. Below 10%: FAST VP inefficient. Below 5%: health degrades. At 95%: critical alert + auto snapshot deletion.
 - Use thin provisioning for all objects. Required for most Unity features.
-- Start with enough drives for maximum RAID width: RAID 5 = 13 drives, RAID 6 = 16, RAID 1/0 = 8.
+- Start with enough drives for maximum RAID width: RAID 5 (12+1) = 14 drives, RAID 6 (14+2) = 17 (includes spare space).
 - Single drive size within AFA pool. Single RAID type per pool.
 - RAID 5 (12+1): recommended for AFA (negligible performance difference vs 1/0, better capacity). RAID 6 (14+2): for large NL-SAS hybrid pools. RAID 1/0: only for extreme write-intensive workloads.
 
@@ -29,7 +29,7 @@
 
 ## Replication
 
-- Async replication for most DR (RPO from 5 minutes). Sync requires Metro Node (FC).
+- Async replication for most DR (RPO from 5 minutes). Sync (MetroSync) is native, over FC ports.
 - Group related LUNs into Consistency Groups before replicating — ensures write-order consistency.
 - Replicate NAS servers at NAS server level (captures network identity + all file systems).
 - Use dedicated replication interfaces/VLANs.
@@ -54,7 +54,7 @@
 **File** (4.0+): Configure migration interfaces on both arrays. PowerStore creates destination NAS server and file systems. Cold data copied in background. Cutover: redirect DNS/mount points. SMB clients may need remount.
 
 ### Recommendations
-- Begin 18-24 months before support expiration
+- Begin 18-24 months before end of security support (dates in SKILL.md)
 - Migrate dev/test first, then production in phases
 - Keep Unity in parallel 30 days post-cutover as fallback
 - Engage Dell Professional Services for complex environments

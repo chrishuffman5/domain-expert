@@ -90,11 +90,11 @@ Private endpoint DNS not configured. Check: `nslookup <account>.blob.core.window
 
 ### TLS Errors
 
-Verify minimum TLS version: `az storage account show --name <acct> --query "minimumTlsVersion"`.
+Suspect TLS 1.0/1.1 clients first: Microsoft announced the end of support for 2026-02-03. Verify minimum TLS version: `az storage account show --name <acct> --query "minimumTlsVersion"`.
 
 ## Throttling
 
-Three levels: account (40K req/s), partition, blob (500 req/s for page blobs). Returns 503 (Server Busy) or 500 (Operation Timeout).
+Request targets apply per partitioned prefix and per blob, not per account (standard accounts have no fixed account limit). Returns 503 (Server Busy) or 500 (Operation Timeout).
 
 **Detection:** Metric alert on `Transactions` where `ResponseType = ServerBusy`.
 
@@ -106,7 +106,7 @@ StorageBlobLogs
 | top 20 by count_ desc
 ```
 
-**Remediation:** Exponential backoff (always), spread data across blobs, multiple accounts, Azure CDN for reads, Premium for high-transaction workloads, distribute blob names.
+**Remediation:** Exponential backoff (always), spread data across blobs, multiple accounts, Azure Front Door for cached reads, Premium for high-transaction workloads, distribute blob names.
 
 ## Replication Status
 

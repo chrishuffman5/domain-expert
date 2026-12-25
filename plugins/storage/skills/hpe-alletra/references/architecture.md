@@ -16,13 +16,13 @@ Multi-node clustered (2 or 4 nodes, 4U chassis). All-NVMe shared-everything. Ded
 
 ## Alletra Storage MP B10000 (DASE, Block + File)
 
-Entirely new DASE (Disaggregated Shared-Everything) architecture. 2-4 compute nodes, all-active. 2U chassis: dual AMD + up to 24 NVMe SSDs. Compute and capacity scale independently. No storage switch required for 2-4 nodes (switchless, Nov 2025). 100% availability guarantee.
+Entirely new DASE (Disaggregated Shared-Everything) architecture. All-active controllers. Switchless B10100 (B10120/10130/10140: 2 nodes; B10140 4N: 4 nodes) keeps drives in the controller chassis; switched B10200 (B10230/10240) has 2-6 nodes and up to 16 JBOFs (about 5.9 PB raw). 24 NVMe SSDs per 2U shelf. Compute and capacity scale independently. 100% data availability guarantee. OS: ArcusOS (10.6.0 as of 2026-12).
 
-Protocols: FC, iSCSI (IPv4/IPv6), NVMe/TCP (no IPv6), NFS (CSI Driver 3.0.0+). Active Peer Persistence: zero RPO, campus distance, third-site Quorum Witness. Classic Peer Persistence: data-path resilience without auto-failover. Managed exclusively via HPE GreenLake / DSCC.
+Protocols: FC, NVMe/FC, iSCSI (IPv4/IPv6), NVMe/TCP (no IPv6), NFS file service (ArcusOS 10.5.0+, CSI Driver 3.0.0+). Active Peer Persistence: zero RPO, campus distance, third-site Quorum Witness. Classic Peer Persistence: data-path resilience without auto-failover. Managed via HPE GreenLake / DSCC. Bought as CapEx plus software subscription or as GreenLake STaaS.
 
 ## Alletra Storage MP X10000 (DASE, Object)
 
-VAST Data-licensed DASE architecture. TB to EB scale. All-NVMe + disaggregated compute. S3 + S3 over RDMA (GPU acceleration). Data Protection Accelerator (DPA) Nodes: StoreOnce Catalyst engine for backup ingest. AI Data Intelligence Nodes (Jan 2026): Nvidia L40S GPUs for metadata extraction, vector embeddings, AI pipelines. GA Aug 2025 with Veeam validated.
+DASE, containerized, Kubernetes-orchestrated. 2U chassis with 2 controller nodes or 24 SSDs; 3-16 controller nodes, up to 16 JBOFs (about 23.5 PB raw). S3 and native-namespace NFSv4.1; S3 and file over RDMA (100 Gbps+, lossless Ethernet). Data Protection Accelerator (DPA) nodes: StoreOnce Gen5-based Catalyst target. Data Intelligence Nodes: Gen11 (2x NVIDIA L40S) or Gen12 (RTX PRO 6000) for metadata extraction, embeddings, AI pipelines; do not mix generations.
 
 ## InfoSight AI-Driven Operations
 
@@ -47,7 +47,7 @@ Direct snapshot-to-StoreOnce (B10000). X10000 + DPA Nodes: StoreOnce Catalyst em
 
 ## HPE CSI Driver for Kubernetes
 
-All Alletra models. Helm or Operator installation. K8s 1.34/1.35, OpenShift 4.20.
+All Alletra models. Helm or Operator installation. Driver 3.4.0 (as of 2026-12): Kubernetes 1.34-1.37. Tested platforms: B10000 10.5.55-10.6.0, X10000 2.1.0.0, Alletra 9000 9.6.30, 5000/6000 6.1.3.400, Primera 4.6.30. X10000 buckets use the separate HPE COSI driver; NFS on X10000 needs OS 2.0.0.0+. Check the SCOD compatibility table for OpenShift and newer releases.
 
 | Protocol | 5000/6000 | 9000 | MP B10000 |
 |---|---|---|---|

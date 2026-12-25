@@ -3,12 +3,12 @@
 ## Hardware Selection
 
 ### Servers
-2-16 servers. Same manufacturer and model. Windows Server Catalog certified (SDDC Premium). 4+ nodes for production. 4 GB RAM per TB of cache drive capacity (in addition to OS/VM needs).
+2-16 servers (Azure Local hyperconverged: 1-16). Same manufacturer and model. Windows Server Catalog certified (SDDC Premium). 4+ nodes for production. 4 GB RAM per TB of cache drive capacity (in addition to OS/VM needs).
 
 ### Drives
 - NVMe: lowest latency, recommended for cache. Use Microsoft `stornvme.sys` driver only.
 - SSDs: must have power-loss protection (PLP). Cache: 3+ DWPD or 4+ TBW/day. Min 32 GB.
-- Drive symmetry: same number/type in every server. Capacity drives = whole multiple of cache drives.
+- Drive symmetry: same number/type in every server. Recommended: capacity drives = whole multiple of cache drives.
 - RAID controllers: HBA pass-through mode only (no RAID sets).
 - All-flash (NVMe or SSD only): cache disabled, max performance. NVMe+SSD: NVMe write cache. Hybrid (SSD+HDD): SSD read/write cache.
 
@@ -25,7 +25,7 @@ Switchless: supported for 2-node (direct-connect, eliminates switch failure doma
 
 ## Cache Configuration
 
-1 cache drive per 4 capacity drives (1:4 ratio). Minimum 2 cache drives per server. Cache size: 10% of capacity tier minimum.
+Any cache:capacity ratio works; keep it a whole multiple. Minimum 2 cache drives per server. Size to the working set: start near 10% of capacity (HDD) or 5% (all-flash) on Windows Server. Azure Local hybrid requires cache-to-capacity of 15% or more and allows HDD only as capacity behind flash cache.
 
 Nested resiliency write cache control:
 ```powershell
@@ -36,10 +36,10 @@ Get-StorageSubSystem Cluster* | Set-StorageHealthSetting `
 ## Volume Design
 
 - One volume per workload type for targeted monitoring
-- Individual volumes: no larger than 10 TB recommended for manageability
-- Fixed provisioning: predictable capacity. Thin (WS2025/Azure Local 22H2+): overcommit, monitor pool free space carefully
+- Volume size: 64 TB or less; 10 TB when backup uses VSS/Volsnap. Keep to 64 volumes per cluster
+- Fixed provisioning: predictable capacity. Thin (WS2025/Azure Local): overcommit, monitor pool free space carefully
 - Interleave: 256 KB default. 64 KB for SQL Server.
-- Always use ReFS (mandatory for CSV volumes with S2D)
+- Use ReFS unless the workload needs an NTFS-only feature
 - WS2025: ReFS deduplication for additional space savings
 
 ```powershell

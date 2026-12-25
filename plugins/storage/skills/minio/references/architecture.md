@@ -6,15 +6,15 @@ MinIO organizes storage in a strict three-tier hierarchy: Server Pools -> Erasur
 
 **Server Pools:** A set of nodes forming a single namespace. Pools can be added online to expand capacity without rebalancing existing data. New writes go to the pool with most available capacity.
 
-**Erasure Sets:** Within each pool, drives are grouped into fixed-size sets of 4-16 drives (up to 32 in AIStor 2026+). Object placement via consistent hashing. Erasure set size computed at startup; cannot change after deployment.
+**Erasure Sets:** Within each pool, drives are grouped into fixed-size sets of 2-16 drives (AIStor up to 32 from RELEASE.2026-02-02T23-40-11Z via `MINIO_ERASURE_SET_DRIVE_COUNT`). Object placement via consistent hashing. Erasure set size computed at startup; cannot change after deployment.
 
 **Drives:** Direct-attached NVMe strongly recommended. Remote drives accessed via internal Storage REST API.
 
 ## Erasure Coding (Reed-Solomon)
 
-For each write: split into K data shards, compute M parity shards, write K+M in parallel. Default: K = M = N/2.
+For each write: split into K data shards, compute M parity shards, write K+M in parallel. Default parity: EC:4 for sets of 8-16 drives (EC:3 for 6-7, EC:2 for 4-5, EC:1 for 2-3); maximum N/2.
 
-Quorum: Write requires (N/2)+1 drives, Read requires N/2. Block size: 1 MiB per erasure operation. AVX-512 SIMD acceleration for Galois Field arithmetic.
+Quorum: Read requires K drives. Write requires K, or K+1 when K = M. Block size: 1 MiB per erasure operation. AVX-512 SIMD acceleration for Galois Field arithmetic.
 
 ## Bitrot Protection
 
@@ -56,6 +56,8 @@ All internode traffic supports TLS encryption.
 
 ## KES -- Key Encryption Service
 
+AIStor recommends **MinIO KMS** (formerly AIStor Key Manager) and treats KES as legacy. Open-source `minio/kes` is deprecated; the maintained KES is enterprise-licensed.
+
 Stateless proxy between MinIO and external KMS (HashiCorp Vault, AWS KMS, Azure Key Vault, GCP KMS). Uses mTLS for authentication.
 
 | Mode | Key Management | Use Case |
@@ -94,4 +96,6 @@ Server-side bulk operations via YAML: replicate (one-time migration), expire (bu
 
 ## MinIO Operator for Kubernetes
 
-Tenant CRD for declarative MinIO cluster management. Auto-TLS via `certificates.k8s.io` API. Supports EKS, GKE, AKS, OpenShift.
+Community operator (`minio/operator`, archived, last v7.1.1, Kubernetes 1.30+): Tenant CRD for declarative MinIO cluster management. Auto-TLS via `certificates.k8s.io` API. Supports EKS, GKE, AKS, OpenShift.
+
+AIStor: Helm charts `aistor-operator` and `aistor-objectstore` (ObjectStore CRD), plus optional `minkms-operator`/`minkms`, from https://helm.min.io. A license is required. Migration from the community operator is permanent and recreates each Tenant (downtime, PVCs kept): https://docs.min.io/aistor/administration/upgrade-aistor-server/open-source-minio/kubernetes/

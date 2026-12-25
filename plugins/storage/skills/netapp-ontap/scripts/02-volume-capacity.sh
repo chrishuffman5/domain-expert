@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Volume capacity and snapshot-reserve pressure across the cluster - find what fills up next
-# Applies to:     ONTAP 9.14+ over SSH, readonly-role admin user
+# Applies to:     ONTAP 9.14+ (not ASA r2) over SSH, readonly-role admin user
 # Read-only:      yes
 # Inputs:         __CLUSTER_MGMT__ and __USER__
 # Interpretation: Volumes over ~90% with autosize disabled are the next incident. snapshot-space-used over the reserve

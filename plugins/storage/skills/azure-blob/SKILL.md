@@ -11,7 +11,8 @@ This skill covers Azure Blob Storage, including:
 - Storage account types (GPv2, Premium block blob, Premium page blob) and redundancy options (LRS through RA-GZRS)
 - Blob types (block, append, page) and access tiers (Hot, Cool, Cold, Archive)
 - Azure Data Lake Storage Gen2 (hierarchical namespace, POSIX ACLs, DFS endpoint)
-- Lifecycle management policies with last access time tracking and Smart Tier
+- Lifecycle management policies with last access time tracking
+- Smart tier (automatic Hot/Cool/Cold) and Turbo tier (preview)
 - Object replication (cross-region, cross-subscription, priority replication)
 - Immutability policies (WORM): time-based retention, legal hold, container vs version level
 - Multi-protocol access: HTTPS/REST, NFS 3.0, SFTP, BlobFuse2
@@ -58,6 +59,10 @@ Azure Subscription
 
 Cost direction: storage cost decreases Hot -> Cool -> Cold -> Archive; access cost increases.
 
+**Smart tier** (GA): set as the account default access tier. Moves block blobs Hot -> Cool after 30 days without access, Cold after 90, back to Hot on access; never Archive. Requires Standard GPv2 with ZRS, GZRS or RA-GZRS. No retrieval or early-deletion fees; monitoring fee for objects over 128 KiB; smaller objects stay Hot. Lifecycle rules do not tier these blobs.
+
+**Turbo tier** (preview): SSD-backed performance tier inside a general-purpose account, by application.
+
 ### Redundancy
 
 | Option | Copies | Scope | Secondary Reads |
@@ -78,8 +83,14 @@ Enabled by hierarchical namespace (HNS) on GPv2 or Premium block blob account. A
 - Microsoft Entra ID preferred over Shared Key
 - Block Public Access at account level
 - SSE with Microsoft-managed keys (default); CMK for compliance
-- Minimum TLS 1.2
+- Minimum TLS 1.2 (Microsoft announced the end of TLS 1.0/1.1 for 2026-02-03)
 - Soft delete for blobs and containers
+
+## Retirements (as of 2026-12)
+
+- **GPv1 and legacy BlobStorage accounts:** retired 2026-10-13. Remaining accounts are auto-upgraded to GPv2 (waves into 2027), which can raise transaction costs. Upgrade yourself and set the default tier.
+- **AzureDnsZone endpoints (preview):** retiring 2027-03; use standard endpoints.
+- **ADLS Gen1** and **classic Storage Analytics metrics** (2024-01-09): retired. Use ADLS Gen2 and Azure Monitor metrics.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Azure Blob Storage; anything else needs owner vetting.

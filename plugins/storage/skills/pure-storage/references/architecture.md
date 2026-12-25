@@ -2,25 +2,25 @@
 
 ## FlashArray Model Family
 
-**//X**: Mission-critical, 100% NVMe with DFMs. NVMe-oF, FC, iSCSI. R5 generation: Emerald Rapids, ~30% performance improvement. //X 90 R3: 20% more TPS, 30-35% lower max latency with NVMe/TCP vs iSCSI.
+**//XL R5**: Highest performance at extreme scale. XL130 (5.5 PB effective), XL170 (7.4 PB), XL190 (9.4 PB, Purity Turbo).
 
-**//XL**: Highest performance at extreme scale. //XL 190 (GA target Q4 FY26). Same DFM ecosystem with larger controller/interconnect headroom.
+**//X R5**: Mission-critical, 100% NVMe with DFMs. NVMe-oF (FC/RoCE/TCP), FC, iSCSI, NFS, SMB. X20 (435 TB effective), X50 (900 TB), X70 (2.5 PB), X90 (4.4 PB). //RX20 is a recertified prior-generation option.
 
-**//C**: Capacity-optimized, up to 16.3 PB effective. R5: ~40% performance improvement. Replaces tiered/hybrid arrays.
+**//C**: Capacity-optimized. C50 R5 (1.9 PB effective), C70 R5 (5.3 PB), C90 R5 (16.3 PB), //RC20 (918 TB). Replaces tiered/hybrid arrays.
 
-**//E**: High-density archival, cold-tier flash. Lowest $/TB. Enabled by Purity//FA 6.6.0.
+**//E**: High-density archival, cold-tier flash. Lowest $/TB. Up to 6 PB raw. Introduced with Purity//FA 6.6.0.
 
-**//ST**: Conventional SSDs (no DFMs). 400 TB usable, 18M IOPS, 200 GB/s. Snapshots, clones, replication via Purity OS.
+**//ST**: Ultra-high performance for in-memory and OLTP databases. Block only over NVMe/RoCE. 18M IOPS, 200 GB/s, up to 409 TB raw. Snapshots, clones, replication via Purity.
 
 ## Purity Operating Environment (Purity//FA)
 
-All enterprise features in software, not hardware ASICs. Consistent across generations. NDU foundational. Current: Purity//FA 6.6.x.
+All enterprise features in software, not hardware ASICs. Consistent across generations. NDU foundational. Releases are Feature Releases that later become Long-Life Releases; 6.10.x and 6.12.x are recent lines (2026-12).
 
-Capabilities: always-on inline dedup/compression/pattern removal, global wear leveling, QoS (continuous non-intrusive), snapshots/clones, replication (async/sync/continuous), file services (NFS/SMB), vVols 2.0, S3 object, NVMe-oF (RoCE/TCP), AES-256 encryption, SafeMode, NDU for OS/controllers/DFMs.
+Capabilities: always-on inline dedup/compression/pattern removal, global wear leveling, QoS (continuous non-intrusive), snapshots/clones, replication (async/sync/continuous), file services (NFS/SMB; NFS over TLS from 6.10.6), S3 object, vVols 2.0, NVMe-oF (FC/RoCE/TCP), AES-256 encryption, SafeMode, NDU for OS/controllers/DFMs.
 
 ## DirectFlash Technology
 
-DFMs: only NAND cells — no embedded controller, DRAM, or per-device FTL. All management by Purity globally. Eliminates SSD "write cliff" and GC jitter. 75 TB and 150 TB shipping; 300 TB targeted. 6x more reliable than HDDs, 3x more reliable than enterprise SSDs. 2-5x more capacity-efficient than COTS SSDs. 39-54% fewer watts/TiB.
+DFMs: only NAND cells — no embedded controller, DRAM, or per-device FTL. All management by Purity globally. Eliminates SSD "write cliff" and GC jitter. 6x more reliable than HDDs, 3x more reliable than enterprise SSDs. 2-5x more capacity-efficient than COTS SSDs. 39-54% fewer watts/TiB.
 
 ## Always-On Data Reduction
 
@@ -62,7 +62,7 @@ Autonomous storage management control plane above individual arrays. Abstracts F
 
 ## CSI Driver (Kubernetes)
 
-Pure Service Orchestrator (PSO). CSI 1.x compliant. Helm charts (`purestorage/helm-charts`). FlashArray (block) and FlashBlade (file/object) backends. Topology-aware provisioning, volume cloning, snapshots, QoS. Auto-selects best array by capacity, performance, health, and policy.
+Portworx CSI (PX-CSI), provisioner `pxd.portworx.com`; 26.4.0 as of 2026-12. Replaces Pure Service Orchestrator (PSO), which is retired. Backends (`parameters.backend`): `pure_block` (FlashArray block), `pure_fa_file` (FlashArray File Services), `pure_file` (FlashBlade). Also supports Everpure Cloud Dedicated. Some features need newer Purity (6.8.7+ cross-array group snapshots, 6.12.4+ snapshot/clone on FlashArray File).
 
 ## FlashBlade (Companion)
 
@@ -72,6 +72,6 @@ Parallel file and object storage for AI/ML, analytics, backup. FlashBlade//EXA (
 
 Kubernetes-native storage/data management (acquired 2020). FlashArray Direct Access volumes. FlashBlade Direct Access filesystems. CSI topology for multi-site. Autopilot, PX-Backup, PX-DR, Stork scheduler. AWS instance store durability (Dec 2025). Pure CoPilot for AI-driven K8s recommendations.
 
-## Cloud Block Store
+## Everpure Cloud Dedicated (formerly Cloud Block Store)
 
-Purity on AWS cloud instances (EBS io2 Block Express). Managed identically to on-prem. Same GUI, CLI, API, Pure1. Use cases: cloud DR target, cloud-native workloads, hybrid mobility, backup/recovery. Up to 256K IOPS per volume. Azure in roadmap.
+Purity on AWS and Azure cloud infrastructure, customer-managed or as a service. Managed identically to on-prem. Same GUI, CLI, API, Pure1. Use cases: cloud DR target, cloud-native workloads, hybrid mobility, backup/recovery. Everpure Cloud Azure Native is the Azure-integrated managed service.

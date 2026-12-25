@@ -21,13 +21,13 @@ ceph -w                 # Real-time watch mode
 
 ### Health Check Codes
 
-**Monitor/Quorum:** `MON_DOWN` (check systemctl/network/disk), `MON_CLOCK_SKEW` (sync NTP), `MON_DISK_LOW`/`MON_DISK_CRIT` (free space), `ELECTION_STUCK` (network/NTP/disk stall).
+**Monitor/Quorum:** `MON_DOWN` (check systemctl/network/disk), `MON_CLOCK_SKEW` (sync NTP), `MON_DISK_LOW`/`MON_DISK_CRIT` (free space).
 
-**OSD:** `OSD_DOWN` (check service status), `OSD_NEARFULL` (>75%, rebalance), `OSD_FULL` (>85%, writes blocked), `OSD_BACKFILLFULL` (>80%), `SLOW_OPS` (requests exceeding 30s).
+**OSD:** `OSD_DOWN` (check service status), `OSD_NEARFULL` (>85%, rebalance), `OSD_FULL` (>95%, writes blocked), `OSD_BACKFILLFULL` (>90%), `SLOW_OPS` (requests exceeding 30s).
 
 **PG:** `PG_DEGRADED` (replicas missing), `PG_AVAILABILITY` (inactive, I/O blocked), `PG_RECOVERY_FULL` (recovery blocked by full OSDs), `OBJECT_UNFOUND` (data loss risk).
 
-**MDS:** `MDS_DOWN`, `FS_DEGRADED`, `MDS_SLOW_METADATA_IO`, `RECENT_CRASH`.
+**MDS:** `MDS_ALL_DOWN`, `FS_DEGRADED`, `MDS_SLOW_METADATA_IO`, `RECENT_CRASH`.
 
 ## OSD Failures
 
@@ -43,8 +43,8 @@ ceph osd perf                    # Per-OSD apply latency
 ### Restart and Maintenance
 
 ```bash
-systemctl restart ceph-osd@<id>
-# Or with Cephadm:
+systemctl restart ceph-osd@<id>            # package-based
+# With Cephadm:
 ceph orch daemon restart osd.<id>
 
 # Planned maintenance -- prevent automatic mark-out:
@@ -90,11 +90,7 @@ ceph daemon osd.<id> dump_historic_slow_ops
 
 **Network:** Verify OSD heartbeat connectivity, check packet loss with ping.
 
-**Recovery throttling:**
-```bash
-ceph tell osd.* config set osd_recovery_max_active 1
-ceph tell osd.* config set osd_recovery_sleep_hdd 0.1
-```
+**Recovery throttling:** see Recovery and Backfill below.
 
 ## PG States
 
@@ -138,14 +134,16 @@ ceph -w           # Live updates
 
 ### Throttle Recovery
 
-```bash
-# Slow down (prioritize client I/O)
-ceph tell osd.* config set osd_recovery_max_active_hdd 1
-ceph tell osd.* config set osd_recovery_sleep_hdd 0.1
+The default mClock scheduler disables the `osd_*_sleep` options and resets recovery/backfill limits. Switch profiles instead:
 
-# Speed up (prioritize data safety)
-ceph tell osd.* config set osd_recovery_max_active_hdd 5
-ceph tell osd.* config set osd_recovery_sleep_hdd 0
+```bash
+ceph config set osd osd_mclock_profile high_client_ops     # prioritize client I/O
+ceph config set osd osd_mclock_profile high_recovery_ops   # prioritize data safety
+ceph config rm osd osd_mclock_profile                      # back to default
+
+# Only if a specific limit is needed:
+ceph config set osd osd_mclock_override_recovery_settings true
+ceph config set osd osd_recovery_max_active_hdd 1
 ```
 
 ### Maintenance Flags
@@ -210,7 +208,7 @@ ceph daemon osd.<id> bluestore stats
 | MDS | `/var/log/ceph/ceph-mds.<hostname>.log` |
 | RGW | `/var/log/ceph/ceph-client.rgw.<name>.log` |
 
-With Cephadm: `ceph log last 50`, `journalctl -u ceph-osd@<id>`, `ceph orch daemon logs osd.<id>`.
+With Cephadm: `ceph log last 50`, `cephadm logs --name osd.<id>`, `journalctl -u ceph-<fsid>@osd.<id>` (run on the daemon host).
 
 ### Increase Verbosity
 
@@ -254,5 +252,6 @@ systemctl start ceph-osd@<id>    # Bring them back
 ```bash
 ceph status | grep -A 5 "io:"    # Throughput and IOPS
 ceph osd perf                     # Per-OSD latency
-ceph iostat 1                     # 1-second interval
+ceph mgr module enable iostat
+ceph iostat -p 1                  # 1-second interval
 ```

@@ -21,14 +21,14 @@ Enterprise storage arrays (NetApp ONTAP, Dell PowerStore, Dell Unity, Pure Stora
 
 | Feature | NetApp ONTAP | Dell PowerStore | Dell Unity | Pure FlashArray | HPE Alletra |
 |---|---|---|---|---|---|
-| **Protocols** | FC, iSCSI, NVMe-oF, NFS, SMB, S3 | FC, iSCSI, NVMe-oF, NFS, SMB | FC, iSCSI, NFS, SMB | FC, iSCSI, NVMe-oF | FC, iSCSI, NVMe-oF, NFS, SMB |
+| **Protocols** | FC, iSCSI, NVMe-oF, NFS, SMB, S3 | FC, iSCSI, NVMe-oF, NFS, SMB | FC, iSCSI, NFS, SMB | FC, iSCSI, NVMe-oF, NFS, SMB, S3 | FC, iSCSI, NVMe-oF, NFS, SMB (B10000); S3, NFS (X10000) |
 | **Architecture** | Scale-out (HA pairs, clusters up to 24 nodes) | Scale-up (appliance pairs, federation) | Scale-up (dual controller) | Scale-up (dual controller, ActiveCluster) | Scale-up/out (depending on model) |
 | **Data Reduction** | Inline dedup + compression + compaction | Inline dedup + compression | Inline/post-process | Always-on inline (cannot disable) | Adaptive (inline + post) |
 | **Flash Type** | AFF (all-flash), FAS (hybrid), C-Series (capacity) | All-flash (NVMe) | All-flash or hybrid | All-flash only (NVMe) | All-flash (NVMe) |
 | **Replication** | SnapMirror (async/sync), MetroCluster | Metro volume (sync), async replication | Sync/async replication | ActiveCluster (sync), async | Peer Persistence (sync), async |
-| **Kubernetes** | Trident CSI driver | CSI driver (CSM) | No native CSI | Pure CSI driver | HPE CSI driver |
-| **Cloud Integration** | Cloud Volumes ONTAP (AWS/Azure/GCP) | PowerStore with APEX | Limited | Pure Cloud Block Store, Pure Fusion | HPE GreenLake |
-| **Licensing** | Complex (per-TB, bundles, ONTAP One) | Capacity-based | Capacity-based | Evergreen subscription | GreenLake consumption or CapEx |
+| **Kubernetes** | Trident CSI driver | CSI driver (CSM) | CSI driver (CSM) | Portworx CSI (PX-CSI) | HPE CSI driver |
+| **Cloud Integration** | Cloud Volumes ONTAP (AWS/Azure/GCP) | PowerStore with APEX | Limited | Everpure Cloud Dedicated, Pure Fusion | HPE GreenLake |
+| **Licensing** | ONTAP One (all features) or ONTAP Base (AFF/FAS, reduced) | Capacity-based | Capacity-based | Evergreen subscription | GreenLake consumption or CapEx |
 
 ## Common Patterns
 

@@ -12,6 +12,7 @@ set -euo pipefail
 
 for bucket in $(aws s3api list-buckets --query 'Buckets[].Name' --output text); do
     region=$(aws s3api get-bucket-location --bucket "$bucket" --query 'LocationConstraint' --output text 2>/dev/null || echo "?")
+    [[ "$region" == "None" ]] && region="us-east-1"   # us-east-1 has a null LocationConstraint
     versioning=$(aws s3api get-bucket-versioning --bucket "$bucket" --query 'Status' --output text 2>/dev/null || echo "None")
     encryption=$(aws s3api get-bucket-encryption --bucket "$bucket" \
         --query 'ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault.SSEAlgorithm' \
@@ -19,5 +20,5 @@ for bucket in $(aws s3api list-buckets --query 'Buckets[].Name' --output text); 
     pab=$(aws s3api get-public-access-block --bucket "$bucket" \
         --query 'PublicAccessBlockConfiguration.[BlockPublicAcls,BlockPublicPolicy]' \
         --output text 2>/dev/null | tr '\t' '/' || echo "NOT-SET")
-    printf '%-45s %-15s %-10s %-10s %s\n' "$bucket" "${region:-us-east-1}" "$versioning" "$encryption" "$pab"
+    printf '%-45s %-15s %-10s %-10s %s\n' "$bucket" "$region" "$versioning" "$encryption" "$pab"
 done

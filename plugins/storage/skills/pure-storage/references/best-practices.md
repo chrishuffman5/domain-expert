@@ -14,7 +14,7 @@ Convention: `<env>-<app>-<role>-<index>` (e.g., `prod-sqlserver-data-01`). Avoid
 - For ESXi: host group per vSphere cluster, shared datastores to group not individual hosts
 
 ### Protocol
-- **NVMe/TCP** (preferred, new Ethernet): default from Purity 6.4.2, 35% lower latency than iSCSI, no special hardware
+- **NVMe/TCP** (preferred, new Ethernet): lower latency than iSCSI, no special hardware
 - **iSCSI**: jumbo frames MTU 9000 end-to-end, CHAP, minimum 2 paths
 - **FC**: dual-fabric A+B, zone single initiator to multiple targets per controller, 32G preferred
 - **Multipath**: always configure (MPIO/DM-Multipath/NMP). Required for HA and NDU. Minimum 4 paths total for production.
@@ -69,14 +69,13 @@ Pure1 Active Replication Monitoring: pod state, mediator health, lag. Alert on "
 ## Kubernetes Integration
 
 ### CSI Driver
-Deploy via Helm (`purestorage/helm-charts`). Configure backends with read/write API tokens (not admin). Enable CSI topology for multi-site.
+Use PX-CSI; migrate any remaining PSO deployments. Configure array access with scoped API tokens (not array admin). Enable CSI topology for multi-site.
 
 ### Storage Classes
-- `pure-block`: default FlashArray RWO
-- `pure-file`: FlashBlade NFS RWX
-- `pure-block-clone-enabled`: CSI volume cloning
-- Production: `reclaimPolicy: Retain`. Dev/test: `Delete`.
+- Provisioner `pxd.portworx.com`; `parameters.backend`: `pure_block` (RWO), `pure_fa_file` or `pure_file` (RWX)
+- Production: `reclaimPolicy: Retain` (the shipped `px-fa-direct-access` class uses `Delete`). Dev/test: `Delete`.
 - `volumeBindingMode: WaitForFirstConsumer` for topology-aware scheduling
+- `allowVolumeExpansion: true`
 
 ### Data Protection for K8s
 PX-Backup for application-consistent backup. PX-DR with ActiveDR for near-zero RPO. ResourceQuotas on PVC requests per namespace.

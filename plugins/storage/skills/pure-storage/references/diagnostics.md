@@ -62,7 +62,7 @@ Check front-end port utilization. Verify multipath active (saturating one path w
 1. Verify initiator: `nvme list`
 2. Discover: `nvme discover -t tcp -a <array-ip> -s 4420`
 3. MTU consistency
-4. Purity 6.4.2+ for default support
+4. Confirm the Purity release supports NVMe/TCP and the service is enabled on the ports
 
 ### Array Not in Pure1
 Verify outbound HTTPS (443) to `pure1.purestorage.com`. Check proxy: `purearray list --proxy`. Verify DNS. Contact Pure Support to reset registration if needed.

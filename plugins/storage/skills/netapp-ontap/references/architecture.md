@@ -6,13 +6,16 @@
 Hybrid arrays supporting HDDs, SSDs, and Flash Pool. Designed for capacity-efficient workloads. Supports all ONTAP protocols (NFS, SMB, iSCSI, FC, NVMe-oF, S3). Use cases: general-purpose, backup targets, archival, mixed-protocol.
 
 ### AFF A-Series (Performance Tier)
-All-flash with TLC (3-bit) NVMe SSDs. Highest endurance and lowest latency. 2024 refresh: A70, A90, A1K (May), A20, A30, A50 (November). Use cases: Tier-1 databases, AI inference, VDI, high-throughput block.
+All-flash with TLC (3-bit) NVMe SSDs. Highest endurance and lowest latency. Current models: A20, A30, A50 (9.16.1+), A70, A90, A1K (9.15.1+). Use cases: Tier-1 databases, AI inference, VDI, high-throughput block.
 
 ### AFF C-Series (Capacity-Optimized All-Flash)
-QLC (4-bit) NVMe SSDs for lowest $/GB in all-flash lineup. Up to 1.5 PB in two racks. Use cases: file servers, backup-to-disk, media streaming, analytics. Replaces hybrid HDD arrays.
+QLC (4-bit) NVMe SSDs for lowest $/GB in all-flash lineup. Current models: C30, C60, C80 (9.16.1+). AFF C800 is end-of-availability (January 2026). Use cases: file servers, backup-to-disk, media streaming, analytics. Replaces hybrid HDD arrays.
 
 ### ASA (All-SAN Array)
-SAN-only ONTAP with symmetric active/active multipathing (ANA for NVMe, ALUA for SCSI). All paths are optimized — no preferred/non-preferred distinction. Same hardware as AFF. Use cases: enterprise databases, VMware VMFS, Oracle RAC.
+SAN-only ONTAP with symmetric active/active multipathing (ANA for NVMe, ALUA for SCSI). All paths are optimized — no preferred/non-preferred distinction. ASA r2 systems replace aggregates with storage availability zones and LUN/volume management with thin storage units. Use cases: enterprise databases, VMware VMFS, Oracle RAC.
+
+### FAS and AFX Models
+FAS50 (9.16.1+), FAS70 and FAS90 (9.15.1+). AFX 1K (9.17.1+) and AFX 2K (9.19.1+) are disaggregated NAS/S3 systems. Model support: https://docs.netapp.com/us-en/ontap-systems/supported-platforms.html
 
 ## WAFL (Write Anywhere File Layout)
 
@@ -82,13 +85,13 @@ Near-instantaneous, read-only images. Up to 1023 per volume. Accessible via `.sn
 ### SnapMirror
 **Async**: Scheduled replication, read-only destination, incremental block-level transfers.
 **Synchronous**: Zero-RPO, strict sync or sync with async fallback.
-**Active Sync** (formerly SMBC): Transparent SAN failover. Symmetric active/active from 9.15.1+. External Mediator required. ONTAP Cloud Mediator from 9.17.1.
+**Active Sync** (formerly SMBC): Transparent SAN failover. Symmetric active/active from 9.15.1+. External Mediator required. ONTAP Cloud Mediator from 9.17.1. NAS (SVM-level NFS/SMB, read-write on the primary) from 9.19.1.
 
 ### SnapVault
 Disk-to-disk backup via SnapMirror vault/mirror-vault policy. Longer retention on destination. Immutable with SnapLock Compliance.
 
 ### MetroCluster
-Zero-RPO synchronous mirroring between two sites. Configurations: Stretch (SAS, <100m), Fabric (FC, 7km), IP (Ethernet, 700km). SyncMirror + NVRAM mirroring. AUSO < 120 seconds RTO.
+Zero-RPO synchronous mirroring between two sites. Configurations: stretch, fabric-attached FC, and IP; check the MetroCluster docs for distance limits per configuration and platform. SyncMirror + NVRAM mirroring. AUSO < 120 seconds RTO.
 
 ## FabricPool Tiering
 
@@ -103,10 +106,12 @@ NetApp's official Kubernetes CSI driver. Deployed via Helm or Operator. Communic
 | `ontap-nas` | NFS | FlexVol | General file storage, RWX |
 | `ontap-nas-economy` | NFS | Qtree in shared FlexVol | High PV count |
 | `ontap-nas-flexgroup` | NFS | FlexGroup | AI/ML, large datasets |
-| `ontap-san` | iSCSI | LUN in FlexVol | Block storage, databases |
+| `ontap-san` | iSCSI, FC, NVMe/TCP | LUN or namespace | Block storage, databases |
 | `ontap-san-economy` | iSCSI | LUN in shared FlexVol | High LUN count |
 
 Key capabilities: dynamic provisioning, FlexClone-backed PVC cloning, CSI Volume Snapshots, topology support, SVM-scoped least-privilege credentials.
+
+As of 2026-12 the latest release is 26.10.2. ASA r2 is SAN only; AFX support for `ontap-nas-flexgroup` arrived in 26.06. ONTAP systems must run a release in NetApp full or limited support.
 
 ## StorageGRID Integration
 

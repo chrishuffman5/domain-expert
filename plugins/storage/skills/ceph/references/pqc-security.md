@@ -20,6 +20,7 @@ Research note: the shared web budget ran out during this pass. No Ceph PQC docum
 ## Vendor PQC status
 
 - No PQC statement, roadmap, or msgr2 PQ option was found in Ceph documentation as of 2026-12-05.
+- CephX authentication keys use the `aes256k` type (AES-256-CTS-HMAC-SHA384-192) after the CVE-2025-30156 fix (19.2.6+, 20.2.4+, 21.2+); this does not change the msgr2 wire cipher.
 - **msgr2 / cephx are symmetric by design.** They are not exposed to Shor's algorithm. msgr2 `secure` mode uses **AES-128-GCM** (https://docs.ceph.com/en/latest/dev/msgr2/, fetched 2026-12-05). The source hard-codes `EVP_aes_128_gcm()` with a 16-byte key, and there is no AES-256 option (https://github.com/ceph/ceph/blob/main/src/msg/async/crypto_onwire.cc, checked 2026-12-05). AES-128 meets NIST PQ security category 1 but not CNSA 2.0, which requires AES-256. For CNSA 2.0 workloads, add an AES-256 layer underneath (IPsec or MACsec on the cluster/public networks).
 - **RGW TLS is inherited from the OpenSSL that the container or package links against.** OpenSSL 3.5+ offers `X25519MLKEM768` in its default group list. The OpenSSL version inside the upstream Squid/Tentacle container images (CentOS Stream based) was not checked [UNVERIFIED]. RHEL 9.7 and later ship OpenSSL 3.5 with PQ opt-in (`DEFAULT:PQ`). RHEL 10.1+ enables PQ in DEFAULT (sibling verification).
 - **cephadm SSH:** KEX is negotiated between the cephadm SSH client library and the host's OpenSSH. OpenSSH 10.0+ defaults to `mlkem768x25519-sha256`. Whether the client library supports that KEX is [UNVERIFIED].

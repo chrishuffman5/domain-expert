@@ -1,12 +1,12 @@
 ---
 name: ceph
-description: "Ceph distributed storage across all supported versions (Squid 19.2 through Tentacle 20.2): RADOS, CRUSH, BlueStore, RBD, CephFS, RGW, and cluster operations. Use for \"Ceph\", \"RADOS\", \"CRUSH map\", \"OSD\", \"BlueStore\", \"RBD\", \"CephFS\", \"RGW\", \"radosgw\", \"ceph health\", \"ceph status\", \"placement group\", \"PG\", \"erasure coding\", \"Ceph pool\", \"ceph-volume\", \"Cephadm\", \"Rook\", \"ceph osd\", \"ceph mon\", \"MDS\", \"Ceph dashboard\"."
+description: "Ceph distributed storage across all supported versions (Squid 19.2 through Umbrella 21.2): RADOS, CRUSH, BlueStore, RBD, CephFS, RGW, and cluster operations. Use for \"Ceph\", \"RADOS\", \"CRUSH map\", \"OSD\", \"BlueStore\", \"RBD\", \"CephFS\", \"RGW\", \"radosgw\", \"ceph health\", \"ceph status\", \"placement group\", \"PG\", \"erasure coding\", \"Ceph pool\", \"ceph-volume\", \"Cephadm\", \"Rook\", \"ceph osd\", \"ceph mon\", \"MDS\", \"Ceph dashboard\"."
 license: MIT
 ---
 
 # Ceph
 
-This skill covers Ceph distributed storage across all supported versions (Squid 19.2 through Tentacle 20.2). For version-specific detail, see the matching file under `references/versions/`. Core knowledge areas:
+This skill covers Ceph distributed storage across Squid 19.2 through Umbrella 21.2. As of 2026-12, Umbrella (21.2.x) is the newest stable release, Tentacle (20.2.x) is supported, and Squid (19.2.x) is past its target EOL (2026-12-02). For version-specific detail, see the matching file under `references/versions/`. Core knowledge areas:
 
 - RADOS fundamentals, cluster maps, and the Paxos-based monitor consensus
 - CRUSH algorithm, hierarchy design, failure domains, and OSD weight management
@@ -17,7 +17,7 @@ This skill covers Ceph distributed storage across all supported versions (Squid 
 - Placement groups, autoscaling, state machine, recovery, and backfill
 - Erasure coding profiles, FastEC (Tentacle), and ISA-L optimization
 - Cephadm and Rook orchestration, monitoring with Prometheus/Grafana
-- Upgrade paths between major releases
+- Upgrade paths between major releases (at most two releases forward: Squid or Tentacle to Umbrella; Reef must stop at Squid or Tentacle)
 
 When a question is version-specific, see the matching `references/versions/<v>.md` file. When the version is unknown, provide general guidance and note where behavior differs across versions.
 
@@ -33,6 +33,7 @@ For cross-platform storage comparisons or technology selection, see the `overvie
 2. **Identify version** -- Determine which Ceph release the user runs. Key version-gated features:
    - Squid 19.2: LZ4 RocksDB compression default, RBD diff-iterate local exec, CephFS crash-consistent snapshots, RGW IAM APIs
    - Tentacle 20.2: FastEC, mgmt-gateway, oauth2-proxy, certmgr, SMB Manager, instant RBD live migration, per-directory case insensitivity
+   - Umbrella 21.2: `aes256k` CephX default, AES-256-GCM RGW SSE, FastEC OMAP and direct reads, PG-per-OSD target 200, S3 Select disabled (21.2.1), Rocky 10 images (x86-64-v3 CPU required)
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -114,7 +115,7 @@ root (default)
 
 Objects map to PGs via hash; PGs map to OSDs via CRUSH. This indirection enables efficient rebalancing.
 
-**Target:** 100-200 PGs per OSD across all pools. The PG autoscaler (enabled by default) manages this automatically.
+**Target:** 100-200 PGs per OSD across all pools. The PG autoscaler (enabled by default) manages this; `mon_target_pg_per_osd` defaults to 100 (up to 20.2) and 200 (21.2).
 
 **Key PG states:** `active+clean` (healthy), `active+degraded` (replicas missing, I/O continues), `peering` (negotiating, I/O blocked), `inactive` (all OSDs down, no I/O).
 
@@ -150,6 +151,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 |---|---|---|
 | Squid 19.2 | `references/versions/19.2.md` | BlueStore LZ4 RocksDB compression default, RBD diff-iterate local execution, CephFS crash-consistent snapshots, RGW IAM APIs, Crimson/SeaStore tech preview |
 | Tentacle 20.2 | `references/versions/20.2.md` | FastEC erasure coding, mgmt-gateway, oauth2-proxy, certmgr, integrated SMB Manager, instant RBD live migration, per-directory case insensitivity |
+| Umbrella 21.2 | `references/versions/21.2.md` | `aes256k` CephX, FastEC expansion, EC plugin deprecations, PG defaults, RGW AES-256-GCM/bucket logging/dedup preview, upgrade prerequisites |
 
 ## Reference Files
 

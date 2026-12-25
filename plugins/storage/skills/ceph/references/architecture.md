@@ -41,7 +41,7 @@ OSD states: `up`/`down` (process running), `in`/`out` (holds data). An OSD that 
 
 ## Manager (MGR)
 
-Extends cluster management: Prometheus metrics (port 9283), Dashboard web UI, orchestration modules (Cephadm, Rook), RESTful API, PG autoscaler, balancer. One active + standby(s).
+Extends cluster management: Prometheus metrics (port 9283), Dashboard web UI, orchestration modules (Cephadm, Rook), Dashboard REST API (the `restful` module was removed in Tentacle), PG autoscaler, balancer. One active + standby(s).
 
 ## Metadata Server (MDS)
 
@@ -125,7 +125,7 @@ Multiple active MDS ranks for parallel metadata throughput via subtree partition
 
 ## RGW -- RADOS Gateway
 
-S3-compatible (and Swift-compatible) object store via HTTP/REST. Supports S3 Select, Object Lock, lifecycle rules, versioning, multipart upload, STS.
+S3-compatible (and Swift-compatible) object store via HTTP/REST. Supports Object Lock, lifecycle rules, versioning, multipart upload, STS. S3 Select is disabled and deprecated from 21.2.1.
 
 Multi-site: asynchronous replication between zones (active-active or active-passive). `radosgw-admin sync status` shows replication lag.
 
@@ -152,7 +152,7 @@ Alternative to replication using less raw space. EC profile k=4, m=2 splits each
 
 Trade-offs: lower storage overhead, higher CPU on writes, partial writes require read-modify-write.
 
-Tentacle 20.2 introduces FastEC: parity-delta optimization, partial-read optimization, ISA-L as default plugin.
+Tentacle 20.2 introduces FastEC: parity-delta optimization, partial-read optimization, ISA-L as default plugin. FastEC is a per-pool opt-in (`allow_ec_optimizations`).
 
 ## Cephadm and Orchestration
 

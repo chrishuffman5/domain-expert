@@ -26,11 +26,11 @@ Software-defined storage (Ceph, MinIO, GlusterFS) decouples the storage control 
 | **Architecture** | CRUSH-based, distributed, no single point of failure | Erasure-coded, server pools | Brick-based, trusted storage pool |
 | **Scaling** | Add OSDs (hundreds of nodes) | Add server pools | Add bricks/nodes |
 | **Data Protection** | Replication (2x/3x) or erasure coding | Erasure coding (configurable k+m) | Replication (2x/3x), geo-replication |
-| **Kubernetes** | Rook-Ceph operator (mature) | MinIO Operator (Helm) | CSI driver available |
+| **Kubernetes** | Rook-Ceph operator (mature) | AIStor operator (Helm); community operator archived | Kadalu (separate project); in-tree plugin removed in Kubernetes 1.26 |
 | **Performance** | Good (latency ~1-5ms block, tunable) | Excellent for object (designed for throughput) | Moderate (FUSE overhead for native mount) |
 | **Operational Complexity** | High (CRUSH maps, PG tuning, balancing) | Low-moderate (simpler architecture) | Moderate (heal, split-brain) |
-| **Licensing** | LGPL 2.1 / 3.0 | AGPL 3.0 community (archived Feb 2026); commercial AIStor going forward | GPL 3.0 |
-| **Commercial Support** | Red Hat Ceph Storage, IBM, SUSE | MinIO commercial subscription | Red Hat Gluster (winding down) |
+| **Licensing** | LGPL 2.1 / 3.0 | AGPL 3.0 community (unmaintained since Feb 2026, archived Apr 2026, unfixed CVEs); commercial AIStor going forward | GPL 3.0 |
+| **Commercial Support** | IBM, Red Hat (SUSE stopped selling its Ceph product in 2020) | MinIO commercial subscription | None from Red Hat (Red Hat Gluster Storage ended 2024-12-31) |
 
 ## Architecture Patterns
 
@@ -71,7 +71,7 @@ MinIO Server Pool (erasure-coded)
 │  │Drive3│   │Drive3│   │Drive3│   │Drive3││
 │  │Drive4│   │Drive4│   │Drive4│   │Drive4││
 │  └──────┘   └──────┘   └──────┘   └──────┘│
-│         EC: 8 data + 4 parity              │
+│   16 drives, default EC:4 (12 data + 4)    │
 └────────────────────────────────────────────┘
 ```
 
@@ -82,7 +82,7 @@ MinIO Server Pool (erasure-coded)
 | **Need block storage** | Yes (RBD) | No | No |
 | **Need S3 compatibility** | Yes (RGW, slower) | Yes (native, fast) | No |
 | **Need shared filesystem** | Yes (CephFS) | No | Yes (native) |
-| **Kubernetes primary** | Rook-Ceph | MinIO Operator | Less common |
+| **Kubernetes primary** | Rook-Ceph | AIStor operator | Less common |
 | **Team expertise** | Linux + distributed systems | S3/object storage | Linux + NFS/SMB |
 | **Scale** | PB-scale, hundreds of nodes | PB-scale, simpler | TB-scale, tens of nodes |
 
@@ -91,4 +91,4 @@ MinIO Server Pool (erasure-coded)
 1. **"Ceph on 3 nodes for production"** — Minimum viable Ceph is 3 MON + 3 OSD nodes. But production needs 5+ OSD nodes for proper failure domain separation and rebuild performance.
 2. **"MinIO for block storage"** — MinIO is object-only. If you need block volumes, use Ceph or an enterprise array.
 3. **"SDS without dedicated storage network"** — SDS replication traffic will saturate your production network. Always use a dedicated storage/replication network.
-4. **"Ignoring the licensing shift"** — MinIO's AGPLv3 community edition was archived in Feb 2026 (no further patches); continued use means frozen code or moving to commercial AIStor. Evaluate implications before deploying. See the `minio` skill for edition details.
+4. **"Ignoring the licensing shift"** — MinIO's AGPLv3 community edition is unmaintained since Feb 2026 and archived since Apr 2026; continued use means frozen code with unfixed vulnerabilities or moving to commercial AIStor. Evaluate implications before deploying. See the `minio` skill for edition details.

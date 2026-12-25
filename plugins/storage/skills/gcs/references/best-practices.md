@@ -80,7 +80,7 @@ Always account for: storage price + retrieval price + operation prices + minimum
 ### Requests
 
 - Batch small objects into larger archives
-- Use `gcloud storage cp -r` or gsutil `-m` for parallel transfers
+- Use `gcloud storage cp -r` (parallel by default) for bulk transfers
 - Add AbortIncompleteMultipartUpload lifecycle rule (7 days)
 - Narrow list operations with prefixes
 
@@ -106,7 +106,7 @@ Always account for: storage price + retrieval price + operation prices + minimum
 ### Uploads
 
 - Resumable uploads for objects > 5 MB
-- Parallel composite uploads for large files (gsutil: `parallel_composite_upload_threshold=150M`)
+- `gcloud storage` uses parallel composite uploads for large files by default (tune `storage/parallel_composite_upload_threshold`)
 - XML API multipart for S3 compatibility
 
 ### Downloads
