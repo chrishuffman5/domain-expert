@@ -171,10 +171,12 @@ Target: 1-2TB per node (SSD), 2-5TB per node (NVMe)
 
 ### Essential Parameters
 
+Names below are the 4.1+ form (units in the value). 4.1+ still reads the old `_in_ms` / `_in_mb` names; 4.0 accepts only the old names.
+
 ```yaml
 # Cluster identity
 cluster_name: 'production-cluster'     # NEVER change after data is written
-num_tokens: 16                         # 4.0+: 16 is optimal; 3.x default was 256
+num_tokens: 16                         # default since 4.0; 3.x default was 256
 allocate_tokens_for_local_replication_factor: 3  # 4.0+: optimizes token allocation for RF
 
 # Networking
@@ -182,7 +184,7 @@ listen_address: <node_ip>             # IP for inter-node communication
 rpc_address: <node_ip>               # IP for client (CQL) connections
 native_transport_port: 9042           # CQL port
 storage_port: 7000                    # Inter-node communication port
-ssl_storage_port: 7001                # Inter-node SSL port
+ssl_storage_port: 7001                # Legacy inter-node SSL port
 
 # Data directories
 data_file_directories:
@@ -192,51 +194,49 @@ saved_caches_directory: /var/lib/cassandra/saved_caches
 hints_directory: /var/lib/cassandra/hints
 
 # Memtable
-memtable_heap_space_in_mb: 2048       # or 1/4 of heap
-memtable_offheap_space_in_mb: 2048
+memtable_heap_space: 2048MiB          # default: 1/4 of heap
+memtable_offheap_space: 2048MiB
 memtable_flush_writers: 4             # match number of data disks
 memtable_allocation_type: heap_buffers  # or offheap_buffers
 
 # Caches
-key_cache_size_in_mb: 100             # or 5% of heap; almost always ON
-key_cache_save_period: 14400          # save to disk every 4 hours
-row_cache_size_in_mb: 0               # OFF by default; rarely enable
-counter_cache_size_in_mb: 50
+key_cache_size: 100MiB
+key_cache_save_period: 4h
+row_cache_size: 0MiB                  # OFF by default; rarely enable
+counter_cache_size: 50MiB
 
 # Commit log
 commitlog_sync: periodic
-commitlog_sync_period_in_ms: 10000
-commitlog_segment_size_in_mb: 32
-commitlog_total_space_in_mb: 8192
+commitlog_sync_period: 10000ms
+commitlog_segment_size: 32MiB
+commitlog_total_space: 8192MiB
 
 # Compaction
-concurrent_compactors: 4              # default: min(num_disks, num_cores)
-compaction_throughput_mb_per_sec: 64   # throttle to reduce I/O impact; 0 = unlimited
-compaction_large_partition_warning_threshold_mb: 100  # warn on oversized partitions
+concurrent_compactors: 4              # default: smaller of (disks, cores)
+compaction_throughput: 64MiB/s        # 0MiB/s = unthrottled
 
-# Tombstones
+# Tombstones (gc_grace_seconds is a per-table CQL option, default 864000)
 tombstone_warn_threshold: 1000
 tombstone_failure_threshold: 100000
-gc_grace_seconds: 864000              # 10 days (set per-table, not globally)
 
 # Timeouts
-read_request_timeout_in_ms: 5000
-write_request_timeout_in_ms: 2000
-counter_write_request_timeout_in_ms: 5000
-cas_contention_timeout_in_ms: 1000
-range_request_timeout_in_ms: 10000
-request_timeout_in_ms: 10000
-slow_query_log_timeout_in_ms: 500     # 4.0+
+read_request_timeout: 5000ms
+write_request_timeout: 2000ms
+counter_write_request_timeout: 5000ms
+cas_contention_timeout: 1000ms
+range_request_timeout: 10000ms
+request_timeout: 10000ms
+slow_query_log_timeout: 500ms
 
 # Hinted handoff
 hinted_handoff_enabled: true
-max_hint_window_in_ms: 10800000       # 3 hours
-hinted_handoff_throttle_in_kb: 1024
+max_hint_window: 3h
+hinted_handoff_throttle: 1024KiB
 
 # Inter-node
 internode_compression: dc             # none, all, dc (compress only inter-DC)
 inter_dc_tcp_nodelay: false
-streaming_keep_alive_period_in_secs: 300
+streaming_keep_alive_period: 300s
 
 # Concurrency
 concurrent_reads: 32                  # 16 * number_of_drives is a starting point
@@ -244,40 +244,39 @@ concurrent_writes: 32
 concurrent_counter_writes: 32
 
 # Repair
-repair_session_max_tree_depth: 20     # Merkle tree depth; higher = more precise repair
-repair_session_space_in_mb: 256       # memory for Merkle tree validation
+repair_session_space: 256MiB          # memory for Merkle trees
 
 # Snitch
 endpoint_snitch: GossipingPropertyFileSnitch
-dynamic_snitch_update_interval_in_ms: 100
-dynamic_snitch_reset_interval_in_ms: 600000
+dynamic_snitch_update_interval: 100ms
+dynamic_snitch_reset_interval: 600000ms
 dynamic_snitch_badness_threshold: 1.0
 
 # Failure detection
 phi_convict_threshold: 8              # increase to 10-12 in cloud environments
 
-# Networking
+# Native transport
 native_transport_max_threads: 128
-native_transport_max_frame_size_in_mb: 256
+native_transport_max_frame_size: 16MiB
 ```
 
 ### Performance Tuning Profiles
 
 **Write-heavy workload (logging, IoT, metrics):**
 ```yaml
-memtable_heap_space_in_mb: 4096
+memtable_heap_space: 4096MiB
 commitlog_sync: periodic
-commitlog_sync_period_in_ms: 10000
+commitlog_sync_period: 10000ms
 concurrent_writes: 64
-compaction_throughput_mb_per_sec: 128
+compaction_throughput: 128MiB/s
 # Use TWCS for time-series or STCS for general writes
 ```
 
 **Read-heavy workload (user profiles, product catalog):**
 ```yaml
-key_cache_size_in_mb: 200
+key_cache_size: 200MiB
 concurrent_reads: 64
-compaction_throughput_mb_per_sec: 96
+compaction_throughput: 96MiB/s
 # Use LCS for consistent read latency
 # Consider bloom_filter_fp_chance = 0.001 for frequently-read tables
 ```
@@ -286,7 +285,7 @@ compaction_throughput_mb_per_sec: 96
 ```yaml
 concurrent_reads: 32
 concurrent_writes: 32
-compaction_throughput_mb_per_sec: 64
+compaction_throughput: 64MiB/s
 # Start with STCS, measure, then switch if needed
 ```
 
@@ -299,7 +298,7 @@ compaction_throughput_mb_per_sec: 64
 -Xms8G
 -Xmx8G
 
-# G1GC (recommended for Cassandra 4.x)
+# G1GC
 -XX:+UseG1GC
 -XX:+ParallelRefProcEnabled
 -XX:G1RSetUpdatingPauseTimePercent=5
@@ -334,39 +333,16 @@ compaction_throughput_mb_per_sec: 64
 
 ### jvm17-server.options (Cassandra 5.0 with Java 17)
 
+Start from the shipped file: it enables G1 and carries the `--add-exports` / `--add-opens` flags that Cassandra needs. Do not hand-copy those flags between versions. Change only heap and GC tuning:
+
 ```bash
-# Heap size
 -Xms8G
 -Xmx8G
-
-# ZGC (recommended for Cassandra 5.0)
--XX:+UseZGC
--XX:+ZGenerational          # Java 21; omit for Java 17
-
-# Or G1GC (proven, lower memory overhead)
-# -XX:+UseG1GC
-# -XX:MaxGCPauseMillis=300
-
-# GC logging
--Xlog:gc*:file=/var/log/cassandra/gc.log:time,uptime,level,tags:filecount=10,filesize=10M
-
-# Module access for Cassandra internals (required for Java 17+)
---add-exports java.base/jdk.internal.misc=ALL-UNNAMED
---add-exports java.base/jdk.internal.ref=ALL-UNNAMED
---add-exports java.base/sun.nio.ch=ALL-UNNAMED
---add-exports java.management.rmi/com.sun.jmx.remote.internal.rmi=ALL-UNNAMED
---add-exports java.rmi/sun.rmi.registry=ALL-UNNAMED
---add-exports java.rmi/sun.rmi.server=ALL-UNNAMED
---add-exports java.sql/java.sql=ALL-UNNAMED
---add-opens java.base/java.lang.module=ALL-UNNAMED
---add-opens java.base/jdk.internal.loader=ALL-UNNAMED
---add-opens java.base/jdk.internal.ref=ALL-UNNAMED
---add-opens java.base/jdk.internal.reflect=ALL-UNNAMED
---add-opens java.base/jdk.internal.math=ALL-UNNAMED
---add-opens java.base/jdk.internal.module=ALL-UNNAMED
---add-opens java.base/jdk.internal.util.jar=ALL-UNNAMED
---add-opens jdk.management/com.sun.management.internal=ALL-UNNAMED
+-XX:+UseG1GC
+-XX:MaxGCPauseMillis=300
 ```
+
+Since 5.0.4, `-XX:MaxDirectMemorySize` defaults to half of `-Xmx`. Generational ZGC is the supported ZGC option only on JDK 21 (6.0 pre-releases).
 
 ### Heap Sizing Decision Tree
 
@@ -449,29 +425,10 @@ nodetool repair -pr my_keyspace
   - Budget: 1 node per day = 10 days (too tight; adjust gc_grace_seconds or node count)
   - Better: gc_grace_seconds = 1209600 (14 days) with 1 node per day = comfortable margin
 
-### Automated Repair Tools
+### Automated Repair
 
-**Cassandra Reaper (recommended):**
-- Open-source automated repair scheduler
-- Supports incremental and subrange repair
-- Web UI for monitoring repair progress
-- Automatically schedules repairs to complete within gc_grace_seconds
-- Manages repair parallelism and intensity
-
-```bash
-# Register a cluster
-curl -X POST "http://reaper:8080/cluster" \
-    -d "seedHost=cassandra-node1" \
-    -d "clusterName=production"
-
-# Schedule a repair
-curl -X POST "http://reaper:8080/repair_schedule" \
-    -d "clusterName=production" \
-    -d "keyspace=my_keyspace" \
-    -d "scheduleDaysBetween=7" \
-    -d "repairParallelism=DATACENTER_AWARE" \
-    -d "intensity=0.5"
-```
+- **Built-in auto repair (CEP-37):** 6.0 pre-releases and 5.0.8+. On 5.0 it needs `-Dcassandra.autorepair.enable=true` on every node (cannot be reverted once set) plus the `auto_repair` section in cassandra.yaml. See `references/versions/5.0.md`.
+- **Cassandra Reaper (third-party, open source):** external scheduler for incremental and subrange repair, for releases without auto repair.
 
 ## Backup Strategies
 
@@ -603,9 +560,9 @@ medusa list-backups
 - org.apache.cassandra.metrics:type=ThreadPools,path=request,scope=*,name=PendingTasks
 - org.apache.cassandra.metrics:type=Storage,name=Load
 - org.apache.cassandra.metrics:type=Storage,name=Exceptions
-- org.apache.cassandra.metrics:type=ColumnFamily,name=LiveSSTableCount
-- org.apache.cassandra.metrics:type=ColumnFamily,name=TombstoneScannedHistogram
-- org.apache.cassandra.metrics:type=ColumnFamily,name=SSTablesPerReadHistogram
+- org.apache.cassandra.metrics:type=Table,name=LiveSSTableCount
+- org.apache.cassandra.metrics:type=Table,name=TombstoneScannedHistogram
+- org.apache.cassandra.metrics:type=Table,name=SSTablesPerReadHistogram
 ```
 
 ### Monitoring Tools
@@ -617,9 +574,10 @@ medusa list-backups
 | **Cassandra Exporter** | Native metrics | Purpose-built Prometheus exporter |
 | **DataStax Metrics Collector** | Metrics pipeline | Integrates with multiple backends |
 | **Cassandra Reaper** | Repair monitoring | Web UI for repair status |
-| **Instaclustr Cassandra Lucene Index** | Monitoring | Full-text search on logs |
 
 ### Alerting Rules
+
+Metric names depend on the exporter and its mapping; adjust them to what yours emits.
 
 ```yaml
 # Prometheus alerting rules
@@ -766,7 +724,7 @@ keytool -importcert -alias ca -keystore truststore -file ca-cert -storepass chan
    JVM_OPTS="$JVM_OPTS -Dcom.sun.management.jmxremote.authenticate=true"
    JVM_OPTS="$JVM_OPTS -Dcom.sun.management.jmxremote.password.file=/etc/cassandra/jmxremote.password"
    ```
-3. **Audit logging (4.0+):** See `4.x/SKILL.md` for audit logging configuration
+3. **Audit logging (4.0+):** See `references/versions/4.x.md` for audit logging configuration
 4. **Role-based access control:** Use roles (not users) for permission management
 5. **Password complexity:** Enforce strong passwords via custom authenticator or policy
 
@@ -835,7 +793,7 @@ DC: us-east-1                          DC: eu-west-1
 If an entire datacenter goes down:
 - `LOCAL_QUORUM` operations in the surviving DC continue working normally
 - `QUORUM` operations may fail if not enough replicas are reachable globally
-- Hinted handoff accumulates hints for the down DC (within `max_hint_window_in_ms`)
+- Hinted handoff accumulates hints for the down DC (within `max_hint_window`)
 - After the DC recovers, run `nodetool repair` to synchronize missed data beyond the hint window
 
 ## Linux OS Tuning

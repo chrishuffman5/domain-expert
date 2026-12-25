@@ -20,7 +20,7 @@ curl -s "https://<cluster-endpoint>:8182/status"
 - `sparql.status` -- "enabled" or "disabled"
 - `labMode` -- Active lab mode features (e.g., DFEQueryEngine)
 - `startTime` -- Instance start time (ISO 8601)
-- `dbEngineVersion` -- Neptune engine version (e.g., "1.3.2.0")
+- `dbEngineVersion` -- Neptune engine version (e.g., "1.5.0.1")
 **Concerning:** Status not "healthy", role mismatch for the endpoint queried.
 **Remediation:** Check CloudWatch for recent events. If "recovery", wait for completion. Check reboot events.
 
@@ -39,19 +39,19 @@ curl -s "https://<cluster-endpoint>:8182/gremlin/status"
 - `queries[].queryEvalStats.elapsed` -- Total elapsed time (ms)
 - `queries[].queryEvalStats.subqueries` -- Number of subqueries
 **Concerning:** High `runningQueryCount` (> 50), queries with elapsed > 60000 ms.
-**Remediation:** Cancel long-running queries. Investigate slow queries with profile().
+**Remediation:** Cancel long-running queries. Investigate slow queries with the /gremlin/profile endpoint.
 
 ### 3. Gremlin Query Status (Specific Query)
 
 ```bash
-curl -s "https://<cluster-endpoint>:8182/gremlin/status?queryId=<query-id>"
+curl -s "https://<cluster-endpoint>:8182/gremlin/status/<query-id>"
 ```
 **Shows:** Status of a specific Gremlin query by ID.
 
 ### 4. Cancel a Running Gremlin Query
 
 ```bash
-curl -s -X DELETE "https://<cluster-endpoint>:8182/gremlin/status?queryId=<query-id>&silent=true"
+curl -s -X DELETE "https://<cluster-endpoint>:8182/gremlin/status/<query-id>?silent=true"
 ```
 **Shows:** Confirmation of query cancellation.
 **When to use:** Long-running queries consuming resources, runaway traversals.
@@ -92,7 +92,7 @@ curl -s "https://<cluster-endpoint>:8182/openCypher/status"
 ### 8. Cancel a Running openCypher Query
 
 ```bash
-curl -s -X DELETE "https://<cluster-endpoint>:8182/openCypher/status?queryId=<query-id>&silent=true"
+curl -s -X DELETE "https://<cluster-endpoint>:8182/openCypher/status/<query-id>?silent=true"
 ```
 
 ### 9. System Status (Detailed Instance Info)
@@ -218,31 +218,29 @@ g.V().hasLabel('Person').not(has('email')).count()
 
 ### 25. Gremlin Explain (Static Query Plan)
 
-```groovy
-g.V().has('Person', 'name', 'Alice').out('KNOWS').values('name').explain()
+```bash
+curl -s -X POST "https://<cluster-endpoint>:8182/gremlin/explain" \
+  -d '{"gremlin": "g.V().has(\"Person\",\"name\",\"Alice\").out(\"KNOWS\").values(\"name\")"}'
 ```
-**Shows:** The query execution plan without actually running the query. Shows which indexes are used, join strategies, and step ordering.
-**Use when:** Understanding why a query is slow before running it in production.
+**Shows:** The plan without running the query. Neptune exposes explain and profile as endpoints, not as traversal steps.
 
 ### 26. Gremlin Profile (Executed Query Plan)
 
-```groovy
-g.V().has('Person', 'name', 'Alice').out('KNOWS').values('name').profile()
+```bash
+curl -s -X POST "https://<cluster-endpoint>:8182/gremlin/profile" \
+  -d '{"gremlin": "g.V().has(\"Person\",\"name\",\"Alice\").out(\"KNOWS\").values(\"name\")"}'
 ```
-**Shows:** Per-step execution statistics including:
-- Time spent in each step (ms)
-- Number of traversers at each step
-- Index usage
-- DFE vs. non-DFE execution
-**Concerning:** Steps with disproportionate time or traverser explosion (large counts at intermediate steps).
+**Shows:** Runtime statistics per step, index usage and DFE use.
+**Concerning:** Traverser explosion at intermediate steps.
 **Remediation:** Add filters or limits before expensive steps.
 
 ### 27. Gremlin Profile with DFE
 
-```groovy
-g.with('Neptune#useDFE', true).V().has('Person', 'name', 'Alice').out('KNOWS').values('name').profile()
+```bash
+curl -s -X POST "https://<cluster-endpoint>:8182/gremlin/profile" \
+  -d '{"gremlin": "g.with(\"Neptune#useDFE\", true).V().has(\"Person\",\"name\",\"Alice\").out(\"KNOWS\").values(\"name\")"}'
 ```
-**Shows:** Profile with the DFE engine enabled. Compare with non-DFE profile to evaluate performance impact.
+**Shows:** Profile with the DFE engine requested. Compare with the previous plan.
 
 ### 28. Path Traversal Diagnostic
 
@@ -287,17 +285,17 @@ g.V('person:alice').out('KNOWS').out('KNOWS').dedup().count()
 ### 33. Property Index Verification
 
 ```groovy
-g.V().has('Person', 'email', 'test@example.com').profile()
+g.V().has('Person', 'email', 'test@example.com')
 ```
-**Shows:** Whether Neptune uses an index lookup for property queries. Check the profile output for "NeptuneIndexLookup" vs. "NeptuneScan".
+**Shows:** Submit to `/gremlin/profile` to see whether Neptune uses an index lookup for property queries. Check the profile output for "NeptuneIndexLookup" vs. "NeptuneScan".
 **Concerning:** "NeptuneScan" means a full scan is occurring instead of an index lookup.
 
 ### 34. Edge Property Query Performance
 
 ```groovy
-g.E().has('weight', gt(0.9)).count().profile()
+g.E().has('weight', gt(0.9)).count()
 ```
-**Shows:** Performance of edge property filtering. Verifies edge property indexing.
+**Shows:** Submit to `/gremlin/profile` to see the cost of edge property filtering. Verifies edge property indexing.
 
 ### 35. Drop All Data (CAUTION)
 
@@ -379,13 +377,14 @@ RETURN count(n) AS orphanedCount
 MATCH (n) UNWIND keys(n) AS key RETURN DISTINCT key ORDER BY key
 ```
 
-### 46. openCypher EXPLAIN
+### 46. openCypher Explain
 
-```cypher
-EXPLAIN MATCH (p:Person {name: 'Alice'})-[:KNOWS]->(friend)
-RETURN friend.name
+```bash
+curl -s "https://<cluster-endpoint>:8182/openCypher" \
+  -d "query=MATCH (p:Person {name: 'Alice'})-[:KNOWS]->(friend) RETURN friend.name" \
+  -d "explain=details"
 ```
-**Shows:** Query execution plan. Look for "NodeByLabelScan" (efficient) vs. "AllNodesScan" (full scan).
+**Shows:** Query plan. Modes: `static` (no execution), `dynamic`, `details`.
 
 ### 47. Shortest Path Diagnostic
 
@@ -630,9 +629,7 @@ curl -s "https://<cluster-endpoint>:8182/loader/<load-id>?details=true&errors=tr
 ### 73. Read Property Graph Stream (Latest Events)
 
 ```bash
-curl -s "https://<cluster-endpoint>:8182/propertygraph/stream" \
-  -H "Content-Type: application/json" \
-  -d '{"limit": 10}'
+curl -s "https://<cluster-endpoint>:8182/propertygraph/stream?limit=10&iteratorType=TRIM_HORIZON"
 ```
 **Key output fields:**
 - `lastEventId` -- Sequence number of the last event in the response
@@ -648,18 +645,14 @@ curl -s "https://<cluster-endpoint>:8182/propertygraph/stream" \
 ### 74. Read Property Graph Stream (From Specific Position)
 
 ```bash
-curl -s "https://<cluster-endpoint>:8182/propertygraph/stream" \
-  -H "Content-Type: application/json" \
-  -d '{"limit": 100, "commitNum": 12345, "opNum": 1}'
+curl -s "https://<cluster-endpoint>:8182/propertygraph/stream?limit=100&iteratorType=AFTER_SEQUENCE_NUMBER&commitNum=12345&opNum=1"
 ```
 **Shows:** Stream events starting after the specified commit number and operation number. Used for resuming consumption.
 
 ### 75. Read SPARQL Stream
 
 ```bash
-curl -s "https://<cluster-endpoint>:8182/sparql/stream" \
-  -H "Content-Type: application/json" \
-  -d '{"limit": 10}'
+curl -s "https://<cluster-endpoint>:8182/sparql/stream?limit=10&iteratorType=TRIM_HORIZON"
 ```
 **Key output fields:** Similar to property graph stream but records contain triples:
 - `records[].data.stmt.s` -- Subject URI
@@ -670,18 +663,14 @@ curl -s "https://<cluster-endpoint>:8182/sparql/stream" \
 ### 76. Read SPARQL Stream (From Specific Position)
 
 ```bash
-curl -s "https://<cluster-endpoint>:8182/sparql/stream" \
-  -H "Content-Type: application/json" \
-  -d '{"limit": 100, "commitNum": 12345, "opNum": 1}'
+curl -s "https://<cluster-endpoint>:8182/sparql/stream?limit=100&iteratorType=AFTER_SEQUENCE_NUMBER&commitNum=12345&opNum=1"
 ```
 
 ### 77. Check Stream Lag (Compare Last Event)
 
 ```bash
 # Get the latest event from the stream
-curl -s "https://<cluster-endpoint>:8182/propertygraph/stream" \
-  -H "Content-Type: application/json" \
-  -d '{"limit": 1, "iteratorType": "LATEST"}'
+curl -s "https://<cluster-endpoint>:8182/propertygraph/stream?limit=1&iteratorType=LATEST"
 ```
 **Shows:** The most recent event in the stream. Compare `commitTimestamp` with the last processed timestamp in your consumer to measure lag.
 
@@ -697,7 +686,7 @@ aws neptune describe-db-clusters --db-cluster-identifier my-cluster
 **Key output fields:**
 - `DBClusters[].Status` -- "available", "creating", "deleting", "modifying", "backing-up"
 - `DBClusters[].Engine` -- "neptune"
-- `DBClusters[].EngineVersion` -- e.g., "1.3.2.0"
+- `DBClusters[].EngineVersion` -- e.g., "1.5.0.1"
 - `DBClusters[].Endpoint` -- Writer endpoint
 - `DBClusters[].ReaderEndpoint` -- Reader endpoint
 - `DBClusters[].DBClusterMembers[].DBInstanceIdentifier` -- Instance IDs
@@ -731,7 +720,7 @@ aws neptune describe-db-instances --db-instance-identifier my-instance
 - `DBInstances[].AvailabilityZone` -- AZ placement
 - `DBInstances[].PromotionTier` -- Failover priority (0=highest)
 - `DBInstances[].AutoMinorVersionUpgrade` -- true/false
-- `DBInstances[].PerformanceInsightsEnabled` -- true/false
+- `DBInstances[].PubliclyAccessible` -- true/false (Performance Insights is not supported by Neptune)
 
 ### 81. List All Neptune Instances
 
@@ -753,6 +742,8 @@ aws neptune describe-db-cluster-parameters --db-cluster-parameter-group-name my-
 - `neptune_lookup_cache`
 - `neptune_result_cache`
 - `neptune_lab_mode`
+
+Pending end of life: `aws neptune describe-db-engine-versions --engine neptune` lists the engine versions you can upgrade to.
 
 ### 83. Describe Instance Parameter Group
 
@@ -1246,9 +1237,9 @@ aws neptune-graph list-graphs
 - `graphs[].id` -- Graph identifier
 - `graphs[].name` -- Graph name
 - `graphs[].status` -- "AVAILABLE", "CREATING", "DELETING", "FAILED"
-- `graphs[].provisionedMemory` -- Provisioned memory in GB
+- `graphs[].provisionedMemory` -- Provisioned m-NCUs
 - `graphs[].endpoint` -- Graph endpoint URL
-- `graphs[].buildNumber` -- Engine build version
+- `graphs[].computeConfiguration` -- Provisioned graph or graph session
 
 ### 125. Describe a Neptune Analytics Graph
 
@@ -1259,7 +1250,7 @@ aws neptune-graph get-graph --graph-identifier my-analytics-graph
 - `id`, `name`, `arn`
 - `status` -- "AVAILABLE", "CREATING", etc.
 - `statusReason` -- Reason if status is not AVAILABLE
-- `provisionedMemory` -- Memory in GB
+- `provisionedMemory` -- m-NCUs
 - `endpoint` -- Endpoint for openCypher queries
 - `vectorSearchConfiguration` -- Dimension of vector embeddings if enabled
 - `replicaCount` -- Number of replicas
@@ -1269,8 +1260,8 @@ aws neptune-graph get-graph --graph-identifier my-analytics-graph
 ```bash
 aws neptune-graph create-graph \
   --graph-name my-analytics-graph \
-  --provisioned-memory 128 \
-  --public-connectivity false \
+  --compute-configuration '{"provisionedGraph":{"memory":128}}' \
+  --no-public-connectivity \
   --vector-search-configuration dimension=256 \
   --tags Key=Environment,Value=Production
 ```
@@ -1297,7 +1288,7 @@ aws neptune-graph start-import-task \
 aws neptune-graph get-import-task --task-identifier my-import-task-id
 ```
 **Key output fields:**
-- `status` -- "IN_PROGRESS", "COMPLETED", "FAILED", "CANCELLING", "CANCELLED"
+- `status` -- "INITIALIZING", "ANALYZING_DATA", "IMPORTING", "SUCCEEDED", "FAILED", "CANCELLING", "CANCELLED", and others
 - `importOptions` -- Format, S3 source
 - `importTaskDetails.startTime`, `importTaskDetails.timeElapsedSeconds`
 - `importTaskDetails.progressPercentage`
@@ -1325,7 +1316,7 @@ aws neptune-graph execute-query \
 ```bash
 aws neptune-graph execute-query \
   --graph-identifier my-analytics-graph \
-  --query-string "CALL neptune.algo.pageRank() YIELD node, score RETURN node, score ORDER BY score DESC LIMIT 10" \
+  --query-string "MATCH (n) CALL neptune.algo.pageRank(n) YIELD rank RETURN n, rank ORDER BY rank DESC LIMIT 10" \
   --language OPEN_CYPHER \
   output.json
 ```
@@ -1335,7 +1326,7 @@ aws neptune-graph execute-query \
 ```bash
 aws neptune-graph execute-query \
   --graph-identifier my-analytics-graph \
-  --query-string "CALL neptune.algo.vectors.topKByNode({node: 'product:123', k: 10}) YIELD node, score RETURN node, score" \
+  --query-string "MATCH (p) WHERE id(p) = \"product:123\" CALL neptune.algo.vectors.topKByNode(p) YIELD node, score RETURN node, score" \
   --language OPEN_CYPHER \
   output.json
 ```
@@ -1343,7 +1334,7 @@ aws neptune-graph execute-query \
 ### 134. Reset (Clear) a Neptune Analytics Graph
 
 ```bash
-aws neptune-graph reset-graph --graph-identifier my-analytics-graph --perform-clean-up true
+aws neptune-graph reset-graph --graph-identifier my-analytics-graph --skip-snapshot
 ```
 **Warning:** Deletes all data in the graph. Use before reloading fresh data.
 
@@ -1354,8 +1345,9 @@ aws neptune-graph create-graph-using-import-task \
   --graph-name analytics-from-snapshot \
   --source "arn:aws:rds:us-east-1:123456789012:cluster-snapshot:my-neptune-snapshot" \
   --role-arn arn:aws:iam::123456789012:role/NeptuneAnalyticsImportRole \
-  --provisioned-memory 256 \
-  --public-connectivity false
+  --min-provisioned-memory 256 \
+  --max-provisioned-memory 512 \
+  --no-public-connectivity
 ```
 
 ---
@@ -1593,7 +1585,7 @@ aws ec2 describe-security-groups --group-ids sg-12345678 \
 
 4. **Profile the slow query:**
    ```groovy
-   g.V().has('Person', 'name', 'Alice').out('KNOWS').out('KNOWS').count().profile()
+   g.V().has('Person', 'name', 'Alice').out('KNOWS').out('KNOWS').count()  // submit to /gremlin/profile
    ```
 
 5. **Check for supernodes:**

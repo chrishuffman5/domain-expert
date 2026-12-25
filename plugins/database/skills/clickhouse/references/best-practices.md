@@ -23,7 +23,7 @@ CREATE TABLE events (
     event_type    LowCardinality(String),     -- ~50 distinct values
     country       LowCardinality(String),     -- ~200 distinct values
     user_id       UInt64,                      -- millions of distinct values
-    event_time    DateTime64(3),               -- nanosecond precision
+    event_time    DateTime64(3),               -- millisecond precision
     session_id    String,
     properties    Map(String, String)
 ) ENGINE = MergeTree()
@@ -73,7 +73,7 @@ This ORDER BY does NOT efficiently support:
 | Dates | `Date` or `Date32` | `DateTime`, `String` | 2-4 bytes |
 | IP addresses | `IPv4`, `IPv6` | `String` | 4-16 bytes vs. 15-39 bytes |
 | UUIDs | `UUID` | `String` | 16 bytes vs. 36 bytes |
-| Boolean | `UInt8` (0/1) | `Bool` or `String` | Native boolean is fine in newer versions, but UInt8 is idiomatic |
+| Boolean | `Bool` | `String` | Stored as one byte (`UInt8`), displays as true/false |
 | Monetary values | `Decimal64(2)` or `Decimal128(4)` | `Float64` | Exact decimal arithmetic |
 | Optional values | Default value + convention | `Nullable(T)` | Nullable adds 1 byte per row + processing overhead |
 
@@ -160,13 +160,13 @@ for row in data:
 For applications that cannot batch (e.g., event streaming with individual HTTP requests):
 
 ```sql
--- Server-level (users.xml or SET)
+-- users.xml profile or SET. async_insert is already 1 by default since 26.3
 SET async_insert = 1;
-SET wait_for_async_insert = 0;                   -- fire-and-forget (fastest)
+SET wait_for_async_insert = 1;                   -- default; 0 is fire-and-forget and can lose data
 SET async_insert_max_data_size = 10485760;       -- flush at 10MB
 SET async_insert_busy_timeout_ms = 1000;         -- flush every 1 second
 SET async_insert_max_query_number = 450;         -- flush at 450 pending queries
-SET async_insert_deduplicate = 0;                -- disable dedup for perf (unless needed)
+-- Deduplication: since 26.2 `deduplicate_insert = 'enable'` governs sync and async inserts
 ```
 
 **How async inserts work:**
@@ -308,10 +308,10 @@ GROUP BY event_date, event_type, country;
 SELECT uniqExact(user_id) FROM events;  -- exact, still faster than COUNT(DISTINCT)
 
 -- Approximate (2% error, much faster)
-SELECT uniq(user_id) FROM events;  -- HyperLogLog, ~2% error
+SELECT uniq(user_id) FROM events;  -- adaptive sampling; the usual default
 
--- Even faster approximation
-SELECT uniqHLL12(user_id) FROM events;
+-- HyperLogLog variant
+SELECT uniqHLL12(user_id) FROM events;  -- HyperLogLog, less accurate on small cardinalities
 
 -- Quantiles: exact vs approximate
 SELECT quantileExact(0.95)(response_time_ms) FROM requests;  -- exact
@@ -375,7 +375,8 @@ FROM system.replicas WHERE absolute_delay > 0 OR queue_size > 100;
 ```bash
 # On each node:
 sudo systemctl stop clickhouse-server
-sudo apt-get install clickhouse-server=25.12.*  # or equivalent
+# Pin server, client and common packages to the same exact version
+sudo apt-get install clickhouse-server=<version> clickhouse-client=<version> clickhouse-common-static=<version>
 sudo systemctl start clickhouse-server
 ```
 
@@ -400,10 +401,12 @@ SYSTEM RELOAD CONFIG;
 CREATE TABLE events_local ON CLUSTER my_cluster (...) ENGINE = ReplicatedMergeTree(...);
 ```
 
-4. **Rebalance data** (optional, if you want to redistribute existing data):
-```bash
-# Use clickhouse-copier for large-scale data redistribution
-clickhouse-copier --config-file copier-config.xml --task-path /clickhouse/copier/task1
+4. **Rebalance data** (optional). ClickHouse does not move existing data to a new shard automatically. Either give the new shard a higher `weight` for new inserts, or copy selected partitions:
+```sql
+INSERT INTO events_local
+SELECT * FROM remoteSecure('old-shard:9440', default.events_local, 'user', 'password')
+WHERE toYYYYMM(event_date) = 202611;
+-- verify counts before dropping the partition on the source shard
 ```
 
 ### Backup Strategy
@@ -448,7 +451,7 @@ ALTER TABLE events FREEZE PARTITION '202604';
 **Warning alerts (investigate soon):**
 | Metric | Alert Threshold | Query |
 |---|---|---|
-| Failed merges | Any | `SELECT count() FROM system.part_log WHERE event_type = 'MergePartsError' AND event_date = today()` |
+| Failed merges | Any | `SELECT count() FROM system.part_log WHERE event_type = 'MergeParts' AND error != 0 AND event_date = today()` |
 | Stuck mutations | > 1 hour | `SELECT count() FROM system.mutations WHERE NOT is_done AND create_time < now() - INTERVAL 1 HOUR` |
 | Slow queries | > 30s avg | `SELECT avg(query_duration_ms) FROM system.query_log WHERE type = 'QueryFinish' AND event_date = today()` |
 | Replication queue | > 100 tasks | `SELECT max(queue_size) FROM system.replicas` |
@@ -475,9 +478,8 @@ ALTER TABLE events FREEZE PARTITION '202604';
 <background_pool_size>32</background_pool_size>
 <background_merges_mutations_concurrency_ratio>2</background_merges_mutations_concurrency_ratio>
 
-<!-- For replication-heavy workloads -->
-<background_schedule_pool_size>32</background_schedule_pool_size>
-<background_fetches_pool_size>8</background_fetches_pool_size>
+<!-- Replication-heavy workloads: defaults are already 512 (schedule) and 16 (fetches); raise only if saturated -->
+<background_fetches_pool_size>32</background_fetches_pool_size>
 ```
 
 **Connections:**
@@ -598,6 +600,6 @@ sysctl -p
 
 ### 8. Ignoring Compression Codecs
 
-**Problem:** Default LZ4 for all columns, missing 2-5x additional compression from specialized codecs.
+**Problem:** Relying on the general-purpose default codec for every column and missing the extra compression from specialized codecs.
 
 **Solution:** Apply `DoubleDelta` for timestamps, `Delta` for counters, `Gorilla` for floats, `ZSTD` for strings.

@@ -32,7 +32,7 @@ ALTER TABLE ks.t WITH scylla_encryption_options = {
 
 ## Verification gaps
 
-- TLS library not confirmed: the page uses GnuTLS syntax and also references OpenSSL. This skill's version files cover 2025.1 and 2026.1.
+- TLS library not confirmed: the page uses GnuTLS syntax and also references OpenSSL. This skill's version files cover 2025.1, 2026.1, 2026.3, and 2026.4.
 
 ## Sources
 

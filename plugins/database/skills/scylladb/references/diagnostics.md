@@ -6,7 +6,8 @@
 
 ```bash
 nodetool status
-nodetool status my_keyspace   # shows effective ownership for a keyspace
+nodetool status my_keyspace             # vnode keyspaces: effective ownership
+nodetool status my_keyspace my_table    # tablet keyspaces need the table for Tokens/Owns
 ```
 
 **Output columns:**
@@ -30,11 +31,11 @@ nodetool status my_keyspace   # shows effective ownership for a keyspace
 ### nodetool ring -- Token Ring Details
 
 ```bash
-nodetool ring
-nodetool ring my_keyspace
+nodetool ring                        # vnode keyspaces
+nodetool ring my_keyspace my_table   # required form for a tablet keyspace
 ```
 
-Shows each token range, the owning node, load, and status. Primarily useful for vnode-based clusters. With tablets, use the REST API for tablet placement info.
+Shows each token range, the owning node, load, and status. For tablet placement, query `system.tablets`.
 
 ### nodetool describecluster -- Cluster Metadata
 
@@ -42,7 +43,7 @@ Shows each token range, the owning node, load, and status. Primarily useful for 
 nodetool describecluster
 ```
 
-**Shows:** Cluster name, snitch, schema versions, Raft group status (2025.1+).
+**Shows:** Cluster name, snitch, partitioner, and schema versions. It does not report Raft state; query `system.topology` for that.
 
 **Concerning output:**
 - Multiple schema version UUIDs -- Schema disagreement. With Raft (2025.1+), this should resolve automatically. Legacy clusters: wait for gossip propagation (1-2 minutes) or restart disagreeing node.
@@ -65,10 +66,10 @@ Shows raw gossip state for every endpoint: STATUS, LOAD, SCHEMA, DC, RACK, RELEA
 ### nodetool describering -- Keyspace Token Ranges
 
 ```bash
-nodetool describering my_keyspace
+nodetool describering my_keyspace my_table   # tablet keyspaces need the table
 ```
 
-Returns token ranges and responsible nodes for a keyspace. Less useful with tablets (use REST API instead).
+Returns token ranges and responsible replicas.
 
 ### nodetool getendpoints -- Partition Placement
 
@@ -89,25 +90,18 @@ nodetool info
 **Shows:**
 - Node ID, gossip active, native transport active, load
 - **Uptime**
-- **Memory:** Used/total (no heap/off-heap distinction -- ScyllaDB manages all memory)
-- **Key Cache:** Size, capacity, hit rate (should be > 85%)
-- **Data Center / Rack**
-- **Percent Repaired:** Percentage of data repaired
+- **Memory:** heap fields are Cassandra-compatibility placeholders (ScyllaDB has no JVM heap)
+- **Row Cache:** entries, size, capacity, hit rate (the key cache reports zero capacity; ignore it)
+- **Data Center / Rack**, exception count
 
-**Action thresholds:**
-| Metric | Healthy | Warning | Critical |
-|---|---|---|---|
-| Key cache hit rate | > 85% | 70-85% | < 70% |
-| Memory used | < 85% of total | 85-95% | > 95% |
-| Percent repaired | > 90% | 50-90% | < 50% |
-
-### nodetool version -- ScyllaDB Version
+### ScyllaDB Version
 
 ```bash
-nodetool version
+scylla --version                                                      # on the node
+curl -s http://localhost:10000/storage_service/scylla_release_version  # over REST
 ```
 
-Returns the ScyllaDB version (e.g., `2026.1.1-0`). Use during rolling upgrades.
+Do not use `nodetool version` for this: it prints the Apache Cassandra version ScyllaDB is compatible with (`system.local.release_version`, e.g. `3.0.8`), not the ScyllaDB release.
 
 ### nodetool statusbinary -- CQL Native Transport
 
@@ -132,14 +126,6 @@ nodetool statusgossip
 ```
 
 Returns whether gossip is active.
-
-### nodetool statusthrift -- Thrift Status (Legacy)
-
-```bash
-nodetool statusthrift
-```
-
-Returns Thrift transport status (deprecated, usually disabled).
 
 ## Performance Diagnostics
 
@@ -182,24 +168,17 @@ Shows percentile distributions for read/write latency, partition size, cell coun
 - **Cell count:** Cells per partition -- high values indicate wide partitions
 - **SSTables per read:** How many SSTables are consulted per read -- lower is better
 
-### nodetool tpstats -- Thread Pool Statistics
+### Task and queue pressure (no `tpstats`)
 
-```bash
-nodetool tpstats
+ScyllaDB's `nodetool` has no `tpstats` command and there are no Cassandra thread pools. Read per-shard pressure from the scheduler and drop counters instead:
+
+```promql
+scylla_scheduler_queue_length                  # by scheduling group and shard
+rate(scylla_scheduler_runtime_ms[5m])
+rate(scylla_transport_requests_shed[5m])
 ```
 
-Shows per-shard task pool stats. In ScyllaDB, this shows scheduling group activity:
-
-**Key pools to monitor:**
-| Pool | What to Watch |
-|---|---|
-| ReadStage | Active/pending reads -- high pending = read saturation |
-| MutationStage | Active/pending writes -- high pending = write saturation |
-| CompactionExecutor | Active compaction tasks |
-| MemtableFlushWriter | Active memtable flushes |
-| GossipStage | Should be near zero pending |
-
-**Red flag:** Non-zero `Blocked` count in any pool indicates backpressure.
+Long-running node operations: `nodetool tasks modules`, then `nodetool tasks list <module>`.
 
 ### nodetool proxyhistograms -- Coordinator Latency
 
@@ -212,9 +191,9 @@ Shows latency histograms for reads, writes, and range requests as seen by the co
 ### nodetool toppartitions -- Hot Partition Detection
 
 ```bash
-# Monitor top 10 partitions by read/write count for 10 seconds
+# Sample reads and writes for 10 seconds (top 10 listed by default)
 nodetool toppartitions my_keyspace my_table 10000
-nodetool toppartitions my_keyspace my_table 10000 -s 10   # top 10 partitions
+nodetool toppartitions my_keyspace my_table 10000 -k 20   # list top 20 (-s is summary capacity)
 ```
 
 **When to use:** Suspected hot partition. Look for one partition dominating the read or write count.
@@ -256,12 +235,12 @@ Shows completed compactions with start/end time, input/output SSTable count, and
 nodetool getcompactionthroughput
 ```
 
-Returns current compaction throughput limit in MB/s (0 = unlimited).
+Returns current compaction throughput limit in MiB/s (0 = unlimited).
 
 ### nodetool setcompactionthroughput -- Adjust Throughput
 
 ```bash
-nodetool setcompactionthroughput 100   # set to 100 MB/s
+nodetool setcompactionthroughput 100   # set to 100 MiB/s
 nodetool setcompactionthroughput 0     # unlimited
 ```
 
@@ -273,7 +252,7 @@ nodetool compact my_keyspace                 # all tables in keyspace
 nodetool compact my_keyspace my_table        # specific table
 ```
 
-**Warning:** Manual compaction temporarily doubles disk usage for STCS. Use ICS to avoid this.
+**Warning:** A major compaction needs temporary disk space and competes with foreground I/O; check free space first. From 2026.4 `SizeTieredCompactionStrategy` is an alias of ICS, which needs far less headroom than true STCS on older releases.
 
 ### nodetool stop -- Stop Compaction
 
@@ -285,32 +264,31 @@ Stops running compaction. Use when compaction is causing excessive I/O during pe
 
 ## Repair Diagnostics
 
-### nodetool repair -- Manual Repair
+### Tablet keyspaces -- nodetool cluster repair
 
 ```bash
-# Full repair of a keyspace
-nodetool repair my_keyspace
-
-# Repair a specific table
-nodetool repair my_keyspace my_table
-
-# Repair with parallelism
-nodetool repair my_keyspace --parallel
-
-# Repair specific token range
-nodetool repair my_keyspace -st <start_token> -et <end_token>
-
-# Primary range repair only (recommended for regular maintenance)
-nodetool repair my_keyspace --partitioner-range
+nodetool cluster repair my_keyspace            # all tables in the keyspace
+nodetool cluster repair my_keyspace my_table
 ```
 
-**Recommended:** Use `sctool repair` (ScyllaDB Manager) instead of manual nodetool repair.
+`nodetool repair` repairs only vnode keyspaces and refuses tablet keyspaces ("repairs only vnode keyspaces"). On a default (tablets) cluster, `cluster repair` is the command you need.
 
-### nodetool repair_admin -- Repair Status (ScyllaDB-specific)
+### Vnode keyspaces -- nodetool repair
 
 ```bash
-nodetool repair_admin list             # list all repair operations
-nodetool repair_admin show <repair-id> # show specific repair details
+nodetool repair my_keyspace                                   # one vnode keyspace
+nodetool repair my_keyspace my_table
+nodetool repair my_keyspace -st <start_token> -et <end_token>
+nodetool repair my_keyspace --partitioner-range               # primary ranges only; run on every node
+```
+
+**Recommended:** schedule repairs with ScyllaDB Manager (`sctool repair`) or, on 2026.x tablet tables without Manager, automatic repair (see the version references). Never combine automatic repair with Manager-managed clusters.
+
+### Repair status
+
+```bash
+nodetool tasks list repair
+nodetool tasks status <task_id>
 ```
 
 ## Streaming Diagnostics
@@ -332,28 +310,16 @@ nodetool getstreamthroughput
 ### nodetool setstreamthroughput -- Adjust Stream Throughput
 
 ```bash
-nodetool setstreamthroughput 400   # 400 Mbps
+nodetool setstreamthroughput 400   # 400 MiB/s
 ```
 
 ## Memory and Cache Diagnostics
 
-### nodetool getcachecapacity -- Cache Sizes
+ScyllaDB sizes its cache automatically. There are no `getcachecapacity`, `invalidatekeycache`, or `invalidaterowcache` nodetool commands.
 
 ```bash
-# ScyllaDB manages cache automatically, but you can check:
-nodetool info   # shows cache sizes and hit rates
-```
-
-### nodetool invalidatekeycache -- Clear Key Cache
-
-```bash
-nodetool invalidatekeycache
-```
-
-### nodetool invalidaterowcache -- Clear Row Cache
-
-```bash
-nodetool invalidaterowcache
+nodetool info                     # row cache size and hit rate
+cqlsh -e "SELECT * FROM my_ks.my_table WHERE pk = 'abc' BYPASS CACHE;"  # test an uncached read
 ```
 
 ## Snapshot and Backup Diagnostics
@@ -381,7 +347,8 @@ nodetool listsnapshots
 
 ```bash
 nodetool clearsnapshot -t my_snapshot
-nodetool clearsnapshot --all   # remove all snapshots
+# DESTRUCTIVE: with no -t, removes every snapshot of every keyspace
+nodetool clearsnapshot
 ```
 
 ## Token and Partition Diagnostics
@@ -446,14 +413,14 @@ nodetool enableautocompaction my_keyspace my_table
 ### nodetool setlogginglevel -- Runtime Log Level
 
 ```bash
-nodetool setlogginglevel scylla DEBUG
-nodetool setlogginglevel scylla.compaction DEBUG
+nodetool setlogginglevel compaction debug   # logger names: scylla --help-loggers
+nodetool setlogginglevel compaction info    # restore
 ```
 
-### nodetool getlogginglevel
+### nodetool getlogginglevels
 
 ```bash
-nodetool getlogginglevel
+nodetool getlogginglevels
 ```
 
 ### nodetool settraceprobability -- CQL Tracing
@@ -488,23 +455,21 @@ scylla-api-client <module> <operation>
 # http://localhost:10000/ui/
 ```
 
-### System Module
+### System and Configuration
 
 ```bash
-# Get ScyllaDB version
-curl -s http://localhost:10000/system/version
+# ScyllaDB version
+curl -s http://localhost:10000/storage_service/scylla_release_version
 
-# Get uptime
+# Uptime
 curl -s http://localhost:10000/system/uptime_ms
 
-# Get all system configuration
-curl -s http://localhost:10000/system/config
+# One configuration value
+curl -s http://localhost:10000/v2/config/tablets_mode_for_new_keyspaces
 
-# Check if native transport is running
-curl -s http://localhost:10000/system/native_transport
-
-# Check if gossip is running
-curl -s http://localhost:10000/system/is_gossip_running
+# CQL transport and gossip state
+curl -s http://localhost:10000/storage_service/native_transport
+curl -s http://localhost:10000/storage_service/gossiping
 ```
 
 ### Storage Service Module
@@ -526,7 +491,7 @@ curl -s http://localhost:10000/storage_service/keyspaces
 curl -s "http://localhost:10000/storage_service/natural_endpoints/my_ks?cf=my_table&key=abc"
 
 # Data file locations
-curl -s http://localhost:10000/storage_service/data_file_locations
+curl -s http://localhost:10000/storage_service/data_file/locations
 
 # Commitlog location
 curl -s http://localhost:10000/storage_service/commitlog
@@ -534,11 +499,8 @@ curl -s http://localhost:10000/storage_service/commitlog
 # Snapshot details
 curl -s http://localhost:10000/storage_service/snapshots
 
-# Ownership
-curl -s http://localhost:10000/storage_service/ownership
-
-# Effective ownership per keyspace
-curl -s "http://localhost:10000/storage_service/ownership/my_ks"
+# Effective ownership (tablet keyspaces need the table)
+curl -s "http://localhost:10000/storage_service/ownership/my_ks?cf=my_table"
 
 # Schema version
 curl -s http://localhost:10000/storage_service/schema_version
@@ -548,12 +510,6 @@ curl -s http://localhost:10000/storage_service/operation_mode
 
 # Is the node initialized?
 curl -s http://localhost:10000/storage_service/is_initialized
-
-# Get all gossip info as JSON
-curl -s http://localhost:10000/storage_service/gossiper/endpoint/live
-
-# Get unreachable nodes
-curl -s http://localhost:10000/storage_service/gossiper/endpoint/down
 
 # Compaction throughput
 curl -s http://localhost:10000/storage_service/compaction_throughput
@@ -580,8 +536,8 @@ curl -s -X POST "http://localhost:10000/storage_service/remove_node?host_id=<uui
 # List all tables (column families)
 curl -s http://localhost:10000/column_family/
 
-# SSTable count for a table
-curl -s "http://localhost:10000/column_family/sstables/by_key/my_ks:my_table"
+# SSTables holding a partition key
+curl -s "http://localhost:10000/column_family/sstables/by_key/my_ks:my_table?key=abc"
 
 # Table metrics
 curl -s "http://localhost:10000/column_family/metrics/read_latency/my_ks:my_table"
@@ -598,16 +554,16 @@ curl -s "http://localhost:10000/column_family/metrics/memtable_live_data_size/my
 curl -s "http://localhost:10000/column_family/compaction_strategy/my_ks:my_table"
 
 # Compression ratio
-curl -s "http://localhost:10000/column_family/compression_ratio/my_ks:my_table"
+curl -s "http://localhost:10000/column_family/metrics/compression_ratio/my_ks:my_table"
 
 # Tombstone metrics
 curl -s "http://localhost:10000/column_family/metrics/tombstone_scanned_histogram/my_ks:my_table"
 
-# Max partition size
-curl -s "http://localhost:10000/column_family/metrics/max_partition_size/my_ks:my_table"
+# Max partition size (the API calls partitions "rows")
+curl -s "http://localhost:10000/column_family/metrics/max_row_size/my_ks:my_table"
 
 # Mean partition size
-curl -s "http://localhost:10000/column_family/metrics/mean_partition_size/my_ks:my_table"
+curl -s "http://localhost:10000/column_family/metrics/mean_row_size/my_ks:my_table"
 ```
 
 ### Compaction Manager Module
@@ -617,7 +573,7 @@ curl -s "http://localhost:10000/column_family/metrics/mean_partition_size/my_ks:
 curl -s http://localhost:10000/compaction_manager/compactions
 
 # Pending compaction tasks
-curl -s http://localhost:10000/compaction_manager/pending_tasks
+curl -s http://localhost:10000/compaction_manager/metrics/pending_tasks
 
 # Compaction metrics
 curl -s http://localhost:10000/compaction_manager/metrics/completed_tasks
@@ -631,35 +587,21 @@ curl -s -X POST "http://localhost:10000/compaction_manager/stop_compaction?type=
 ### Cache Service Module
 
 ```bash
-# Row cache hit rate
+# Row cache hit rate and size
 curl -s http://localhost:10000/cache_service/metrics/row/hit_rate
-
-# Row cache size
-curl -s http://localhost:10000/cache_service/row_cache_size
-
-# Key cache hit rate
-curl -s http://localhost:10000/cache_service/metrics/key/hit_rate
-
-# Invalidate caches
-curl -s -X POST http://localhost:10000/cache_service/invalidate_key_cache
-curl -s -X POST http://localhost:10000/cache_service/invalidate_row_cache
+curl -s http://localhost:10000/cache_service/metrics/row/size
 ```
 
 ### Gossiper Module
 
 ```bash
-# All known endpoints
-curl -s http://localhost:10000/gossiper/endpoint/live
-curl -s http://localhost:10000/gossiper/endpoint/down
+# Live and unreachable endpoints
+curl -s http://localhost:10000/gossiper/endpoint/live/
+curl -s http://localhost:10000/gossiper/endpoint/down/
 
-# Gossip info for specific endpoint
-curl -s "http://localhost:10000/gossiper/endpoint/info/<ip>"
-
-# Generation number
+# Per-endpoint generation and heartbeat (use the node's listen IP)
 curl -s "http://localhost:10000/gossiper/generation_number/<ip>"
-
-# Heartbeat version
-curl -s "http://localhost:10000/gossiper/heartbeat_version/<ip>"
+curl -s "http://localhost:10000/gossiper/heart_beat_version/<ip>"
 ```
 
 ### Failure Detector Module
@@ -672,7 +614,7 @@ curl -s http://localhost:10000/failure_detector/phi
 curl -s http://localhost:10000/failure_detector/simple_states
 
 # Phi threshold
-curl -s http://localhost:10000/failure_detector/phi_convict_threshold
+curl -s http://localhost:10000/v2/config/phi_convict_threshold
 ```
 
 ### Messaging Service Module
@@ -686,9 +628,6 @@ curl -s http://localhost:10000/messaging_service/messages/sent
 
 # Dropped messages (critical -- indicates overload)
 curl -s http://localhost:10000/messaging_service/messages/dropped
-
-# Version for a specific endpoint
-curl -s "http://localhost:10000/messaging_service/version/<ip>"
 ```
 
 ### Stream Manager Module
@@ -696,20 +635,11 @@ curl -s "http://localhost:10000/messaging_service/version/<ip>"
 ```bash
 # Active streams
 curl -s http://localhost:10000/stream_manager/
-
-# Current streams
-curl -s http://localhost:10000/stream_manager/streams
 ```
 
-### Hinted Handoff Module
+### Hinted Handoff
 
-```bash
-# Pending hints
-curl -s http://localhost:10000/hinted_handoff/hints
-
-# Hints for specific endpoint
-curl -s "http://localhost:10000/hinted_handoff/hints/<ip>"
-```
+Pending hints are not readable over REST; use `scylla_hints_manager_pending_sends` and `scylla_hints_manager_size_of_hints_in_progress`.
 
 ### Commitlog Module
 
@@ -766,11 +696,8 @@ SELECT cluster_name, data_center, rack, host_id, release_version,
        schema_version, listen_address, rpc_address
 FROM system.local;
 
--- Check for schema disagreements
-SELECT schema_version, COUNT(*) as node_count
-FROM system.peers
-GROUP BY schema_version;
--- Should show only ONE schema version
+-- Check for schema disagreements: every row must show the same value as system.local
+SELECT peer, schema_version FROM system.peers;
 ```
 
 ### Keyspace and Table Metadata
@@ -854,13 +781,14 @@ WHERE session_id = <trace-session-uuid>;
 
 ```cql
 -- List all roles
-SELECT role, login, is_superuser FROM system_auth.roles;
+SELECT role, can_login, is_superuser, member_of FROM system.roles;
 
 -- List permissions
-SELECT * FROM system_auth.role_permissions;
+SELECT * FROM system.role_permissions;
 
--- Service levels (2025.1+)
-SELECT * FROM system_distributed.service_levels;
+-- Service levels and role attachments
+LIST ALL SERVICE LEVELS;
+LIST ALL ATTACHED SERVICE LEVELS;
 ```
 
 ### Raft Status (2025.1+)
@@ -872,8 +800,8 @@ SELECT * FROM system.raft;
 -- Topology state
 SELECT * FROM system.topology;
 
--- Token metadata (tablets)
-SELECT * FROM system.token_metadata;
+-- Tablet placement
+SELECT * FROM system.tablets;
 ```
 
 ---
@@ -898,73 +826,56 @@ sctool cluster show -c my-cluster
 
 ### Task Management
 
+Tasks are addressed as `<type>/<id-or-name>`. sctool 3.x has no `sctool task` subcommand.
+
 ```bash
-# List all tasks
-sctool task list -c my-cluster
-
-# List tasks of a specific type
-sctool task list -c my-cluster --type repair
-sctool task list -c my-cluster --type backup
-
-# Show task progress
-sctool task progress -c my-cluster <task-id>
-
-# Show task history
-sctool task history -c my-cluster <task-id>
-
-# Stop a running task
-sctool task stop -c my-cluster <task-id>
-
-# Start a stopped task
-sctool task start -c my-cluster <task-id>
-
-# Delete a task
-sctool task delete -c my-cluster <task-id>
+sctool tasks -c my-cluster                      # list tasks
+sctool tasks -c my-cluster -t repair            # one type
+sctool info -c my-cluster repair/<id>           # definition and run history
+sctool progress -c my-cluster repair/<id>       # progress (--details, --run <uuid>)
+sctool stop -c my-cluster repair/<id>
+sctool start -c my-cluster repair/<id>
+sctool repair update -c my-cluster repair/<id> --enabled=false   # disable a task
 ```
 
 ### Repair Diagnostics
 
 ```bash
-# List repair tasks
-sctool repair list -c my-cluster
+sctool tasks -c my-cluster -t repair
+sctool progress -c my-cluster repair/<id>
 
-# Show repair progress
-sctool task progress -c my-cluster <repair-task-id>
-
-# Check repair intensity
-sctool repair show -c my-cluster <repair-task-id>
-
-# Update repair parallelism while running
-sctool repair update -c my-cluster <repair-task-id> --parallel 1
-
-# Update repair intensity while running
-sctool repair update -c my-cluster <repair-task-id> --intensity 0.5
+# Change settings for future runs
+sctool repair update -c my-cluster repair/<id> --parallel 1
+sctool repair update -c my-cluster repair/<id> --intensity 1
 ```
 
 ### Backup Diagnostics
 
 ```bash
 # List backup tasks
+sctool tasks -c my-cluster -t backup
+
+# List stored snapshots
 sctool backup list -c my-cluster --location s3:my-bucket
 
-# Show backup details
+# Including other clusters that used the location
 sctool backup list -c my-cluster --location s3:my-bucket --all-clusters
 
 # Validate backup files
 sctool backup validate -c my-cluster --location s3:my-bucket
 
 # Show backup progress
-sctool task progress -c my-cluster <backup-task-id>
+sctool progress -c my-cluster backup/<id>
 ```
 
 ### Restore Diagnostics
 
 ```bash
-# Dry-run restore (shows what would be restored)
-sctool restore -c my-cluster --location s3:my-bucket --snapshot-tag <tag> --dry-run
+# Dry run: --restore-schema or --restore-tables is required
+sctool restore -c my-cluster --location s3:my-bucket --snapshot-tag <tag> --restore-tables --dry-run
 
 # Show restore progress
-sctool task progress -c my-cluster <restore-task-id>
+sctool progress -c my-cluster restore/<id>
 ```
 
 ### Healthcheck
@@ -1004,34 +915,34 @@ sum by (shard) (rate(scylla_transport_requests_served[5m]))
 
 ### Latency Metrics
 
+Coordinator histograms; values are microseconds.
+
 ```promql
-# CQL read latency p99 (microseconds)
-histogram_quantile(0.99, sum(rate(scylla_cql_read_latency_bucket[5m])) by (le))
+# Read latency p99 (microseconds)
+histogram_quantile(0.99, sum(rate(scylla_storage_proxy_coordinator_read_latency_bucket[5m])) by (le))
 
-# CQL write latency p99
-histogram_quantile(0.99, sum(rate(scylla_cql_write_latency_bucket[5m])) by (le))
+# Write latency p99
+histogram_quantile(0.99, sum(rate(scylla_storage_proxy_coordinator_write_latency_bucket[5m])) by (le))
 
-# CQL read latency p50
-histogram_quantile(0.50, sum(rate(scylla_cql_read_latency_bucket[5m])) by (le))
+# Read latency p50
+histogram_quantile(0.50, sum(rate(scylla_storage_proxy_coordinator_read_latency_bucket[5m])) by (le))
 
 # Per-node read latency p99
-histogram_quantile(0.99, sum by (le, instance) (rate(scylla_cql_read_latency_bucket[5m])))
+histogram_quantile(0.99, sum by (le, instance) (rate(scylla_storage_proxy_coordinator_read_latency_bucket[5m])))
 ```
 
 ### Compaction Metrics
 
 ```promql
 # Pending compactions
-scylla_compaction_manager_pending_tasks
+scylla_compaction_manager_pending_compactions
 
-# Compaction bytes written per second
-rate(scylla_compaction_manager_bytes_compacted[5m])
+# Compaction backlog (drives the compaction controller)
+scylla_compaction_manager_backlog
 
-# Compaction throughput MB/s
-rate(scylla_compaction_manager_bytes_compacted[5m]) / 1048576
-
-# Active compactions
+# Active and completed compactions
 scylla_compaction_manager_compactions
+rate(scylla_compaction_manager_completed_compactions[5m])
 ```
 
 ### Cache Metrics
@@ -1063,11 +974,9 @@ scylla_memory_free_memory
 # LSA (Log-Structured Allocator) memory usage
 scylla_lsa_memory_allocated
 
-# LSA free memory
-scylla_lsa_memory_free
-
-# Memtable memory usage
-scylla_memtable_memory_usage
+# LSA free and total space
+scylla_lsa_free_space
+scylla_lsa_total_space_bytes
 ```
 
 ### I/O Metrics
@@ -1095,8 +1004,8 @@ rate(scylla_io_queue_delay[5m])
 # CPU usage by scheduling group
 rate(scylla_scheduler_runtime_ms[5m])
 
-# CPU time spent in statement processing
-rate(scylla_scheduler_runtime_ms{group="statement"}[5m])
+# CPU time for user requests (default service level; others are sl:<name>)
+rate(scylla_scheduler_runtime_ms{group="sl:default"}[5m])
 
 # CPU time spent in compaction
 rate(scylla_scheduler_runtime_ms{group="compaction"}[5m])
@@ -1105,69 +1014,57 @@ rate(scylla_scheduler_runtime_ms{group="compaction"}[5m])
 scylla_scheduler_queue_length
 ```
 
-### Gossip and Network Metrics
+### Coordinator and Network Metrics
 
 ```promql
-# Cross-shard operations (high = poor shard awareness)
-rate(scylla_storage_proxy_coordinator_foreground_reads{op_type="cross-shard"}[5m])
-
-# Timeout errors
-rate(scylla_storage_proxy_coordinator_read_timeouts[5m])
-rate(scylla_storage_proxy_coordinator_write_timeouts[5m])
-
-# Unavailable errors
-rate(scylla_storage_proxy_coordinator_read_unavailables[5m])
-rate(scylla_storage_proxy_coordinator_write_unavailables[5m])
-
-# Dropped messages
+# Requests shed under overload
 rate(scylla_transport_requests_shed[5m])
+
+# Writes that timed out on replicas
+rate(scylla_database_total_writes_timedout[5m])
 ```
+
+Timeout and unavailable counters appear under `scylla_storage_proxy_coordinator_*`; confirm the exact names on your release with `curl -s <node>:9180/metrics | grep -E "timeout|unavail"`.
 
 ### Tombstone and Large Partition Metrics
 
 ```promql
-# Tombstones scanned per read
-scylla_column_family_tombstone_scanned
-
-# Large partition warnings
-scylla_compaction_manager_large_partition_warnings
+# Large data detected by compaction
+scylla_database_large_partition_exceeding_threshold
+scylla_database_large_rows_exceeding_threshold
+scylla_database_large_cell_exceeding_threshold
+scylla_database_large_collection_exceeding_threshold
 ```
+
+Tombstones scanned per read: `nodetool tablestats` or the `tombstone_scanned_histogram` REST endpoint.
 
 ### Streaming Metrics
 
 ```promql
-# Active streams
-scylla_streaming_active_streams
-
-# Streaming throughput
-rate(scylla_streaming_bytes_sent[5m])
-rate(scylla_streaming_bytes_received[5m])
+scylla_streaming_finished_percentage
+rate(scylla_streaming_total_incoming_bytes[5m])
+rate(scylla_streaming_total_outgoing_bytes[5m])
 ```
 
 ### Hints Metrics
 
 ```promql
-# Pending hints
-scylla_node_hints_pending
+# Pending hint sends
+scylla_hints_manager_pending_sends
 
-# Hints written per second
-rate(scylla_node_hints_created[5m])
-
-# Hints sent per second (replayed)
-rate(scylla_node_hints_sent[5m])
+# Hints written and replayed per second
+rate(scylla_hints_manager_written[5m])
+rate(scylla_hints_manager_sent_total[5m])
 ```
 
 ### Alternator Metrics (DynamoDB API)
 
 ```promql
-# Alternator reads per second
-rate(scylla_alternator_reads[5m])
+# Operations per second by type
+sum by (op) (rate(scylla_alternator_operation[5m]))
 
-# Alternator writes per second
-rate(scylla_alternator_writes[5m])
-
-# Alternator operation latency
-histogram_quantile(0.99, sum(rate(scylla_alternator_operation_latency_bucket[5m])) by (le))
+# Operation latency p99
+histogram_quantile(0.99, sum by (le, op) (rate(scylla_alternator_op_latency_bucket[5m])))
 ```
 
 ---
@@ -1238,14 +1135,14 @@ journalctl -u scylla-server | grep -i "tablet"
 
 **Step 1: Check per-shard CPU saturation**
 ```promql
-rate(scylla_scheduler_runtime_ms{group="statement"}[5m])
+rate(scylla_scheduler_runtime_ms{group="sl:default"}[5m])
 ```
-If any shard shows >90% CPU in the statement group, that shard is saturated.
+If any shard shows >90% CPU in its service-level (`sl:*`) group, that shard is saturated.
 
 **Step 2: Check compaction backlog**
 ```bash
 nodetool compactionstats
-curl -s http://localhost:10000/compaction_manager/pending_tasks
+curl -s http://localhost:10000/compaction_manager/metrics/pending_tasks
 ```
 High pending compactions = more SSTables per read = higher latency.
 
@@ -1274,11 +1171,8 @@ rate(scylla_io_queue_delay[5m])
 ```
 High delay = disk is the bottleneck.
 
-**Step 7: Check for cross-shard reads**
-```promql
-rate(scylla_storage_proxy_coordinator_foreground_reads{op_type="cross-shard"}[5m])
-```
-High cross-shard = driver not shard-aware. Switch to ScyllaDB driver.
+**Step 7: Check driver shard awareness**
+Confirm the application uses a ScyllaDB shard-aware driver; other drivers add an inter-shard hop to most requests.
 
 ### Playbook: Compaction Falling Behind
 
@@ -1303,7 +1197,7 @@ nodetool setcompactionthroughput 0   # unlimited
 ```bash
 curl -s "http://localhost:10000/column_family/compaction_strategy/my_ks:my_table"
 ```
-If using STCS with large tables, consider switching to ICS.
+On releases before 2026.4, move large STCS tables to ICS.
 
 **Step 4: Check disk space**
 ```bash
@@ -1329,7 +1223,9 @@ WHERE keyspace_name = 'my_ks' AND table_name = 'my_table';
 
 **Step 1: Identify large partitions**
 ```cql
-SELECT * FROM system.large_partitions ORDER BY compaction_time DESC LIMIT 20;
+-- ORDER BY needs a restricted partition key; filter by table instead
+SELECT * FROM system.large_partitions
+WHERE keyspace_name = 'my_ks' AND table_name = 'my_table';
 ```
 
 **Step 2: Analyze the partition key**
@@ -1350,7 +1246,7 @@ Look at the "Partition Size" histogram. Large outliers indicate data model issue
 **Step 5: Set warning thresholds**
 ```yaml
 # scylla.yaml
-compaction_large_partition_warning_threshold_mb: 100
+compaction_large_partition_warning_threshold_mb: 100   # default 1000
 compaction_large_row_warning_threshold_mb: 10
 compaction_large_cell_warning_threshold_mb: 1
 ```
@@ -1408,7 +1304,7 @@ nodetool status
 
 **Step 5: After removal, run repair**
 ```bash
-sctool repair -c my-cluster --interval 0   # immediate one-time repair
+sctool repair -c my-cluster                # one-time repair, starts now
 ```
 
 ### Playbook: Rolling Upgrade
@@ -1430,7 +1326,7 @@ sudo systemctl stop scylla-server
 sudo systemctl start scylla-server
 
 # Verify on the upgraded node:
-nodetool version
+scylla --version
 nodetool status
 ```
 
@@ -1444,8 +1340,8 @@ nodetool status                    # all nodes UN
 
 **Step 1: Check local vs remote read/write ratios**
 ```promql
-# Should see mostly local_quorum operations
-rate(scylla_storage_proxy_coordinator_foreground_reads{cl="LOCAL_QUORUM"}[5m])
+# Writes by consistency level
+sum by (consistency_level) (rate(scylla_cql_writes_per_consistency_level[5m]))
 ```
 
 **Step 2: Verify client is using LOCAL_QUORUM**

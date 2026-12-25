@@ -11,13 +11,13 @@ Every MergeTree table stores data in **parts** -- immutable directories on disk.
 ├── checksums.txt          -- CRC32 checksums for all files
 ├── columns.txt            -- List of columns and their types
 ├── count.txt              -- Number of rows in the part
-├── primary.idx            -- Sparse primary index (binary, one entry per granule)
+├── primary.cidx           -- Sparse primary index (compressed; one entry per granule)
 ├── partition.dat          -- Partition expression value
 ├── minmax_<col>.idx       -- Min/max values for partition key columns
 ├── <column>.bin           -- Compressed column data
-├── <column>.mrk2          -- Mark file mapping granule number to offset in .bin
+├── <column>.cmrk2         -- Compressed mark file mapping granule number to offset in .bin
 ├── skp_idx_<name>.idx     -- Skip index data (if defined)
-├── skp_idx_<name>.mrk2    -- Skip index marks
+├── skp_idx_<name>.cmrk2   -- Skip index marks
 ├── default_compression_codec.txt
 └── ttl.txt                -- TTL expression metadata (if defined)
 ```
@@ -33,7 +33,7 @@ The **granule** is the fundamental unit of data reading in ClickHouse:
 
 - A granule contains `index_granularity` consecutive rows (default 8192)
 - The sparse primary index stores one entry per granule (the primary key values of the first row)
-- **Mark files** (`.mrk2`) map each granule to a byte offset and row offset in the compressed column file
+- **Mark files** (`.cmrk2`; `.mrk2` with `compress_marks = 0`) map each granule to a byte offset and row offset in the compressed column file
 - When a query needs to read specific granules, ClickHouse:
   1. Binary-searches the sparse index to find matching granule ranges
   2. Uses mark files to seek directly to the compressed block
@@ -72,18 +72,14 @@ Each column is stored in a `.bin` file with the following structure:
 ClickHouse uses two part storage formats:
 
 **Wide format** (default for large parts):
-- One `.bin` and `.mrk2` file per column
-- Efficient for large parts (millions of rows)
+- One `.bin` and mark file per column
+- Efficient for large parts
 - Only needed columns are read from disk
 
 **Compact format** (for small parts):
-- All columns stored in a single `data.bin` file with a single `data.mrk2`
-- Reduces the number of file descriptors for small parts
-- Controlled by `min_bytes_for_wide_part` (default 10MB) and `min_rows_for_wide_part` (default 512)
-
-**In-memory format** (for tiny inserts):
-- Parts with < `min_bytes_for_compact_part` are stored in memory
-- Flushed on shutdown or when memory pressure triggers it
+- All columns stored in a single `data.bin` file with a single mark file
+- Reduces the number of files for small parts
+- Used for parts below `min_bytes_for_wide_part` (default 10 MiB); `min_rows_for_wide_part` defaults to 0
 
 ### Merge Process
 
@@ -109,9 +105,10 @@ Merges are ClickHouse's core background operation, analogous to LSM-tree compact
 
 **Merge settings:**
 ```sql
--- Server-level (config.xml or system settings)
-background_pool_size = 16                         -- number of merge threads
-background_merges_mutations_concurrency_ratio = 2 -- max concurrent merges relative to pool
+-- Defaults. Server settings (config.xml):
+--   background_pool_size = 16
+--   background_merges_mutations_concurrency_ratio = 2
+-- MergeTree settings (per table or <merge_tree>):
 max_bytes_to_merge_at_max_space_in_pool = 161061273600  -- max merge size (~150GB)
 max_bytes_to_merge_at_min_space_in_pool = 1048576       -- min merge size (1MB)
 merge_max_block_size = 8192                              -- rows per block during merge read
@@ -148,7 +145,8 @@ ALTER TABLE events UPDATE status = 'cancelled' WHERE order_id = 123;
 **Lightweight deletes (DELETE FROM) vs. Mutations (ALTER TABLE DELETE):**
 - `DELETE FROM` marks rows with a bitmask in `_row_exists` virtual column. Fast to execute, but filtered at read time (slight read overhead).
 - `ALTER TABLE DELETE` physically rewrites parts to remove rows. Slower to execute, but no read overhead after completion.
-- Lightweight deletes are recommended for most use cases as of 24.x+.
+- Lightweight deletes are recommended for most use cases.
+- `UPDATE t SET ... WHERE ...` (lightweight update, patch parts) needs the table settings `enable_block_number_column` and `enable_block_offset_column`. It is Beta on 26.8, GA in 26.10-26.11 and Beta again in 26.12: restored backups can resurrect rows deleted through it (`lightweight_delete_mode = 'lightweight_update'`).
 
 **Monitoring mutations:**
 ```sql
@@ -199,7 +197,7 @@ The `× 16` indicates 16 parallel threads, matching the number of CPU cores.
 
 ClickHouse processes data in blocks (vectors) of rows, not row-by-row:
 
-- Default block size: 8192 rows (`max_block_size`)
+- Default block size: 65,409 rows (`max_block_size`)
 - Each block contains column arrays (not row arrays)
 - Operations are applied to entire column arrays using SIMD instructions where possible
 - Functions like `countIf`, `sumIf`, `avgIf` use vectorized conditional evaluation
@@ -216,16 +214,19 @@ ClickHouse supports multiple JOIN algorithms:
 
 | Algorithm | Setting Value | When Used |
 |---|---|---|
-| Hash join | `hash` | Default. Right table is built into an in-memory hash table. |
-| Parallel hash | `parallel_hash` | Multi-threaded hash table build. Better for large right tables. |
-| Grace hash | `grace_hash` | Spills to disk when right table exceeds memory. |
+| Hash join | `hash` | In the default list. Since 26.11 it includes the former `parallel_hash` behavior (`parallel_hash` is an obsolete alias). |
+| Grace hash | `grace_hash` | Spills to disk when the right table exceeds memory. |
 | Sort-merge | `full_sorting_merge` | Both sides sorted by join key. Low memory, good for pre-sorted data. |
-| Direct join | `direct` | Right table is a Dictionary or Join engine table. Fastest for lookups. |
-| Auto | `auto` | Starts with hash, falls back to merge if memory exceeded. |
+| Direct join | `direct` | Right table is a Dictionary, Join engine, or suitable MergeTree table. Fastest for lookups. |
+| Inequality | `inequality` | `ON` clauses with two inequality comparisons (26.8+, named `ie_join` before 26.12). |
+| Auto | `auto` | Starts with hash, switches to merge if memory limits are hit. |
+
+The default `join_algorithm` is `direct,hash,inequality` in 26.12 (`direct,parallel_hash,hash` in 26.3).
 
 ```sql
-SET join_algorithm = 'auto';
-SET max_bytes_in_join = 1000000000;  -- 1GB limit before spill
+-- Spill threshold for hash-based joins (26.10+); 0 leaves the ratio-based default of 0.5
+SET max_bytes_before_external_join = 1000000000;
+-- max_bytes_in_join is a hard limit (join_overflow_mode), not a spill threshold
 
 -- For distributed JOINs, use GLOBAL to avoid N*N subquery execution
 SELECT *
@@ -234,7 +235,7 @@ GLOBAL JOIN dim_users u ON e.user_id = u.id;
 ```
 
 **JOIN optimization tips:**
-1. Always put the smaller table on the right side of JOIN
+1. The planner can reorder and swap join sides (`query_plan_join_swap_table = 'auto'`) when it has estimates; still check `EXPLAIN` and keep the smaller table on the right when writing for older releases
 2. Use `GLOBAL JOIN` / `GLOBAL IN` in distributed queries to ship the right table once rather than executing the subquery on each shard
 3. For dimension table lookups, use Dictionaries instead of JOINs
 4. Pre-filter with WHERE before JOIN to reduce hash table size
@@ -313,7 +314,7 @@ When a query hits a `Distributed` table:
 **Important behaviors:**
 - GROUP BY on distributed tables performs two-phase aggregation: local pre-aggregation on each shard, then final aggregation on the initiator
 - ORDER BY ... LIMIT N sends `LIMIT N` to each shard, then the initiator sorts and applies the final LIMIT
-- COUNT(DISTINCT x) on distributed tables is approximate by default (each shard returns its local distinct count). Use `uniq()` or `uniqExact()` for correct results.
+- `count(DISTINCT x)` maps to `uniqExact` (`count_distinct_implementation`) and is exact across shards, because shards return aggregation states that the initiator merges. Use `uniq()` when an approximate, cheaper result is acceptable.
 
 ### ON CLUSTER DDL
 
@@ -534,11 +535,14 @@ ALTER TABLE events ADD INDEX idx_trace_id trace_id TYPE bloom_filter(0.01) GRANU
 -- Set index for low-cardinality columns
 ALTER TABLE events ADD INDEX idx_status status TYPE set(100) GRANULARITY 4;
 
--- Min/max index (ngrambf for string substring search)
+-- N-gram Bloom filter for substring search (deprecated since 26.2; prefer a text index)
 ALTER TABLE events ADD INDEX idx_url url TYPE ngrambf_v1(3, 256, 2, 0) GRANULARITY 4;
 
--- Token bloom filter for tokenized string search
+-- Token Bloom filter (deprecated since 26.2; prefer a text index)
 ALTER TABLE events ADD INDEX idx_message message TYPE tokenbf_v1(256, 2, 0) GRANULARITY 4;
+
+-- Full-text index (GA since 26.2)
+ALTER TABLE events ADD INDEX idx_body body TYPE text(tokenizer = 'splitByNonAlpha');
 
 -- Materialize index for existing data
 ALTER TABLE events MATERIALIZE INDEX idx_trace_id;
@@ -551,8 +555,10 @@ ALTER TABLE events MATERIALIZE INDEX idx_trace_id;
 | `minmax` | Range queries on ordered columns | Stores min/max per granule set |
 | `set(N)` | Equality checks, low cardinality | Stores set of distinct values (up to N) |
 | `bloom_filter(fp_rate)` | Equality checks, high cardinality | Probabilistic; false positives possible |
-| `ngrambf_v1(n, size, hashes, seed)` | Substring LIKE '%pattern%' search | N-gram bloom filter on string tokens |
-| `tokenbf_v1(size, hashes, seed)` | Token-level search (space/punct delimited) | Bloom filter on word tokens |
+| `text(tokenizer = ...)` | Full-text search (GA since 26.2) | Inverted index |
+| `vector_similarity(...)` | Approximate nearest-neighbor search (GA since 25.8) | HNSW graph |
+| `ngrambf_v1(n, size, hashes, seed)` (deprecated) | Substring LIKE '%pattern%' search | N-gram bloom filter on string tokens |
+| `tokenbf_v1(size, hashes, seed)` (deprecated) | Token-level search (space/punct delimited) | Bloom filter on word tokens |
 
 **GRANULARITY parameter:** Determines how many index granularity blocks are combined into one skip index block. `GRANULARITY 4` means each skip index entry covers 4 * 8192 = 32,768 rows. Higher values = smaller index, coarser filtering.
 

@@ -19,7 +19,7 @@ SQLite is an in-process, serverless, zero-configuration, transactional SQL datab
 │  │         │                     │                │  │
 │  │  ┌──────▼─────────────────────▼────────────┐  │  │
 │  │  │       Virtual Machine (VDBE)            │  │  │
-│  │  │  (bytecode interpreter, ~170 opcodes)   │  │  │
+│  │  │  (bytecode interpreter, ~190 opcodes)   │  │  │
 │  │  └──────────────────┬──────────────────────┘  │  │
 │  │                     │                          │  │
 │  │  ┌──────────────────▼──────────────────────┐  │  │
@@ -70,7 +70,7 @@ The code generator transforms the parse tree into bytecode for the Virtual Datab
 
 The VDBE is a register-based virtual machine that executes compiled bytecode. Each SQL statement compiles to a VDBE program:
 
-- Approximately 170 opcodes (Open, Column, MakeRecord, Insert, Delete, Seek, Next, etc.)
+- Approximately 190 opcodes (Open, Column, MakeRecord, Insert, Delete, Seek, Next, etc.)
 - Register-based architecture (not stack-based) for efficiency
 - Each `sqlite3_stmt` object holds a compiled VDBE program
 - `EXPLAIN` shows the VDBE bytecode; `EXPLAIN QUERY PLAN` shows the high-level query plan
@@ -179,8 +179,9 @@ sqlite3_open_v2("database.db", &db, SQLITE_OPEN_READWRITE, "my_vfs_name");
 | 60 | 4 | User version (PRAGMA user_version) |
 | 64 | 4 | Incremental vacuum mode (non-zero = incremental) |
 | 68 | 4 | Application ID (PRAGMA application_id) |
-| 96 | 4 | Version-valid-for number |
-| 100 | 4 | SQLite version number that wrote the database |
+| 72 | 20 | Reserved for expansion (zero) |
+| 92 | 4 | Version-valid-for number |
+| 96 | 4 | SQLite version number that last wrote the database |
 
 ### Page Types
 
@@ -284,6 +285,7 @@ Checkpoint modes:
 - **FULL** -- Wait for active readers to finish, then checkpoint all frames
 - **RESTART** -- Like FULL, but also reset WAL file position to the beginning
 - **TRUNCATE** -- Like RESTART, but truncate WAL file to zero bytes
+- **NOOP** (3.51.0+) -- Checkpoints nothing; only reports the WAL state
 
 ### WAL vs Rollback Journal Comparison
 
@@ -291,8 +293,8 @@ Checkpoint modes:
 |---|---|---|
 | Journal file | `database-journal` | `database-wal` + `database-shm` |
 | Write behavior | Copy original page to journal, then modify in-place | Append new page version to WAL |
-| Read concurrency | Readers blocked during write | Readers not blocked by writers |
-| Write concurrency | Single writer, blocks all readers | Single writer, does not block readers |
+| Read concurrency | Readers blocked while the writer commits | Readers not blocked by writers |
+| Write concurrency | Single writer, blocks readers at commit | Single writer, does not block readers |
 | Crash recovery | Replay journal to restore original pages | Replay WAL to reconstruct latest pages |
 | Checkpoint | Not needed | Periodic (auto or manual) |
 | Disk usage | Journal grows with transaction size | WAL grows continuously until checkpoint |
@@ -363,7 +365,7 @@ EXPLAIN QUERY PLAN SELECT * FROM orders WHERE customer_id = 42 ORDER BY order_da
 
 ### Statistics and ANALYZE
 
-The query planner uses statistics stored in the `sqlite_stat1`, `sqlite_stat3`, and `sqlite_stat4` tables:
+The query planner uses statistics stored in the `sqlite_stat1` and `sqlite_stat4` tables (`sqlite_stat4` needs `SQLITE_ENABLE_STAT4`):
 
 ```sql
 -- Generate statistics for all tables and indexes
@@ -399,13 +401,13 @@ SQLite supports dynamically loaded extensions via shared libraries:
 -- Common built-in extensions (compile-time flags):
 -- SQLITE_ENABLE_FTS5        -- Full-text search 5
 -- SQLITE_ENABLE_RTREE       -- R*Tree spatial index
--- SQLITE_ENABLE_JSON1       -- JSON functions (default ON since 3.38.0)
+-- (JSON functions need no flag since 3.38.0; SQLITE_OMIT_JSON removes them)
 -- SQLITE_ENABLE_GEOPOLY     -- Geospatial polygon support
 -- SQLITE_ENABLE_MATH_FUNCTIONS  -- Math functions (ceil, floor, ln, log, etc.)
 -- SQLITE_ENABLE_DBSTAT_VTAB -- dbstat virtual table for storage analysis
 -- SQLITE_ENABLE_STMTVTAB    -- Statement virtual table
--- SQLITE_ENABLE_CARRAY      -- C-array table-valued function (3.51.0+)
--- SQLITE_ENABLE_PERCENTILE  -- Percentile aggregate function (3.51.0+)
+-- SQLITE_ENABLE_CARRAY      -- C-array table-valued function (in the amalgamation since 3.51.0)
+-- SQLITE_ENABLE_PERCENTILE  -- Percentile aggregate functions (in the amalgamation since 3.51.0)
 ```
 
 ### Virtual Table Interface
@@ -492,7 +494,7 @@ SELECT * FROM sqlite_schema;
 SQLite uses pluggable memory allocators:
 
 - **Default allocator** -- malloc/free
-- **Memory pools** -- `SQLITE_CONFIG_PAGECACHE` for page cache, `SQLITE_CONFIG_SCRATCH` for scratch memory
+- **Memory pools** -- `SQLITE_CONFIG_PAGECACHE` for page cache
 - **Memsys5** -- A zero-fragmentation allocator for embedded systems with fixed memory pools
 - **Memory tracking** -- `sqlite3_memory_used()` and `sqlite3_memory_highwater()` report usage
 

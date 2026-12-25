@@ -95,10 +95,10 @@ The WAL provides immediate durability for incoming writes:
 The cache is a write-through, in-memory store that makes recently written data immediately queryable:
 
 - Organized by series key, then sorted by timestamp
-- Default maximum size: `cache-max-memory-size = 1073741824` (1GB)
-- Snapshot threshold: `cache-snapshot-memory-size = 26214400` (25MB)
-- Write reject threshold: When cache exceeds `cache-max-memory-size`, writes are rejected with HTTP 503
-- Snapshot interval: `cache-snapshot-write-cold-duration = 10m` (flush if no writes for 10 minutes)
+- Default maximum size: `storage-cache-max-memory-size` (1 GiB per shard)
+- Snapshot threshold: `storage-cache-snapshot-memory-size` (25 MiB)
+- Write reject threshold: when a shard cache exceeds the maximum, writes are rejected
+- Snapshot interval: `storage-cache-snapshot-write-cold-duration` (10m) (flush if no writes for 10 minutes)
 
 **Cache eviction triggers:**
 1. Cache size exceeds snapshot threshold --> triggers snapshot to TSM
@@ -196,16 +196,15 @@ Compaction optimizes TSM files by merging and re-encoding data:
 | **L3** | L2 files | Multiple L2 files accumulate | Near-optimal files |
 | **L4 (Full)** | All levels | Cold duration or manual trigger | Single optimized file per series |
 
-**Compaction tuning parameters:**
+**Compaction tuning options (`influxd`):**
 ```
-[data]
-  compact-full-write-cold-duration = "4h"    # Time before full compaction of idle shards
-  compact-throughput = 50331648              # Bytes per second compaction rate limit
-  compact-throughput-burst = 50331648        # Burst rate for compaction
-  max-concurrent-compactions = 0             # 0 = runtime.GOMAXPROCS / 2
+storage-compact-full-write-cold-duration = 4h    # Full compaction of idle shards
+storage-compact-throughput = 48m                 # Bytes per second compaction rate limit
+storage-compact-throughput-burst = 48m           # Burst rate for compaction
+storage-max-concurrent-compactions = 0           # 0 = 50% of GOMAXPROCS
 ```
 
-**Full compaction:** When no writes occur for `compact-full-write-cold-duration`, all TSM files for a shard are merged into optimally-compressed files. This produces the best compression but requires significant I/O.
+**Full compaction:** When no writes occur for `storage-compact-full-write-cold-duration`, all TSM files for a shard are merged into optimally-compressed files. This produces the best compression but requires significant I/O.
 
 ### Flux Query Engine (2.x)
 
@@ -313,16 +312,18 @@ The object store is the primary durable storage layer:
 |---|---|---|
 | Local filesystem | `--object-store file --data-dir /path` | Development, single-node |
 | Memory | `--object-store memory` | Testing only |
+| Azure Blob | `--object-store azure` | Production cloud |
+| Google Cloud Storage | `--object-store google` | Production cloud |
 | AWS S3 | `--object-store s3` | Production cloud |
 | S3-compatible | `--object-store s3` + endpoint override | MinIO, Ceph, etc. |
 
 **Parquet file organization:**
 ```
-<object-store-root>/
-  <database>/
-    <table>/
-      <partition_key>/
-        <file_id>.parquet
+<object-store-root>/<node_id or cluster_id>/
+  catalog/                      # catalog logs and snapshot
+  wal/                          # write-ahead log
+  snapshots/
+  dbs/<db>/<table>/<date>/      # Parquet files
 ```
 
 **Parquet file internals:**
@@ -375,7 +376,7 @@ The Catalog tracks all metadata about databases, tables, columns, and Parquet fi
 - Tracks Parquet file locations, sizes, and statistics
 - Maintains partition information
 - Persisted alongside the object store
-- In Enterprise: replicated across nodes for consistency
+- In Enterprise: shared by all cluster nodes through the object store (`<cluster_id>/catalog/`)
 
 ### Apache DataFusion Query Engine
 
@@ -400,34 +401,9 @@ DataFusion provides the query execution engine for InfluxDB 3.x:
 - **Late materialization:** Only referenced columns are read from Parquet
 - **Parallel execution:** Multiple partitions and row groups are scanned in parallel
 
-### Partitioning
+### Time Organization and Partitioning
 
-Data in InfluxDB 3.x is partitioned by time (default: daily):
-
-**Default partition template:**
-- One partition per day per table
-- Partition key format: `YYYY-MM-DD`
-- Each partition maps to one or more Parquet files
-
-**Custom partition templates (Enterprise/Clustered):**
-```
-# Partition by day and a tag value
-partition_template:
-  - time: "%Y-%m-%d"
-  - tag: "host"
-
-# Partition by day and tag bucket (hash-based)
-partition_template:
-  - time: "%Y-%m-%d"
-  - tag_bucket:
-      tag: "host"
-      num_buckets: 16
-```
-
-**Partition pruning benefits:**
-- Query for last 1 hour only reads today's partition (1 of potentially thousands)
-- Tag-based partitioning additionally prunes on tag predicates
-- Reduces I/O dramatically for selective queries
+Core and Enterprise (Parquet engine) group persisted data by time: `--gen1-duration` sets the first-generation file duration (`1m`, `5m`, or `10m`, default `10m`). Cloud Dedicated and Clustered partition by day by default and support custom partition templates (tags and tag buckets). Time predicates let the engine skip files outside the range.
 
 ### Compactor (3.x)
 
@@ -440,9 +416,9 @@ The Compactor is a background process that optimizes Parquet files in the object
 4. **Re-encode** -- Apply optimal encoding based on actual data distribution
 5. **Update statistics** -- Refresh column statistics in Parquet metadata
 
-**Compaction in Core vs. Enterprise:**
-- **Core:** Limited background compaction (recent data optimization)
-- **Enterprise:** Full compaction pipeline for historical data, configurable compaction policies
+**Compaction by edition:**
+- **Core:** no long-range compaction; `--query-file-limit` (default 432, about 72 hours of 10-minute files) bounds query range
+- **Enterprise:** compacts historical data. New clusters on 3.11+ use the upgraded storage engine (`.pt` columnar files, two-level compaction); older clusters stay on Parquet until upgraded with `--upgrade-pacha-tree`
 
 ### Garbage Collector (3.x)
 
@@ -456,16 +432,15 @@ The Garbage Collector runs as a background process:
 
 An in-memory cache that stores the most recent N values for specified fields:
 
-```sql
--- Create a last value cache
+```bash
+# Create a last value cache
 influxdb3 create last_cache --database mydb --table cpu \
-  --cache-name cpu_latest \
   --key-columns host,region \
   --value-columns usage_user,usage_system \
-  --count 1
-
--- Query the cache (SQL)
-SELECT * FROM last_cache('cpu_latest');
+  --count 1 cpu_latest
+```
+```sql
+SELECT * FROM last_cache('cpu', 'cpu_latest');
 ```
 
 **Use cases:** Dashboard "current value" panels, status boards, alerting on latest state.
@@ -474,14 +449,13 @@ SELECT * FROM last_cache('cpu_latest');
 
 An in-memory cache that stores distinct values for specified columns:
 
-```sql
--- Create a distinct value cache
+```bash
+# Create a distinct value cache
 influxdb3 create distinct_cache --database mydb --table cpu \
-  --cache-name cpu_hosts \
-  --columns host,region
-
--- Query the cache (SQL)
-SELECT * FROM distinct_cache('cpu_hosts');
+  --columns host,region cpu_hosts
+```
+```sql
+SELECT * FROM distinct_cache('cpu', 'cpu_hosts');
 ```
 
 **Use cases:** Populating dropdown filters, auto-discovery of tag values, template variable population.
@@ -494,44 +468,42 @@ InfluxDB 3.x includes an embedded Python processing engine for data transformati
 | Trigger | Fires When | Use Case |
 |---|---|---|
 | **WAL flush** | Write buffer flushes to WAL (~1s) | Real-time data transformation, alerting |
-| **Schedule** | Cron expression fires | Periodic aggregation, cleanup, reporting |
+| **Schedule** | `every:<duration>` or `cron:<6-field expression>` | Periodic aggregation, cleanup, reporting |
 | **HTTP request** | Custom API endpoint called | On-demand processing, webhooks |
 
 **Plugin lifecycle:**
 1. Install a Python package: `influxdb3 install package <pip-package>`
-2. Create a trigger: `influxdb3 create trigger --trigger-spec <spec> --plugin-file <file> --database <db>`
+2. Create a trigger: `influxdb3 create trigger --database <db> --trigger-spec <spec> --path <file> <name>`
 3. Enable/disable: `influxdb3 enable trigger` / `influxdb3 disable trigger`
-4. Monitor: `influxdb3 show triggers`
+4. Monitor: `system.processing_engine_triggers` and `system.processing_engine_logs`
 
 ---
 
 ## Multi-Node Architecture (Enterprise)
 
-### Node Roles
+### Node Modes (`--mode`)
 
-| Role | Responsibility | Scaling |
-|---|---|---|
-| **Writer** | Accepts writes, runs WAL, persists Parquet | 1 writer per cluster (active/standby HA) |
-| **Reader** | Serves queries, reads from object store | Scale horizontally (up to 15 nodes) |
-| **Writer/Reader** | Both roles on one node | Small deployments |
-| **Compactor** | Background compaction of Parquet files | Runs alongside writer or dedicated |
+| Mode | Responsibility |
+|---|---|
+| `ingest` | Accepts writes; run several behind a load balancer to distribute load |
+| `query` | Serves queries from object storage; scale horizontally |
+| `compact` | Compaction |
+| `process` | Processing engine plugins (requires `--plugin-dir`) |
+| `all` (default) | All of the above, for single-node deployments |
+| `webui` (3.11+) | Serves Explorer; not included in `all` |
 
-### High Availability
+All nodes of a cluster share `--cluster-id` and the object store, which is the source of truth; each has its own `--node-id`. Availability comes from running more than one ingest and query node.
 
-- **Writer HA:** Active/standby writer with automatic failover
-- **Reader scaling:** Multiple reader nodes share the query load
-- **Object store durability:** S3 (or compatible) provides 11 nines of durability
-- **Catalog replication:** Metadata is replicated across nodes
-- **No single point of failure:** Object store is the source of truth
+Source: https://docs.influxdata.com/influxdb3/enterprise/admin/clustering/
 
 ### Data Flow in Enterprise
 
 ```
-Writes --> Writer Node --> WAL --> Object Store (Parquet)
+Writes --> Ingest Node --> WAL --> Object Store (Parquet)
                                        │
               ┌────────────────────────┤
               │            │           │
-         Reader Node  Reader Node  Compactor
+         Query Node   Query Node   Compactor
               │            │           │
          Query Results  Query Results  Optimized Parquet
 ```
@@ -568,6 +540,9 @@ Writes --> Writer Node --> WAL --> Object Store (Parquet)
 | `/api/v3/configure/distinct_cache` | GET/POST/DELETE | Distinct value cache management |
 | `/api/v3/configure/processing_engine_trigger` | GET/POST/DELETE | Trigger management |
 | `/api/v2/write` | POST | Write (v2 compatibility) |
+| `/write`, `/query` | POST / GET | InfluxDB v1 compatibility |
+| `/ping` | GET | Version and build |
+| `/api/v3/engine/<path>` | GET/POST | Request triggers |
 | `/health` | GET | Health check |
 | `/metrics` | GET | Prometheus metrics |
 

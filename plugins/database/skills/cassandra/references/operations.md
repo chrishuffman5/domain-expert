@@ -4,7 +4,9 @@
 
 Cassandra runs on the JVM and is sensitive to garbage collection behavior:
 
-**Heap sizing (cassandra-env.sh or jvm.options):**
+**Supported JDKs:** 4.x runs on Java 8 or 11; 5.0 on Java 11 or 17 (full support for 17 since 5.0.5; Java 8 removed); 6.0 alpha on 11, 17 or 21.
+
+**Heap sizing (`jvm-server.options` or `cassandra-env.sh`):**
 ```bash
 # For nodes with <= 32GB RAM, typical heap:
 -Xms8G
@@ -18,11 +20,11 @@ Cassandra runs on the JVM and is sensitive to garbage collection behavior:
 ```
 
 **Garbage collector selection:**
-- **G1GC** (recommended for Cassandra 3.11+, 4.x): good throughput, manageable pause times
-- **ZGC** (Cassandra 4.1+, Java 11+): ultra-low pause times, experimental in 4.x
-- **Shenandoah** (alternative low-pause): supported on some JDK distributions
+- **G1GC**: enabled in the shipped `jvm11-server.options` and `jvm17-server.options` of 5.0
+- **Generational ZGC**: officially supported and the default on JDK 21 in 6.0 (pre-release); non-generational ZGC is not recommended
+- Test any other collector (ZGC on JDK 11/17, Shenandoah) under production-like load before using it
 
-**G1GC tuning (jvm11-server.options):**
+**G1GC tuning (`jvm11-server.options` / `jvm17-server.options`):**
 ```
 -XX:+UseG1GC
 -XX:G1RSetUpdatingPauseTimePercent=5
@@ -68,4 +70,4 @@ CREATE KEYSPACE global_ks WITH replication = {
 - RF=3 per datacenter is the standard (total 6 replicas for 2 DCs)
 - Remote DC replicas are updated asynchronously (from the client's perspective when using LOCAL_QUORUM)
 - One DC can serve reads independently if the other DC goes down entirely
-- Schema changes propagate via gossip; use `nodetool describecluster` to check for schema disagreements
+- Schema changes propagate between nodes through gossip-driven schema exchange (6.0 replaces this with Transactional Cluster Metadata); use `nodetool describecluster` to check for schema disagreements

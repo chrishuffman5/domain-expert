@@ -43,33 +43,32 @@ cd scylla-monitoring
 ## Cassandra-to-Scylla Migration
 
 **Migration paths:**
-1. **SSTableLoader** -- Export SSTables from Cassandra, load into ScyllaDB
+1. **`nodetool refresh --load-and-stream`** -- Copy Cassandra SSTables into the table's `upload/` directory and stream them to replicas (`sstableloader` is deprecated)
 2. **Spark Migrator** -- Use ScyllaDB Spark Migrator for large-scale migration
 3. **Dual-write + backfill** -- Write to both during migration, backfill historical data
 4. **ScyllaDB Manager restore** -- Restore from Cassandra-compatible backup format
 
 **Pre-migration checklist:**
 - Verify CQL compatibility (ScyllaDB supports Cassandra 3.x CQL protocol)
-- Check for unsupported features: Materialized Views (limited support), SASI indexes (not supported, use SI or SAI equivalent), custom Cassandra plugins
+- Check for unsupported features: SASI and non-vector SAI indexes (use secondary indexes), custom Cassandra plugins; on 2025.1, materialized views with tablets are experimental
 - Review compaction strategy -- switch STCS to ICS
 - Review JVM tuning -- none of it applies to ScyllaDB
 - Update client drivers -- use ScyllaDB-aware drivers for shard-aware routing
 - Plan for schema migration -- schema is CQL-compatible but test thoroughly
 
-**SSTableLoader migration:**
+**SSTable migration:**
 ```bash
 # On Cassandra nodes, take a snapshot
 nodetool snapshot -t migration_snap my_keyspace
 
-# Copy SSTables to ScyllaDB-accessible location
-# Then load using sstableloader
-sstableloader -d <scylla-node-ip> /path/to/my_keyspace/my_table-<uuid>/snapshots/migration_snap/
+# Copy the snapshot files into the table's upload/ directory on a ScyllaDB node
+nodetool refresh my_keyspace my_table --load-and-stream
 ```
 
 **Driver configuration for shard-aware routing:**
 ScyllaDB drivers extend Cassandra drivers with shard-awareness -- the driver routes requests directly to the correct shard on the correct node, eliminating inter-shard forwarding:
 - Java: `scylla-driver` (extends DataStax driver)
 - Python: `scylla-driver` (extends `cassandra-driver`)
-- Go: `gocqlx` with shard-awareness
+- Go: ScyllaDB's `gocql` fork (with `gocqlx` on top)
 - Rust: `scylla-rust-driver`
 - C++: `scylla-cpp-driver`

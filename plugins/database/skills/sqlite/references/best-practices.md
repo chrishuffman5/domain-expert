@@ -10,7 +10,7 @@ Every SQLite connection should set a standard set of PRAGMAs. These settings are
 -- WAL mode: enables concurrent reads + writes (persistent across connections)
 PRAGMA journal_mode = WAL;
 
--- Synchronous NORMAL: safe with WAL, significantly faster than FULL
+-- Synchronous NORMAL: faster; in WAL it stays consistent but can lose recent commits on power loss
 PRAGMA synchronous = NORMAL;
 
 -- Busy timeout: wait up to 5 seconds instead of failing immediately on lock
@@ -37,7 +37,7 @@ PRAGMA analysis_limit = 1000;
 | PRAGMA | Default | Recommended | Why |
 |---|---|---|---|
 | `journal_mode` | DELETE | WAL | Concurrent reads/writes, better performance |
-| `synchronous` | FULL | NORMAL (with WAL) | FULL forces fsync on every commit; NORMAL is safe with WAL and 2-10x faster |
+| `synchronous` | FULL | NORMAL (with WAL) | FULL syncs on every commit; NORMAL in WAL cannot corrupt and is faster, but recent commits can be lost on power failure |
 | `busy_timeout` | 0 | 5000+ | Without timeout, SQLITE_BUSY fails immediately on contention |
 | `foreign_keys` | OFF | ON | Foreign keys are parsed but NOT enforced unless this is ON |
 | `cache_size` | -2000 (2MB) | -64000 (64MB) | Larger cache reduces disk I/O for read-heavy workloads |
@@ -105,8 +105,9 @@ PRAGMA wal_checkpoint(PASSIVE);
 -- Truncate: checkpoint + truncate WAL to zero bytes (best for maintenance windows)
 PRAGMA wal_checkpoint(TRUNCATE);
 
--- Synchronous NORMAL is safe with WAL (transactions survive power loss)
--- Synchronous OFF with WAL risks losing the last transaction on power failure (but not corruption)
+-- NORMAL in WAL: never corrupts, but recently committed transactions can be lost on OS crash
+-- or power loss (they survive an application crash). Use FULL if every commit must be durable.
+-- OFF never syncs: an OS crash or power loss can corrupt the database.
 PRAGMA synchronous = NORMAL;
 ```
 
@@ -142,8 +143,8 @@ SQLite does not have a built-in connection pool. Application-level pooling strat
 import sqlite3
 import threading
 
-# One persistent write connection
-write_conn = sqlite3.connect('app.db', timeout=10)
+# One persistent write connection, shared by threads under write_lock
+write_conn = sqlite3.connect('app.db', timeout=10, check_same_thread=False)
 write_conn.execute("PRAGMA journal_mode = WAL")
 write_conn.execute("PRAGMA synchronous = NORMAL")
 write_conn.execute("PRAGMA busy_timeout = 10000")
@@ -198,7 +199,8 @@ def create_connection(db_path, readonly=False):
         conn.execute("PRAGMA mmap_size = 268435456")
     return conn
 
-# On close: run optimize to update statistics
+# Short-lived connections: run optimize before closing
+# (long-lived: PRAGMA optimize=0x10002 at open, then PRAGMA optimize periodically)
 def close_connection(conn):
     conn.execute("PRAGMA optimize")
     conn.close()
@@ -349,31 +351,31 @@ VACUUM INTO 'backup.db';
 
 ### Litestream Configuration
 
+Litestream 0.5.x takes one `replica:` per database (the old `replicas:` list is deprecated and more than one entry is rejected). Snapshot retention is set under `snapshot:`, not on the replica.
+
 ```yaml
 # /etc/litestream.yml
 dbs:
   - path: /data/app.db
-    replicas:
-      - type: s3
-        bucket: my-backup-bucket
-        path: backups/app.db
-        region: us-east-1
-        retention: 720h          # 30 days
-        sync-interval: 1s        # replicate every second
+    replica:
+      url: s3://my-backup-bucket/backups/app.db
+      region: us-east-1
+      sync-interval: 1s
 
-      - type: file
-        path: /mnt/backup/app.db
+snapshot:
+  interval: 24h
+  retention: 720h    # 30 days (default 24h)
 ```
 
 ```bash
 # Start Litestream replication
 litestream replicate
 
-# Restore from backup
-litestream restore -o /data/app.db s3://my-backup-bucket/backups/app.db
+# Restore from backup to a new path (restore refuses a non-empty output without -force)
+litestream restore -o /data/restored.db s3://my-backup-bucket/backups/app.db
 
-# Restore to a specific point in time
-litestream restore -o /data/app.db -timestamp "2026-04-07T12:00:00Z" \
+# Restore to a specific point in time (RFC 3339, within retention)
+litestream restore -o /data/restored.db -timestamp "2026-12-20T12:00:00Z" \
     s3://my-backup-bucket/backups/app.db
 ```
 
@@ -442,14 +444,18 @@ ALTER TABLE t RENAME TO new_name;
 ALTER TABLE t RENAME COLUMN old_col TO new_col;
 ALTER TABLE t ADD COLUMN new_col TEXT DEFAULT 'value';
 ALTER TABLE t DROP COLUMN old_col;    -- 3.35.0+
+ALTER TABLE t ALTER COLUMN c SET NOT NULL;          -- 3.53.0+
+ALTER TABLE t ADD CONSTRAINT chk CHECK (c <> '');   -- 3.53.0+
 
 -- NOT directly supported (requires table rebuild):
 -- Changing column type
--- Adding NOT NULL to existing column
+-- (before 3.53.0: adding NOT NULL or CHECK to an existing column)
 -- Changing PRIMARY KEY
 -- Reordering columns
 
--- Table rebuild pattern for unsupported changes:
+-- Table rebuild pattern for unsupported changes.
+-- Back up first. With foreign keys ON, DROP TABLE deletes the rows and can cascade into child tables.
+PRAGMA foreign_keys = OFF;            -- must be set outside a transaction
 BEGIN;
 CREATE TABLE new_t (
     id INTEGER PRIMARY KEY,
@@ -459,7 +465,10 @@ CREATE TABLE new_t (
 INSERT INTO new_t (id, name, value) SELECT id, name, CAST(value AS REAL) FROM old_t;
 DROP TABLE old_t;
 ALTER TABLE new_t RENAME TO old_t;
+-- recreate indexes, triggers and views that referred to the old table here
+PRAGMA foreign_key_check;             -- any row returned: ROLLBACK instead
 COMMIT;
+PRAGMA foreign_keys = ON;
 ```
 
 ## Security Hardening
@@ -558,7 +567,8 @@ COMMIT;
 -- conn.executemany("INSERT INTO t VALUES (?, ?)", data_list)
 -- conn.commit()
 
--- For initial bulk loads, temporarily optimize:
+-- ONLY for loading a disposable database you can rebuild from source.
+-- A crash or error mid-load can corrupt it, and ROLLBACK does not work with journal_mode=OFF.
 PRAGMA journal_mode = OFF;       -- no crash recovery (data loss on crash!)
 PRAGMA synchronous = OFF;        -- no fsync (data loss on power failure!)
 PRAGMA cache_size = -256000;     -- 256MB cache
@@ -630,13 +640,13 @@ PRAGMA incremental_vacuum(1000);  -- reclaim up to 1000 pages
 
 -- Option B: VACUUM INTO for non-disruptive compaction
 VACUUM INTO '/tmp/compacted.db';
--- Then atomically replace the original (requires brief exclusive lock)
+-- Replace the original only after closing every connection to it (no stale -wal/-shm left)
 
 -- VACUUM considerations:
 -- - Requires ~2x disk space temporarily
--- - Holds exclusive lock for the entire duration
+-- - Is a write: blocks other writers for the entire duration
 -- - Can take minutes to hours on very large databases
--- - Resets auto_vacuum setting (must be re-set if changed)
+-- - A changed auto_vacuum setting takes effect on an existing database at the next VACUUM
 -- - With WAL mode, VACUUM is a single large write transaction
 ```
 
@@ -703,10 +713,12 @@ sqlite3 corrupt.db ".recover" | sqlite3 recovered.db
 # Method 2: .dump (works if schema is intact)
 sqlite3 corrupt.db ".dump" | sqlite3 recovered.db
 
-# Method 3: Copy accessible tables manually
-sqlite3 corrupt.db "SELECT * FROM users" | sqlite3 recovered.db ".import /dev/stdin users"
+# Method 3: Copy accessible tables manually (create the table in recovered.db first)
+sqlite3 corrupt.db ".mode insert users" "SELECT * FROM users;" | sqlite3 recovered.db
 
-# Method 4: Restore from backup
+# Method 4: Restore from backup. Stop every process using the database first, and keep
+# the damaged file together with its -wal/-shm/-journal files for later analysis
+mkdir damaged && mv production.db* damaged/
 cp backup.db production.db
 
 # After recovery: verify
@@ -715,7 +727,8 @@ sqlite3 recovered.db "PRAGMA foreign_key_check"
 ```
 
 **Prevention:**
-- Use WAL mode with `synchronous = NORMAL` (minimum for crash safety)
+- Use WAL mode with `synchronous = NORMAL` or `FULL` (FULL if commits must survive power loss)
+- Never delete, move or copy a database without its `-wal` file: it holds committed transactions
 - Never use `synchronous = OFF` in production
 - Never put SQLite databases on network filesystems
 - Use Litestream or sqlite3_rsync for continuous backup
@@ -848,7 +861,7 @@ SELECT * FROM sqlite_stat1;
 
 # 2. Check for connection leaks
 # Unclosed connections hold locks indefinitely
-# Use context managers: with sqlite3.connect('db.db') as conn:
+# `with conn:` only commits/rolls back; close explicitly (contextlib.closing)
 
 # 3. Check for interleaved read-write on same connection
 # In WAL mode, a connection that starts reading, then tries to write,
@@ -890,10 +903,11 @@ def get_connection(readonly=False):
     conn.execute("PRAGMA temp_store = MEMORY")
     return conn
 
-# Context manager pattern
-with get_connection() as conn:
+# Transaction context manager: commits or rolls back, but does NOT close the connection
+conn = get_connection()
+with conn:
     conn.execute("INSERT INTO users (name) VALUES (?)", ("Alice",))
-    # auto-commits on exit, auto-rollbacks on exception
+conn.close()
 
 # Close with optimize
 conn = get_connection()

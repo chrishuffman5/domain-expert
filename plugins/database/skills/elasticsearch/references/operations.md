@@ -205,7 +205,7 @@ Bulk API best practices:
 - Avoid deep pagination; use `search_after` or scroll/PIT instead of `from` + `size` beyond 10,000
 - Profile slow queries with `"profile": true` in the search body
 - Use `_source` filtering or `stored_fields` to reduce network transfer
-- Enable `index.queries.cache.enabled` for frequently used filters
+- The query cache is on by default (`index.queries.cache.enabled` is a static setting)
 - Set `index.max_result_window` thoughtfully (default 10,000)
 
 **Circuit breakers:**
@@ -223,7 +223,7 @@ PUT _cluster/settings
 
 **JVM heap sizing:**
 - Never exceed 50% of physical RAM (leave the other 50% for Lucene OS cache)
-- Maximum recommended: ~31GB to stay under compressed ordinary object pointers (compressed oops) threshold
+- Keep the automatic sizing unless measured otherwise; if set manually, stay under the compressed-oops threshold (26GB is safe on most systems)
 - Set `-Xms` and `-Xmx` to the same value to avoid heap resizing
 - Configure in `jvm.options` or `ES_JAVA_OPTS`
 

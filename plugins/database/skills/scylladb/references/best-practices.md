@@ -133,12 +133,8 @@ developer_mode: false               # NEVER true in production
 ### Tablets Configuration (2025.1+)
 
 ```yaml
-# Enable tablets for new keyspaces (default in 2025.1+)
+# Tablets for new keyspaces (default since 2025.1): disabled | enabled | enforced
 tablets_mode_for_new_keyspaces: enabled
-
-# Experimental features (enable with caution)
-# experimental_features:
-#   - tablets   # If not yet default in your version
 ```
 
 ### Commitlog Configuration
@@ -160,7 +156,7 @@ commitlog_total_space_in_mb: -1      # auto-calculated
 # Throughput limit (MB/s per shard, 0 = unlimited)
 compaction_throughput_mb_per_sec: 0
 
-# Large data warnings
+# Large data warnings (partition default is 1000; row 10, cell 1)
 compaction_large_partition_warning_threshold_mb: 100
 compaction_large_row_warning_threshold_mb: 10
 compaction_large_cell_warning_threshold_mb: 1
@@ -174,15 +170,13 @@ compaction_large_cell_warning_threshold_mb: 1
 ```yaml
 hinted_handoff_enabled: true
 max_hint_window_in_ms: 10800000      # 3 hours (default)
-hints_flush_period_in_ms: 10000      # 10 seconds
-max_hints_delivery_threads: 2
 ```
 
 ### Tombstone Configuration
 
 ```yaml
 tombstone_warn_threshold: 1000       # warn when scanning > 1000 tombstones
-tombstone_failure_threshold: 100000  # fail query when scanning > 100000 tombstones
+# tombstone_failure_threshold is accepted for Cassandra compatibility but unused
 ```
 
 ### Authentication and Authorization
@@ -219,7 +213,7 @@ server_encryption_options:
 alternator_port: 8000
 alternator_https_port: 8043
 alternator_address: 0.0.0.0
-alternator_write_isolation: always_use_lwt   # or forbid, only_rmw_uses_lwt
+alternator_write_isolation: only_rmw_uses_lwt   # required; or always_use_lwt, forbid_rmw, unsafe_rmw
 alternator_enforce_authorization: false       # true for Alternator RBAC
 ```
 
@@ -232,15 +226,15 @@ phi_convict_threshold: 8               # increase to 10-12 for cross-DC
 ### Streaming
 
 ```yaml
-stream_throughput_outbound_megabits_per_sec: 400
+stream_io_throughput_mb_per_sec: 0     # MiB/s; 0 = unlimited. The Cassandra *_outbound_megabits option is unused
 ```
 
 ### Miscellaneous
 
 ```yaml
-# Enable audit log (2025.1+)
-audit: table                           # none, table, syslog
-audit_categories: AUTH,DDL,DML,DCL
+# Audit (2026.1+ docs: on by default with the table backend; check your release)
+audit: table                           # none, table, syslog, or "syslog,table"
+audit_categories: DCL,DDL,AUTH,ADMIN   # adding DML or QUERY is expensive
 
 # Enable CDC (Change Data Capture)
 # Enabled per-table via CQL:
@@ -406,25 +400,25 @@ ALTER TABLE my_ks.read_heavy WITH compaction = {
 ### Monitoring Compaction Health
 
 Key metrics to track:
-- **Pending compaction tasks:** `scylla_compaction_manager_pending_tasks` (should be 0-2 during normal operation)
+- **Pending compaction tasks:** `scylla_compaction_manager_pending_compactions` (should be 0-2 during normal operation)
 - **SSTable count per table:** `nodetool tablestats` (lower is better)
 - **Write amplification:** compare bytes written to disk vs bytes written by application
 - **Read amplification:** SSTables consulted per read (from tablehistograms)
-- **Compaction throughput:** `scylla_compaction_manager_bytes_compacted`
+- **Compaction backlog:** `scylla_compaction_manager_backlog`
 
 ## Repair Best Practices
 
 ### Repair Strategy
 
-**Use ScyllaDB Manager for all repairs.** Manual `nodetool repair` is only for emergency use.
+**Use ScyllaDB Manager (or, on tablet tables without Manager, automatic repair; never both).** Manual repair is `nodetool cluster repair` for tablet keyspaces and `nodetool repair` for vnode keyspaces.
 
 ```bash
 # Set up recurring repair (recommended: once per gc_grace_seconds window)
-sctool repair -c my-cluster --interval 7d
+sctool repair -c my-cluster --cron '0 2 * * 0'   # --interval is deprecated
 
 # For large clusters, repair specific keyspaces on staggered schedules
-sctool repair -c my-cluster -K users --interval 5d
-sctool repair -c my-cluster -K events --interval 7d
+sctool repair -c my-cluster -K users --cron '0 2 */5 * *'
+sctool repair -c my-cluster -K events --cron '0 2 * * 6'
 ```
 
 ### Repair Scheduling Rules
@@ -454,15 +448,15 @@ ALTER TABLE my_ks.my_table WITH gc_grace_seconds = 432000;  -- 5 days
 # Full backup to S3 (daily, 7-day retention)
 sctool backup -c my-cluster \
     --location s3:my-scylla-backups \
-    --interval 24h \
+    --cron '0 1 * * *' \
     --retention 7 \
-    --rate-limit dc1:100   # rate limit per DC in MB/s
+    --rate-limit dc1:100   # MiB/s per node in dc1 (rclone method only)
 
 # Backup specific keyspaces
 sctool backup -c my-cluster \
     -K my_keyspace \
     --location s3:my-scylla-backups \
-    --interval 12h \
+    --cron '0 */12 * * *' \
     --retention 14
 ```
 
@@ -470,7 +464,7 @@ sctool backup -c my-cluster \
 
 ScyllaDB Manager supports:
 - **S3** -- `s3:bucket-name` (with IAM credentials or instance profile)
-- **GCS** -- `gcs:bucket-name` (2026.1+ native support)
+- **GCS** -- `gcs:bucket-name` (ScyllaDB-native upload with `--method` from 2026.1; S3 from 2025.2)
 - **Azure Blob** -- `azure:container-name`
 - **Local/NFS** -- `/path/to/backup/dir`
 
@@ -493,17 +487,16 @@ nodetool clearsnapshot -t daily_backup
 ### Restore Procedures
 
 ```bash
-# Restore from ScyllaDB Manager backup
+# Restore schema first (keyspaces must not already exist), then data
 sctool restore -c my-cluster \
     --location s3:my-scylla-backups \
-    --snapshot-tag sm_<date>_<time> \
-    --restore-schema       # also restore schema (optional)
+    --snapshot-tag sm_<date>UTC \
+    --restore-schema
 
-# Restore specific keyspace
 sctool restore -c my-cluster \
     --location s3:my-scylla-backups \
-    --snapshot-tag sm_<date>_<time> \
-    -K my_keyspace
+    --snapshot-tag sm_<date>UTC \
+    --restore-tables -K my_keyspace
 ```
 
 ## Monitoring Setup
@@ -547,17 +540,16 @@ EOF
 | Alert | Condition | Severity |
 |---|---|---|
 | Node down | `up == 0` for > 2 min | Critical |
-| Compaction backlog | `scylla_compaction_manager_pending_tasks > 50` for > 10 min | Warning |
+| Compaction backlog | `scylla_compaction_manager_pending_compactions > 50` for > 10 min | Warning |
 | Disk space | Disk usage > 70% | Warning |
 | Disk space | Disk usage > 85% | Critical |
 | Read latency p99 | > 50ms sustained | Warning |
 | Write latency p99 | > 20ms sustained | Warning |
-| Timeouts | `rate(scylla_storage_proxy_coordinator_read_timeouts[5m]) > 0` | Warning |
-| Unavailables | `rate(scylla_storage_proxy_coordinator_read_unavailables[5m]) > 0` | Critical |
+| Write timeouts | `rate(scylla_database_total_writes_timedout[5m]) > 0` | Warning |
 | Cache hit rate | < 70% | Warning |
-| Hints pending | `scylla_node_hints_pending > 1000` | Warning |
-| Large partitions | `scylla_compaction_manager_large_partition_warnings > 0` | Warning |
-| Dropped messages | `rate(scylla_transport_requests_shed[5m]) > 0` | Critical |
+| Hints pending | `scylla_hints_manager_pending_sends > 1000` | Warning |
+| Large partitions | `increase(scylla_database_large_partition_exceeding_threshold[1h]) > 0` | Warning |
+| Shed requests | `rate(scylla_transport_requests_shed[5m]) > 0` | Critical |
 | Schema disagreement | Multiple schema versions for > 5 min | Warning |
 
 ### Key Dashboards to Monitor Daily
@@ -648,7 +640,7 @@ prefer_local=true
 2. **3+ nodes per DC** minimum for RF=3
 3. **Symmetric RF** across DCs unless one DC is a cold standby
 4. **Monitor cross-DC latency** -- network latency between DCs directly impacts EACH_QUORUM performance
-5. **Use ScyllaDB Manager** per DC (manager server in each DC)
+5. **Use one ScyllaDB Manager per cluster** with an agent on every node; limit work per DC with `--dc`
 6. **Separate repair schedules** per DC to avoid cross-DC repair traffic
 7. **Test DC failover** regularly by disabling one DC and verifying the other serves traffic
 
@@ -688,7 +680,7 @@ profile = ExecutionProfile(
 | Item | Action |
 |---|---|
 | CQL compatibility | Test all CQL statements against ScyllaDB |
-| Compaction strategy | Plan STCS -> ICS migration |
+| Compaction strategy | Map STCS to ICS (2026.4 treats STCS as an ICS alias and warns) |
 | JVM settings | Remove all JVM tuning (not applicable) |
 | Materialized views | Test thoroughly; consider alternatives |
 | SASI indexes | Not supported; use secondary indexes or application-side |
@@ -714,14 +706,14 @@ cqlsh scylla-node -f schema.cql
 
 **Phase 2: Data Migration**
 
-Option A -- SSTableLoader (recommended for large datasets):
+Option A -- `nodetool refresh --load-and-stream` (preferred; `sstableloader` is deprecated):
 ```bash
 # On Cassandra: snapshot
 nodetool snapshot -t migrate_snap my_keyspace
 
 # Copy SSTables to staging
-# Load into ScyllaDB
-sstableloader -d <scylla-node> /path/to/snapshots/my_table/
+# Copy the files into the table's upload/ directory on a ScyllaDB node, then:
+nodetool refresh my_keyspace my_table --load-and-stream
 ```
 
 Option B -- Spark Migrator (recommended for filtering/transformation):
@@ -734,7 +726,7 @@ Option B -- Spark Migrator (recommended for filtering/transformation):
 Option C -- Dual-write (zero-downtime migration):
 1. Set up ScyllaDB cluster alongside Cassandra
 2. Update application to write to both clusters
-3. Backfill historical data (SSTableLoader or Spark)
+3. Backfill historical data (`refresh --load-and-stream` or Spark Migrator)
 4. Validate data consistency
 5. Switch reads to ScyllaDB
 6. Remove Cassandra writes
@@ -769,7 +761,7 @@ cqlsh scylla-node -e "SELECT COUNT(*) FROM my_ks.my_table;"
 
 ### Cluster Configuration
 
-- **Choose the right plan:** Serverless for variable workloads, Dedicated for predictable workloads
+- **Choose the plan and instance types** from the current ScyllaDB Cloud docs
 - **Region selection:** Place cluster in same region as application for lowest latency
 - **Multi-region:** Configure cross-region replication for disaster recovery
 - **VPC peering:** Set up private connectivity (avoid public internet)

@@ -81,7 +81,7 @@ POST _plugins/_alerting/monitors
         "actions": [
           {
             "name": "Notify Slack",
-            "destination_id": "slack-channel-id",
+            "destination_id": "<notification-channel-id>",
             "message_template": {
               "source": "High error rate detected: {{ctx.results[0].aggregations.error_count.value}} errors in last 5 minutes"
             }
@@ -100,9 +100,9 @@ OpenSearch provides a comprehensive observability stack:
 - **Trace Analytics** -- Distributed tracing compatible with OpenTelemetry. Dashboard views for trace groups, error rates, throughput, and service maps. Indices: `otel-v1-apm-span-*`, `otel-v1-apm-service-map*`.
 - **PPL (Piped Processing Language)** -- Intuitive query language for log analytics. Pipe-delimited syntax for filtering, aggregating, and transforming data:
   ```
-  source=logs-* | where level='ERROR' | stats count() by service | sort -count()
+  source=logs-* | where level='ERROR' | stats count() as errors by service | sort - errors
   ```
 - **SQL** -- ANSI SQL support for querying OpenSearch indices via `_plugins/_sql` API.
 - **Notebooks** -- Combine PPL/SQL queries, visualizations, and narrative text in collaborative notebooks.
 - **Event Analytics** -- Explore and visualize events with saved queries and visualizations.
-- **Metrics** -- Prometheus-compatible metrics ingestion and querying (3.x).
+- **Metrics** -- Query Prometheus metrics with PromQL through a Prometheus data source (3.x).

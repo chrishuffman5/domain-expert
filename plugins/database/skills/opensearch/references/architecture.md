@@ -126,7 +126,8 @@ OpenSearch nodes can serve one or more roles. By default, every node has all rol
 | Coordinating-only | (no roles) | Routes requests, merges results. Acts as smart load balancer. |
 | ML | `ml` | Runs machine learning tasks (anomaly detection, neural search models). Isolates ML workload. |
 | Remote Cluster Client | `remote_cluster_client` | Enables cross-cluster search and replication connections. |
-| Search | `search` | (2.x+) Dedicated search node role for reader/writer separation with segment replication. |
+| Search | `search` | Dedicated search nodes hosting search replicas; needs segment replication and remote-backed storage. |
+| Warm | `warm` | Holds searchable-snapshot shards (required for them in 3.x). |
 
 **opensearch.yml node role configuration:**
 ```yaml
@@ -142,8 +143,8 @@ node.roles: []
 # ML node
 node.roles: [ml]
 
-# Data + search node
-node.roles: [data, search]
+# Search-only node
+node.roles: [search]
 ```
 
 ### Cluster State
@@ -222,6 +223,9 @@ Remote-backed storage decouples compute from storage by using remote object stor
 node.attr.remote_store.segment.repository: my-s3-repo
 node.attr.remote_store.translog.repository: my-s3-repo
 node.attr.remote_store.state.repository: my-s3-repo
+node.attr.remote_store.repository.my-s3-repo.type: s3
+node.attr.remote_store.repository.my-s3-repo.settings.bucket: <bucket>
+node.attr.remote_store.repository.my-s3-repo.settings.region: <region>
 ```
 
 ## Plugin Architecture
@@ -241,7 +245,7 @@ OpenSearch uses a plugin architecture for extending functionality. Core plugins 
 | Notifications | Notification channels (Slack, email, SNS) | `_plugins/_notifications/` |
 | Cross-Cluster Replication | Active-passive index replication | `_plugins/_replication/` |
 | Asynchronous Search | Background search for long-running queries | `_plugins/_asynchronous_search/` |
-| Performance Analyzer | JVM/OS/index metrics collection | `_plugins/_performanceanalyzer/` |
+| Performance Analyzer | JVM/OS/index metrics (3.x exports through the metrics framework) | -- |
 | Index Management | Rollup, transform, data streams | `_plugins/_rollup/`, `_plugins/_transform/` |
 
 ## k-NN Vector Search Architecture
@@ -255,7 +259,7 @@ HNSW builds a multi-layered graph structure for approximate nearest neighbor sea
 - **Search** starts at the top layer and navigates down through the hierarchy
 - **Parameters:**
   - `m` -- Number of bi-directional links per node (default 16). Higher = more accurate but more memory.
-  - `ef_construction` -- Size of the dynamic candidate list during index building (default 100). Higher = more accurate index but slower build.
+  - `ef_construction` -- Size of the dynamic candidate list during index building (default 100 on current versions). Higher = more accurate index but slower build.
   - `ef_search` -- Size of the dynamic candidate list during search (default 100). Higher = more accurate search but slower.
 
 ### IVF (Inverted File Index)
@@ -271,7 +275,7 @@ IVF partitions vectors into clusters (Voronoi cells) and searches only nearby cl
 
 k-NN uses native memory (off-heap) for graph structures:
 
-- **Circuit breaker:** `knn.memory.circuit_breaker.limit` (default 50% of JVM heap)
+- **Circuit breaker:** `knn.memory.circuit_breaker.limit` (default 50% of the memory left after the JVM heap)
 - **Graph loading:** Graphs are loaded lazily on first search and cached
 - **Warmup API:** Pre-load graphs into memory:
   ```
@@ -284,7 +288,7 @@ k-NN uses native memory (off-heap) for graph structures:
 Reduce memory footprint by encoding vectors with lower precision:
 
 - **fp16 encoder** -- Reduces memory by 2x with minimal accuracy loss. Available in Faiss.
-- **SQ (Scalar Quantization)** -- Maps float32 values to int8. Available in Faiss and Lucene (3.x).
+- **SQ (Scalar Quantization)** -- Faiss and Lucene. 3.6+ adds 1-bit and 3.9+ 2-bit and 4-bit scalar quantization, plus `bf16` and `half_float`.
 - **PQ (Product Quantization)** -- Compresses vectors into compact codes. Significant memory savings but requires training. Available in Faiss.
 
 ```json

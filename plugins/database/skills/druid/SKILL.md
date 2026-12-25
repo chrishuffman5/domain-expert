@@ -6,7 +6,7 @@ license: MIT
 
 # Apache Druid
 
-This skill covers Apache Druid across all supported versions (31.x through 36.x). It covers Druid internals -- real-time OLAP architecture, segment storage, streaming and batch ingestion, the multi-stage query (MSQ) engine, Dart query engine, Druid SQL, native JSON queries, rollup and pre-aggregation, compaction, approximate algorithms, and distributed cluster operations. For version-specific detail, see the matching file under `references/versions/`.
+The latest release is **39.0.0** (2026-11-19), as of December 2026; 38.0.0 is the previous major release on the download page. This skill covers Druid internals -- real-time OLAP architecture, segment storage, streaming and batch ingestion, the multi-stage query (MSQ) engine, Dart query engine, Druid SQL, native JSON queries, rollup and pre-aggregation, compaction, approximate algorithms, and distributed cluster operations. For version-specific detail, see the matching file under `references/versions/`.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -20,6 +20,7 @@ This skill covers Apache Druid across all supported versions (31.x through 36.x)
 - "Optimize a slow groupBy query on billions of rows"
 
 **See the matching version reference when the question is version-specific:**
+- "Upgrading to Druid 39", Java versions, Hadoop or ZooKeeper removals --> `references/versions/37.x-39.x.md`
 - "Druid 36.x cost-based autoscaling" --> `references/versions/36.x.md`
 - "Druid 31.x Dart engine and projections" --> `references/versions/31.x.md`
 
@@ -34,7 +35,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs across versions (e.g., Dart engine in 31+, V10 segment format in 36+, cost-based autoscaling in 36+).
+2. **Determine version** -- Ask if unclear. Behavior differs across versions (e.g., Hadoop ingestion removed in 37, ZooKeeper task and segment paths removed in 38, Java 25 required by 39).
 
 3. **Analyze** -- Apply Druid-specific reasoning. Reference segment architecture, column storage, partition granularity, rollup mechanics, query routing through Broker nodes, and ingestion pipeline design as relevant.
 
@@ -101,20 +102,10 @@ The segment is the fundamental storage unit in Druid:
 - **Versioned** -- New data for the same interval creates a new version, atomically replacing the old
 - **Self-contained** -- Each segment contains column data, indexes, and metadata
 
-**Segment internal structure:**
-```
-segment_file.zip (smooshed file format)
-  ├── version.bin               -- Segment format version (V9 or V10)
-  ├── __time/                   -- Timestamp column (compressed long array)
-  ├── dim_columns/
-  │   ├── <dimension>.column    -- Dictionary-encoded, bitmap-indexed
-  │   ├── <dimension>.dict      -- String dictionary (sorted)
-  │   └── <dimension>.bitmap    -- Inverted bitmap index per value
-  ├── met_columns/
-  │   └── <metric>.column       -- Compressed numeric arrays or sketch objects
-  ├── index.drd                 -- Segment metadata (dimensions, metrics, intervals)
-  └── metadata.drd              -- Aggregator metadata for rollup
-```
+**Segment files** (a `smoosh` layout inside the pushed zip; current segment format version is v9):
+- `version.bin` -- segment format version
+- `XXXXX.smoosh` -- concatenated column data: `__time`, each dimension (dictionary, encoded values, bitmap indexes), each metric, and `index.drd`
+- `meta.smoosh` -- file names and offsets within the smoosh files
 
 **Segment sizing best practices:**
 - Target **3-5 million rows** per segment (most important guideline)
@@ -130,7 +121,7 @@ segment_file.zip (smooshed file format)
 5. Historical nodes download segments from deep storage and cache locally
 6. Broker routes queries to Historical nodes serving the relevant segments
 7. Retention rules or manual operations can mark segments as unused
-8. Coordinator's kill task removes unused segments from deep storage
+8. Kill tasks delete unused segments from deep storage (automatic kill is off unless enabled)
 
 ### Ingestion
 
@@ -185,6 +176,9 @@ Druid supports three primary ingestion methods:
 ```
 
 **2. SQL-Based Batch Ingestion (MSQ Engine):**
+
+Submit `INSERT`/`REPLACE` to `POST /druid/v2/sql/task` (or the console); `/druid/v2/sql` rejects them.
+
 ```sql
 -- INSERT: append data
 INSERT INTO events
@@ -223,7 +217,7 @@ CLUSTERED BY event_type;
 ```
 
 **3. Classic Batch Ingestion (Parallel Index Task):**
-- Native JSON-based ingestion specs submitted to the Overlord
+- Native JSON-based ingestion specs submitted to the Overlord (Hadoop-based ingestion was removed in 37)
 - Supports local files, S3, GCS, HDFS, HTTP sources
 - Parallel task with supervisor/worker model for scalability
 
@@ -255,7 +249,7 @@ GROUP BY country
 ORDER BY events DESC
 LIMIT 100;
 
--- Window functions (Druid 31+)
+-- Window functions
 SELECT
   __time,
   event_type,
@@ -279,67 +273,7 @@ GROUP BY 1;
 
 ### Native Queries
 
-Druid's native query language is JSON over HTTP, posted to `/druid/v2`:
-
-**Timeseries** -- fastest for time-bucketed aggregations without dimension grouping:
-```json
-{
-  "queryType": "timeseries",
-  "dataSource": "events",
-  "intervals": ["2026-04-01/2026-04-08"],
-  "granularity": "hour",
-  "aggregations": [
-    { "type": "count", "name": "events" },
-    { "type": "longSum", "name": "total_duration", "fieldName": "duration_ms" }
-  ]
-}
-```
-
-**TopN** -- optimized for single-dimension top-k with aggregation:
-```json
-{
-  "queryType": "topN",
-  "dataSource": "events",
-  "intervals": ["2026-04-01/2026-04-08"],
-  "granularity": "all",
-  "dimension": "country",
-  "metric": "events",
-  "threshold": 100,
-  "aggregations": [
-    { "type": "count", "name": "events" }
-  ]
-}
-```
-
-**GroupBy** -- most flexible, supports multi-dimension grouping:
-```json
-{
-  "queryType": "groupBy",
-  "dataSource": "events",
-  "intervals": ["2026-04-01/2026-04-08"],
-  "granularity": "day",
-  "dimensions": ["event_type", "country"],
-  "aggregations": [
-    { "type": "count", "name": "events" },
-    { "type": "HLLSketchMerge", "name": "unique_users", "fieldName": "unique_users" }
-  ],
-  "having": { "type": "greaterThan", "aggregation": "events", "value": 1000 }
-}
-```
-
-**Scan** -- raw row retrieval without aggregation:
-```json
-{
-  "queryType": "scan",
-  "dataSource": "events",
-  "intervals": ["2026-04-07/2026-04-08"],
-  "columns": ["__time", "event_type", "country", "user_id"],
-  "filter": { "type": "selector", "dimension": "event_type", "value": "error" },
-  "limit": 1000
-}
-```
-
-**Performance hierarchy:** Timeseries > TopN > GroupBy > Scan. Always use the most specific query type.
+JSON over HTTP, posted to `/druid/v2`. Performance hierarchy: Timeseries > TopN > GroupBy > Scan; use the most specific type. See `references/advanced-features.md#native-queries` for an example of each.
 
 ### Rollup (Pre-Aggregation)
 
@@ -410,15 +344,17 @@ Rollup collapses rows with identical dimension values and timestamp (at the quer
 - Stores data source rules (retention, replication, tiering)
 - Stores audit history and configuration
 
-**ZooKeeper** (required for cluster coordination):
+**ZooKeeper** (still required by default):
 - Service discovery (nodes register themselves)
 - Leader election (Coordinator, Overlord)
-- Segment load/drop protocol between Coordinator and Historical
-- Internal communication protocol
+
+Segment loading, segment discovery and Overlord-to-MiddleManager task management run over HTTP (the ZooKeeper paths were removed in 38).
 
 ### Lookups
 
 Lookups provide key-value dimension enrichment at query time:
+
+On a new cluster, initialize lookups first by posting `{}` to the same endpoint.
 
 ```json
 POST /druid/coordinator/v1/lookups/config
@@ -438,7 +374,7 @@ POST /druid/coordinator/v1/lookups/config
 ```sql
 -- Use lookup in SQL
 SELECT
-  LOOKUP(country_code, 'country_names') AS country_name,
+  LOOKUP(country, 'country_names') AS country_name,
   COUNT(*) AS events
 FROM events
 GROUP BY 1;
@@ -452,35 +388,28 @@ GROUP BY 1;
 
 ### Approximate Algorithms
 
-See `references/advanced-features.md#approximate-algorithms` — HLL, Theta Sketch, Quantiles (KLL), Tuple Sketch, and Bloom Filter extensions with their SQL functions and trade-offs.
+See `references/advanced-features.md#approximate-algorithms` — HLL, Theta Sketch, Quantiles, Tuple Sketch, and Bloom Filter extensions with their SQL functions and trade-offs.
 
 ### Compaction
 
-Compaction rewrites existing segments to optimize them:
+Compaction rewrites existing segments to optimize them. Use compaction supervisors on the Overlord (recommended; required for the MSQ engine):
 
 ```json
-POST /druid/coordinator/v1/compaction/config
+POST /druid/indexer/v1/supervisor
 {
-  "dataSource": "events",
-  "taskPriority": 25,
-  "inputSegmentSizeBytes": 419430400,
-  "maxRowsPerSegment": 5000000,
-  "skipOffsetFromLatest": "PT1H",
-  "tuningConfig": {
-    "type": "index_parallel",
-    "maxRowsInMemory": 1000000,
-    "partitionsSpec": {
-      "type": "hashed",
-      "numShards": null,
-      "partitionDimensions": ["event_type"]
-    }
-  },
-  "granularitySpec": {
-    "segmentGranularity": "DAY",
-    "queryGranularity": "MINUTE"
+  "type": "autocompact",
+  "spec": {
+    "dataSource": "events",
+    "skipOffsetFromLatest": "PT1H",
+    "tuningConfig": {
+      "partitionsSpec": { "type": "hashed", "partitionDimensions": ["event_type"] }
+    },
+    "granularitySpec": { "segmentGranularity": "DAY", "queryGranularity": "MINUTE" }
   }
 }
 ```
+
+Coordinator-run auto-compaction is configured at `/druid/coordinator/v1/config/compaction` and runs the native engine only.
 
 **Compaction benefits:**
 - Merge small segments into optimally-sized ones (3-5M rows)
@@ -492,19 +421,16 @@ POST /druid/coordinator/v1/compaction/config
 
 ### Query Caching
 
-Druid supports multiple cache layers:
-- **Broker-level result cache** -- Caches per-segment query results at the Broker
-- **Historical-level segment cache** -- Caches per-segment results on the data node
-- **Whole-query result cache** -- Caches entire query results (Druid 0.20+)
+Caching is off until enabled. Per-segment caches on Brokers or Historicals, and a whole-query result cache on Brokers (`useResultLevelCache`, `populateResultLevelCache`):
 
 ```properties
-# Broker cache (common.runtime.properties)
+# Broker runtime.properties
 druid.broker.cache.useCache=true
 druid.broker.cache.populateCache=true
 druid.cache.type=caffeine
 druid.cache.sizeInBytes=2000000000
 
-# Historical cache
+# Historical runtime.properties
 druid.historical.cache.useCache=true
 druid.historical.cache.populateCache=true
 druid.cache.type=caffeine
@@ -521,24 +447,24 @@ See `references/troubleshooting.md` — diagnostics and resolution steps for ing
 
 ## Version Matrix
 
-| Version | Release Date | Status (April 2026) | Key Features |
-|---|---|---|---|
-| 36.0.0 | Feb 2026 | Current | Cost-based autoscaling, V10 segment format, cgroup v2, Dart query reports |
-| 35.0.1 | Dec 2025 | Supported | Performance improvements, stability fixes |
-| 34.0.0 | Aug 2025 | Supported | Various enhancements |
-| 33.0.0 | Apr 2025 | Supported | Stability and performance |
-| 32.0.1 | Mar 2025 | Supported | Enhancements and fixes |
-| 31.0.2 | Mar 2025 | Supported | Dart engine, projections, concurrent append/replace GA, MSQ window functions |
+As of December 2026. The project publishes no LTS line or end-of-life dates.
 
-**Versioning convention:** Druid uses major.minor.patch semantic versioning. Each major release may contain breaking changes. Patch releases contain only bug fixes.
+| Version | Released | Status | Java | Notes |
+|---|---|---|---|---|
+| 39.0.0 | 2026-11-19 | Latest | 25 | Native JDBC driver, experimental catalog DDL |
+| 38.0.0 | 2026-10-01 | Previous major | 21, 25 | ZooKeeper task and segment paths removed |
+| 37.0.0 | 2026 | Superseded | 17, 21 | Hadoop ingestion removed |
+| 36.0.0 | Feb 2026 | Superseded | 17, 21 | Cost-based autoscaling, experimental V10 format |
+| 35.0.1 | Dec 2025 | Superseded | 17, 21 | MSQ in core; Java 11 removed |
+| 34.0.0 and older | 2025 and earlier | Superseded | 11, 17 | ANSI SQL null handling only since 32 |
 
-**Recommendation:** Use the latest stable release (36.0.0) for production. For organizations requiring proven stability, 35.0.x or 34.0.0 are solid choices. Version 31.x introduced foundational features (Dart, projections) that continue to mature in later releases.
+**Recommendation:** Run 39.0.0 once the hosts have Java 25. Treat anything older than 38 as needing an upgrade plan. Upgrade steps: `references/versions/37.x-39.x.md`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Apache Druid; anything else needs owner vetting.
 - Vendor: Apache Software Foundation (Apache Druid project)
-- Domains: `druid.apache.org`
-- Key pages: https://druid.apache.org/docs/latest/operations/tls-support, https://druid.apache.org/docs/latest/operations/security-overview
+- Domains: `druid.apache.org`, `github.com/apache/druid`
+- Key pages: https://druid.apache.org/downloads/, https://github.com/apache/druid/releases, https://druid.apache.org/docs/latest/operations/tls-support, https://druid.apache.org/docs/latest/operations/security-overview
 
 ## Post-Quantum Cryptography (PQC)
 

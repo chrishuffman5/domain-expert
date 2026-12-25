@@ -114,7 +114,7 @@ ScyllaDB's write path is similar to Cassandra's but executes within the shard-pe
 - Sequential append with O_DIRECT (bypasses page cache)
 - Sync modes:
   - `periodic` (default) -- Syncs every `commitlog_sync_period_in_ms` (default 10000ms)
-  - `batch` -- Syncs after every write batch (lower throughput, stronger durability)
+  - `batch` -- Acknowledges only after the commitlog is synced (`commitlog_sync_batch_window_in_ms`); lower throughput, stronger durability
 - Commitlog segments are recycled after the corresponding memtable is flushed
 
 ```yaml
@@ -184,7 +184,7 @@ ScyllaDB efficiently supports reverse iteration on clustering columns:
 
 ## SSTable Format
 
-ScyllaDB uses the same SSTable format as Cassandra (mc/md format) with per-shard storage:
+ScyllaDB writes Cassandra-derived SSTable formats (`md`, `me`, `ms`, or `mt`, set by `sstable_format`; check the running value) with per-shard storage:
 
 ### SSTable Components
 - **Data.db** -- The actual row data, sorted by partition key then clustering key
@@ -211,8 +211,8 @@ Each SSTable is owned by a single shard. When a memtable is flushed:
 compression = {'sstable_compression': 'LZ4Compressor',
                'chunk_length_in_kb': 4}
 
-# Options: LZ4Compressor (default, fastest), SnappyCompressor, DeflateCompressor, ZstdCompressor
-# Zstd available in newer versions -- better ratio than LZ4, slightly more CPU
+# Options include LZ4, Snappy, Deflate, Zstd, and dictionary variants. New user tables
+# on 2026.4 default to LZ4WithDictsCompressor (dictionary-based LZ4).
 ```
 
 ## Tablets Architecture
@@ -222,6 +222,8 @@ compression = {'sstable_compression': 'LZ4Compressor',
 Tablets (introduced in 6.0, default in 2025.1+) replace vnodes as the data distribution mechanism:
 
 - A **tablet** is a contiguous range of the token space for a specific table
+- `nodetool repair` skips tablet keyspaces; use `nodetool cluster repair`
+- Keyspace option `tablets.initial` is deprecated; size with table options (`min_tablet_count`, `max_tablet_count`, `expected_data_size_in_gb`)
 - Each tablet has a fixed replication factor and a set of replica nodes/shards
 - Tablets are the unit of:
   - **Replication** -- each tablet is replicated independently
@@ -275,7 +277,7 @@ This is dramatically faster than vnode-based streaming, which requires rewriting
 
 ```yaml
 # scylla.yaml
-tablets_mode_for_new_keyspaces: enabled   # enabled (default in 2025.1+), disabled
+tablets_mode_for_new_keyspaces: enabled   # enabled (default in 2025.1+), disabled, enforced
 ```
 
 ```cql
@@ -283,9 +285,9 @@ tablets_mode_for_new_keyspaces: enabled   # enabled (default in 2025.1+), disabl
 CREATE KEYSPACE my_ks WITH replication = {
     'class': 'NetworkTopologyStrategy',
     'dc1': 3
-} AND tablets = {'enabled': true, 'initial': 128};
+} AND tablets = {'enabled': true};
 
--- initial = starting number of tablets (auto-adjusted via split/merge)
+-- Tablet count is managed automatically (split/merge)
 ```
 
 ## Raft Consensus and Strongly Consistent Topology
@@ -349,7 +351,7 @@ Repair ensures all replicas agree on the data. ScyllaDB supports row-level repai
 ### Repair Types
 
 - **Full repair** -- Compares all data across replicas. Most thorough but heaviest.
-- **Incremental repair** -- Only repairs data written since the last repair. Lighter but requires tracking.
+- **Incremental repair** -- Only repairs data written since the last repair. Available for tablet tables only.
 - **Row-level repair** -- ScyllaDB repairs at row granularity (not token-range-level). More efficient than Cassandra's legacy repair.
 
 ### Repair Mechanism
@@ -418,7 +420,7 @@ Scheduling groups partition CPU time across workload types within each shard:
 
 | Group | Purpose | Default Behavior |
 |---|---|---|
-| `main` | CQL statement processing | Highest CPU priority |
+| `sl:default`, `sl:<name>` | CQL requests, per service level | Shares set by service level |
 | `compaction` | Compaction CPU work | Limited to prevent starving reads |
 | `streaming` | Streaming (repair, bootstrap) | Lower than compaction |
 | `gossip` | Gossip protocol handling | Guaranteed minimum |
@@ -427,11 +429,11 @@ Scheduling groups partition CPU time across workload types within each shard:
 
 ### Workload Prioritization (Service Levels)
 
-Service levels extend scheduling groups by allowing per-user/per-role CPU prioritization:
+Each service level gets its own scheduling group (`sl:<name>`), with shares that set its CPU weight per role:
 
 ```
 Service Level "gold" (interactive workload):
-  └── Gets higher CPU shares in the statement scheduling group
+  └── Gets higher CPU shares (`shares`)
   └── Timeout: 5s
   └── Workload type: interactive
 
@@ -530,7 +532,7 @@ For tablet migration, ScyllaDB uses file-based streaming:
 
 ```yaml
 # scylla.yaml
-stream_throughput_outbound_megabits_per_sec: 400   # default: 400 Mbps
+stream_io_throughput_mb_per_sec: 0   # MiB/s for repair and streaming; 0 = unlimited (default)
 ```
 
 ## Cache Architecture
@@ -569,9 +571,9 @@ scylla_cache_bytes_total       -- Total cache memory available
 
 ScyllaDB supports Cassandra-compatible materialized views with caveats:
 
-- **View updates are synchronous** within the coordinator shard
+- **View updates are asynchronous** relative to the base write by default
 - **Base-to-view consistency** is eventual (same as Cassandra)
-- **Known issues:** View updates can lag behind base table, repair of views is complex
+- **Known issues:** View updates can lag behind the base table; on tablets, MV and secondary indexes need 2026.1+ (experimental in 2025.1) and RF-rack-valid keyspaces
 - **Recommendation:** Use client-side denormalization with batch writes for critical paths. Use MVs for non-critical read optimization where eventual consistency is acceptable.
 - **PRUNE MATERIALIZED VIEW** (ScyllaDB-specific) -- Removes orphan rows from a materialized view that no longer have corresponding base table rows.
 

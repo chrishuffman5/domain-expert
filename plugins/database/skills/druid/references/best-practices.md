@@ -109,7 +109,7 @@ The `__time` column is mandatory and is the foundation of all Druid data layout:
 }
 ```
 
-Or via MSQ:
+Or via MSQ (submit to `/druid/v2/sql/task`):
 ```sql
 INSERT INTO events_rolled_up
 SELECT
@@ -213,37 +213,34 @@ CLUSTERED BY event_type
 
 ### Compaction Configuration
 
-**Auto-compaction (recommended):**
+**Auto-compaction (recommended: compaction supervisors):**
 ```json
-POST /druid/coordinator/v1/compaction/config
+POST /druid/indexer/v1/supervisor
 {
-  "dataSource": "events",
-  "taskPriority": 25,
-  "skipOffsetFromLatest": "PT1H",
-  "maxRowsPerSegment": 5000000,
-  "tuningConfig": {
-    "type": "index_parallel",
-    "maxRowsInMemory": 1000000,
-    "partitionsSpec": {
-      "type": "hashed",
-      "numShards": null,
-      "partitionDimensions": ["event_type"]
-    }
-  },
-  "granularitySpec": {
-    "segmentGranularity": "DAY",
-    "queryGranularity": "MINUTE"
-  },
-  "engine": "msq"
+  "type": "autocompact",
+  "spec": {
+    "dataSource": "events",
+    "taskPriority": 25,
+    "skipOffsetFromLatest": "PT1H",
+    "tuningConfig": {
+      "maxRowsInMemory": 1000000,
+      "partitionsSpec": { "type": "range", "partitionDimensions": ["event_type"], "targetRowsPerSegment": 5000000 }
+    },
+    "granularitySpec": {
+      "segmentGranularity": "DAY",
+      "queryGranularity": "MINUTE"
+    },
+    "engine": "msq"
+  }
 }
 ```
 
 **Compaction best practices:**
-1. **Set `skipOffsetFromLatest`** -- Avoid compacting segments still being written by streaming tasks (default PT24H; reduce for faster compaction)
-2. **Use MSQ engine** -- `"engine": "msq"` is significantly faster than native compaction (31+)
-3. **Target perfect rollup** -- Use hashed partitioning with `partitionDimensions` for maximum compression
+1. **Set `skipOffsetFromLatest`** -- Avoid compacting segments still being written by streaming tasks (balance against how late data arrives)
+2. **MSQ engine** -- `"engine": "msq"` needs compaction supervisors, incremental segment metadata caching and at least two task slots; check its aggregator limitations
+3. **Target perfect rollup** -- Use `range` (or, on the native engine, `hashed`) partitioning; the MSQ engine accepts only `dynamic` or `range`
 4. **Schedule during off-peak** -- Compaction competes with ingestion for task slots
-5. **Monitor compaction debt** -- Track segments below optimal size via Coordinator API
+5. **Monitor compaction debt** -- Track undersized segments via `sys.segments` and compaction supervisor status
 6. **Change granularity** -- Compact HOUR segments into DAY segments for older data
 
 ## Query Optimization
@@ -273,7 +270,7 @@ WHERE url LIKE '%/checkout%'
 -- Regular expression
 WHERE path REGEXP '.*api/v[0-9]+.*'
 
--- JavaScript filter (slowest, avoid)
+-- Filter on a computed expression (no index)
 WHERE CAST(custom_field AS DOUBLE) > 100.0
 ```
 
@@ -290,7 +287,7 @@ WHERE CAST(custom_field AS DOUBLE) > 100.0
 -- GOOD: Small number of dimensions, filtered
 SELECT
   event_type,
-  FLOOR(__time TO HOUR) AS hour,
+  FLOOR(__time TO HOUR) AS "hour",
   COUNT(*) AS events
 FROM events
 WHERE __time >= CURRENT_TIMESTAMP - INTERVAL '24' HOUR
@@ -318,7 +315,7 @@ druid.query.groupBy.maxOnDiskStorage=1073741824          # 1GB spill space
 druid.processing.numMergeBuffers=2
 druid.processing.buffer.sizeBytes=536870912              # 512MB
 
-# For v2 groupBy engine
+# Per-query dictionary limits
 druid.query.groupBy.maxMergingDictionarySize=100000000   # 100MB dictionary per query
 druid.query.groupBy.maxSelectorDictionarySize=100000000  # 100MB selector dictionary
 ```
@@ -376,7 +373,7 @@ druid.lookup.coordinatorFetchRetries=3
 **Best practices:**
 - Keep lookups under 100K entries for optimal memory usage
 - For larger lookups, consider pre-joining during ingestion instead
-- Monitor lookup memory with `druid.lookup.cache.type=caffeine` and size limits
+- Budget Historical and Broker heap for twice the loaded lookup size
 - Use `LOOKUP()` function in SQL for dimension enrichment instead of JOINs
 
 ## Cluster Operations
@@ -501,13 +498,14 @@ pg_dump -U druid druid_metadata > druid_metadata_backup.sql
    GET /druid/indexer/v1/supervisor?state=true
    ```
 
-2. **Upgrade order:** Historical -> MiddleManager -> Broker -> Router -> Coordinator -> Overlord
+2. **Upgrade order:** Historical -> MiddleManager/Indexer -> Broker -> Router -> Overlord -> Coordinator (reverse for rolling downgrades). Read the upgrade notes for every version in between.
 
 3. **Per-node process:**
    ```bash
-   # Graceful shutdown
-   curl -X POST http://node:port/druid/admin/shutdown
-   # Wait for process to stop
+   # MiddleManager only: stop accepting tasks, then wait until the task list is empty
+   curl -X POST http://middlemanager:8091/druid/worker/v1/disable
+   curl http://middlemanager:8091/druid/worker/v1/tasks
+   # Stop the process with SIGTERM (service manager) and wait for it to exit
    # Install new version
    # Start process
    # Verify health

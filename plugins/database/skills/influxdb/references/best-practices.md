@@ -175,15 +175,14 @@ def write_with_retry(url, data, headers, max_retries=5):
 
 **InfluxDB 2.x server-side tuning:**
 ```toml
-# influxdb.conf or environment variables
-[data]
-  cache-max-memory-size = "1g"            # Increase for high write throughput
-  cache-snapshot-memory-size = "25m"      # Trigger snapshots at 25MB
-  cache-snapshot-write-cold-duration = "10m"
-  compact-throughput = "48m"              # Compaction rate limit
-  max-concurrent-compactions = 0          # 0 = auto (GOMAXPROCS/2)
-  wal-fsync-delay = "0s"                  # 0 = fsync every write (safest)
-                                          # Set to 100ms-1s for higher throughput
+# influxd config file (or INFLUXD_* environment variables)
+storage-cache-max-memory-size = "1g"        # Increase for high write throughput
+storage-cache-snapshot-memory-size = "25m"  # Trigger snapshots at 25MB
+storage-cache-snapshot-write-cold-duration = "10m"
+storage-compact-throughput = "48m"          # Compaction rate limit
+storage-max-concurrent-compactions = 0      # 0 = auto (50% of GOMAXPROCS)
+storage-wal-fsync-delay = "0s"              # 0 = fsync every write (safest)
+                                            # e.g. "100ms" batches fsyncs on slow disks
 ```
 
 **InfluxDB 3.x server-side tuning:**
@@ -192,7 +191,8 @@ influxdb3 serve \
   --object-store file \
   --data-dir /var/lib/influxdb3 \
   --wal-flush-interval 1s \
-  --memory-pool-size 70% \
+  --node-id node01 \
+  --exec-mem-pool-size 20% \
   --log-filter info
 ```
 
@@ -337,8 +337,9 @@ SELECT * FROM information_schema.columns WHERE table_name = 'cpu';
   taginclude = ["host", "cpu"]
 
 # Drop entire measurements
-[[processors.filter]]
-  namepass = ["cpu", "mem", "disk"]
+[[inputs.net]]
+  namepass = ["net"]
+  fieldinclude = ["bytes_*"]
 
 # Use regex processor to normalize tags
 [[processors.regex]]
@@ -359,7 +360,7 @@ def apply(metric):
         parts = ip.split(".")
         if len(parts) == 4:
             metric.tags["source_subnet"] = parts[0] + "." + parts[1] + "." + parts[2] + ".0/24"
-            del metric.tags["source_ip"]
+            metric.tags.pop("source_ip")
     return metric
 '''
 ```
@@ -411,24 +412,28 @@ Raw database: "monitoring" (recent data in Core)
 Rollup database: "monitoring_rollups"
 ```
 
-**Downsampling with processing engine (Python plugin):**
+**Downsampling with a scheduled processing engine plugin:**
 ```python
 # downsample_plugin.py
-def process_writes(influxdb3_local, table_batches, args=None):
-    for table_name, batch in table_batches.items():
-        if table_name == "cpu":
-            # Write aggregated data to rollup database
-            query = f"""
-                SELECT date_bin('1 hour', time) AS time,
-                       host,
-                       AVG(usage_user) AS usage_user_mean,
-                       MAX(usage_user) AS usage_user_max
-                FROM {table_name}
-                WHERE time >= now() - INTERVAL '1 hour'
-                GROUP BY 1, host
-            """
-            influxdb3_local.query(query)
+def process_scheduled_call(influxdb3_local, call_time, args=None):
+    rows = influxdb3_local.query("""
+        SELECT date_bin(INTERVAL '1 hour', time) AS hour, host,
+               AVG(usage_user) AS mean, MAX(usage_user) AS max
+        FROM cpu
+        WHERE time >= now() - INTERVAL '2 hours'
+          AND host IS NOT NULL AND usage_user IS NOT NULL
+        GROUP BY 1, 2
+    """)
+    for row in rows:
+        line = (LineBuilder("cpu_hourly")
+                .tag("host", row["host"])
+                .float64_field("usage_user_mean", row["mean"])
+                .float64_field("usage_user_max", row["max"])
+                .time_ns(row["hour"]))
+        influxdb3_local.write_to_db("monitoring_rollups", line)
 ```
+
+Create it with `--trigger-spec "cron:0 5 * * * *"` (six fields, seconds first).
 
 ---
 
@@ -526,13 +531,12 @@ For large deployments, use modular configuration:
     environment = ["production"]
 ```
 
-**InfluxDB 3.x output (using v2 compatibility):**
+**InfluxDB 3.x output:**
 ```toml
-[[outputs.influxdb_v2]]
+[[outputs.influxdb_v3]]
   urls = ["http://influxdb3:8181"]
   token = "${INFLUX_TOKEN}"
-  organization = ""
-  bucket = "monitoring"
+  database = "monitoring"
   timeout = "10s"
   content_encoding = "gzip"
 ```
@@ -552,51 +556,28 @@ For large deployments, use modular configuration:
 | Large | 50K-250K | 1M-10M | 64-128 GB | 8-16 cores | NVMe, 2TB |
 | Very large | > 250K | > 10M | 128+ GB | 16+ cores | NVMe RAID, 5TB+ |
 
-**InfluxDB 3.x Core (single node):**
-
-| Workload | Writes/sec | RAM | CPU | Storage |
-|---|---|---|---|---|
-| Small | < 10K | 4-8 GB | 2-4 cores | SSD or S3 |
-| Medium | 10K-100K | 16-32 GB | 4-8 cores | SSD or S3 |
-| Large | 100K-500K | 64-128 GB | 8-16 cores | NVMe + S3 |
-
-**InfluxDB 3.x Enterprise (multi-node):**
-
-| Role | RAM | CPU | Storage | Count |
-|---|---|---|---|---|
-| Writer | 16-64 GB | 4-8 cores | SSD (WAL) + S3 | 1-2 (HA) |
-| Reader | 16-64 GB | 4-16 cores | Local cache + S3 | 2-15 |
-| Compactor | 16-32 GB | 4-8 cores | S3 | 1 |
+**InfluxDB 3.x:** size from measured load. Query memory is `--exec-mem-pool-size` (default 20%); Core also limits files per query (`--query-file-limit`, default 432). For Enterprise, scale ingest and query nodes independently and follow the vendor performance-tuning guide: https://docs.influxdata.com/influxdb3/enterprise/admin/performance-tuning/
 
 ### Monitoring InfluxDB Itself
 
 **Key metrics to monitor (from /metrics endpoint):**
 
 For 2.x:
-- `influxdb_write_requests_total` -- Write request count
-- `influxdb_write_points_total` -- Points written
-- `influxdb_write_errors_total` -- Write errors
-- `influxdb_query_requests_total` -- Query request count
-- `influxdb_query_request_duration_seconds` -- Query latency
-- `go_memstats_heap_alloc_bytes` -- Heap memory usage
-- `go_goroutines` -- Active goroutines
-- `influxdb_tsm_compactions_active` -- Active compactions
-- `influxdb_tsm_compactions_duration_seconds` -- Compaction duration
+- `http_write_request_count` -- Write requests by status
+- `storage_writer_ok_points`, `storage_writer_err_points` -- Points written and failed
+- `qc_all_duration_seconds`, `http_api_request_duration_seconds` -- Query and API latency
+- `go_memstats_heap_alloc_bytes`, `go_goroutines` -- Runtime
+- `storage_cache_inuse_bytes`, `storage_compactions_queued`, `storage_compactions_duration_seconds` -- Cache and compaction
 
-For 3.x:
-- `http_api_request_duration_seconds` -- API request latency
-- `influxdb3_write_lines_total` -- Lines written
-- `influxdb3_write_errors_total` -- Write errors
-- `influxdb3_wal_flush_duration_seconds` -- WAL flush latency
-- `influxdb3_parquet_file_count` -- Parquet files in object store
-- `process_resident_memory_bytes` -- Process memory
+For 3.x (Core 3.12):
+- `http_request_duration_seconds`, `http_requests_total` -- API latency and volume
+- `influxdb3_write_lines_total`, `influxdb3_write_lines_rejected_total`, `influxdb3_write_bytes_total` -- Writes
+- `influxdb_iox_query_log_end2end_duration_seconds` -- Query latency
+- `query_datafusion_query_execution_ooms_total`, `datafusion_mem_pool_bytes` -- Query memory
+- Process memory and CPU: collect from the OS or container runtime
 
 **Self-monitoring Telegraf config:**
 ```toml
-[[inputs.influxdb]]
-  urls = ["http://localhost:8086/debug/vars"]
-  timeout = "5s"
-
 [[inputs.prometheus]]
   urls = ["http://localhost:8086/metrics"]
   metric_version = 2
@@ -623,15 +604,17 @@ find /backup/influxdb -maxdepth 1 -mtime +30 -type d -exec rm -rf {} +
 
 **InfluxDB 3.x:**
 ```bash
-# For local file object store
-rsync -av /var/lib/influxdb3/ /backup/influxdb3/
+# Core, local file store: copy in this order, ideally under low load
+NODE=/var/lib/influxdb3/node01
+DEST=/backup/influxdb3/$(date +%Y%m%d)
+mkdir -p "$DEST"
+for d in snapshots dbs wal catalog; do cp -r "$NODE/$d" "$DEST/"; done
 
-# For S3 object store -- use AWS backup mechanisms
-aws s3 sync s3://influxdb-data/ s3://influxdb-backup/ --storage-class GLACIER
-
-# Catalog backup (critical -- metadata about all Parquet files)
-cp /var/lib/influxdb3/catalog.sqlite /backup/influxdb3/catalog-$(date +%Y%m%d).sqlite
+# Enterprise, upgraded storage engine
+influxdb3 create backup --name base
 ```
+
+For S3, sync the same directories in the same order. Back up `catalog/` before every upgrade: 3.10 and 3.12 change the catalog so older binaries cannot read it. Source: https://docs.influxdata.com/influxdb3/core/admin/backup-restore/
 
 ### Security Hardening
 
@@ -652,9 +635,9 @@ cp /var/lib/influxdb3/catalog.sqlite /backup/influxdb3/catalog-$(date +%Y%m%d).s
    - Use separate tokens per application/team
 
 4. **Authorization (3.x):**
-   - Create database-scoped tokens: `influxdb3 create token --read-db mydb`
+   - Core has admin tokens only: protect them and set `--expiry`
+   - Enterprise: create scoped tokens with `influxdb3 create token --permission "db:mydb:read" --name ro`
    - Use admin tokens only for management operations
-   - Enterprise: leverage multi-tenant isolation
 
 5. **TLS configuration:**
 ```bash
@@ -681,13 +664,13 @@ This is a major migration -- InfluxDB 3.x is a fundamentally different system:
 | Query language | Flux | SQL + InfluxQL | Rewrite all Flux queries |
 | Data organization | Orgs + Buckets | Databases + Tables | Rename/restructure |
 | Tasks | Flux tasks | Processing engine (Python) | Rewrite automation |
-| Dashboards | Built-in UI | External (Grafana) | Migrate to Grafana |
-| Tokens | Org-scoped | Database-scoped | Recreate tokens |
+| Dashboards | Built-in UI | Explorer or Grafana | Rebuild dashboards |
+| Tokens | Org-scoped | Admin (Core); scoped permissions (Enterprise) | Recreate tokens |
 
 **Migration steps:**
-1. Export data from 2.x using `influx query` with CSV output
-2. Transform the CSV to line protocol format
-3. Create databases and tables in 3.x
+1. Export line protocol from 2.x with `influxd inspect export-lp`
+2. Check field types for conflicts across shards
+3. Create databases in 3.x (tables are created on write)
 4. Import data using `influxdb3 write` or the v2-compat write endpoint
 5. Rewrite Flux queries as SQL
 6. Recreate tasks as processing engine triggers
@@ -700,7 +683,7 @@ This is a major migration -- InfluxDB 3.x is a fundamentally different system:
 - Use `influx_inspect export` (1.x tool) to export data as line protocol
 - Import line protocol directly into 3.x
 - Continuous queries (1.x) must be rewritten as processing engine triggers
-- Retention policies map to database-level configuration
+- Retention policies map to database (Enterprise: also table) retention periods
 
 ---
 
@@ -711,17 +694,17 @@ This is a major migration -- InfluxDB 3.x is a fundamentally different system:
 **Symptoms:** Writes returning HTTP 503, write latency increasing, client timeouts.
 
 **InfluxDB 2.x diagnosis:**
-1. Check cache size: `curl localhost:8086/debug/vars | jq '.memstats.Alloc'`
-2. If cache is at max, compaction cannot keep up
-3. Check compaction queue: look for `influxdb_tsm_compactions_queued` in /metrics
+1. Check cache size: `storage_cache_inuse_bytes` in /metrics
+2. If cache is at max, snapshots and compaction cannot keep up
+3. Check compaction queue: `storage_compactions_queued` in /metrics
 4. Check disk I/O: `iostat -x 1` -- if disk utilization is 100%, storage is bottleneck
-5. Resolution: Increase `cache-max-memory-size`, add faster storage, reduce write rate
+5. Resolution: Increase `storage-cache-max-memory-size`, add faster storage, reduce write rate
 
 **InfluxDB 3.x diagnosis:**
-1. Check health: `curl localhost:8181/health`
-2. Check WAL flush latency: look for `influxdb3_wal_flush_duration_seconds` in /metrics
+1. Check health: `curl -H "Authorization: Bearer $TOKEN" localhost:8181/health`
+2. A `429` means the WAL buffer (`--wal-max-buffered-writes`) is full: retry after a delay
 3. Check object store connectivity (S3 timeouts, disk full)
-4. Check memory: `process_resident_memory_bytes` metric
+4. Check process memory from the OS or container runtime
 5. Resolution: Increase memory, check object store connectivity, reduce write rate
 
 ### Playbook: Slow Queries
@@ -737,7 +720,7 @@ This is a major migration -- InfluxDB 3.x is a fundamentally different system:
 
 **InfluxDB 3.x:**
 1. Run `EXPLAIN ANALYZE` on the query to see execution plan
-2. Check partition pruning: the plan should show skipped partitions
+2. Check the time filter prunes files (Core rejects queries over `--query-file-limit`)
 3. Check if the query touches too many Parquet files (compaction may be behind)
 4. Verify predicates enable pushdown (time range, tag equality)
 5. Use Last Value Cache for "current value" queries
@@ -750,13 +733,13 @@ This is a major migration -- InfluxDB 3.x is a fundamentally different system:
 2. Check TSI memory: large cardinality = large in-memory index
 3. Check cache size: `influxdb_cache_inuse_bytes` metric
 4. Check Go heap: `go_memstats_heap_alloc_bytes` metric
-5. Resolution: Reduce cardinality, increase `cache-snapshot-memory-size` to flush earlier
+5. Resolution: Reduce cardinality, lower `storage-cache-snapshot-memory-size` to flush earlier
 
 **InfluxDB 3.x:**
-1. Check query memory pool: `--memory-pool-size` setting
-2. Check process memory: `process_resident_memory_bytes` metric
+1. Check query memory pool: `--exec-mem-pool-size` setting
+2. Check process memory from the OS or container runtime
 3. Check for large query results materializing in memory
-4. Resolution: Adjust `--memory-pool-size`, add LIMIT to queries, optimize query plans
+4. Resolution: Adjust `--exec-mem-pool-size`, add LIMIT to queries, optimize query plans
 
 ### Playbook: Disk Space Growing Unexpectedly
 
@@ -765,7 +748,7 @@ This is a major migration -- InfluxDB 3.x is a fundamentally different system:
 2. Check if retention policy is working: `influx bucket list` (verify retention period)
 3. Check compaction status: uncompacted shards are larger
 4. Check tombstone files: deleted data creates tombstones until compacted
-5. Resolution: Wait for compaction, manually trigger with `influxd inspect compact-shards`
+5. Resolution: Wait for compaction, let full compaction run after `storage-compact-full-write-cold-duration`
 
 **InfluxDB 3.x:**
 1. Check Parquet file count and sizes in object store

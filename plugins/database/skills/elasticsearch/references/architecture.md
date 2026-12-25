@@ -30,7 +30,7 @@ Postings list components:
 
 The inverted index is stored in multiple files per segment:
 - `.tim` -- Term dictionary (sorted term list with metadata)
-- `.tip` -- Term index (prefix trie for fast lookup into .tim)
+- `.tip` -- Term index (in-memory lookup structure into .tim)
 - `.doc` -- Postings lists (document IDs and term frequencies)
 - `.pos` -- Position data (for phrase and proximity queries)
 - `.pay` -- Payloads and offsets
@@ -140,10 +140,10 @@ Merge policy controls how and when segments are combined:
 ```json
 PUT /my-index/_settings
 {
-  "index.merge.policy.max_merge_at_once": 10,
+  "index.merge.policy.max_merge_at_once": 16,
   "index.merge.policy.max_merged_segment": "5gb",
-  "index.merge.policy.segments_per_tier": 10,
-  "index.merge.policy.floor_segment": "2mb",
+  "index.merge.policy.segments_per_tier": 8,
+  "index.merge.policy.floor_segment": "16mb",
   "index.merge.policy.deletes_pct_allowed": 20.0
 }
 ```
@@ -155,7 +155,7 @@ PUT /my-index/_settings
   "index.merge.scheduler.max_thread_count": 1
 }
 ```
-- Default: `Math.max(1, Math.min(4, Runtime.availableProcessors() / 2))`
+- Default is derived from the processor count; check `index.merge.scheduler.max_thread_count` with `include_defaults=true`
 - Set to 1 for spinning disks (sequential I/O)
 - Higher values for SSD/NVMe
 
@@ -233,7 +233,7 @@ The elected master node manages the cluster state:
 Data nodes store shards and execute search, aggregation, and indexing operations:
 
 **Resource consumption:**
-- **Heap** -- Used for segment metadata, field data caches, query caches, indexing buffers. Typically 50% of available RAM (max ~31GB).
+- **Heap** -- Used for segment metadata, field data caches, query caches, indexing buffers. Sized automatically; at most 50% of RAM and under the compressed-oops threshold.
 - **OS page cache** -- The other 50% of RAM. Lucene relies heavily on the OS filesystem cache for reading segment files. More OS cache = fewer disk reads.
 - **CPU** -- Search, aggregation, indexing, segment merging all consume CPU. CPU-bound workloads benefit from more cores.
 - **Disk** -- SSD/NVMe strongly recommended for hot data. Throughput matters more than latency for warm/cold data.
@@ -339,7 +339,7 @@ PUT /my-index/_settings
 {
   "index.translog.durability": "request",
   "index.translog.sync_interval": "5s",
-  "index.translog.flush_threshold_size": "512mb"
+  "index.translog.flush_threshold_size": "10gb"
 }
 ```
 
@@ -347,7 +347,7 @@ PUT /my-index/_settings
 |---|---|---|
 | `index.translog.durability` | `request` | `request`: fsync after every operation (safest). `async`: fsync at `sync_interval` (faster, risk of data loss). |
 | `index.translog.sync_interval` | `5s` | How often to fsync when durability is `async` |
-| `index.translog.flush_threshold_size` | `512mb` | Trigger flush when translog exceeds this size |
+| `index.translog.flush_threshold_size` | `10gb` | Trigger flush when translog exceeds this size (9.x default) |
 
 ### Crash Recovery
 
@@ -388,11 +388,10 @@ Circuit breakers prevent the JVM from running out of memory by tracking and limi
 
 | Breaker | Default Limit | What It Protects |
 |---|---|---|
-| **Total** | 70% of heap (ES 7+: 95% with real memory tracking) | Combined limit for all breakers |
+| **Total (parent)** | 95% of heap with real-memory tracking (default); 70% without | Combined limit for all breakers |
 | **Request** | 60% of heap | Per-request data structures (aggregations, sorting) |
 | **Fielddata** | 40% of heap | Fielddata loaded for text field aggregations/sorting |
 | **In-flight requests** | 100% of heap | Incoming HTTP/transport request content |
-| **Accounting** | 100% of heap | Long-lived objects (Lucene segment metadata) |
 
 When a circuit breaker trips:
 - The request is rejected with a `CircuitBreakingException`
@@ -489,21 +488,19 @@ PUT /my-index/_mapping
 
 Elasticsearch uses thread pools to manage concurrent operations:
 
-| Thread Pool | Type | Default Size | Purpose |
+| Thread Pool | Type | Default Size (p = allocated processors) | Purpose |
 |---|---|---|---|
-| `search` | fixed | `int((# of available_processors * 3) / 2) + 1` | Search and count requests |
-| `search_throttled` | fixed | 1 | Searches on frozen indices |
-| `write` | fixed | `# of available_processors` | Index, delete, update, bulk requests |
-| `get` | fixed | `# of available_processors` | Get by ID requests |
+| `search` | fixed | `int((p * 3) / 2) + 1` | Search and count requests |
+| `search_coordination` | fixed | about p / 2 | Search coordination |
+| `write` | fixed | p | Index, delete, update, bulk requests |
+| `get` | fixed | `int((p * 3) / 2) + 1` | Get by ID requests |
 | `analyze` | fixed | 1 | Analyze API requests |
-| `management` | scaling | 5 (max: # processors * 5) | Cluster management (state updates, etc.) |
-| `snapshot` | scaling | min(5, # processors / 2) | Snapshot/restore operations |
-| `warmer` | scaling | min(5, # processors / 2) | Segment warming |
-| `refresh` | scaling | min(10, # processors / 2) | Refresh operations |
-| `flush` | scaling | min(5, # processors / 2) | Flush and translog operations |
-| `force_merge` | fixed | max(1, # processors / 8) | Force merge operations |
-| `fetch_shard_started` | scaling | # processors * 2 | Shard startup fetching |
-| `fetch_shard_store` | scaling | # processors * 2 | Shard store fetching |
+| `management` | scaling | small, grows with p | Cluster management |
+| `snapshot` | scaling | grows to 10 on small nodes | Snapshot/restore operations |
+| `force_merge` | fixed | max(1, p / 8) | Force merge operations |
+| `refresh`, `flush`, `warmer`, `merge` | scaling | bounded by p | Segment maintenance |
+
+Confirm the values on a node with `GET _cat/thread_pool?v&h=name,type,size,max,queue_size`.
 
 Each fixed thread pool has an associated **queue**. When all threads are busy, requests queue. When the queue is full, requests are **rejected** (429 status).
 
@@ -547,7 +544,7 @@ Shard recovery occurs when:
 PUT _cluster/settings
 {
   "persistent": {
-    "indices.recovery.max_bytes_per_sec": "100mb",
+    "indices.recovery.max_bytes_per_sec": "40mb",
     "cluster.routing.allocation.node_concurrent_incoming_recoveries": 2,
     "cluster.routing.allocation.node_concurrent_outgoing_recoveries": 2
   }

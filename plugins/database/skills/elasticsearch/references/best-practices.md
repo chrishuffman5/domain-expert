@@ -18,7 +18,7 @@ Total data volume = raw_data * (1 + number_of_replicas) * (1 + overhead_factor)
 Number of data nodes = total_data_volume / usable_disk_per_node
   usable_disk_per_node = total_disk * 0.85 (leave 15% for watermarks and merges)
 
-Heap per data node = min(31GB, 50% of RAM)
+Heap per data node = automatic sizing (recommended); if overridden, <= 50% of RAM and under the compressed-oops threshold
   Remaining RAM = OS page cache for Lucene segments
 ```
 
@@ -26,7 +26,7 @@ Heap per data node = min(31GB, 50% of RAM)
 ```
 Total storage = 10TB/day * 30 days * 2 (1 replica) * 1.15 (overhead) = ~690TB
 Per node (8TB SSD): 690TB / (8TB * 0.85) = ~102 data nodes
-Heap: 31GB per node, 32GB+ RAM per node (64GB recommended)
+Heap: ~26-30GB per node on 64GB RAM
 ```
 
 ### Master Node Sizing
@@ -41,28 +41,26 @@ Master node heap sizing depends on the number of indices, shards, and the size o
 
 ### JVM Heap Sizing
 
-**Rules:**
+Elasticsearch sizes the heap automatically from node roles and total memory; keep the default for most production clusters.
+
+**Rules when overriding:**
 1. Never allocate more than 50% of physical RAM to heap (Lucene needs the other half for OS page cache)
-2. Never exceed ~31GB heap (to stay below the compressed ordinary object pointers threshold)
+2. Stay under the compressed ordinary object pointers threshold: 26GB is safe on most systems, up to about 30GB on some
 3. Set `-Xms` and `-Xmx` to the same value (avoid heap resizing)
 4. Use G1GC (default in ES 7+/8+)
 
 ```bash
 # /etc/elasticsearch/jvm.options.d/heap.options
--Xms31g
--Xmx31g
+-Xms26g
+-Xmx26g
 ```
 
-**Compressed oops threshold:**
-- Below ~32GB heap, the JVM uses compressed ordinary object pointers (32-bit references)
-- Above ~32GB, the JVM switches to 64-bit pointers, effectively reducing usable heap
-- Setting heap to exactly 32GB gives you LESS usable heap than 31GB
-- Test with: `java -Xmx31g -XX:+PrintFlagsFinal 2>&1 | grep UseCompressedOops`
+**Compressed oops threshold:** above it the JVM uses 64-bit pointers and usable capacity drops. Confirm in the startup log: `heap size [...], compressed ordinary object pointers [true]`.
 
 **Heap usage breakdown (typical):**
 | Component | Typical % of Heap | Notes |
 |---|---|---|
-| Segment metadata | 20-40% | Grows with number of segments/fields |
+| Segment and mapping overhead | varies | Grows with number of segments and mapped fields |
 | Indexing buffers | 10-15% | `indices.memory.index_buffer_size: 10%` |
 | Query/request cache | 5-15% | `indices.queries.cache.size: 10%` |
 | Fielddata cache | 0-30% | Should be near 0 if using doc values properly |
@@ -82,8 +80,9 @@ Master node heap sizing depends on the number of indices, shards, and the size o
 | > 100GB | Too large. Recovery takes very long. Relocations during rebalancing are slow. |
 
 **Shard count rules:**
-- Keep total shards below `20 * heap_in_GB` per node (e.g., 31GB heap -> max ~620 shards per node)
-- Each shard has a fixed overhead of ~10MB heap for segment metadata
+- Keep each shard under 200 million documents
+- The default limit is 1,000 open shards per non-frozen data node and 3,000 per frozen node (`cluster.max_shards_per_node[.frozen]`)
+- Give master-eligible nodes at least 1GB of heap per 3,000 indices
 - Fewer, larger shards is almost always better than many small shards
 
 **Time-series index sizing:**
@@ -200,7 +199,7 @@ POST metrics-app/_doc
 
 Data stream benefits:
 - Automatic rollover with ILM
-- Append-only (updates/deletes require `_update_by_query` or `_delete_by_query`)
+- Append-only (update or delete through `_update_by_query`, `_delete_by_query`, or the backing index directly)
 - Backing indices are managed transparently
 - Simplified lifecycle management
 
@@ -322,7 +321,7 @@ Check these regularly or integrate into monitoring dashboards:
 
 ```bash
 # Cluster health (the single most important check)
-curl -s localhost:9200/_cluster/health?pretty
+curl -s 'localhost:9200/_cluster/health?pretty'
 
 # Key metrics to alert on:
 # - status: yellow or red
@@ -331,7 +330,7 @@ curl -s localhost:9200/_cluster/health?pretty
 # - active_shards_percent_as_number < 100
 
 # Node stats summary
-curl -s localhost:9200/_cat/nodes?v&h=name,heap.percent,ram.percent,cpu,load_1m,disk.used_percent,node.role
+curl -s 'localhost:9200/_cat/nodes?v&h=name,heap.percent,ram.percent,cpu,load_1m,disk.used_percent,node.role'
 
 # Alert thresholds:
 # - heap.percent > 85% sustained
@@ -359,15 +358,9 @@ curl -s localhost:9200/_cat/nodes?v&h=name,heap.percent,ram.percent,cpu,load_1m,
 
 For comprehensive monitoring, use Elastic Stack monitoring:
 
-```json
-PUT _cluster/settings
-{
-  "persistent": {
-    "xpack.monitoring.collection.enabled": true,
-    "xpack.monitoring.collection.interval": "10s",
-    "xpack.monitoring.elasticsearch.collection.enabled": true
-  }
-}
+```text
+# Collect with Elastic Agent (Elasticsearch integration) or Metricbeat.
+# The built-in collectors (xpack.monitoring.collection.*) are deprecated.
 ```
 
 Best practice: Ship monitoring data to a **dedicated monitoring cluster**, not the production cluster itself. This ensures monitoring continues even when the production cluster is unhealthy.
@@ -532,10 +525,10 @@ POST _slm/policy/nightly-snapshots/_execute
 
 ```bash
 # List all snapshots
-curl -s localhost:9200/_snapshot/s3-repository/_all?pretty | jq '.snapshots[-1]'
+curl -s 'localhost:9200/_snapshot/s3-repository/_all?pretty' | jq '.snapshots[-1]'
 
 # Check snapshot status
-curl -s localhost:9200/_snapshot/s3-repository/nightly-2024.01.15/_status?pretty
+curl -s 'localhost:9200/_snapshot/s3-repository/nightly-2024.01.15/_status?pretty'
 
 # Test restore to a different index name
 curl -X POST localhost:9200/_snapshot/s3-repository/nightly-2024.01.15/_restore -H 'Content-Type: application/json' -d '{
@@ -545,7 +538,7 @@ curl -X POST localhost:9200/_snapshot/s3-repository/nightly-2024.01.15/_restore 
 }'
 
 # Verify restored data
-curl -s localhost:9200/restored-critical-data/_count?pretty
+curl -s 'localhost:9200/restored-critical-data/_count?pretty'
 ```
 
 ### Backup Strategy Comparison
@@ -609,7 +602,6 @@ Bulk sizing guidelines:
 ```json
 PUT /my-index/_settings
 {
-  "index.queries.cache.enabled": true,
   "index.max_result_window": 10000
 }
 ```
@@ -620,7 +612,7 @@ Query optimization checklist:
 3. Use `search_after` + PIT for deep pagination instead of `from`/`size`
 4. Limit `_source` fields returned: `"_source": ["field1", "field2"]`
 5. Use `terminate_after` for existence checks: `"terminate_after": 1`
-6. Pre-sort data at index time for sorted indices (ES 7.11+):
+6. Pre-sort data at index time (`index.sort.*` can only be set at index creation):
 ```json
 PUT /sorted-index
 {
@@ -644,11 +636,11 @@ PUT /sorted-index
 - [ ] Authentication enabled with proper roles (no superuser for applications)
 - [ ] Audit logging enabled for compliance
 - [ ] Dedicated master nodes (3 minimum)
-- [ ] JVM heap set to 50% RAM, max 31GB, Xms=Xmx
+- [ ] JVM heap left on automatic sizing, or <= 50% RAM and under the compressed-oops threshold, Xms=Xmx
 - [ ] Disk watermarks reviewed and adjusted if needed
 - [ ] Monitoring configured (shipping to separate cluster)
 - [ ] Alerting configured for cluster health, heap, disk, rejected threads
-- [ ] `vm.max_map_count` set to 262144 or higher
+- [ ] `vm.max_map_count` at least 262144 (1048576 recommended)
 - [ ] File descriptor limit set to 65536 or higher
 - [ ] Disable swapping: `bootstrap.memory_lock: true` or `swapoff -a`
 
@@ -662,7 +654,7 @@ curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json'
   }
 }'
 
-# 2. Perform a synced flush (pre-8.0) or flush (8.0+)
+# 2. Flush
 curl -X POST localhost:9200/_flush
 
 # 3. Stop Elasticsearch on the target node
@@ -674,8 +666,8 @@ systemctl stop elasticsearch
 systemctl start elasticsearch
 
 # 6. Wait for the node to rejoin and local recovery to complete
-curl -s localhost:9200/_cat/health?v
-curl -s localhost:9200/_cat/recovery?v&active_only=true
+curl -s 'localhost:9200/_cat/health?v'
+curl -s 'localhost:9200/_cat/recovery?v&active_only=true'
 
 # 7. Re-enable shard allocation
 curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
@@ -685,7 +677,7 @@ curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json'
 }'
 
 # 8. Wait for cluster to go green before proceeding to next node
-curl -s localhost:9200/_cluster/health?wait_for_status=green&timeout=5m
+curl -s 'localhost:9200/_cluster/health?wait_for_status=green&timeout=5m'
 ```
 
 ### Upgrade Procedure (Rolling Upgrade)
@@ -704,7 +696,7 @@ curl -s localhost:9200/_cluster/health?wait_for_status=green&timeout=5m
 
 ```bash
 # /etc/sysctl.conf
-vm.max_map_count = 262144              # Required for Lucene mmapped files
+vm.max_map_count = 1048576             # Required for Lucene mmapped files (262144 minimum)
 vm.swappiness = 1                       # Minimize swapping
 net.core.somaxconn = 32768             # Max socket backlog
 net.ipv4.tcp_max_syn_backlog = 16384   # TCP SYN backlog
@@ -734,7 +726,7 @@ bootstrap.memory_lock: true
 
 Verify memory lock:
 ```bash
-curl -s localhost:9200/_nodes?filter_path=**.mlockall
+curl -s 'localhost:9200/_nodes?filter_path=**.mlockall'
 ```
 
 If memory lock fails, use OS-level settings:

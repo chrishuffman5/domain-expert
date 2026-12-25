@@ -68,9 +68,8 @@ PRAGMA foreign_key_check;
 -- 20. Verify a specific table's foreign keys
 PRAGMA foreign_key_check('orders');
 
--- 21. Cell-level integrity check (most thorough, 3.46.0+)
+-- 21. Extra b-tree page sanity checks as pages are read (off by default)
 PRAGMA cell_size_check = ON;
--- Then run integrity_check; it will also verify cell sizes
 ```
 
 ## Database Size and Page Metrics
@@ -111,7 +110,7 @@ PRAGMA user_version;
 -- 32. Application ID
 PRAGMA application_id;
 
--- 33. Data version (changes with any modification, useful for cache invalidation)
+-- 33. Data version (changes only when ANOTHER connection commits; compare on the same connection)
 PRAGMA data_version;
 ```
 
@@ -208,8 +207,8 @@ PRAGMA recursive_triggers = ON;
 -- 59. Secure delete mode (overwrite deleted content with zeros)
 PRAGMA secure_delete;
 
--- 60. Case-sensitive LIKE
-PRAGMA case_sensitive_like = ON;
+-- 60. Case-sensitive matching (PRAGMA case_sensitive_like is deprecated: use GLOB)
+SELECT 'Abc' GLOB 'A*';
 
 -- 61. Automatic indexing (auto-indexes for queries without explicit indexes)
 PRAGMA automatic_index;
@@ -223,8 +222,8 @@ PRAGMA analysis_limit = 1000;
 -- 64. Run optimize (auto-ANALYZE tables that need it)
 PRAGMA optimize;
 
--- 65. Optimize with a specific mask (0x10002 = analyze tables + check schema)
-PRAGMA optimize(0x10002);
+-- 65. Once when a long-lived connection opens (0x00002 = ANALYZE where useful, 0x10000 = check all tables)
+PRAGMA optimize=0x10002;
 ```
 
 ## EXPLAIN and Query Plan Analysis
@@ -299,7 +298,7 @@ SELECT * FROM big_table WHERE unindexed_column = 'value';
 
 -- 82. Set output mode
 .mode column
--- Options: ascii, box, csv, column, html, insert, json, line, list, markdown, table, tabs, tcl
+-- Options include: ascii, box, csv, column, html, insert, json, jobject, line, list, markdown, qbox, quote, split, table, tabs, tcl (3.53+ adds many .mode flags; see .help .mode)
 
 -- 83. Enable timer (shows execution time)
 .timer on
@@ -358,12 +357,12 @@ SELECT * FROM orders;
 -- 98. Recover ignoring freelist
 .recover --ignore-freelist
 
--- 99. Imposter table (read-only access to index B-tree as table, 3.51.0+)
+-- 99. Imposter table: view an index b-tree as a table (debugging only; SELECT only,
+-- writing to it corrupts the database, so work on a copy)
 .imposter idx_orders_customer orders_by_cust
 
--- 100. Show database page utilization summary
--- (Requires dbstat virtual table, compile with SQLITE_ENABLE_DBSTAT_VTAB)
-.dbinfo
+-- 100. Disk space usage by table and index (3.54.0+; needs dbstat, SQLITE_ENABLE_DBSTAT_VTAB)
+.diskused
 ```
 
 ## Storage Analysis with dbstat
@@ -385,7 +384,6 @@ ORDER BY total_bytes DESC;
 SELECT
     name,
     count(*) AS total_pages,
-    sum(CASE WHEN pgsize > 0 THEN 1 ELSE 0 END) AS used_pages,
     round(avg(pgsize), 0) AS avg_page_bytes,
     round(avg(payload), 0) AS avg_payload_bytes,
     round(100.0 * avg(payload) / avg(pgsize), 1) AS fill_pct
@@ -397,7 +395,7 @@ ORDER BY total_pages DESC;
 -- 103. Overflow page analysis (large records causing overflow)
 SELECT name, count(*) AS overflow_pages
 FROM dbstat
-WHERE path LIKE '%overflow%'
+WHERE pagetype = 'overflow'
 GROUP BY name
 ORDER BY overflow_pages DESC;
 
@@ -409,7 +407,7 @@ SELECT
     round(100.0 * sum(CASE WHEN type = 'index' THEN pgsize ELSE 0 END) /
                    nullif(sum(pgsize), 0), 1) AS index_pct
 FROM (
-    SELECT d.name, s.type, d.pgsize
+    SELECT d.name, s.tbl_name, s.type, d.pgsize
     FROM dbstat d JOIN sqlite_schema s ON d.name = s.name
 )
 GROUP BY tbl_name
@@ -441,14 +439,15 @@ FROM pragma_index_list('orders') il
 JOIN pragma_index_info(il.name) ii
 GROUP BY il.name;
 
--- 107. Unused indexes (requires sqlite_stat1 from ANALYZE)
+-- 107. Indexes without statistics (run ANALYZE first; this does NOT find unused indexes,
+-- SQLite keeps no usage counters: check plans with EXPLAIN QUERY PLAN)
 SELECT s.name AS index_name, s.tbl_name
 FROM sqlite_schema s
 LEFT JOIN sqlite_stat1 st ON s.name = st.idx
 WHERE s.type = 'index'
   AND st.idx IS NULL;
 
--- 108. Index selectivity from statistics
+-- 108. Index selectivity from statistics (sqlite_stat1 exists only after ANALYZE; also for 107, 118, 166, 197)
 SELECT idx, tbl, stat
 FROM sqlite_stat1
 ORDER BY tbl, idx;
@@ -530,7 +529,7 @@ SELECT * FROM sqlite_schema WHERE name LIKE '%docs%';
 
 -- 122. FTS5 configuration
 SELECT * FROM docs_config;
--- Shows: tokenizer, content table, prefix settings
+-- Stored runtime options (rank, automerge, ...) and format version; tokenizer etc. are in sqlite_schema.sql
 
 -- 123. FTS5 table size
 SELECT sum(pgsize) FROM dbstat WHERE name LIKE 'docs%';
@@ -548,8 +547,8 @@ INSERT INTO docs(docs) VALUES('integrity-check');
 -- Default rank function is bm25()
 SELECT *, rank FROM docs WHERE docs MATCH 'query' ORDER BY rank;
 
--- 128. FTS5 token statistics
-SELECT * FROM docs('token-count');
+-- 128. Number of documents in the index (needs the default columnsize=1)
+SELECT count(*) FROM docs_docsize;
 
 -- 129. Check FTS5 vocabulary (list indexed terms)
 CREATE VIRTUAL TABLE docs_vocab USING fts5vocab(docs, 'row');
@@ -580,7 +579,7 @@ ROLLBACK;
 -- 134. Check journal mode (affects locking behavior)
 PRAGMA journal_mode;
 -- WAL = concurrent readers + single writer
--- DELETE/TRUNCATE/PERSIST = readers block writers
+-- DELETE/TRUNCATE/PERSIST = readers and a committing writer block each other
 
 -- 135. Check if database is in WAL recovery
 -- Look for -wal and -shm files alongside the database
@@ -609,32 +608,24 @@ SELECT 1;
 -- If this fails with SQLITE_BUSY or SQLITE_LOCKED, another connection holds an exclusive lock
 ```
 
-## sqlite3_analyzer Tool
+## Disk Usage Analysis (.diskused and sqlite3_analyzer)
+
+`sqlite3_analyzer` is deprecated since 3.54.0; use the CLI's `.diskused` command.
 
 ```
-# 141. Run sqlite3_analyzer on a database (command-line tool)
+# 141. Space used by each table and index (3.54.0+)
+sqlite3 database.db ".diskused"
+
+# 142. An attached schema
+sqlite3 database.db "ATTACH 'other.db' AS other" ".diskused other"
+
+# 143. Older releases: sqlite3_analyzer (--stats emits SQL for further queries)
 sqlite3_analyzer database.db
-
-# Output includes:
-# - Table and index sizes (pages, bytes, overhead)
-# - Page utilization percentage
-# - Average payload per entry
-# - Average unused bytes per page
-# - Maximum and average fanout for B-trees
-# - Overflow page count
-# - Depth of each B-tree
-
-# 142. Analyze a specific table
-sqlite3_analyzer database.db orders
-
-# 143. Output as SQL statements (for scripting)
-sqlite3_analyzer --sqloutput database.db > analysis.sql
-# Then query: sqlite3 :memory: < analysis.sql
-# SELECT * FROM space_used ORDER BY payload DESC;
+sqlite3_analyzer --stats database.db > analysis.sql
 
 # 144. Compare database sizes
-sqlite3_analyzer database1.db > analysis1.txt
-sqlite3_analyzer database2.db > analysis2.txt
+sqlite3 database1.db ".diskused" > analysis1.txt
+sqlite3 database2.db ".diskused" > analysis2.txt
 diff analysis1.txt analysis2.txt
 ```
 
@@ -706,21 +697,22 @@ PRAGMA freelist_count;
 -- sqlite3 corrupt.db ".dump" | sqlite3 recovered.db
 -- Note: .dump may fail on severely corrupt databases; .recover is more resilient
 
--- 162. Verify WAL integrity after crash
--- Simply opening the database triggers automatic WAL replay
--- If WAL is corrupt, delete -wal and -shm files (loses uncommitted transactions)
+-- 162. WAL recovery after a crash
+-- Simply opening the database replays the valid part of the WAL automatically.
+-- NEVER delete the -wal file: it holds committed transactions not yet in the database file.
+-- If damaged, copy the database, -wal and -shm together first, then work on the copy.
 
--- 163. Check for zero-page corruption (pages filled with zeros)
--- Use sqlite3_analyzer to identify pages with zero content
+-- 163. Zeroed or damaged pages are reported by the integrity check
+PRAGMA integrity_check;
 
 -- 164. Verify all JSONB columns parse correctly
-SELECT rowid FROM t WHERE json_valid(jsonb_col) = 0;
+SELECT rowid FROM t WHERE json_valid(jsonb_col, 8) = 0;  -- flag 8 = strict JSONB; the default rejects blobs
 ```
 
 ## Table and Schema Management Diagnostics
 
 ```sql
--- 165. List all tables with row counts
+-- 165. List all tables with column counts
 SELECT name,
        (SELECT count(*) FROM pragma_table_info(name)) AS columns
 FROM sqlite_schema
@@ -808,35 +800,35 @@ FROM pragma_freelist_count(), pragma_page_size();
 SELECT seq, name, file FROM pragma_database_list();
 
 -- 183. Check threading mode
-SELECT * FROM pragma_compile_options() WHERE compile_option LIKE 'THREADSAFE%';
+SELECT * FROM pragma_compile_options() WHERE compile_options LIKE 'THREADSAFE%';
 
 -- 184. Check if JSON is enabled
 SELECT json('{"test":1}');
 -- Returns '{"test":1}' if JSON is enabled; error if not
 
 -- 185. Check if FTS5 is enabled
-SELECT * FROM pragma_compile_options() WHERE compile_option = 'ENABLE_FTS5';
+SELECT * FROM pragma_compile_options() WHERE compile_options = 'ENABLE_FTS5';
 
 -- 186. Check if R*Tree is enabled
-SELECT * FROM pragma_compile_options() WHERE compile_option = 'ENABLE_RTREE';
+SELECT * FROM pragma_compile_options() WHERE compile_options = 'ENABLE_RTREE';
 
 -- 187. Check if math functions are enabled
 SELECT ceil(1.5);
 -- Returns 2 if math functions are enabled; error if not
 
 -- 188. Check if dbstat virtual table is available
-SELECT * FROM pragma_compile_options() WHERE compile_option = 'ENABLE_DBSTAT_VTAB';
+SELECT * FROM pragma_compile_options() WHERE compile_options = 'ENABLE_DBSTAT_VTAB';
 
 -- 189. Monitor temp file usage
 -- From CLI:
 .stats on
 -- Look for "Number of Temp Files" and "Size of Temp Files" after queries
 
--- 190. Check default cache size stored in the header
-PRAGMA default_cache_size;
+-- 190. Cache size for this connection (PRAGMA default_cache_size is deprecated)
+PRAGMA cache_size;
 
 -- 191. Check maximum variable number (for parameter binding limits)
-SELECT * FROM pragma_compile_options() WHERE compile_option LIKE 'MAX_VARIABLE_NUMBER%';
+SELECT * FROM pragma_compile_options() WHERE compile_options LIKE 'MAX_VARIABLE_NUMBER%';
 
 -- 192. Database header dump (first 100 bytes)
 -- From CLI:
@@ -845,19 +837,17 @@ SELECT * FROM pragma_compile_options() WHERE compile_option LIKE 'MAX_VARIABLE_N
 --        database page count, freelist page count, schema cookie, schema format,
 --        text encoding, user version, application id, software version
 
--- 193. Verify database can be opened by this version
-PRAGMA integrity_check(1);
--- If the first check passes, the file header is readable
+-- 193. Verify database can be opened by this version (fails if header or schema is unreadable)
+SELECT count(*) FROM sqlite_schema;
 
--- 194. List all functions available
--- Not directly queryable in SQLite; use compile_options to infer
--- Or test: SELECT typeof(json('{}'));  -- tests JSON
---          SELECT typeof(fts5(''));     -- tests FTS5
+-- 194. List available functions and virtual table modules
+SELECT DISTINCT name FROM pragma_function_list ORDER BY name;
+SELECT name FROM pragma_module_list ORDER BY name;
 
 -- 195. Check if WAL mode is properly configured
 PRAGMA journal_mode;
 PRAGMA synchronous;
--- Recommended combo: journal_mode=WAL + synchronous=NORMAL
+-- Common combo: journal_mode=WAL + synchronous=NORMAL (FULL for power-loss durability)
 
 -- 196. Estimate WAL age (how long since last full checkpoint)
 -- Check WAL file modification time from OS
@@ -870,7 +860,7 @@ SELECT name,
 FROM sqlite_schema s
 LEFT JOIN sqlite_stat1 st ON s.name = st.idx
 WHERE s.type = 'index';
--- If actual selectivity is much worse than expected, consider REINDEX
+-- Stale statistics: run ANALYZE. REINDEX is for changed collations or suspected index damage
 
 -- 198. REINDEX a specific index
 REINDEX idx_orders_customer;

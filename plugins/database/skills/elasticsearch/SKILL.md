@@ -6,7 +6,7 @@ license: MIT
 
 # Elasticsearch
 
-This skill covers Elasticsearch across all supported versions (7.17 LTS through 9.x). It covers Lucene internals, distributed cluster architecture, full-text search and relevance tuning, Query DSL, aggregations, index lifecycle management, and operational tuning. For version-specific detail, see the matching file under `references/versions/`.
+As of December 2026 the current release is **Elasticsearch 9.6** (Lucene 10); **8.19** is the only maintained 8.x line (maintenance ends 2027-01-15, support 2027-07-15) and 7.17 is end of life (2026-01-15). This skill covers 7.x through 9.x: Lucene internals, distributed cluster architecture, full-text search and relevance tuning, Query DSL, aggregations, index lifecycle management, and operational tuning. For version-specific detail, see the matching file under `references/versions/`.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -34,7 +34,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., security by default only in 8.0+, kNN search only in 8.0+, serverless architecture in 8.11+).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., security by default only in 8.0+, kNN search only in 8.0+). Elastic Cloud Serverless is versionless and omits some cluster-level APIs..
 
 3. **Analyze** -- Apply Elasticsearch-specific reasoning. Reference Lucene internals, shard mechanics, relevance scoring, and cluster state as relevant.
 
@@ -55,7 +55,7 @@ An Elasticsearch index is a logical namespace that maps to one or more **primary
 - **Flush** -- Commits the Lucene segments to disk and clears the translog. Ensures durability. Happens automatically based on translog size or on explicit `_flush` API call.
 - **Translog** -- Write-ahead log per shard. Every indexing operation is written to the translog before being acknowledged. On crash recovery, the translog replays uncommitted operations.
 
-**Key implication:** Too many shards causes overhead (each shard consumes memory, file descriptors, and CPU for segment merging). Too few shards limits parallelism. Target 10-50GB per shard, and avoid exceeding 20 shards per GB of heap.
+**Key implication:** Too many shards causes overhead (each shard consumes memory, file descriptors, and CPU for segment merging). Too few shards limits parallelism. Target 10-50GB per shard, and keep each shard under 200 million documents. A non-frozen node is capped at 1,000 open shards by default (`cluster.max_shards_per_node`; 3,000 on frozen nodes); size master-eligible heap at 1GB per 3,000 indices.
 
 ### Mapping and Analysis
 
@@ -379,20 +379,14 @@ PUT _ilm/policy/logs-policy
         "actions": {
           "shrink": { "number_of_shards": 1 },
           "forcemerge": { "max_num_segments": 1 },
-          "allocate": {
-            "number_of_replicas": 1,
-            "require": { "data": "warm" }
-          },
+          "allocate": { "number_of_replicas": 1 },
           "set_priority": { "priority": 50 }
         }
       },
       "cold": {
         "min_age": "30d",
         "actions": {
-          "allocate": {
-            "number_of_replicas": 0,
-            "require": { "data": "cold" }
-          },
+          "allocate": { "number_of_replicas": 0 },
           "set_priority": { "priority": 0 }
         }
       },
@@ -412,6 +406,8 @@ PUT _ilm/policy/logs-policy
   }
 }
 ```
+
+With data tiers, ILM moves indices between tiers automatically (the injected `migrate` action); add `allocate.require` only for custom node attributes. Searchable snapshots (cold/frozen) need a paid subscription.
 
 Attach the policy to an index template:
 ```json
@@ -503,7 +499,7 @@ See `references/operations.md#text-search-and-relevance-tuning` — BM25 paramet
 
 1. **Mapping explosion** -- Dynamic mapping with high-cardinality fields (e.g., user-generated keys in JSON) creates thousands of fields. Set `index.mapping.total_fields.limit` (default 1000) and use `strict` dynamic mapping or `flattened` field type.
 
-2. **Over-sharding** -- Creating too many small shards wastes cluster resources. Each shard has fixed overhead (~10MB heap). A 1TB index with 1000 shards of 1GB each is far worse than 20 shards of 50GB. Target 10-50GB per shard.
+2. **Over-sharding** -- Creating too many small shards wastes cluster resources. Each shard, segment and mapped field costs heap and cluster-state space. A 1TB index with 1000 shards of 1GB each is far worse than 20 shards of 50GB. Target 10-50GB per shard.
 
 3. **Deep pagination with from/size** -- `from: 100000, size: 10` requires coordinating node to fetch and sort 100,010 documents from each shard. Use `search_after` with a PIT (point in time) for deep pagination.
 
@@ -513,7 +509,7 @@ See `references/operations.md#text-search-and-relevance-tuning` — BM25 paramet
 
 6. **Fielddata on text fields** -- Aggregating or sorting on `text` fields loads fielddata into heap (expensive). Use `keyword` multi-field for aggregations, or use `doc_values` (default for keyword, numeric, date).
 
-7. **Ignoring disk watermarks** -- When disk usage hits flood stage (95%), Elasticsearch makes indices read-only. Requires manual intervention: `PUT /index/_settings { "index.blocks.read_only_allow_delete": null }` after freeing space.
+7. **Ignoring disk watermarks** -- At flood stage (95%) Elasticsearch blocks writes to affected indices (`index.blocks.read_only_allow_delete`). Free space; the block is released automatically once the node drops below the high watermark.
 
 8. **Bulk indexing without tuning** -- Default settings (1s refresh, sync translog) during bulk ingestion waste I/O. Set `refresh_interval: -1` and `translog.durability: async` during bulk loads, then restore.
 
@@ -523,10 +519,13 @@ See `references/operations.md#text-search-and-relevance-tuning` — BM25 paramet
 
 ## Version-specific guidance
 
-| Version | Status | Key Feature | Reference |
+| Version | Status (December 2026) | Key changes | Reference |
 |---|---|---|---|
-| **Elasticsearch 8.x** | Current GA (8.0-8.17+) | Security by default, kNN vector search, NLP inference, serverless | `references/versions/8.x.md` |
-| **Elasticsearch 9.x** | Latest (2025+) | Lucene 10, logsdb default, TSDB enhancements, breaking changes from 8.x | `references/versions/9.x.md` |
+| **9.x** | Current; 9.6 latest, 9.6 and 9.5 maintained | Lucene 10, logsdb for new `logs-*-*` data streams, BBQ vector defaults, ES\|QL joins | `references/versions/9.x.md` |
+| **8.x** | 8.19 only; maintenance ends 2027-01-15 | Security by default, kNN, ES\|QL, `semantic_text` | `references/versions/8.x.md` |
+| **7.17** | End of life 2026-01-15 | Upgrade to 8.19 first, then 9.x | `references/versions/8.x.md` |
+
+**Licensing:** source is triple-licensed (AGPLv3, SSPL 1.0 or Elastic License 2.0); `x-pack` code is Elastic License 2.0 only. The default distribution starts with a Basic license. RRF, machine learning, searchable snapshots, synthetic `_source`, CCR and `bbq_disk` need a paid subscription. Lifecycle: https://www.elastic.co/support/eol -- Release notes: https://www.elastic.co/docs/release-notes/elasticsearch
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Elasticsearch; anything else needs owner vetting.

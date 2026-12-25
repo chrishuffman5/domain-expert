@@ -65,4 +65,4 @@ ORDER BY DESC(?count)
 - Named graph support (quads)
 - `EXPLAIN` supported via `explain=<mode>` query parameter (static, dynamic, details)
 - Default graph is the union of all named graphs
-- No support for SPARQL federation (SERVICE keyword for remote endpoints)
+- For SPARQL federation (`SERVICE`), confirm support and network requirements in the Neptune documentation

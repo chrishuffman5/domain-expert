@@ -8,6 +8,21 @@ license: MIT
 
 This skill covers Amazon Neptune with deep knowledge of property graph and RDF graph models, the Gremlin/openCypher/SPARQL query languages, Neptune Database (transactional workloads), Neptune Analytics (analytical workloads), Neptune ML (graph neural networks), data modeling for graph databases, bulk loading, streams (CDC), full-text search integration, and operational tuning. Neptune is a fully managed, purpose-built graph database engine optimized for storing billions of relationships and querying the graph with millisecond latency.
 
+## Versions (as of December 2026)
+
+- **Neptune Database:** latest engine **1.5.0.1** (12 November 2026); 1.5.0.0 (13 October 2026) introduced TinkerPop 3.8.x. The 1.4.x line is still maintained (1.4.8.1, 6 October 2026).
+
+| Engine releases | End of life |
+|---|---|
+| 1.5.0.x, 1.4.8.1 | not yet announced |
+| 1.4.8.0 | 27 October 2027 |
+| 1.4.6.2 to 1.4.7.1 | 3 June 2027 |
+| 1.3.0.0 to 1.4.6.1 | 6 March 2027 |
+| 1.2.x and earlier | ended (1.1.1.0 to 1.2.1.2 on 4 December 2026) |
+
+- **Upgrading to 1.5:** from 1.2.0.0 or later with `--allow-major-version-upgrade`. Test on a clone and snapshot first: TinkerPop 3.8 changes some results without raising errors. Gremlin clients need Java 11+, Python 3.10+, Go 1.25+ or .NET 6+.
+- **New in 1.5.0.0:** offline fast bulk load for large Gremlin CSV into empty graphs, storage usage analysis, online index rebuild, wider DFE coverage, openCypher `all()/any()/none()/single()`, and `MERGE` rejecting null property values.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -58,7 +73,7 @@ Neptune supports two graph data models with three query languages:
 
 ### Gremlin Query Language
 
-Gremlin is the traversal language of Apache TinkerPop. Neptune supports TinkerPop 3.6.x/3.7.x features.
+Gremlin is the traversal language of Apache TinkerPop. Engine 1.5.0.x supports TinkerPop 3.8.x; earlier engines run older TinkerPop releases, so check `/status`.
 
 **Core traversal steps:**
 
@@ -110,36 +125,36 @@ g.V('p1').outE('KNOWS').inV().path().by('name').by('since')
 Neptune supports openCypher specification (based on Neo4j's Cypher). openCypher provides declarative pattern-matching syntax.
 
 ```cypher
--- Create nodes and relationships
+// Create nodes and relationships
 CREATE (a:Person {name: 'Alice', age: 30})
 CREATE (b:Person {name: 'Bob', age: 25})
 CREATE (a)-[:KNOWS {since: 2020}]->(b)
 
--- Pattern match: friends of friends
+// Pattern match: friends of friends
 MATCH (me:Person {name: 'Alice'})-[:KNOWS]->(friend)-[:KNOWS]->(foaf)
 WHERE NOT (me)-[:KNOWS]->(foaf) AND me <> foaf
 RETURN DISTINCT foaf.name
 
--- Variable-length path (1 to 5 hops)
+// Variable-length path (1 to 5 hops)
 MATCH p = (a:Person {name: 'Alice'})-[:KNOWS*1..5]->(b:Person {name: 'Eve'})
 RETURN p
 
--- Aggregation
+// Aggregation
 MATCH (p:Person)-[:WORKS_AT]->(c:Company)
 RETURN c.name, count(p) AS employees
 ORDER BY employees DESC
 
--- MERGE (upsert)
+// MERGE (upsert)
 MERGE (p:Person {email: 'alice@example.com'})
 ON CREATE SET p.name = 'Alice', p.created = datetime()
 ON MATCH SET p.lastLogin = datetime()
 RETURN p
 
--- UNWIND for batch operations
+// UNWIND for batch operations
 UNWIND [{name: 'Alice'}, {name: 'Bob'}] AS person
 CREATE (p:Person) SET p = person
 
--- Shortest path
+// Shortest path
 MATCH p = shortestPath((a:Person {name: 'Alice'})-[:KNOWS*..10]-(b:Person {name: 'Eve'}))
 RETURN p
 ```
@@ -150,7 +165,7 @@ RETURN p
 - Parameterized queries supported: `MATCH (n:Person {name: $name}) RETURN n` with `parameters` JSON
 - Read/write queries routed appropriately in cluster mode
 - Bolt protocol supported on port 8182
-- Neptune supports `EXPLAIN` for openCypher queries (returns the query plan)
+- Query plans come from the `explain` request parameter (`static`, `dynamic`, `details`), not an `EXPLAIN` keyword
 - Some Neo4j-specific Cypher features are NOT supported (APOC, GDS, full-text index syntax, CALL {} subqueries with side effects)
 
 ### SPARQL Query Language
@@ -161,7 +176,7 @@ See `references/sparql.md#sparql-query-language` — SPARQL 1.1 query examples (
 
 **Neptune Database** (the original service):
 - Fully managed, transactional graph database cluster
-- Instance-based: db.r5, db.r6g, db.x2g, db.serverless instance classes
+- Instance classes: db.t3/t4g.medium (non-production), r5, r5d, r6g, r6i, r7g, r7i, r8g, x2g, x2iezn, x2iedn, and db.serverless
 - Storage: Auto-scaling up to 128 TB, 6-way replicated across 3 AZs
 - Up to 15 read replicas for read scaling
 - ACID transactions with read-committed isolation
@@ -170,50 +185,43 @@ See `references/sparql.md#sparql-query-language` — SPARQL 1.1 query examples (
 - Use case: OLTP graph workloads (real-time recommendations, fraud detection, identity graphs)
 
 **Neptune Analytics:**
-- Serverless, in-memory analytical graph engine
-- No instances to manage; specify memory (graph memory provisioned in GBs)
-- Purpose-built for running graph algorithms and vector similarity search at scale
-- Load data from Neptune Database snapshots, Amazon S3, or via openCypher queries
-- Supports openCypher with built-in graph algorithm functions
-- Built-in algorithms: PageRank, connected components, shortest path, community detection (Louvain, label propagation), betweenness centrality, closeness centrality, degree centrality, triangle count, weakly/strongly connected components
-- Vector similarity search: store vector embeddings alongside graph data, KNN queries
-- Use case: Graph analytics, algorithm execution, vector search on graph data
+- Memory-optimized analytical graph engine with no instances to manage
+- Compute is either a **provisioned graph** (m-NCUs, minimum 16; 0 to 2 replicas, default 1) or an on-demand **graph session** (ephemeral, billed compute starts on a query, cold-start latency)
+- Graphs can be stopped and started; load from Amazon S3 (CSV, openCypher CSV, Parquet, N-Triples), Neptune Database clusters or snapshots, or openCypher writes
+- openCypher only, with built-in algorithms such as PageRank, degree and closeness centrality, label propagation, weakly and strongly connected components, BFS, shortest paths, similarity, plus vector search (dimension set at graph creation, up to 65,535)
+- Optional public connectivity, always IAM-authenticated
 
 **Neptune Analytics algorithm syntax (openCypher extensions):**
 ```cypher
--- PageRank
-CALL neptune.algo.pageRank()
-YIELD node, score
-RETURN node, score ORDER BY score DESC LIMIT 10
+// PageRank
+MATCH (n)
+CALL neptune.algo.pageRank(n)
+YIELD rank
+RETURN n, rank ORDER BY rank DESC LIMIT 10
 
--- Community detection (Louvain)
-CALL neptune.algo.louvain()
-YIELD node, community
-RETURN community, count(node) AS size ORDER BY size DESC
+// Communities
+MATCH (n)
+CALL neptune.algo.labelPropagation(n)
+YIELD community
+RETURN community, count(n) AS size ORDER BY size DESC
 
--- Shortest path (weighted)
-CALL neptune.algo.shortestPath(
-  {source: 'person/alice', target: 'person/bob', edgeWeightProperty: 'distance'}
-)
-YIELD path, totalWeight
-RETURN path, totalWeight
+// Weighted shortest paths from one source
+MATCH (a:airport {code: 'SEA'})
+CALL neptune.algo.sssp.bellmanFord(a, {edgeWeightProperty: 'dist', edgeWeightType: 'int'})
+YIELD node, distance
+RETURN node, distance ORDER BY distance
 
--- Connected components
-CALL neptune.algo.connectedComponents()
-YIELD node, component
-RETURN component, count(node) AS size ORDER BY size DESC
+// Weakly connected components
+MATCH (n)
+CALL neptune.algo.wcc(n)
+YIELD component
+RETURN component, count(n) AS size ORDER BY size DESC
 
--- Vector similarity search
-CALL neptune.algo.vectors.topKByNode(
-  {node: 'product/123', k: 10, concurrency: 4}
-)
+// Vector similarity
+MATCH (n) WHERE id(n) = 'product:123'
+CALL neptune.algo.vectors.topKByNode(n)
 YIELD node, score
 RETURN node, score
-
--- Betweenness centrality
-CALL neptune.algo.betweennessCentrality({samplingSize: 100})
-YIELD node, score
-RETURN node, score ORDER BY score DESC LIMIT 20
 ```
 
 ### Neptune Serverless
@@ -221,10 +229,9 @@ RETURN node, score ORDER BY score DESC LIMIT 20
 Neptune Serverless automatically scales compute capacity based on workload:
 
 - **Neptune Capacity Units (NCUs):** Scaling unit. 1 NCU provides approximately 2 GiB of memory and associated CPU.
-- **Configuration:** Set minimum and maximum NCU range (e.g., 1.0 to 128.0 NCUs).
-- **Scaling speed:** Scales in seconds based on query demand.
+- **Range:** minimum 1 to 128 NCUs; the maximum must be at least 2.5. Scales in seconds with demand.
 - **Writer and readers scale independently.** Reader instances can scale to different NCU levels than the writer.
-- **Cost model:** Pay per NCU-hour consumed. No charge when idle (scales to minimum NCUs).
+- **Cost model:** Pay per NCU-hour consumed. It does not scale to zero; an idle instance is billed at the minimum capacity.
 - **When to use:** Variable or unpredictable workloads, development/test environments, applications with idle periods.
 - **When NOT to use:** Steady-state high throughput (provisioned instances are more cost-effective), workloads sensitive to cold-start latency.
 
@@ -232,37 +239,24 @@ Neptune Serverless automatically scales compute capacity based on workload:
 
 Neptune ML enables machine learning predictions on graph data using Graph Neural Networks (GNNs):
 
-**Capabilities:**
-- **Node classification** -- Predict labels/categories for nodes (e.g., fraudulent account detection)
-- **Node regression** -- Predict numerical properties of nodes
-- **Edge classification** -- Predict types/properties of edges
-- **Edge regression** -- Predict numerical properties of edges
-- **Link prediction** -- Predict missing or future edges (e.g., friend recommendations, drug interactions)
+**Status:** documented and available; no end-of-support notice found as of December 2026. Built on Amazon SageMaker AI and the Deep Graph Library.
 
-**Architecture:**
-1. **Export** -- Neptune exports graph data to S3 using the Neptune Export service
-2. **Data processing** -- SageMaker Processing job transforms graph data into GNN training features
-3. **Model training** -- SageMaker trains a GNN model (DGL framework -- Deep Graph Library)
-4. **Inference endpoint** -- SageMaker hosts the trained model
-5. **Query integration** -- Gremlin/openCypher queries call the ML endpoint via `Neptune#ml.classification`, `Neptune#ml.regression`, or `Neptune#ml.linkPrediction` predicates
+**Tasks:** node classification and regression, edge classification and regression, link prediction. GNN models (R-GCN), knowledge-graph embedding models (TransE, DistMult, RotatE; link prediction only) and custom models are supported. Inference is transductive (precomputed at training) or inductive (computed at query time).
 
-**Gremlin ML query examples:**
+**Workflow:** export graph to S3, data processing, model training, inference endpoint, then query with ML predicates.
+
 ```groovy
-// Node classification: predict fraud probability
-g.V('account-123').properties('fraud_score')
-  .with('Neptune#ml.classification')
+// Node classification
+g.with('Neptune#ml.endpoint', '<endpoint-url>')
+  .V('account-123').properties('fraud').with('Neptune#ml.classification').value()
 
-// Link prediction: who might this user connect to?
-g.V('user-456').out('KNOWS')
-  .with('Neptune#ml.linkPrediction')
-  .hasLabel('Person')
-  .limit(10)
+// Link prediction
+g.with('Neptune#ml.endpoint', '<endpoint-url>')
+  .V('user-456').out('KNOWS').with('Neptune#ml.prediction').hasLabel('Person')
 
-// Node regression: predict property value
-g.V().hasLabel('House').has('neighborhood', 'downtown')
-  .properties('predicted_price')
-  .with('Neptune#ml.regression')
-  .limit(5)
+// Edge regression
+g.with('Neptune#ml.endpoint', '<endpoint-url>')
+  .V('user-1').outE('rated').properties('score').with('Neptune#ml.regression').value()
 ```
 
 ### Graph Data Modeling for Neptune
@@ -348,7 +342,7 @@ Neptune Streams captures a log of all changes to graph data:
 - **SPARQL stream:** `https://<endpoint>:8182/sparql/stream`
 - Captures add/remove operations for vertices, edges, properties, and triples
 - Events include commit timestamp and sequence numbers for ordering
-- Retention: up to 7 days (configurable)
+- Retention: 7 days by default, set with `neptune_streams_expiry_days`
 - Common integration: Lambda function polling the stream endpoint for CDC
 
 **Stream response fields:**
@@ -371,7 +365,7 @@ Neptune integrates with Amazon OpenSearch Service for full-text search:
 ### Security
 
 **Network isolation:**
-- Neptune clusters run exclusively in Amazon VPC (no public endpoint)
+- Neptune clusters run in an Amazon VPC and are private by default. Instances can be made reachable from outside the VPC with `PubliclyAccessible`; keep it off unless required, and use IAM authentication and tight security groups
 - Access controlled via security groups and NACLs
 - Cross-VPC access via VPC peering, Transit Gateway, or PrivateLink
 
@@ -393,7 +387,7 @@ Neptune integrates with Amazon OpenSearch Service for full-text search:
 
 Neptune provides Jupyter notebook integration for interactive graph exploration:
 
-- **Neptune Workbench** -- Managed Jupyter notebooks with pre-installed graph libraries
+- **Neptune Workbench** -- Managed Jupyter notebooks built on the open-source `graph-notebook` library (5.3.0, August 2026)
 - `%%gremlin` magic command for Gremlin traversals
 - `%%sparql` magic command for SPARQL queries
 - `%%opencypher` / `%%oc` magic command for openCypher queries
@@ -416,8 +410,7 @@ Neptune provides Jupyter notebook integration for interactive graph exploration:
 | Maximum parameters per query | 64 KB total parameter size |
 | Minimum NCU (Serverless) | 1.0 NCU (2 GiB) |
 | Maximum NCU (Serverless) | 128.0 NCU (256 GiB) |
-| Neptune Analytics max memory | 4,096 GB |
-| Supported engine versions | 1.2.x, 1.3.x (check current latest) |
+| Neptune Analytics provisioned memory | 16 m-NCUs minimum; account limits apply |
 
 ## Quick Reference: Endpoint URLs
 

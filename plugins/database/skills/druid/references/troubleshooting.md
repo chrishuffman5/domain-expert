@@ -43,7 +43,7 @@ GET /druid/coordinator/v1/loadqueue?simple
 3. **Check deep storage** -- Segments may be missing from S3/HDFS; verify paths
 4. **Check load rules** -- Ensure retention rules include the time range and replica count
 5. **Check metadata store** -- Verify segments are marked as `used=1` in the `druid_segments` table
-6. **Force load** -- `POST /druid/coordinator/v1/datasources/<ds>/segments/<segmentId>`
+6. **Re-enable an unused segment** -- `POST /druid/indexer/v1/datasources/<ds>/segments/<segmentId>` (Overlord); the Coordinator then loads it per the rules
 
 ### Query Timeout
 
@@ -71,7 +71,7 @@ ORDER BY num_rows DESC;
 **Symptom:** Historical or Broker JVM crashes with OutOfMemoryError.
 
 **Resolution:**
-1. **Increase JVM heap** -- Historical: 50% of RAM for heap, 50% for direct memory + OS cache
+1. **Size the heap** -- Historical starting point: 0.5 GiB per CPU core, plus twice the loaded lookup size, plus any on-heap cache; leave the rest to direct memory and page cache
 2. **Tune processing buffers** -- `druid.processing.buffer.sizeBytes` and `druid.processing.numThreads`
 3. **Limit concurrent queries** -- `druid.server.http.numThreads`
 4. **Reduce groupBy memory** -- `druid.query.groupBy.maxOnDiskStorage` to spill to disk
@@ -81,8 +81,8 @@ ORDER BY num_rows DESC;
 **Memory formula for Historical:**
 ```
 Total RAM = JVM Heap + Direct Memory + OS page cache reserve
-JVM Heap = 50% of RAM (max ~24GB recommended)
-Direct Memory = processing.buffer.sizeBytes * (processing.numThreads + 1)
+JVM Heap = 0.5 GiB * cores + 2 * lookup size + on-heap cache size
+Direct Memory >= processing.buffer.sizeBytes * (processing.numThreads + processing.numMergeBuffers + 1)
 OS Page Cache = remaining RAM (caches segment data)
 ```
 
@@ -101,12 +101,13 @@ ORDER BY segments DESC;
 ```
 ```
 GET /druid/coordinator/v1/compaction/status
+GET /druid/indexer/v1/supervisor?state=true
 ```
 
 **Resolution:**
-1. **Configure auto-compaction** -- Set up compaction config per datasource
-2. **Increase compaction slots** -- `druid.coordinator.compaction.maxCompactionTaskSlots`
-3. **Use MSQ compaction** -- Set `engine: msq` for faster compaction (31+)
+1. **Configure auto-compaction** -- One compaction supervisor per datasource
+2. **Increase compaction slots** -- `compactionTaskSlotRatio` / `maxCompactionTaskSlots` in the compaction cluster config (not runtime properties)
+3. **Consider MSQ compaction** -- `engine: msq`, compaction supervisors only
 4. **Adjust skip offset** -- `skipOffsetFromLatest` to compact closer to real-time data
 5. **Tune partition spec** -- Use hash or range partitioning for perfect rollup
 6. **Monitor** -- Track compaction status via REST API and Coordinator console

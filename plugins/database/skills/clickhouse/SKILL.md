@@ -6,7 +6,9 @@ license: MIT
 
 # ClickHouse
 
-This skill covers ClickHouse across all supported versions (24.8 LTS through 25.12 LTS). It covers ClickHouse internals -- columnar storage, the MergeTree engine family, distributed query execution, materialized views, projections, dictionaries, replication via ClickHouse Keeper, and analytical query optimization. For version-specific detail, see the matching file under `references/versions/`.
+This skill covers ClickHouse internals -- columnar storage, the MergeTree engine family, distributed query execution, materialized views, projections, dictionaries, replication via ClickHouse Keeper, and analytical query optimization. For version-specific detail, see the matching file under `references/versions/`.
+
+**Current releases (as of December 2026):** latest stable is **26.12**; supported LTS releases are **26.8** and **26.3**. Security fixes go to 26.12, 26.11, 26.10, 26.8 and 26.3 only. Every 25.x and 24.x release is unsupported.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -20,9 +22,10 @@ This skill covers ClickHouse across all supported versions (24.8 LTS through 25.
 - "Optimize a slow GROUP BY query on a billion-row table"
 
 **See the matching version reference when the question is version-specific:**
-- "ClickHouse 25.12 LTS new features" --> `references/versions/25.12-lts.md`
-- "ClickHouse 25.3 LTS lightweight deletes improvements" --> `references/versions/25.3-lts.md`
-- "ClickHouse 24.8 LTS SharedMergeTree for Cloud" --> `references/versions/24.8-lts.md`
+- "What is new in 26.12" --> `references/versions/26.12.md`
+- "ClickHouse 26.8 LTS" --> `references/versions/26.8-lts.md`
+- "ClickHouse 26.3 LTS" --> `references/versions/26.3-lts.md`
+- Upgrading from an unsupported release --> `references/versions/25.12.md`, `25.3-lts.md`, `24.8-lts.md`
 
 ## How to Approach Tasks
 
@@ -35,7 +38,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs across versions (e.g., lightweight deletes matured in 24.x+, SharedMergeTree only in ClickHouse Cloud, Variant type in 25.x+).
+2. **Determine version** -- Ask if unclear. Defaults differ across versions (e.g., asynchronous inserts are on by default since 26.3, the default compression changed in 26.9). `SharedMergeTree` exists only in ClickHouse Cloud.
 
 3. **Analyze** -- Apply ClickHouse-specific reasoning. Reference columnar storage characteristics, MergeTree merge mechanics, partition pruning, primary key sparse indexing, and distributed query execution as relevant.
 
@@ -49,8 +52,8 @@ When you receive a request:
 
 ClickHouse stores data in a column-oriented format. Each column is stored independently in separate files, enabling:
 
-- **Compression efficiency** -- Similar values in a column compress extremely well (10:1 to 100:1 typical for analytical data). ClickHouse uses LZ4 by default with optional ZSTD, Delta, DoubleDelta, Gorilla, T64, and FPC codecs.
-- **Vectorized execution** -- Queries process data in batches of column vectors (default 8192 rows per block), exploiting CPU SIMD instructions.
+- **Compression efficiency** -- Similar values in a column compress extremely well (10:1 to 100:1 typical for analytical data). Since 26.9 the default for MergeTree columns is size-aware (LZ4 for parts under 100 MB, ZSTD(3) from 100 MB); before that it was LZ4. Specialized codecs include Delta, DoubleDelta, Gorilla, T64, FPC, and ALP (GA in 26.11).
+- **Vectorized execution** -- Queries process data in batches of column vectors (default `max_block_size` 65,409 rows), exploiting CPU SIMD instructions.
 - **I/O minimization** -- Only columns referenced in the query are read from disk. A query touching 5 of 200 columns reads ~2.5% of the data.
 - **Cache-friendly access** -- Sequential column data fits in CPU cache lines efficiently.
 
@@ -193,7 +196,7 @@ ORDER BY hour DESC;
 - Use `AggregateFunction` types with `-State` suffix in the MV and `-Merge` suffix in queries
 - Materialized views can chain: MV_A --> MV_B --> MV_C
 - Multiple MVs on one source table is common and efficient
-- If the MV query fails, the INSERT into the source table still succeeds (data is not lost)
+- If the MV query fails, the INSERT returns an error even though the block may already be in the source table (`materialized_views_ignore_errors = 0` by default). Retry the identical block so deduplication can make the retry safe
 
 ### Projections
 
@@ -238,38 +241,7 @@ ALTER TABLE events MATERIALIZE PROJECTION hourly_summary;
 
 ### Dictionaries
 
-Dictionaries are ClickHouse's mechanism for key-value lookups from external data sources:
-
-```sql
-CREATE DICTIONARY geo_dict (
-    ip_range_start UInt32,
-    ip_range_end   UInt32,
-    country_code   String,
-    city           String
-)
-PRIMARY KEY ip_range_start
-SOURCE(CLICKHOUSE(TABLE 'geo_data' DB 'default'))
-LAYOUT(IP_TRIE())
-LIFETIME(MIN 3600 MAX 7200);
-
--- Usage in queries
-SELECT
-    event_time,
-    user_ip,
-    dictGet('geo_dict', 'country_code', toIPv4(user_ip)) AS country
-FROM events;
-```
-
-**Dictionary layouts:**
-| Layout | Use Case | Memory Model |
-|---|---|---|
-| `flat` | Integer keys 0..N | Array indexed by key |
-| `hashed` | Integer or string keys, fits in RAM | Hash table |
-| `range_hashed` | Key + date/time range lookups | Hash table with range index |
-| `cache` | Large datasets, tolerates misses | LRU cache, queries source on miss |
-| `complex_key_hashed` | Composite keys | Hash table with composite key |
-| `ip_trie` | IP address/CIDR lookups | Trie structure |
-| `direct` | Always reads from source | No cache; every lookup queries source |
+In-memory key-value lookups from internal or external sources, read with `dictGet()`; prefer them to JOINs for dimension lookups. Layout choice and DDL: `references/operations.md#dictionaries`.
 
 ### Distributed Queries and Sharding
 
@@ -304,7 +276,8 @@ ENGINE = Distributed(my_cluster, default, events_local, xxHash64(user_id));
 **Key settings for distributed queries:**
 ```sql
 SET distributed_product_mode = 'global';     -- for distributed JOINs
-SET max_parallel_replicas = 3;               -- parallel reads from replicas
+SET enable_parallel_replicas = 1;            -- off by default
+SET max_parallel_replicas = 3;               -- cap on replicas per shard
 SET prefer_localhost_replica = 1;            -- prefer local shard if initiator is also a shard
 ```
 
@@ -319,37 +292,7 @@ ClickHouse Keeper (clickhouse-keeper) is the native replacement for Apache ZooKe
 - Inserts can go to any replica; the insert is logged in Keeper and other replicas fetch the part
 - `ReplicatedMergeTree` is the replicated engine prefix
 
-**ClickHouse Keeper configuration (config.xml):**
-```xml
-<keeper_server>
-    <tcp_port>9181</tcp_port>
-    <server_id>1</server_id>
-    <log_storage_path>/var/lib/clickhouse/coordination/log</log_storage_path>
-    <snapshot_storage_path>/var/lib/clickhouse/coordination/snapshots</snapshot_storage_path>
-    <coordination_settings>
-        <operation_timeout_ms>10000</operation_timeout_ms>
-        <session_timeout_ms>30000</session_timeout_ms>
-        <raft_logs_level>warning</raft_logs_level>
-    </coordination_settings>
-    <raft_configuration>
-        <server>
-            <id>1</id>
-            <hostname>keeper1.example.com</hostname>
-            <port>9234</port>
-        </server>
-        <server>
-            <id>2</id>
-            <hostname>keeper2.example.com</hostname>
-            <port>9234</port>
-        </server>
-        <server>
-            <id>3</id>
-            <hostname>keeper3.example.com</hostname>
-            <port>9234</port>
-        </server>
-    </raft_configuration>
-</keeper_server>
-```
+Keeper configuration (`<keeper_server>` with `raft_configuration`): see `references/operations.md#clickhouse-keeper-configuration`.
 
 **Replication monitoring:**
 ```sql
@@ -369,11 +312,11 @@ ClickHouse provides rich type support optimized for analytics:
 
 **String types:** `String` (arbitrary bytes), `FixedString(N)`, `LowCardinality(String)` (dictionary-encoded, major performance gain for <10K distinct values)
 
-**Date/time types:** `Date`, `Date32`, `DateTime`, `DateTime64(precision, timezone)`
+**Date/time types:** `Date`, `Date32`, `DateTime`, `DateTime64(precision, timezone)`, `Time`, `Time64(precision)`
 
 **Compound types:** `Array(T)`, `Tuple(T1, T2, ...)`, `Map(K, V)`, `Nested(col1 T1, col2 T2, ...)`
 
-**Special types:** `Nullable(T)` (avoid when possible -- adds storage and processing overhead), `UUID`, `IPv4`, `IPv6`, `Enum8/Enum16`, `JSON` (semi-structured), `SimpleAggregateFunction`, `AggregateFunction`
+**Special types:** `Nullable(T)` (avoid when possible -- adds storage and processing overhead), `UUID`, `IPv4`, `IPv6`, `Enum8/Enum16`, `JSON`, `Variant`, `Dynamic` (all production-ready since 25.3), `QBit` (vector search, GA in 26.2), `SimpleAggregateFunction`, `AggregateFunction`
 
 **Performance tip:** Prefer `LowCardinality(String)` over plain `String` for columns with fewer than ~10,000 distinct values. It provides 5-10x compression improvement and 2-5x query speedup through dictionary encoding.
 
@@ -388,27 +331,28 @@ ClickHouse is optimized for bulk inserts, not single-row writes:
 **Rules of thumb:**
 - **Batch size:** Insert 10,000-1,000,000 rows per INSERT statement
 - **Insert frequency:** No more than ~1 insert per second per table (across all clients)
-- **Async inserts:** Enable `async_insert = 1` for high-frequency small inserts; the server buffers and batches them
+- **Async inserts:** `async_insert` is `1` by default since 26.3 (set it explicitly on older servers); the server buffers small inserts and writes them as one part
 - **Buffer tables:** `Buffer` engine absorbs high-frequency inserts and flushes to the target MergeTree table periodically
 
 ```sql
--- Async insert settings
+-- Async insert settings (values shown are the defaults except the timeout)
 SET async_insert = 1;
-SET wait_for_async_insert = 0;           -- don't wait for flush (fire-and-forget)
-SET async_insert_max_data_size = 10485760;  -- flush buffer at 10MB
-SET async_insert_busy_timeout_ms = 1000;    -- flush every 1 second
+SET wait_for_async_insert = 1;              -- keep on: 0 loses data silently on flush errors or a crash
+SET async_insert_max_data_size = 10485760;  -- flush buffer at 10 MiB
+SET async_insert_busy_timeout_ms = 1000;    -- upper bound on the flush delay (default 200)
 
--- Bulk insert from file
-clickhouse-client --query "INSERT INTO events FORMAT CSVWithNames" < events.csv
-clickhouse-client --query "INSERT INTO events FORMAT Parquet" < events.parquet
-
--- Insert from S3
+-- Insert from S3 (26.7+ does not use the server's own cloud credentials: pass keys, a named collection, or NOSIGN)
 INSERT INTO events
 SELECT * FROM s3('https://bucket.s3.amazonaws.com/data/*.parquet', 'Parquet');
 
 -- Insert from another table
 INSERT INTO events_archive
 SELECT * FROM events WHERE event_date < today() - 90;
+```
+
+```bash
+clickhouse-client --query "INSERT INTO events FORMAT CSVWithNames" < events.csv
+clickhouse-client --query "INSERT INTO events FORMAT Parquet" < events.parquet
 ```
 
 ### Backup and Restore
@@ -434,7 +378,7 @@ ORDER BY part_count DESC;
 
 **Resolution:**
 1. **Reduce insert frequency** -- Batch inserts to at least 10K-100K rows per INSERT
-2. **Enable async inserts** -- `SET async_insert = 1` to let the server batch
+2. **Check async inserts** -- on by default since 26.3; make sure no profile or `compatibility` setting turned `async_insert` off
 3. **Increase merge throughput** -- `background_pool_size` (default 16), `background_merges_mutations_concurrency_ratio`
 4. **Check for stuck merges** -- `SELECT * FROM system.merges`
 5. **Temporary relief** -- `OPTIMIZE TABLE events FINAL` (blocks until merges complete, resource-intensive)
@@ -493,14 +437,15 @@ ORDER BY absolute_delay DESC;
 ```sql
 SET max_memory_usage = 10000000000;                    -- 10GB per query
 SET max_memory_usage_for_user = 20000000000;           -- 20GB per user
-SET max_bytes_before_external_group_by = 5000000000;   -- spill GROUP BY to disk at 5GB
+SET max_bytes_before_external_group_by = 5000000000;   -- absolute cap; spilling is already automatic
+                                                       -- (max_bytes_ratio_before_external_group_by = 0.5)
 SET max_bytes_before_external_sort = 5000000000;       -- spill ORDER BY to disk at 5GB
 SET max_rows_to_read = 1000000000;                     -- safety limit
 ```
 
 **Diagnostic:**
 ```sql
-SELECT query, memory_usage, peak_memory_usage
+SELECT query, memory_usage
 FROM system.query_log
 WHERE type = 'ExceptionWhileProcessing'
   AND exception LIKE '%MEMORY_LIMIT_EXCEEDED%'
@@ -508,22 +453,28 @@ ORDER BY event_time DESC
 LIMIT 10;
 ```
 
-## Version Matrix
+## Version Matrix (as of December 2026)
 
-| Version | Type | Release | Status (April 2026) |
+| Version | Type | Released | Status |
 |---|---|---|---|
-| 25.12 LTS | Long-Term Support | Dec 2025 | Current LTS -- actively maintained |
-| 25.3 LTS | Long-Term Support | Mar 2025 | Supported LTS -- security and bug fixes |
-| 24.8 LTS | Long-Term Support | Aug 2024 | Supported LTS -- security fixes until Aug 2026 |
+| 26.12 | Stable | Dec 2026 | Latest; supported |
+| 26.11, 26.10 | Stable | Nov, Oct 2026 | Supported |
+| 26.8 | LTS | 2026-08-27 | Supported (LTS: one year from release) |
+| 26.3 | LTS | 2026-03-26 | Supported until about March 2027 |
+| 25.12 | Stable (not LTS) | 2025-12-18 | End of life |
+| 25.8 | LTS | 2025-08-28 | End of life |
+| 25.3 | LTS | 2025-03-20 | End of life |
+| 24.8 | LTS | 2024-08-20 | End of life |
 
-**Version naming convention:** ClickHouse uses `YY.MM` naming (e.g., 24.8 = August 2024 release). LTS releases receive ~2 years of maintenance. Non-LTS releases are supported for approximately 6 months after the next release.
+**Versioning:** `YY.M`. Stable releases ship roughly monthly and the three latest are supported. LTS releases are the March (`.3`) and August (`.8`) releases, supported for one year. The authoritative list is `SECURITY.md` in `ClickHouse/ClickHouse`.
 
-**Recommendation:** Use the latest LTS version for production (25.12 LTS). Use the latest stable release for development/testing to access the newest features.
+**Recommendation:** The vendor recommends `stable` by default; choose LTS (26.8, or 26.3) when you cannot upgrade often. Read the backward-incompatible changes for every release you skip.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for ClickHouse; anything else needs owner vetting.
 - Vendor: ClickHouse, Inc.
-- Domains: `clickhouse.com`
+- Domains: `clickhouse.com`, `github.com/ClickHouse`
+- Releases and support: https://github.com/ClickHouse/ClickHouse/blob/master/SECURITY.md, https://github.com/ClickHouse/ClickHouse/blob/master/CHANGELOG.md, https://clickhouse.com/docs/faq/operations/production
 - Key pages: https://clickhouse.com/docs/operations/storing-data, https://clickhouse.com/docs/guides/sre/configuring-ssl, https://clickhouse.com/docs/cloud/security/cmek
 
 ## Post-Quantum Cryptography (PQC)

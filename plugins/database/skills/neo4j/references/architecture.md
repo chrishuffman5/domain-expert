@@ -61,7 +61,7 @@ Node record location = node_id * record_size + header_offset
 ```
 This means any node can be read in O(1) without an index.
 
-### Block Storage Format (5.14+, Default in 5.26+)
+### Block Storage Format (5.14+; Enterprise default from 5.22, Community default from 2026.11)
 
 The block storage format is a fundamental redesign that groups related data into **8KB blocks** aligned with modern NVMe page sizes and OS memory pages:
 
@@ -71,7 +71,7 @@ The block storage format is a fundamental redesign that groups related data into
 - **Long token names**: Supports label names, property keys, and relationship type names up to 16,383 characters (GQL identifier max length)
 - **Performance**: Significantly better read performance for most workloads, especially OLTP traversals
 
-**Migration requirement**: Existing databases must be migrated from record format to block format. This is a one-way migration -- block format databases cannot be reverted to record format.
+**Format choice**: `block` is recommended and available for existing databases through offline migration. `aligned` still works; `standard` and `high_limit` are deprecated since 5.23, and the last release supporting them is the 2026 LTS. The record-format details elsewhere in this file apply to `standard`/`aligned` stores, not `block`.
 
 ```bash
 # Check current store format
@@ -102,16 +102,14 @@ server.memory.pagecache.size=16g
 **Sizing rules:**
 1. Ideal: page cache >= total store size on disk (entire graph fits in memory)
 2. Minimum: page cache covers the hot working set (frequently traversed subgraph)
-3. Check store size: `CALL apoc.monitor.store()` or examine data directory size
+3. Check store size: examine the data directory size
 
 **Calculating store size:**
 ```bash
 # Linux/macOS
 du -sh /var/lib/neo4j/data/databases/neo4j/
 
-# Or via Cypher (requires APOC)
-CALL apoc.monitor.store() YIELD totalStoreSize
-RETURN apoc.number.format(totalStoreSize) AS storeSize;
+# Or from metrics (Enterprise): neo4j.database.<db>.store.size.database
 ```
 
 ### Page Cache Hit Ratio
@@ -119,10 +117,10 @@ RETURN apoc.number.format(totalStoreSize) AS storeSize;
 The single most important performance metric. A hit ratio below 95% on an OLTP workload indicates the page cache is too small:
 
 ```cypher
--- Check page cache metrics via JMX (where available)
-CALL dbms.queryJmx('org.neo4j:instance=kernel#0,name=Page cache')
-YIELD attributes
-RETURN attributes;
+// Page cache metrics via JMX (Enterprise)
+CALL dbms.queryJmx('neo4j.metrics:name=neo4j.dbms.page_cache.*')
+YIELD name, attributes
+RETURN name, attributes;
 ```
 
 ## Transaction Log
@@ -236,11 +234,11 @@ with driver.session() as session:
 
 # Cluster member discovery
 server.cluster.system_database_mode=PRIMARY
-dbms.cluster.discovery.type=LIST
-dbms.cluster.discovery.endpoints=server1:5000,server2:5000,server3:5000
+dbms.cluster.discovery.resolver_type=LIST
+dbms.cluster.endpoints=server1:6000,server2:6000,server3:6000
 
-# Raft timeouts
-dbms.cluster.raft.leader_election_timeout=7s
+# Raft failure detection
+dbms.cluster.raft.leader_failure_detection_window=20s-23s
 
 # Minimum core cluster size for safety
 dbms.cluster.minimum_initial_system_primaries_count=3
@@ -435,4 +433,33 @@ Total = Heap + Page Cache + OS Reserve <= Physical RAM
 Use the built-in recommendation tool:
 ```bash
 neo4j-admin server memory-recommendation --memory=64g
+```
+
+## Bolt Protocol and Driver Configuration
+
+Bolt is Neo4j's binary protocol for client-server communication:
+
+- **URI schemes**: `bolt://` (direct), `neo4j://` (routing, recommended for clusters), `bolt+s://` / `neo4j+s://` (TLS encrypted)
+- **Connection pooling**: Drivers maintain a pool of connections. Configure `maxConnectionPoolSize` (default 100), `connectionAcquisitionTimeout`, and `maxConnectionLifetime`.
+- **Routing**: `neo4j://` protocol queries the cluster for a routing table and distributes reads across secondaries, writes to the leader.
+
+```python
+# Python driver example
+from neo4j import GraphDatabase
+
+driver = GraphDatabase.driver(
+    "neo4j://cluster-host:7687",
+    auth=("neo4j", "password"),
+    max_connection_pool_size=50,
+    connection_acquisition_timeout=60.0,
+    max_connection_lifetime=3600,
+    connection_timeout=30.0
+)
+
+with driver.session(database="neo4j") as session:
+    result = session.run("MATCH (p:Person) RETURN p.name LIMIT 10")
+    for record in result:
+        print(record["p.name"])
+
+driver.close()
 ```

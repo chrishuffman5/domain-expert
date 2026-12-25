@@ -19,7 +19,7 @@ Total data volume = raw_data * (1 + number_of_replicas) * (1 + overhead_factor)
 Number of data nodes = total_data_volume / usable_disk_per_node
   usable_disk_per_node = total_disk * 0.85 (leave 15% for watermarks and merges)
 
-Heap per data node = min(31GB, 50% of RAM)
+Heap per data node = min(50% of RAM, just under the compressed-oops threshold of about 32GB)
   Remaining RAM = OS page cache for Lucene segments
 ```
 
@@ -27,7 +27,7 @@ Heap per data node = min(31GB, 50% of RAM)
 ```
 Total storage = 10TB/day * 30 days * 2 (1 replica) * 1.15 (overhead) = ~690TB
 Per node (8TB SSD): 690TB / (8TB * 0.85) = ~102 data nodes
-Heap: 31GB per node, 64GB+ RAM per node recommended
+Heap: ~30GB per node, 64GB+ RAM per node recommended
 ```
 
 ### Cluster Manager Node Sizing
@@ -44,14 +44,14 @@ Cluster manager node heap sizing depends on the number of indices, shards, and t
 
 **Rules:**
 1. Never allocate more than 50% of physical RAM to heap (Lucene needs the other half for OS page cache)
-2. Never exceed ~31GB heap (to stay below the compressed ordinary object pointers threshold)
+2. Stay below the compressed ordinary object pointers threshold (just under 32GB; confirm in the JVM startup log)
 3. Set `-Xms` and `-Xmx` to the same value (avoid heap resizing)
 4. Use G1GC (default in OpenSearch)
 
 ```bash
 # /etc/opensearch/jvm.options.d/heap.options
--Xms31g
--Xmx31g
+-Xms30g
+-Xmx30g
 ```
 
 **Compressed oops threshold:**
@@ -82,7 +82,7 @@ Cluster manager node heap sizing depends on the number of indices, shards, and t
 | 50-200GB | Large. Slower recovery, longer merge times. But fewer shards overall. |
 | > 200GB | Too large. Recovery takes very long, search latency increases. |
 
-**Rule of thumb:** Avoid exceeding 20 shards per GB of heap. A node with 31GB heap should hold at most ~600 shards.
+**Limit:** `cluster.max_shards_per_node` defaults to 1,000 open shards per data node.
 
 ## Indexing Performance
 
@@ -304,7 +304,7 @@ hot (write, rollover at 100GB or 7 days)
 
 ### Initial Setup
 
-1. **Change default admin password immediately** after installation
+1. **Set a strong admin password at install** (`OPENSEARCH_INITIAL_ADMIN_PASSWORD`, required by the demo configuration since 2.12)
 2. **Generate and use TLS certificates** for both transport and REST layers
 3. **Disable demo certificates** in production (`plugins.security.allow_default_init_securityindex: false`)
 4. **Use the security admin tool** for initial configuration:
@@ -378,7 +378,7 @@ PUT _plugins/_security/api/roles/pii_reader
 | Large dataset (> 1M vectors) | Faiss | Better scalability, more algorithms |
 | Memory-constrained | Faiss with SQ/PQ encoding | Quantization reduces memory 2-8x |
 | Heavy filtering | Lucene | Pre-filter/post-filter auto-optimization |
-| New deployments (3.x) | Faiss or Lucene | NMSLIB is deprecated |
+| New deployments (3.x) | Faiss or Lucene | NMSLIB cannot be used for new indices |
 
 ### Memory Planning
 
@@ -437,7 +437,7 @@ PUT /_cluster/settings
 
 3. **Use the Maximal Marginal Relevance (MMR)** technique (3.3+) to balance relevance and diversity
 
-4. **Benchmark with real queries** -- Use the Search Relevance Workbench (3.5+) for A/B testing
+4. **Benchmark with real queries** -- Use the Search Relevance Workbench (introduced 3.1, GA 3.5) for A/B testing
 
 ## Snapshot and Restore Best Practices
 
@@ -474,10 +474,7 @@ PUT /_cluster/settings
    - Search latency p99 exceeding SLA
    - Indexing rejection rate > 0
 
-2. **Use Performance Analyzer** for detailed metrics:
-   ```
-   GET /_plugins/_performanceanalyzer/metrics?metrics=Latency,CPU_Utilization&agg=avg&dim=Operation
-   ```
+2. **Export detailed metrics with the metrics framework** (OpenTelemetry). The Performance Analyzer API on port 9600 was removed in 3.0; it exists only on 2.x.
 
 3. **Dashboard essentials:**
    - Cluster health timeline
@@ -511,7 +508,7 @@ PUT /_cluster/settings
 ### Migration Steps
 
 1. **Snapshot from Elasticsearch** (7.x) to a shared repository
-2. **Restore on OpenSearch** -- Compatible with ES 7.x snapshots
+2. **Restore on OpenSearch 2.x** -- reads indices created by ES 7.0-7.10.2. 3.x reads only indices created on OpenSearch 2.x, so go through 2.x and reindex, or reindex from a remote cluster
 3. **Update client configurations** -- Change endpoint URLs, client libraries
 4. **Update ISM policies** -- Rewrite ILM policies as ISM policies
 5. **Update security configurations** -- Migrate X-Pack security to OpenSearch security plugin
@@ -519,11 +516,11 @@ PUT /_cluster/settings
 
 ### Common Migration Pitfalls
 
-- ES 8.x snapshots are NOT compatible with OpenSearch (only ES 7.x)
+- Indices created by ES 7.11 or later cannot be restored; use Migration Assistant or reindex
 - Some Elasticsearch-specific query parameters may not exist in OpenSearch
 - X-Pack licensed features may have different plugin names or API paths
 - `_type` field was removed in OpenSearch (as it was in ES 7.x)
-- NMSLIB was the default k-NN engine in early OpenSearch but is now deprecated (3.0+)
+- NMSLIB was the default k-NN engine before 2.18; 3.0+ cannot create new NMSLIB indices
 
 ## OpenSearch Serverless (AOSS) Best Practices
 
@@ -532,16 +529,10 @@ PUT /_cluster/settings
    - **Time-series** -- Log analytics, metrics (supports 100 TiB per index)
    - **Vector search** -- k-NN and semantic search workloads
 
-2. **Minimize OCU usage in dev/test** by disabling redundancy (2 OCUs instead of 4)
+2. **Set collection group capacity limits** -- a minimum of 0 OCUs scales dev/test groups to zero when idle; set a maximum to cap cost
 
 3. **Use data access policies** for fine-grained access control (replaces security plugin)
 
-4. **Understand limitations:**
-   - No ISM policies
-   - No alerting or anomaly detection plugins
-   - No cross-cluster operations
-   - No custom plugins
-   - Subset of OpenSearch APIs
-   - No direct node access or `_cat` APIs
+4. **Check the supported operations** -- Serverless exposes a subset of OpenSearch APIs and plugins, with no node access or custom plugin installation by default. Verify each required API in the AWS documentation before migrating
 
-5. **Use collection groups** (if available) to share OCU capacity across collections
+5. **Use collection groups** to share OCU capacity across collections

@@ -20,11 +20,11 @@ Cassandra's write path is optimized for sequential I/O and maximum throughput. E
 The commit log provides durability before data reaches an SSTable:
 
 - **Append-only sequential write** -- Every mutation is appended to the current commit log segment
-- **Segment size:** Default 32MB (`commitlog_segment_size_in_mb`)
+- **Segment size:** Default 32MiB (`commitlog_segment_size`)
 - **Sync modes:**
-  - `periodic` (default) -- Syncs to disk every `commitlog_sync_period_in_ms` (default 10000ms). Data written in the last period may be lost on power failure.
-  - `batch` -- Groups mutations and syncs within `commitlog_sync_batch_window_in_ms` (default 2ms). Lower throughput but stronger durability.
-  - `group` (4.0+) -- Combines batch semantics with better throughput using group commit
+  - `periodic` (default) -- Syncs to disk every `commitlog_sync_period` (default 10000ms). Data written in the last period may be lost on power failure.
+  - `batch` -- Acknowledges a write only after the commit log has been fsynced. Lower throughput but stronger durability.
+  - `group` (4.0+) -- Like `batch`, but waits `commitlog_sync_group_window` to fsync many writes together
 - **Segment lifecycle:**
   1. New segment allocated when the current one is full
   2. Mutations written and synced
@@ -34,10 +34,10 @@ The commit log provides durability before data reaches an SSTable:
 ```
 # cassandra.yaml commit log settings
 commitlog_directory: /var/lib/cassandra/commitlog   # MUST be on a separate disk from data
-commitlog_segment_size_in_mb: 32
+commitlog_segment_size: 32MiB
 commitlog_sync: periodic
-commitlog_sync_period_in_ms: 10000
-commitlog_total_space_in_mb: 8192
+commitlog_sync_period: 10000ms
+commitlog_total_space: 8192MiB
 ```
 
 **Critical:** Place the commit log on a dedicated disk (or SSD) separate from data directories. Commit log writes are sequential and latency-sensitive; mixing with random-access data I/O causes write latency spikes.
@@ -54,10 +54,10 @@ The memtable is an in-memory sorted structure (ConcurrentSkipListMap) that buffe
   - DELETE: Adds a tombstone marker
 - **Memory allocation:**
   - On-heap or off-heap depending on `memtable_allocation_type` (default: `heap_buffers`, alternatives: `offheap_buffers`, `offheap_objects`)
-  - Total memtable space limited by `memtable_heap_space_in_mb` and `memtable_offheap_space_in_mb`
+  - Total memtable space limited by `memtable_heap_space` and `memtable_offheap_space`
 - **Flush triggers:**
-  - Memtable size reaches `memtable_cleanup_threshold` (default: 1/(memtable_flush_writers + 1))
-  - Commit log space is exhausted (`commitlog_total_space_in_mb`)
+  - Memtable memory use crosses the cleanup threshold (1/(memtable_flush_writers + 1); the `memtable_cleanup_threshold` setting itself is deprecated)
+  - Commit log space is exhausted (`commitlog_total_space`)
   - `nodetool flush` is executed manually
   - Node shutdown (graceful)
   - ColumnFamily (table) is altered or dropped
@@ -82,24 +82,24 @@ When a memtable is flushed:
 When a replica is unreachable during a write:
 
 1. The coordinator stores a **hint** -- a copy of the mutation intended for the down node
-2. Hints are stored in the `system.hints` table (3.0+) or `system_hints` directory
+2. Hints are stored as flat files in `hints_directory` (3.0+)
 3. When the target node comes back online, hints are replayed to it
-4. **Hint window:** `max_hint_window_in_ms` (default 3 hours). Hints older than this are discarded.
-5. **Hint storage limits:** `max_hints_file_size_in_mb` (default 128MB per hints file)
+4. **Hint window:** `max_hint_window` (default 3h). Hints older than this are discarded.
+5. **Hint storage limits:** `max_hints_file_size` (default 128MiB per hints file)
 
 ```yaml
 # cassandra.yaml
 hinted_handoff_enabled: true
-max_hint_window_in_ms: 10800000   # 3 hours
-hinted_handoff_throttle_in_kb: 1024
+max_hint_window: 3h
+hinted_handoff_throttle: 1024KiB
 max_hints_delivery_threads: 2
 ```
 
 **Limitations:**
 - Hints are NOT a repair mechanism -- they only cover the hint window
-- If a node is down longer than `max_hint_window_in_ms`, data is NOT hinted and repair is required
+- If a node is down longer than `max_hint_window`, data is NOT hinted and repair is required
 - Hints consume disk space on the coordinator node
-- Hint replay can overwhelm a recovering node (throttled by `hinted_handoff_throttle_in_kb`)
+- Hint replay can overwhelm a recovering node (throttled by `hinted_handoff_throttle`)
 - CL=ANY will succeed if the write is only stored as a hint (no replica actually has the data)
 
 ## Read Path Internals
@@ -115,7 +115,7 @@ Cassandra's read path must merge data from the memtable and potentially multiple
    - Send a **data request** to the replica with the lowest estimated latency (via dynamic snitch)
    - Send **digest requests** to additional replicas to meet the consistency level
    - Digest requests return only a hash of the data, not the full data
-3. **Wait for responses** up to `read_request_timeout_in_ms` (default 5000ms)
+3. **Wait for responses** up to `read_request_timeout` (default 5000ms)
 4. **Compare:** If the digest from all responding replicas matches, return the data response
 5. **Read repair:** If digests differ, fetch full data from all replicas, determine the correct (latest timestamp) version, and send repair mutations to out-of-date replicas
 
@@ -166,23 +166,20 @@ Query arrives for partition key P, clustering range [C1, C2]
 
 Read repair is a mechanism to fix inconsistencies detected during reads:
 
-**Blocking read repair (deprecated in 4.0+):**
-- Triggered when digest mismatch is detected during a read
-- Coordinator fetches full data from all replicas, compares, and sends repair mutations
-- The read blocks until repairs are sent (increases read latency)
-- Controlled by `read_repair_chance` (removed in 4.0)
+**Table option `read_repair` (4.0+):**
+- `BLOCKING` (default): on a digest mismatch the read blocks on the repair writes until the consistency level is met. Gives monotonic quorum reads, not partition-level write atomicity.
+- `NONE`: the coordinator reconciles the response but sends no repair writes. Gives partition-level write atomicity, not monotonic quorum reads.
+- The probabilistic background repair options `read_repair_chance` and `dclocal_read_repair_chance` were removed in 4.0.
 
-**Background read repair (4.0+):**
-- Digest mismatches still trigger repair, but the repair is performed asynchronously
-- The read returns the latest data immediately
-- Repairs are sent in the background
+```cql
+ALTER TABLE my_table WITH read_repair = 'NONE';
+```
 
-**Speculative retry:**
+**Speculative retry (table option):**
+```cql
+ALTER TABLE my_table WITH speculative_retry = '99PERCENTILE';  -- default
 ```
-# cassandra.yaml or per-table
-speculative_retry = '99percentile'   # retry if response takes longer than p99
-```
-- If the primary replica is slow, the coordinator sends a speculative request to another replica
+- If a replica is slow, the coordinator sends a redundant request to another replica
 - Reduces tail latency at the cost of slightly higher load
 
 ## SSTable Format
@@ -203,12 +200,14 @@ Each SSTable on disk consists of multiple component files:
 | `-Digest.crc32` | Digest | CRC32 checksum for data integrity validation |
 | `-CRC.db` | CRC | Per-chunk CRC for data integrity |
 
+The table above is the BIG format (default). The BTI format (5.0+, `sstable.selected_format: bti`) replaces `-Index.db` and `-Summary.db` with `-Partitions.db` and `-Rows.db`.
+
 ### SSTable Naming
 
 Format: `<version>-<generation>-<format>-<component>`
 
 Example: `nb-1-big-Data.db`
-- `nb` = SSTable format version (Cassandra 3.0+ format)
+- `nb` = SSTable format version (4.0; also written by 5.0 in the default `storage_compatibility_mode: CASSANDRA_4`)
 - `1` = generation number (incremented for each new SSTable)
 - `big` = format identifier
 - `Data.db` = component
@@ -562,13 +561,14 @@ LWT state is stored in system tables:
 
 - `system.paxos` -- Stores the current Paxos state (ballot, proposal, commit) for each partition
 - Paxos state must be read before and written after each LWT operation
+- `paxos_variant: v1` is the default; `v2` (4.1+) is safer across range movements and needs fewer round-trips. It relies on regular Paxos repairs
 - This is why LWT has ~4x the latency of a normal write
 
 ### Contention and Performance
 
 - **Ballot conflicts:** If two LWT operations target the same partition simultaneously, their ballots conflict and one must retry
 - **Paxos table compaction:** The `system.paxos` table can grow very large under heavy LWT usage; ensure it compacts regularly
-- **Timeout:** LWT uses `cas_contention_timeout_in_ms` (default 1000ms) for Paxos rounds
+- **Timeout:** `cas_contention_timeout` (default 1000ms) bounds contention retries
 - **Paxos repair (4.0+):** `nodetool repair --paxos-only` repairs only the Paxos state, much faster than full repair
 
 ## Streaming Protocol
@@ -593,15 +593,15 @@ Streaming is the mechanism for transferring SSTable data between nodes during:
 
 ```yaml
 # cassandra.yaml
-stream_throughput_outbound_megabits_per_sec: 200   # throttle outbound streaming
-inter_dc_stream_throughput_outbound_megabits_per_sec: 0  # 0 = unlimited inter-DC streaming
+stream_throughput_outbound: 24MiB/s            # default; throttles outbound streaming
+inter_dc_stream_throughput_outbound: 24MiB/s   # default; 0MiB/s = unlimited
 streaming_connections_per_host: 1                   # number of simultaneous streaming connections per host
 ```
 
 **Monitor streaming:**
 ```bash
 nodetool netstats        # shows active streams
-nodetool getstreams      # (4.0+) detailed stream progress
+nodetool getstreamthroughput -m   # current throttle in MiB/s
 ```
 
 ## Snitch Types
@@ -621,7 +621,8 @@ The snitch determines the datacenter and rack of each node, which affects:
 | `Ec2Snitch` | Auto-detects from EC2 metadata | Single-region AWS deployments |
 | `Ec2MultiRegionSnitch` | Auto-detects from EC2 metadata | Multi-region AWS deployments |
 | `GoogleCloudSnitch` | Auto-detects from GCE metadata | Google Cloud deployments |
-| `CloudstackSnitch` | Auto-detects from Cloudstack metadata | Cloudstack environments |
+| `CloudstackSnitch` | Auto-detects from Cloudstack metadata | Deprecated in 5.0 |
+| `AzureSnitch` | Auto-detects from Azure metadata | Azure (5.0+) |
 | `RackInferringSnitch` | Infers from IP address octets | Legacy; not recommended |
 
 ### Dynamic Snitch
@@ -633,8 +634,8 @@ The dynamic snitch wraps the configured snitch and adds latency-aware routing:
 - Periodically resets scores to prevent permanent blacklisting of temporarily slow nodes
 - Configuration:
   ```yaml
-  dynamic_snitch_update_interval_in_ms: 100    # how often to recalculate scores
-  dynamic_snitch_reset_interval_in_ms: 600000  # how often to reset all scores (10 min)
+  dynamic_snitch_update_interval: 100ms    # how often to recalculate scores
+  dynamic_snitch_reset_interval: 600000ms  # how often to reset all scores (10 min)
   dynamic_snitch_badness_threshold: 1.0        # how much worse a replica must be to avoid it (0-1 scale; 0 = always route to fastest)
   ```
 
@@ -651,13 +652,13 @@ prefer_local=true
 
 | Component | Location | Sizing |
 |---|---|---|
-| Memtables | Heap (default) or off-heap | `memtable_heap_space_in_mb`, `memtable_offheap_space_in_mb` |
-| Key cache | Off-heap (native memory) | `key_cache_size_in_mb` (default: 100MB or 5% of heap) |
-| Row cache | Off-heap | `row_cache_size_in_mb` (default: 0 = disabled) |
+| Memtables | Heap (default) or off-heap | `memtable_heap_space`, `memtable_offheap_space` |
+| Key cache | Off-heap (native memory) | `key_cache_size` (default: smaller of 5% of heap and 100MiB) |
+| Row cache | Off-heap | `row_cache_size` (default: 0 = disabled) |
 | Bloom filters | Off-heap | Proportional to number of partitions |
 | Partition index summary | Off-heap | Proportional to number of partitions / `min_index_interval` |
 | Compression offset maps | Off-heap | Proportional to data size / chunk_length |
-| Chunk cache (4.0+) | Off-heap | `file_cache_size_in_mb` (replaces buffer/chunk cache) |
+| Chunk cache | Off-heap | `file_cache_size` (`file_cache_enabled` is false by default) |
 | Networking buffers | Off-heap | Proportional to concurrent connections |
 
 ### Memory Sizing Formula
@@ -674,10 +675,8 @@ Total process memory = JVM heap
 - Off-heap: 2-8GB (varies with data volume and table count)
 - OS page cache: Remaining 40-54GB (critical for SSTable read performance)
 
-### Chunk Cache (4.0+)
+### Chunk Cache
 
-Replaced the buffer pool and file-based caching in 4.0:
-- Caches uncompressed SSTable chunks in off-heap memory
-- Sized via `file_cache_size_in_mb` (default: min(25% of heap, 512MB))
-- Eviction: frequency-based (most recently and frequently accessed chunks kept)
-- Reduces disk I/O for repeated reads of the same data
+Caches uncompressed SSTable chunks off-heap.
+- Enable with `file_cache_enabled: true`; size with `file_cache_size` (default: smaller of 1/4 of heap and 512MiB)
+- Reduces disk I/O and decompression for repeated reads of the same data
