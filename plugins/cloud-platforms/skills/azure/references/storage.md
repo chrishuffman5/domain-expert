@@ -27,14 +27,15 @@ Archive blobs are offline. To read, you must rehydrate:
 ### Tier Strategy
 
 - **Account default:** Set to Cool if most data is infrequently accessed. Override individual blobs to Hot as needed.
-- **Blob level:** Only way to set Cold or Archive tiers.
+- **Blob level:** Only way to set the Archive tier. Archive requires LRS, GRS or RA-GRS (not ZRS/GZRS/RA-GZRS).
 
 ### Lifecycle Management
 
 Automate tier transitions with JSON rules:
 - Rules run once/day (24-48 hour delay).
-- Transitions only go downward: Hot > Cool > Cold > Archive.
-- Block blobs only (not append or page blobs).
+- Rules tier downward (Hot > Cool > Cold > Archive); the one upward action is auto-tier from Cool back to Hot on access.
+- Block blobs, plus append blobs for delete actions; not page blobs.
+- **Smart tier** is the alternative to rules: it moves objects between Hot, Cool and Cold by access pattern.
 - Filter by prefix, blob index tags, or blob type.
 
 ### Redundancy Options
@@ -85,14 +86,21 @@ Managed file shares via SMB 3.x and NFS 4.1.
 
 ### Tiers
 
+Use the **provisioned v2** model (SSD or HDD) for new shares: storage, IOPS and throughput are provisioned separately and you pay for what you provision. The older models remain:
+
 | Tier | Media | Protocol | Storage $/GB/mo | Billing Model |
 |------|-------|----------|----------------|---------------|
-| Premium | SSD | SMB + NFS | $0.16 (provisioned) | Provisioned capacity |
+| Premium (provisioned v1) | SSD | SMB + NFS | $0.16 (provisioned) | Provisioned capacity; IOPS scale with size |
 | Transaction Optimized | HDD | SMB only | $0.06 | Pay-as-you-go |
 | Hot | HDD | SMB only | $0.026 | Pay-as-you-go |
 | Cool | HDD | SMB only | $0.015 | Pay-as-you-go |
 
-Premium is provisioned: you pay for allocated capacity whether used or not. IOPS scale with provisioned size. NFS is Premium-only and requires a VNet.
+| Storage account limit | SSD v2 | HDD v2 | SSD v1 | HDD pay-as-you-go |
+|---|---|---|---|---|
+| Capacity | 256 TiB | 4 PiB | 100 TiB | 5 PiB |
+| IOPS | 102,400 | 50,000 | 102,400 | 20,000 (40,000 in select regions) |
+
+NFS runs on SSD (NFS on HDD is in preview) and requires a VNet. Sources: https://learn.microsoft.com/en-us/azure/storage/files/understanding-billing, https://learn.microsoft.com/en-us/azure/storage/files/storage-files-scale-targets
 
 ### Azure File Sync
 
@@ -106,7 +114,7 @@ Extends Azure Files to on-premises Windows Servers:
 | Requirement | Azure Files | Blob Storage |
 |---|---|---|
 | SMB/NFS protocol | Yes | No (REST/SDK only) |
-| POSIX semantics | NFS tier only | No |
+| POSIX semantics | NFS shares only | No |
 | Object storage | No | Yes |
 | Lifecycle tiering | No | Yes |
 | Cost per GB (standard) | $0.015-$0.06 | $0.001-$0.018 |
@@ -124,20 +132,20 @@ Use Azure Files for file system semantics (legacy apps, config, shared logs). Us
 | Standard HDD | 500 | 60 MiB/s | ~$0.04 | Dev/test, non-critical |
 | Standard SSD | 6,000 | 750 MiB/s | ~$0.075 | Web servers, light workloads |
 | Premium SSD (P-series) | 20,000 | 900 MiB/s | ~$0.14 | Production databases |
-| Premium SSD v2 | 80,000 | 1,200 MiB/s | ~$0.082 + IOPS | Flexible production (sweet spot) |
-| Ultra Disk | 400,000 | 4,000 MiB/s | ~$0.12 + IOPS | SAP HANA, top-tier databases |
+| Premium SSD v2 | 80,000 | 2,000 MB/s | ~$0.082 + IOPS | Flexible production (sweet spot) |
+| Ultra Disk | 400,000 | 10,000 MB/s | ~$0.12 + IOPS | SAP HANA, top-tier databases |
 
 ### Premium SSD v2 vs P-series
 
 - **P-series:** IOPS/throughput fixed by disk size. P30 (1 TiB) = 5,000 IOPS, 200 MiB/s.
-- **Premium SSD v2:** Set IOPS (3K-80K) and throughput (125-1,200 MiB/s) independently.
+- **Premium SSD v2:** Set IOPS (3K-80K) and throughput (125-2,000 MB/s) independently.
 - v2 is typically 30-50% cheaper for high-IOPS workloads.
-- v2 does not support host caching -- use P-series for OS disks.
+- v2 (and Ultra) cannot be OS disks and v2 has no host caching -- use P-series or Standard SSD for OS disks. Standard HDD OS disks retire 2028-09-08.
 
 ### Bursting
 
-- **Credit-based (free):** P20/E30 and smaller. Accumulate credits when idle, burst to 30K IOPS.
-- **On-demand:** P30+ only. Burst any time. Charged $0.00005/IOPS-hour. Enable explicitly.
+- **Credit-based (free):** Premium SSD P20 and smaller, Standard SSD E30 and smaller. Accumulate credits when idle; up to 30 minutes of burst (e.g. P4 to 3,500 IOPS and 170 MB/s).
+- **On-demand:** Premium SSD larger than 512 GiB. Burst to 30,000 IOPS and 1,000 MB/s. Billed as an hourly enablement fee plus per-transaction charges. Enable explicitly.
 
 ### Encryption
 

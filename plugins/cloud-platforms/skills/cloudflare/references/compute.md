@@ -29,6 +29,13 @@ Workers run in V8 isolates, not in a VM or container per request. Supported lang
 - Request body size follows the zone's plan, not the Workers plan: 100 MB on Free and Pro, 200 MB on Business, up to 5 GB on Enterprise (self-serve). Send larger uploads straight to R2 with multipart or presigned URLs.
 - After upgrading from Free to Paid, redeploy the Worker, or it keeps the old CPU default.
 
+### Protocols beyond HTTP
+
+> Source: https://developers.cloudflare.com/workers/runtime-apis/grpc/ and https://developers.cloudflare.com/workers/runtime-apis/handlers/connect/
+
+- gRPC runs directly on Workers since 2026-12-23, including full-duplex bidirectional streaming for native gRPC clients. gRPC-Web and Connect over HTTP are half duplex only. A Container or Spectrum is no longer needed for a gRPC API.
+- Inbound UDP is in public beta: a Worker can be the origin of a Spectrum UDP application. Route packets to a Durable Object for shared state.
+
 ## Entry points: routes, custom domains, workers.dev
 
 > Source: https://developers.cloudflare.com/workers/configuration/routing/

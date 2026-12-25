@@ -21,7 +21,7 @@
 - **Least privilege** -- Every identity gets minimum permissions needed. Review and tighten regularly.
 - **Encryption at rest** -- All data stores encrypted with managed keys. Automatic key rotation.
 - **Encryption in transit** -- TLS 1.2+ for all communication. Mutual TLS for service-to-service where practical.
-- **Managed identities** -- Use IAM roles (AWS), Managed Identities (Azure), Workload Identity (GCP). Eliminate long-lived credentials.
+- **Managed identities** -- Use IAM roles (AWS), Managed Identities (Azure), Workload Identity Federation (GCP). Eliminate long-lived credentials.
 - **Network segmentation** -- Private subnets for workloads, public only for load balancers. Deny-by-default security groups/NSGs.
 - **Secrets management** -- Secrets in dedicated services. Never in code, environment variables, or config files.
 - **Audit logging** -- CloudTrail / Activity Log / Audit Logs. Immutable, centralized, monitored.
@@ -64,7 +64,7 @@
 - **Right-sizing reduces carbon** -- Fewer resources = less energy.
 - **Serverless when appropriate** -- Pay-per-use means idle resources don't consume energy.
 - **Region selection** -- Choose regions powered by renewable energy when latency allows.
-- **ARM instances** -- Graviton/Ampere offer better performance-per-watt.
+- **ARM instances** -- AWS Graviton, Azure Cobalt and Google Axion offer better performance-per-watt.
 - **Data lifecycle management** -- Delete data no longer needed. Compress cold storage.
 
 ---
@@ -111,7 +111,7 @@
 - Landing Zone (Azure Landing Zones / Enterprise Scale) for subscription governance
 - Management Groups for hierarchical policy and RBAC
 - Azure Policy for resource compliance enforcement
-- Entra ID for centralized identity across Azure + O365 + third-party SaaS
+- Entra ID for centralized identity across Azure, Microsoft 365, and third-party SaaS
 - Hub-spoke or Virtual WAN for network topology
 
 **Recommended subscription structure:**
@@ -123,9 +123,9 @@
 
 ---
 
-## GCP Cloud Architecture Framework
+## Google Cloud Well-Architected Framework
 
-**Five focus areas:** System Design, Operational Excellence, Security/Privacy/Compliance, Reliability, Cost Optimization.
+**Six pillars:** Operational Excellence; Security, Privacy, and Compliance; Reliability; Cost Optimization; Performance Optimization; Sustainability. Cross-pillar perspectives cover AI and ML, and financial services. Source: https://docs.cloud.google.com/architecture/framework
 
 **Key tools:**
 - **Active Assist** -- ML-powered recommendations for right-sizing, idle resources, security, networking

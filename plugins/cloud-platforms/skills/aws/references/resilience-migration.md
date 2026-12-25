@@ -46,7 +46,7 @@ AWS presents these "in increasing order of cost and complexity, and decreasing o
 
 **"For maximum resiliency, you should use only data plane operations as part of your failover operation. This is because the data planes typically have higher availability design goals than the control planes."**
 
-Concretely: Route 53 **health-check-driven DNS failover is a data-plane operation**; **changing Route 53 weighted-routing weights is a control-plane operation** and therefore less reliable during a large event. **Amazon Application Recovery Controller (ARC)** exists to give manually triggered failover a highly available data-plane API (health checks repurposed as on/off switches). Auto Scaling scale-out during failover is also a control-plane dependency — the documented trade-off of pilot light and warm standby versus a fully pre-provisioned hot standby.
+Concretely: Route 53 **health-check-driven DNS failover is a data-plane operation**; **changing Route 53 weighted-routing weights is a control-plane operation** and therefore less reliable during a large event. **Amazon Application Recovery Controller (ARC)** (its readiness check feature is closed to new customers) exists to give manually triggered failover a highly available data-plane API (health checks repurposed as on/off switches). Auto Scaling scale-out during failover is also a control-plane dependency — the documented trade-off of pilot light and warm standby versus a fully pre-provisioned hot standby.
 
 ### Replication and failover primitives by strategy
 
@@ -138,7 +138,7 @@ Watch for **configuration drift** in the DR Region — stale AMIs, insufficient 
 | **Rehost** | "Lift and shift" | Move with **no changes** | Large server counts, no compatibility or performance re-engineering, short cutover; optimize after arrival. Automated by **AWS Transform MGN**, Cloud Migration Factory, VM Import/Export |
 | **Relocate** | -- | Transfer to a cloud version of the same platform, or move instances/objects between VPCs, Regions, or accounts | "the quickest way to migrate and operate your workload in the cloud because it does not impact the overall architecture of your application" |
 | **Repurchase** | "Drop and shop" | Replace with a different product, usually SaaS | Moving off traditional licensing; version upgrades; replacing a custom app to avoid recoding. Post-purchase work: training, data migration, auth integration, network security |
-| **Replatform** | "Lift, tinker, and shift" | Move with **some optimization** | SQL Server to RDS for SQL Server; OS upgrade for compliance; **Graviton** for cost; Windows to Linux via .NET Framework to .NET Core (Porting Assistant for .NET); VMs to containers via App2Container |
+| **Replatform** | "Lift, tinker, and shift" | Move with **some optimization** | SQL Server to RDS for SQL Server; OS upgrade for compliance; **Graviton** for cost; Windows to Linux by porting .NET Framework to cross-platform .NET (AWS Transform); VMs to containers |
 | **Refactor** | "Re-architect" | Move **and** redesign for cloud-native | Legacy mainframe that cannot meet demand; a monolith blocking delivery; unmaintainable code; table-level extraction for compliance (separating PII to retain on-premises) |
 
 ### The sequencing rule that decides most large-migration questions
@@ -194,6 +194,8 @@ Right-sizing maps source vCPU/RAM/disk plus a utilization time series (peak, ave
 
 ADS's three discovery methods, still documented for existing customers: the **Agentless Collector** (OVA appliance via vCenter — static configuration plus utilization averages and peaks, roughly 60-minute intervals, no in-VM process or connection visibility), the **Discovery Agent** (per-server, adds detailed time-series performance, network connections, and running processes at ~15-second intervals), and **file-based import / RVTools export** for a one-time snapshot.
 
+**Porting Assistant for .NET and App2Container are closed to new customers** (since November 7, 2025, with the other .NET modernization tools); use AWS Transform. Source: https://docs.aws.amazon.com/app2container/latest/UserGuide/dotnet-modernization-tools-availability-change.html
+
 ### Database migration — DMS and schema conversion
 
 > Source: https://docs.aws.amazon.com/dms/latest/userguide/data-migrations.html (official)
@@ -219,7 +221,7 @@ ADS's three discovery methods, still documented for existing customers: the **Ag
 
 **Currency note:** AWS Application Migration Service now displays in its own documentation as **"AWS Transform MGN."** Verbatim: "AWS Application Migration Service has been renamed to AWS Transform MGN. The new name reflects the close link between MGN and AWS Transform. AWS Transform uses MGN replication technology to rehost servers." Same service, same replication engine.
 
-It automates migration of physical, virtual, and cloud servers with **cutover windows typically measured in minutes**, via **continuous block-level replication** and automatic conversion for AWS launch, across a broad OS range, with IPv4/IPv6 and standard AZ or Local Zone targets. It organizes servers into **applications** and applications into **waves**, with bulk configure/launch/cutover/archive actions at each level — this is the execution engine for the rehost strategy.
+It automates migration of physical, virtual, and cloud servers with **cutover windows typically measured in minutes**, via **continuous block-level replication** and automatic conversion for AWS launch, across a broad OS range, with IPv4/IPv6 and standard AZ or Local Zone targets. **Use agent-based replication for new work:** MGN's agentless replication feature reaches end of support on December 15, 2027. It organizes servers into **applications** and applications into **waves**, with bulk configure/launch/cutover/archive actions at each level — this is the execution engine for the rehost strategy.
 
 **MGN versus DRS, verbatim:** "DRS can be used for migration, as the DRS and MGN services use shared technology for performing block level replication. Both MGN and DRS have a replication agent, for replicating servers into a staging area in AWS. MGN supports launching test and cutover instances from the staging area. DRS supports launching recovery instances from the staging area... **DRS also has the capability to failback to the source environment... This capability does not exist in MGN.**"
 
@@ -233,10 +235,10 @@ Migration questions are usually platform-selection questions wearing a migration
 
 | Source shape | Rehost target | Replatform target | Refactor target |
 |---|---|---|---|
-| Windows/Linux VM fleet | EC2 via AWS Transform MGN, same instance shape | Graviton-based EC2, or Windows to Linux with .NET Core (Porting Assistant for .NET) | ECS/EKS/Fargate, or Lambda for event-driven components |
+| Windows/Linux VM fleet | EC2 via AWS Transform MGN, same instance shape | Graviton-based EC2, or Windows to Linux on cross-platform .NET (AWS Transform) | ECS/EKS/Fargate, or Lambda for event-driven components |
 | Self-managed database on VMs | EC2-hosted database (rarely the right answer for long) | **RDS or Aurora** for the same engine (homogeneous, DMS alone) | Purpose-built engine — DynamoDB, Aurora Serverless v2, OpenSearch — with heterogeneous DMS plus schema conversion |
 | On-premises NAS or file server | EC2 plus EBS | **FSx for Windows File Server** (SMB) or **EFS** (Linux NFS); FSx for NetApp ONTAP where ONTAP features are load-bearing | S3 plus an application rewrite to object semantics |
-| Monolithic application server | EC2 with an ALB | Containerize with **App2Container** onto ECS or EKS | Decompose into services behind API Gateway, SQS/SNS/EventBridge, and purpose-built datastores |
+| Monolithic application server | EC2 with an ALB | Containerize onto ECS or EKS | Decompose into services behind API Gateway, SQS/SNS/EventBridge, and purpose-built datastores |
 | On-premises Hadoop or ETL cluster | EC2-hosted cluster | **EMR** on EC2, or **EMR Serverless** | S3 data lake plus Glue and Athena — see `references/analytics.md` |
 | On-premises analytics warehouse | EC2-hosted warehouse | **Redshift** provisioned | **Redshift Serverless**, or a lakehouse composition over S3 |
 
@@ -270,5 +272,8 @@ Two constraints to apply to every row: the **"migrate first, modernize second"**
 - https://docs.aws.amazon.com/snowball/latest/developer-guide/snowball-edge-availability-change.html
 - https://docs.aws.amazon.com/mgn/latest/ug/what-is-application-migration-service.html
 - https://docs.aws.amazon.com/mgn/latest/ug/General-Questions-FAQ.html
+- https://docs.aws.amazon.com/app2container/latest/UserGuide/dotnet-modernization-tools-availability-change.html
+- https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html
+- https://docs.aws.amazon.com/general/latest/gr/sunset_services.html
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08; lifecycle, quota and pricing items re-checked December 2026

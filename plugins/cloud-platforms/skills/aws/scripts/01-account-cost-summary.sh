@@ -20,7 +20,7 @@ echo "== Month-to-date by service ($start .. $end)"
 aws ce get-cost-and-usage --time-period Start="$start",End="$end" --granularity MONTHLY --metrics UnblendedCost \
     --group-by Type=DIMENSION,Key=SERVICE \
     --query 'ResultsByTime[0].Groups[].[Keys[0],Metrics.UnblendedCost.Amount]' --output text 2>/dev/null |
-    sort -k2 -rn | head -15 | awk '{printf "%-45s $%.2f\n", $1, $2}'
+    sort -t "$(printf '\t')" -k2,2 -rn | head -15 | awk -F '\t' '{printf "%-45s $%.2f\n", $1, $2}'
 
 echo
 echo "== Prior full month total (for trend)"

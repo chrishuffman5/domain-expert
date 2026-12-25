@@ -28,9 +28,9 @@ Private endpoints for Google APIs and services:
 ### Cloud NAT
 
 Managed NAT gateway for outbound internet from private VMs:
-- No VM to manage (unlike AWS NAT Gateway).
-- $0.0045/hr per VM using NAT + $0.045/GB processed.
-- Auto-scales, no bandwidth limits.
+- No gateway VMs or proxies to manage.
+- Public NAT: $0.0014 per VM-hour up to 32 VMs, then $0.044/hr flat per gateway; $0.045/GiB processed (both directions); $0.005/hr per external IP.
+- Private NAT: $0.045/hr per gateway + $0.045/GiB.
 
 ### Firewall Rules
 
@@ -47,14 +47,14 @@ Managed NAT gateway for outbound internet from private VMs:
 
 | Type | Scope | Layer | Use Case |
 |------|-------|-------|----------|
-| External HTTP(S) | Global | L7 | Web apps, APIs, CDN |
-| Internal HTTP(S) | Regional | L7 | Internal microservices |
-| External TCP/UDP | Regional | L4 | Non-HTTP, gaming, IoT |
-| External TCP Proxy | Global | L4 | TCP with SSL offload |
-| Internal TCP/UDP | Regional | L4 | Internal non-HTTP |
-| Cross-region Internal | Global | L7 | Multi-region internal |
+| External Application LB | Global or regional | L7 | Web apps, APIs, CDN |
+| Regional internal Application LB | Regional | L7 | Internal microservices |
+| Cross-region internal Application LB | Multi-region | L7 | Multi-region internal |
+| External passthrough Network LB | Regional | L4 | Non-HTTP, UDP, gaming, IoT |
+| Proxy Network LB | Global or regional | L4 | TCP with SSL offload |
+| Internal passthrough Network LB | Regional | L4 | Internal non-HTTP |
 
-### Global External HTTP(S) LB
+### Global External Application LB
 
 - Single anycast IP serves traffic worldwide. Traffic enters Google's network at nearest edge POP.
 - Automatic multi-region failover.
@@ -64,15 +64,13 @@ Managed NAT gateway for outbound internet from private VMs:
 
 ### Pricing
 
-- Forwarding rules: first 5 free, $0.025/hr additional.
-- Data processing: $0.008-$0.012/GB.
-- No separate per-hour LB charge (unlike AWS ALB/NLB).
+- Billed for forwarding rules (hourly) plus data processing (about $0.008-$0.012/GB); check the load balancing pricing page.
 
 ---
 
 ## 3. Cloud CDN
 
-- Integrated with external HTTP(S) LB (enable with one checkbox).
+- Integrated with the external Application LB (enable on the backend).
 - Cache modes: USE_ORIGIN_HEADERS, FORCE_CACHE_ALL, CACHE_ALL_STATIC.
 - Signed URLs and signed cookies for access control.
 - Media CDN: separate product for large-scale media delivery.
@@ -87,7 +85,7 @@ Edge security at Cloud Load Balancing:
 - Adaptive Protection: ML-based L7 DDoS auto-detection.
 - Rate limiting, bot management, geo-blocking.
 - Pricing: $0.75/policy/month + $0.60/M requests + $1.00/M requests (Adaptive).
-- **Managed Protection Plus:** $3,000/month for DDoS response team and financial guarantee.
+- **Cloud Armor Enterprise** (formerly Managed Protection Plus): subscription tier (about $3,000/month) with DDoS response support and bill protection; also check its pay-as-you-go option.
 
 ---
 
@@ -109,35 +107,36 @@ Edge security at Cloud Load Balancing:
 | Dedicated | 10/100 Gbps physical | $1,700/mo (10G) + VLAN $0.05/hr |
 | Partner | 50 Mbps-50 Gbps via provider | Provider pricing + VLAN $0.05/hr |
 
-Reduced egress: ~$0.02/GB vs $0.08-0.12/GB for internet egress.
+Reduced egress: ~$0.02/GB vs about $0.12/GiB for the first TiB of Premium Tier internet egress.
 
 ### Cloud VPN
 
 - **HA VPN:** 99.99% SLA, 2 tunnels (active-active), BGP. Up to 3 Gbps/tunnel.
-- Classic VPN: deprecated, 99.9% SLA.
+- Classic VPN: deprecated; use HA VPN.
 - Pricing: $0.025/hr per tunnel + standard egress.
 - HA VPN over Interconnect: encrypted traffic on dedicated connection.
 
 ### Network Service Tiers
 
 - **Premium (default):** Google's global backbone, nearest edge POP, lowest latency.
-- **Standard:** Public internet, regional POP, ~$0.01-0.02/GB cheaper egress.
+- **Standard:** Public internet, regional POP, lower egress price ($0.085/GiB vs $0.12/GiB at the first paid tier to North America) with 200 GiB/month free.
 - Choose Standard only for cost-sensitive, latency-tolerant workloads.
 
 ---
 
 ## 7. Egress Pricing (Critical Cost Factor)
 
-GCP egress is generally the most expensive of the big 3 clouds:
+Price the exact source and destination; rates vary by continent and monthly volume:
 
 | Path | Cost/GB |
 |------|---------|
 | Intra-region, same zone | Free |
 | Intra-region, cross-zone | $0.01 |
-| Inter-region, same continent | $0.01 |
-| Inter-region, cross-continent | $0.02-0.08 |
+| Inter-region, within North America or Europe | $0.02 |
+| Inter-region, within Asia | $0.08 |
+| Inter-region, cross-continent | $0.05-0.08 (South America $0.14) |
 | Internet (Premium Tier) | $0.08-0.23 |
-| Internet (Standard Tier) | $0.04-0.08 |
+| Internet (Standard Tier) | $0.045-0.085 after 200 GiB/month free |
 | Interconnect egress | $0.02-0.05 |
 
 Mitigation: Cloud CDN for static content, Standard Tier for tolerant workloads, Interconnect for high-volume, keep traffic in same zone when possible.

@@ -72,6 +72,8 @@ A deployment configuration is "a set of rules and success and failure conditions
 
 **Lambda** — the same vocabulary applied to traffic-weighted version aliases: `LambdaCanary10Percent5Minutes` / `10Minutes` / `15Minutes` / `30Minutes`, `LambdaLinear10PercentEvery1Minute` / `2Minutes` / `3Minutes` / `10Minutes`, and `LambdaAllAtOnce`.
 
+The Network Load Balancer restriction above is CodeDeploy's; ECS's built-in deployments support linear and canary with an NLB.
+
 Custom canary and linear configurations exist for EC2, ECS, and Lambda — but **CloudFormation-managed ECS blue/green deployments cannot use custom configurations**, only the predefined set.
 
 ### ECS blue/green
@@ -79,6 +81,8 @@ Custom canary and linear configurations exist for EC2, ECS, and Lambda — but *
 > Source: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html (official)
 
 "A blue/green deployment is a release methodology that reduces downtime and risk by running two identical production environments called blue and green. With Amazon ECS blue/green deployments, you can validate new service revisions before directing production traffic to them."
+
+**ECS built-in strategies are blue/green, linear, and canary** — no CodeDeploy required, with Network Load Balancer and VPC Lattice support. Prefer them for new ECS services; keep CodeDeploy where an existing pipeline depends on it. Sources: https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-ecs-built-in-linear-canary-deployments/, https://aws.amazon.com/about-aws/whats-new/2026/02/amazon-ecs-nlb-linear-canary-deployments/, https://aws.amazon.com/about-aws/whats-new/2026/10/amazon-ecs-vpc-lattice-blue-green-deployments/
 
 Key terms: **bake time** — the window both revisions run after the shift, during which "the blue revision is kept running until the bake time expires"; **listener, rule, and target group** — the ELB constructs implementing the shift; **lifecycle hooks** — Lambda functions or pause points at defined stages (for example "after production traffic shift") for automated validation. For services fronted by a load balancer or Service Connect, ECS manages the shift; for **headless services** it replaces tasks outright with no traffic shift to manage.
 
@@ -157,7 +161,7 @@ Org-wide SLA dashboards and alarms are built on the same monitoring-account/sour
 
 X-Ray builds a **trace map**: "shows the client, your front-end service, and backend services that your front-end service calls... Use the trace map to identify bottlenecks, latency spikes, and other issues."
 
-**Selection line:** X-Ray answers **distributed request tracing and service-map visualization across microservices**; CloudWatch answers metrics, logs, and alarms. They compose rather than compete — X-Ray traces are one of the telemetry types CloudWatch cross-account observability centralizes. Architecturally, client SDKs send segment documents to a local daemon over UDP which batches and uploads, keeping the application's hot path off the tracing backend; several services (Lambda among them) emit trace data or run the daemon for you.
+**Selection line:** X-Ray answers **distributed request tracing and service-map visualization across microservices**; CloudWatch answers metrics, logs, and alarms. They compose rather than compete — X-Ray traces are one of the telemetry types CloudWatch cross-account observability centralizes. **Instrument new code with OpenTelemetry, not the X-Ray SDKs.** The X-Ray SDKs and daemon have been in maintenance mode since February 25, 2026 (security fixes only); X-Ray itself still accepts the traces. Source: https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html
 
 ---
 
@@ -234,5 +238,9 @@ Integrations that make patching a governance signal rather than a chore: finding
 - https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html
 - https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-state.html
 - https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-patch.html
+- https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html
+- https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-ecs-built-in-linear-canary-deployments/
+- https://aws.amazon.com/about-aws/whats-new/2026/02/amazon-ecs-nlb-linear-canary-deployments/
+- https://aws.amazon.com/about-aws/whats-new/2026/10/amazon-ecs-vpc-lattice-blue-green-deployments/
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08; lifecycle, quota and pricing items re-checked December 2026

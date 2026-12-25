@@ -62,11 +62,11 @@ Tags are the foundation of cloud cost management. Without consistent tagging, co
 
 - **AWS:** Service Control Policies + AWS Config rules + tag policies in Organizations
 - **Azure:** Azure Policy (deny resources without required tags)
-- **GCP:** Organization Policies + labels (GCP uses "labels" for billing; "tags" are for firewall rules)
+- **GCP:** Organization Policies + labels (cost allocation uses labels; see the note below)
 
 ### GCP Labeling Note
 
-GCP distinguishes between "labels" (key-value metadata for billing and organization) and "tags" (used for firewall rule targeting). For cost allocation purposes, use labels.
+GCP has three mechanisms: labels (key-value metadata, exported with billing), resource tags (organization-managed values used in IAM and Organization Policy conditions), and network tags (firewall targeting). For cost allocation, use labels.
 
 ---
 
@@ -103,8 +103,8 @@ Shared infrastructure (networking, monitoring, security tools, K8s clusters) is 
 | Capability | AWS | Azure | GCP |
 |-----------|-----|-------|-----|
 | Budget alerts | AWS Budgets | Cost Management Budgets | Budget alerts |
-| Anomaly detection | Cost Anomaly Detection (ML-based) | Anomaly alerts in Cost Management | Budget alerts (threshold-based) |
-| Automated response | Budgets + Lambda/SNS actions | Action groups (email, webhook, Logic Apps) | Pub/Sub + Cloud Functions |
+| Anomaly detection | Cost Anomaly Detection (ML-based) | Anomaly alerts in Cost Management | Cost anomaly detection in Cloud Billing |
+| Automated response | Budgets + Lambda/SNS actions | Action groups (email, webhook, Logic Apps) | Pub/Sub + Cloud Run functions |
 | Recommendations | Cost Explorer + Compute Optimizer | Azure Advisor (cost pillar) | Active Assist Recommender |
 | Cost analysis | Cost Explorer | Cost Analysis | Billing Reports / Looker Studio |
 
@@ -130,9 +130,9 @@ Shared infrastructure (networking, monitoring, security tools, K8s clusters) is 
 
 ### Exchange and Modification
 
-- **AWS:** Convertible RIs can be exchanged; Savings Plans cannot be modified but are inherently flexible
-- **Azure:** RIs can be exchanged or refunded (with limitations); scope can be changed
-- **GCP:** CUDs cannot be canceled; resource-based CUDs can be shared across projects
+- **AWS:** Convertible RIs can be exchanged; Savings Plans cannot be modified but are inherently flexible, and cover compute, SageMaker AI, and managed databases
+- **Azure:** reservations can be refunded up to USD 50,000 per rolling 12 months, and scope can be changed. Reservations bought from February 1, 2027 for services covered by savings plans cannot be exchanged. Savings plans cannot be canceled
+- **GCP:** CUDs cannot be canceled; resource-based CUDs are tied to a region and can be shared across projects; flexible CUDs follow spend across regions, series, GKE and Cloud Run
 
 ### Monitoring Utilization
 
@@ -167,7 +167,7 @@ The most important FinOps metric: tie cloud spend to business outcomes.
 - Delete unattached volumes / orphaned disks / unused persistent disks
 - Stop or terminate idle development instances (schedule auto-stop after hours)
 - Downsize over-provisioned instances (most VMs use <30% CPU)
-- Delete unused static IPs (they incur hourly charges when unattached)
+- Release unused public IPv4 addresses (AWS bills every public IPv4 address, attached or not)
 - Clean up old snapshots beyond retention policy
 - Move infrequently accessed storage to cheaper tiers
 
@@ -184,7 +184,7 @@ The most important FinOps metric: tie cloud spend to business outcomes.
 
 - Refactor to serverless where appropriate (eliminate idle compute entirely)
 - Implement caching layers to reduce database and API costs
-- Use ARM-based instances (Graviton, Ampere) for 20-40% better price-performance
+- Use ARM-based instances (AWS Graviton, Azure Cobalt, Google Axion) for 20-40% better price-performance
 - Re-architect data pipelines for efficiency (batch vs streaming, compression, partitioning)
 - Negotiate Enterprise Discount Programs (AWS EDP, Azure MACC, GCP committed spend)
 - Implement FinOps culture: engineers own their costs, regular optimization reviews

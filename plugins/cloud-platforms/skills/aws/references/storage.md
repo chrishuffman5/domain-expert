@@ -58,7 +58,7 @@ Estimate every S3 workload across all four cost components, not just storage:
 |---|---|
 | Storage | Versioning multiplies it — every noncurrent version is stored and billed |
 | PUT/COPY/POST/LIST requests | LIST over large prefixes accumulates quietly |
-| GET/SELECT requests | Frequent small-object reads can dominate total cost |
+| GET requests | Frequent small-object reads can dominate total cost |
 | Data transfer out | Often the largest line — use CloudFront for public content |
 | Glacier retrieval | Expedited retrieval can exceed the annual storage saving in one incident |
 
@@ -68,7 +68,7 @@ A 100 GB bucket serving 10M GETs and 500 GB egress per month is dominated by tra
 
 - **S3 Express One Zone** — single-digit-millisecond latency, single-AZ, for ML training data and interactive analytics. Higher per-GB rate, much lower per-request latency.
 - **Transfer Acceleration** — CloudFront edge ingress for distant uploads, at a per-GB surcharge.
-- **S3 Select** — query CSV/JSON/Parquet in place; worthwhile when you need well under the whole object.
+- **S3 Select** — closed to new customers. Query in place with Athena instead. (https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html)
 - **Multipart upload** — required above 5 GB, recommended above 100 MB. Always add a lifecycle rule to abort incomplete multipart uploads.
 
 ### S3 Tables (analytics-native storage)
@@ -108,7 +108,7 @@ st1 and sc1 are billed and provisioned on a **per-TB throughput** model. Describ
 
 ### gp3 vs gp2
 
-gp3 includes 3,000 IOPS and 125 MBps at a lower per-GB rate; gp2 has to be over-provisioned in *size* to reach the same IOPS (3 IOPS/GB). Additional gp3 IOPS and throughput are billed separately above the included baseline (per provisioned IOPS-month and per MBps-month respectively — rates are PRICE-VOLATILE). The **80,000 IOPS / 2,000 MBps ceiling** means gp3 now covers workloads that previously forced io2; re-check before assuming a database needs Provisioned IOPS.
+Set `VolumeType=gp3` explicitly: only the console defaults to it, and the API/CLI default is still gp2 (https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html). gp3 includes 3,000 IOPS and 125 MBps at a lower per-GB rate; gp2 has to be over-provisioned in *size* to reach the same IOPS (3 IOPS/GB). Additional gp3 IOPS and throughput are billed separately above the included baseline (per provisioned IOPS-month and per MBps-month respectively — rates are PRICE-VOLATILE). The **80,000 IOPS / 2,000 MBps ceiling** means gp3 now covers workloads that previously forced io2; re-check before assuming a database needs Provisioned IOPS.
 
 ### io2 cost shape
 
@@ -158,7 +158,10 @@ Need a shared POSIX filesystem?
            +-- Enterprise NFS features ------- FSx for OpenZFS or ONTAP
   Windows ----------------------------------- FSx for Windows File Server
   Multi-protocol (NFS + SMB) ---------------- FSx for NetApp ONTAP
+  Data already in S3, needs file access ----- S3 Files
 ```
+
+S3 Files: https://aws.amazon.com/blogs/aws/launching-s3-files-making-s3-buckets-accessible-as-file-systems/
 
 ## Sources
 
@@ -170,4 +173,4 @@ Need a shared POSIX filesystem?
 - https://aws.amazon.com/fsx/
 - https://docs.aws.amazon.com/decision-guides/latest/analytics-on-aws-how-to-choose/analytics-on-aws-how-to-choose.html
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08 to 2026-12-25

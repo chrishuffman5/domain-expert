@@ -16,18 +16,19 @@
 | Compute Optimized | C | CPU-bound, high clock or core density | Batch, HPC, ML inference, media encoding, game servers |
 | Memory Optimized | R, X, z | Large in-memory datasets | In-memory DBs, SAP HANA, big-data analytics |
 | Storage Optimized | I, D, H | High local-disk IOPS or throughput | Data warehousing, distributed filesystems, Kafka |
-| Accelerated Computing | P, G, Inf, Trn, DL | GPU or custom silicon | ML training (P5, Trn2), graphics (G5), inference (Inf2) |
+| Accelerated Computing | P, G, Inf, Trn, DL | GPU or custom silicon | ML training (P6, P7, Trn3), graphics (G6, G7), inference (Inf2) |
 | HPC Optimized | Hpc | Tightly coupled HPC with EFA | CFD, molecular dynamics, weather modeling |
 
 ### Generation Strategy
 
-> Source: https://aws.amazon.com/about-aws/whats-new/2024/07/amazon-ec2-r8g-instances-aws-graviton4-generally-available/, https://aws.amazon.com/about-aws/whats-new/2024/09/amazon-ec2-c8g-m8g-instances/, https://aws.amazon.com/ec2/instance-types/m8g/, https://www.aboutamazon.com/news/aws/aws-graviton-5-cpu-amazon-ec2, https://aws.amazon.com/about-aws/whats-new/2024/12/amazon-ec2-trn2-instances-available, https://aws.amazon.com/ec2/instance-types/trn2/ (official)
+> Source: https://aws.amazon.com/about-aws/whats-new/2024/07/amazon-ec2-r8g-instances-aws-graviton4-generally-available/, https://aws.amazon.com/about-aws/whats-new/2024/09/amazon-ec2-c8g-m8g-instances/, https://aws.amazon.com/ec2/instance-types/m8g/, https://www.aboutamazon.com/news/aws/aws-graviton-5-cpu-amazon-ec2, https://aws.amazon.com/about-aws/whats-new/2024/12/amazon-ec2-trn2-instances-available, https://aws.amazon.com/ec2/instance-types/trn2/, https://docs.aws.amazon.com/ec2/latest/instancetypes/doc-history.html (official)
 
 **Use the latest generation available in your Region.** Each generation delivers materially better price/performance with no application change.
 
-- **Graviton4 (`8g`) is the safe default baseline.** R8g reached GA July 9, 2024 with up to 30% better performance than Graviton3-based R7g (30% faster web applications, 40% faster databases, 45% faster large Java applications); R8g scales 1-192 vCPU and 8 GB-1,536 GB, with R8gd (local NVMe), R8gn (network-optimized), and R8gb (storage-optimized) variants. C8g and M8g reached GA September 25, 2024 with "up to 30% better performance and larger instance sizes with up to 3x more vCPUs and memory than" M7g.
-- **Graviton5 (`9g`) is the new frontier.** M9g/M9gd reached GA June 10, 2026 (C9g/R9g rolling out): 192 cores, 3 nm, 2.6x more L3 cache per core than Graviton4, DDR5-8800, PCIe Gen 6. Versus Graviton4: up to 25% better overall compute, 35% faster web apps, 35% faster ML inference, 30% faster databases, 15% higher network bandwidth, 20% higher EBS bandwidth.
-- **Accelerated:** P5 (H100), Inf2 (Inferentia2), **Trn2 GA December 3, 2024** — Trn2 UltraServers pair 64 Trainium2 chips for up to 83.2 petaflops FP8, and the Trn2 instance page states "30-40% better price performance than GPU-based EC2 P5e and P5en instances."
+- **Graviton5 (`9g`) is the current Graviton generation.** M9g/M9gd and C9g/C9gd arrived June 2026, R9g/R9gd August 31, T9g November 19, and X9g/X9gd December 1, 2026: 192 cores, 2.6x more L3 cache per core than Graviton4, DDR5-8800, PCIe Gen 6, and up to 25% better compute than Graviton4. Use it where the Region offers it.
+- **Graviton4 (`8g`) is the fallback** with the broadest footprint: M8g/C8g/R8g, with local-NVMe, network-optimized, and storage-optimized variants.
+- **x86:** the eighth-generation Intel (`8i`) and AMD (`8a`) families.
+- **Accelerated:** P6 and P7 (NVIDIA), G6/G7 (graphics and inference), Trn3 and Trn2 (Trainium), Inf2 (Inferentia2).
 
 ### Graviton (ARM) vs x86
 
@@ -48,7 +49,7 @@ AWS's own framing splits cost and performance rather than merging them: **up to 
 
 > Source: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances.html (official)
 
-T instances run on CPU credits and suit workloads averaging below baseline (roughly 20-40% CPU). **T4g (Graviton2) is the current default choice** — AWS states up to 40% higher price/performance and 20% lower cost than T3, and it is Free Tier eligible for accounts created after July 15, 2025 (alongside t3.micro/small). T instances can save up to 15% versus M instances for suitable workloads. Monitor `CPUCreditBalance`; if credits are consistently exhausted, move to M — sustained unlimited-mode surcharges often exceed an equivalent M instance.
+T instances run on CPU credits and suit workloads averaging below baseline (roughly 20-40% CPU). **T9g (Graviton5) is the newest Graviton burstable and T8i the newest Intel one; T4g (Graviton2) remains the low-cost, free-tier choice** — AWS states up to 40% higher price/performance and 20% lower cost than T3, and it is Free Tier eligible for accounts created after July 15, 2025 (alongside t3.micro/small). T instances can save up to 15% versus M instances for suitable workloads. Monitor `CPUCreditBalance`; if credits are consistently exhausted, move to M — sustained unlimited-mode surcharges often exceed an equivalent M instance.
 
 ---
 
@@ -92,9 +93,11 @@ Allocation strategies AWS currently documents: **`price-capacity-optimized`** (b
 
 ### When Lambda wins / loses
 
-Wins when all hold: event-driven, under the **900 second (15 minute)** timeout, within the **128 MB - 10,240 MB** memory range, spiky traffic, stateless. Loses on sustained high throughput (containers become cheaper), >15 minutes, GPU need, >10 GB RAM, sub-100 ms p99 cold-start sensitivity, heavy local storage, or persistent connections.
+Standard functions win when all hold: event-driven, under the **900 second (15 minute)** timeout, within the **128 MB - 10,240 MB** memory range, spiky traffic, stateless. They lose on sustained high throughput (containers become cheaper), >15 minutes, GPU need, >10 GB RAM, sub-100 ms p99 cold-start sensitivity, heavy local storage, or persistent connections.
 
 Cost model (structure is stable; digits are PRICE-VOLATILE): per-request charge plus per-GB-second duration charge at 1 ms granularity, with a monthly free tier of requests and GB-seconds.
+
+**Lambda Managed Instances** (functions on EC2 instances that Lambda manages) raise the ceilings to 32 GB / 16 vCPU and, for asynchronous and most event-source-mapping invocations, a 90-minute timeout; synchronous calls stay at 15 minutes. They bill EC2 instances plus a management fee. **Durable functions** checkpoint multi-step executions that can run up to 1 year when invoked asynchronously. (https://aws.amazon.com/blogs/compute/announcing-90-minute-function-timeout-on-aws-lambda-managed-instances/, https://aws.amazon.com/about-aws/whats-new/2026/03/lambda-32-gb-memory-16-vcpus/)
 
 **Rule of thumb:** if the function runs at >50 concurrent invocations for most of the day, price a container alternative.
 
@@ -104,7 +107,7 @@ Cost model (structure is stable; digits are PRICE-VOLATILE): per-request charge 
 
 - **Memory buys CPU.** AWS documents exactly one anchor: "At 1,769 MB, a function has the equivalent of one vCPU." CPU scales proportionally with memory up to 10,240 MB — roughly six vCPU-equivalent at the ceiling, but AWS does not publish that figure, so do not assert it as a documented number. For CPU-bound functions, more memory can *lower* total cost by shortening duration.
 - **`arm64` (Graviton2)** is the default architecture choice: lower cost and generally better price/performance.
-- **SnapStart is no longer Java-only.** It supports **Java 11 and later, Python 3.12 and later, and .NET 8 and later**. Container images and OS-only runtimes are unsupported, and SnapStart cannot be combined with Provisioned Concurrency, EFS, S3 Files, or >512 MB ephemeral storage on the same function version. **Pricing differs by runtime: free for Java; Python and .NET incur caching and restoration charges based on memory.**
+- **SnapStart is no longer Java-only.** It supports **Java 11 and later, Python 3.12 and later, and .NET 8 and later**. Container images are supported since August 2026 (https://aws.amazon.com/blogs/compute/serverless-icymi-q3-2026/); OS-only runtimes are not, and SnapStart cannot be combined with Provisioned Concurrency, EFS, S3 Files, or >512 MB ephemeral storage on the same function version. **Pricing differs by runtime: free for Java; Python and .NET incur caching and restoration charges based on memory.**
 
 Cold-start levers in priority order: `arm64` plus a smaller deployment package -> SnapStart (where the runtime supports it) -> Provisioned Concurrency (paid, eliminates cold starts). Keep-warm pings are an anti-pattern.
 
@@ -131,7 +134,11 @@ Cold-start levers in priority order: `arm64` plus a smaller deployment package -
 
 **Extended Support** applies to clusters running a Kubernetes version past the 14-month standard window, extending support to 26 months total at 6x the hourly rate. Treat it as a budgeting signal that the upgrade is overdue, not a supported steady state.
 
-**EKS Auto Mode** (GA December 2024) automates compute, storage, and networking management for EKS clusters: it selects and provisions EC2 instances, handles OS patching and security upgrades, and scales capacity dynamically. AWS frames it as removing the need for "deep expertise, ongoing infrastructure management, or capacity planning." Available on Kubernetes 1.29+ in all commercial Regions (not GovCloud or China), with no upfront fee — you pay for the managed resources plus standard EC2 costs. It substantially narrows the "EKS is operationally heavier" argument, so recommend ECS on AWS-native simplicity and cost grounds rather than on ops burden alone.
+**EKS Auto Mode** (GA December 2024) automates compute, storage, and networking management for EKS clusters: it selects and provisions EC2 instances, handles OS patching and security upgrades, and scales capacity dynamically. AWS frames it as removing the need for "deep expertise, ongoing infrastructure management, or capacity planning." Available on Kubernetes 1.29+ in all commercial Regions (not GovCloud or China), with no upfront fee — you pay standard EC2 costs plus a per-instance Auto Mode management fee (about 12% of the On-Demand rate for m7g.large: $0.00979/hr in us-east-1).
+
+**Provisioned Control Plane** tiers reserve control-plane capacity for large clusters at separate hourly rates (XL $1.65, 2XL $3.40, 4XL $6.90, 8XL $13.90 in us-east-1).
+
+Auto Mode substantially narrows the "EKS is operationally heavier" argument, so recommend ECS on AWS-native simplicity and cost grounds rather than on ops burden alone.
 
 ### Fargate vs EC2 launch type
 
@@ -218,4 +225,4 @@ Cost framing for the hybrid-compute question: Outposts is a committed-capacity p
 - https://aws.amazon.com/outposts/
 - https://docs.aws.amazon.com/wellarchitected/latest/performance-efficiency-pillar/perf_networking_choose_workload_location_network_requirements.html
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08 to 2026-12-25

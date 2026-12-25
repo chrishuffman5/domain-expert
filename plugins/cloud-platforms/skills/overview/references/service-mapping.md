@@ -1,6 +1,6 @@
 # Cross-Cloud Service Equivalence Tables
 
-> Complete mapping of equivalent services across AWS, Azure, and GCP. Use for migration planning, multi-cloud architecture, and cloud selection by service category. Cloudflare is not in these tables, because most of its services have no one-to-one equivalent: see the `cloudflare` skill.
+> Complete mapping of equivalent services across AWS, Azure, and GCP. Use for migration planning, multi-cloud architecture, and cloud selection by service category. Cloudflare is not in these tables, because most of its services have no one-to-one equivalent: see the `cloudflare` skill. Names and status are as of December 2026; the provider skills hold the detail and sources.
 
 ---
 
@@ -11,12 +11,12 @@
 | Virtual Machines | EC2 | Virtual Machines | Compute Engine |
 | Managed Kubernetes | EKS | AKS | GKE |
 | Containers (serverless) | Fargate | Container Apps | Cloud Run |
-| Containers (managed) | ECS | Container Instances | -- |
-| Functions (serverless) | Lambda | Functions | Cloud Functions |
+| Containers (managed) | ECS | Container Instances | Cloud Run worker pools (nearest fit) |
+| Functions (serverless) | Lambda | Functions (Flex Consumption) | Cloud Run functions |
 | Batch compute | AWS Batch | Batch | Batch |
 | Spot/preemptible VMs | Spot Instances | Spot VMs | Spot VMs |
 | Bare metal | Outposts (bare metal) | Bare Metal Instances | Bare Metal Solution |
-| VMware hosting | VMware Cloud on AWS | Azure VMware Solution | Google Cloud VMware Engine |
+| VMware hosting | Amazon Elastic VMware Service (EVS); VMware Cloud on AWS is sold by Broadcom | Azure VMware Solution | Google Cloud VMware Engine |
 | Desktop as a service | WorkSpaces | Azure Virtual Desktop | -- |
 | App hosting (PaaS) | Elastic Beanstalk | App Service | App Engine |
 
@@ -27,13 +27,13 @@
 | Category | AWS | Azure | GCP |
 |----------|-----|-------|-----|
 | Object storage | S3 | Blob Storage | Cloud Storage |
-| Block storage | EBS | Managed Disks | Persistent Disks |
+| Block storage | EBS | Managed Disks | Hyperdisk / Persistent Disk |
 | File storage (NFS) | EFS | Azure Files / NetApp Files | Filestore |
 | File storage (SMB) | FSx for Windows | Azure Files | -- |
 | Archive storage | S3 Glacier / Glacier Deep Archive | Blob Archive Tier | Archive Storage |
-| Hybrid storage | Storage Gateway | StorSimple / File Sync | -- |
-| Managed Lustre | FSx for Lustre | Managed Lustre | -- |
-| Disk cache | Instance Store | Temp Disk / Ultra Disk | Local SSD |
+| Hybrid storage | Storage Gateway | Azure File Sync | -- |
+| Managed Lustre | FSx for Lustre | Azure Managed Lustre | Managed Lustre |
+| Local ephemeral disk | Instance Store | Temp disk / local NVMe | Local SSD |
 
 ---
 
@@ -41,16 +41,16 @@
 
 | Category | AWS | Azure | GCP |
 |----------|-----|-------|-----|
-| Managed RDBMS | RDS (MySQL, PostgreSQL, MariaDB, Oracle, SQL Server) | Azure SQL, Azure Database for MySQL/PostgreSQL/MariaDB | Cloud SQL (MySQL, PostgreSQL, SQL Server) |
+| Managed RDBMS | RDS (MySQL, PostgreSQL, MariaDB, Oracle, SQL Server) | Azure SQL, Azure Database for MySQL/PostgreSQL | Cloud SQL (MySQL, PostgreSQL, SQL Server) |
 | Cloud-native RDBMS | Aurora (MySQL/PostgreSQL compatible) | Azure SQL Hyperscale | AlloyDB (PostgreSQL compatible) |
-| Globally distributed DB | Aurora Global Database | Cosmos DB | Spanner |
-| NoSQL document | DocumentDB (MongoDB-compatible) | Cosmos DB (multi-model) | Firestore |
+| Globally distributed DB | Aurora Global Database; DynamoDB global tables | Cosmos DB | Spanner |
+| NoSQL document | DocumentDB (MongoDB-compatible) | Cosmos DB; Azure DocumentDB (MongoDB-compatible) | Firestore (Enterprise edition is MongoDB-compatible) |
 | NoSQL key-value | DynamoDB | Cosmos DB (Table API) / Table Storage | Bigtable |
-| In-memory cache | ElastiCache (Redis/Memcached) | Azure Cache for Redis | Memorystore |
-| Data warehouse | Redshift | Synapse Analytics | BigQuery |
-| Time-series | Timestream | Azure Data Explorer | -- (use BigQuery or Bigtable) |
+| In-memory cache | ElastiCache (Valkey, Redis OSS, Memcached) | Azure Managed Redis (Azure Cache for Redis is retiring) | Memorystore (Valkey, Redis, Memcached) |
+| Data warehouse | Redshift | Fabric Data Warehouse (new); Synapse (existing) | BigQuery |
+| Time-series | Timestream for InfluxDB | Azure Data Explorer | -- (use BigQuery or Bigtable) |
 | Graph | Neptune | Cosmos DB (Gremlin API) | -- (use Neo4j on GKE) |
-| Ledger / Immutable | QLDB | Confidential Ledger | -- |
+| Ledger / Immutable | -- (QLDB ended July 31, 2025) | Confidential Ledger | -- |
 
 ---
 
@@ -60,19 +60,19 @@
 |----------|-----|-------|-----|
 | Virtual network | VPC | VNet | VPC |
 | Subnets | Subnets (per-AZ) | Subnets (regional) | Subnets (regional) |
-| Load balancer (L7) | ALB | Application Gateway | HTTP(S) Load Balancer |
-| Load balancer (L4) | NLB | Azure Load Balancer | TCP/UDP Load Balancer |
+| Load balancer (L7) | ALB | Application Gateway v2 | Application Load Balancer |
+| Load balancer (L4) | NLB | Azure Load Balancer (Standard) | Network Load Balancer |
 | DNS | Route 53 | Azure DNS | Cloud DNS |
-| CDN | CloudFront | Front Door / CDN | Cloud CDN |
+| CDN | CloudFront | Front Door Standard/Premium | Cloud CDN |
 | API Gateway | API Gateway | API Management | API Gateway / Apigee |
 | VPN | Site-to-Site VPN | VPN Gateway | Cloud VPN |
 | Dedicated connection | Direct Connect | ExpressRoute | Cloud Interconnect |
-| Service mesh | App Mesh | -- (use Istio on AKS) | Traffic Director / Istio on GKE |
+| Service mesh | VPC Lattice (App Mesh ended September 30, 2026) | Istio add-on for AKS | Cloud Service Mesh |
 | Private link to services | PrivateLink | Private Endpoint | Private Service Connect |
 | DDoS protection | Shield | DDoS Protection | Cloud Armor |
 | Firewall | Network Firewall | Azure Firewall | Cloud Firewall |
 | Transit/hub networking | Transit Gateway | Virtual WAN | Network Connectivity Center |
-| Global load balancing | Global Accelerator | Front Door | Global HTTP(S) LB (native) |
+| Global load balancing | Global Accelerator | Front Door | Global external Application Load Balancer |
 
 ---
 
@@ -81,16 +81,17 @@
 | Category | AWS | Azure | GCP |
 |----------|-----|-------|-----|
 | Identity and access | IAM (policies + roles) | Entra ID + Azure RBAC | IAM (policies + roles) |
-| Directory service | Directory Service (AD) | Entra ID (native AD) | Cloud Identity |
+| Managed Active Directory | Directory Service | Entra Domain Services | Managed Service for Microsoft AD |
+| Workforce identity | IAM Identity Center | Entra ID | Cloud Identity / Workforce Identity Federation |
 | Secrets management | Secrets Manager | Key Vault (secrets) | Secret Manager |
 | Key management | KMS | Key Vault (keys) | Cloud KMS |
 | Certificate management | ACM | Key Vault (certificates) / App Service Certs | Certificate Manager |
 | Threat detection | GuardDuty | Defender for Cloud | Security Command Center |
-| Security posture | Security Hub | Defender for Cloud | Security Command Center |
+| Security posture | Security Hub / Security Hub CSPM | Defender for Cloud | Security Command Center |
 | WAF | WAF | WAF (via Front Door/App Gateway) | Cloud Armor |
-| Managed identities | IAM Roles (for services) | Managed Identities | Service Accounts + Workload Identity |
-| Policy enforcement | Organizations SCPs + Config | Azure Policy + Blueprints | Organization Policy |
-| Vulnerability scanning | Inspector | Defender Vulnerability Management | Container Analysis + Web Security Scanner |
+| Managed identities | IAM Roles (for services) | Managed Identities | Service Accounts + Workload Identity Federation |
+| Policy enforcement | Organizations SCPs/RCPs + Config | Azure Policy (Blueprints retires January 31, 2027; use Deployment Stacks) | Organization Policy |
+| Vulnerability scanning | Inspector | Defender Vulnerability Management | Artifact Analysis + Web Security Scanner |
 
 ---
 
@@ -98,7 +99,7 @@
 
 | Category | AWS | Azure | GCP |
 |----------|-----|-------|-----|
-| Functions | Lambda | Functions | Cloud Functions |
+| Functions | Lambda | Functions | Cloud Run functions |
 | Workflow orchestration | Step Functions | Logic Apps / Durable Functions | Workflows |
 | Event bus | EventBridge | Event Grid | Eventarc |
 | Message queue | SQS | Queue Storage / Service Bus Queues | Cloud Tasks |
@@ -112,13 +113,13 @@
 
 | Category | AWS | Azure | GCP |
 |----------|-----|-------|-----|
-| ML platform | SageMaker | Azure Machine Learning | Vertex AI |
-| Pre-built AI APIs | Rekognition, Comprehend, Translate, Polly, Textract | Cognitive Services (Vision, Language, Speech) | Vision AI, Natural Language, Speech-to-Text, Translation |
-| LLM hosting | Bedrock | Azure OpenAI Service | Vertex AI (Model Garden) |
+| ML platform | SageMaker AI | Azure Machine Learning | Gemini Enterprise Agent Platform (formerly Vertex AI) |
+| Pre-built AI APIs | Rekognition, Comprehend, Translate, Polly, Textract | Foundry Tools (formerly Cognitive Services / Azure AI services) | Vision AI, Natural Language, Speech-to-Text, Translation |
+| LLM hosting | Bedrock | Microsoft Foundry (includes Azure OpenAI) | Agent Platform (Model Garden) |
 | Custom hardware (ML) | Inferentia / Trainium | -- | TPUs |
-| AutoML | SageMaker Autopilot | Azure AutoML | Vertex AI AutoML |
-| MLOps | SageMaker Pipelines | Azure ML Pipelines | Vertex AI Pipelines |
-| Notebooks | SageMaker Studio | Azure ML Notebooks | Vertex AI Workbench / Colab Enterprise |
+| AutoML | SageMaker Autopilot | Azure AutoML | AutoML on Agent Platform |
+| MLOps | SageMaker Pipelines | Azure ML Pipelines | Agent Platform Pipelines (formerly Vertex AI Pipelines) |
+| Notebooks | SageMaker Studio | Azure ML Notebooks | Workbench / Colab Enterprise |
 
 ---
 
@@ -126,14 +127,15 @@
 
 | Category | AWS | Azure | GCP |
 |----------|-----|-------|-----|
-| Data warehouse | Redshift | Synapse Analytics | BigQuery |
-| ETL / Data integration | Glue | Data Factory | Dataflow / Dataproc |
-| Data lake storage | S3 + Lake Formation | Data Lake Storage Gen2 | Cloud Storage + BigLake |
-| Stream processing | Kinesis Data Analytics | Stream Analytics | Dataflow |
-| Data catalog | Glue Data Catalog | Purview | Data Catalog / Dataplex |
-| BI / Visualization | QuickSight | Power BI | Looker |
-| Hadoop/Spark managed | EMR | HDInsight | Dataproc |
-| Search | OpenSearch Service | Cognitive Search | -- (use Elastic on GKE) |
+| Data warehouse | Redshift | Fabric Data Warehouse (new); Synapse (existing) | BigQuery |
+| ETL / Data integration | Glue | Data Factory / Fabric Data Factory | Dataflow / Managed Service for Apache Spark |
+| Data lake storage | S3 + Lake Formation; S3 Tables (Iceberg) | Data Lake Storage Gen2 / OneLake | Cloud Storage + Lakehouse (formerly BigLake) |
+| Stream processing | Managed Service for Apache Flink | Stream Analytics | Dataflow |
+| Data catalog | Glue Data Catalog | Microsoft Purview | Knowledge Catalog (formerly Dataplex) |
+| BI / Visualization | Amazon Quick (formerly QuickSight) | Power BI | Looker |
+| Hadoop/Spark managed | EMR | HDInsight | Managed Service for Apache Spark (formerly Dataproc) |
+| Managed Airflow | MWAA | Airflow jobs in Fabric | Managed Service for Apache Airflow (formerly Composer) |
+| Search | OpenSearch Service | Azure AI Search (formerly Cognitive Search) | -- (use Elastic on GKE) |
 
 ---
 
@@ -141,14 +143,14 @@
 
 | Category | AWS | Azure | GCP |
 |----------|-----|-------|-----|
-| IaC (native) | CloudFormation | ARM Templates / Bicep | Deployment Manager (deprecated) / Config Connector |
-| IaC (cross-cloud) | Terraform, Pulumi, CDK | Terraform, Pulumi, Bicep | Terraform, Pulumi |
+| IaC (native) | CloudFormation / CDK | Bicep / ARM templates | Infrastructure Manager (managed Terraform) / Config Connector. Deployment Manager support ended in spring 2026; turndown follows June 30, 2027 |
+| IaC (cross-cloud) | Terraform/OpenTofu, Pulumi | Terraform/OpenTofu, Pulumi | Terraform/OpenTofu, Pulumi |
 | CI/CD | CodePipeline + CodeBuild | Azure DevOps / GitHub Actions | Cloud Build |
 | Container registry | ECR | ACR | Artifact Registry |
 | Artifact repository | CodeArtifact | Azure Artifacts | Artifact Registry |
 | Monitoring | CloudWatch | Monitor + Log Analytics | Cloud Monitoring + Cloud Logging |
-| Tracing | X-Ray | Application Insights | Cloud Trace |
-| Config management | Systems Manager | Automation / Update Management | OS Config |
+| Tracing | X-Ray (instrument with OpenTelemetry) | Application Insights | Cloud Trace |
+| Config management | Systems Manager | Automation / Update Manager | VM Manager (OS Config) |
 
 ---
 
@@ -158,45 +160,52 @@
 
 | Mechanism | AWS | Azure | GCP |
 |-----------|-----|-------|-----|
-| Auto-discount for sustained use | -- | -- | SUDs: up to 30% off for VMs running 25%+ of month |
-| Reserved (1-year) | Up to 40% off | Up to 40% off | CUDs: up to 37% off |
-| Reserved (3-year) | Up to 60% off | Up to 60% off | CUDs: up to 55% off |
-| Flexible commitment | Savings Plans (compute family) | Savings Plans (compute) | CUDs (compute or resource-based) |
-| Bring your own license | -- | Azure Hybrid Benefit (Windows + SQL): up to 85% savings | -- |
-| Custom machine types | -- | -- | Yes -- pay for exact vCPU/RAM needed |
+| Auto-discount for sustained use | -- | -- | SUDs: up to 30% off, older series only (N1, N2, N2D, C2, M1, M2) |
+| Resource commitment (maximum, longest term) | RIs: up to 72% | Reservations: up to 72% | Resource-based CUDs: up to 55% (70% memory-optimized) |
+| Flexible compute commitment (maximum) | Compute Savings Plans: up to 66% | Savings plan for compute: up to 65% | Flexible CUDs: typically 28% (1-year) / 46% (3-year) |
+| Flexible database commitment (1-year) | Database Savings Plans: up to 35% | Savings plan for databases: up to 35% | Per-service CUDs |
+| Bring your own license | Dedicated Hosts; License Manager | Azure Hybrid Benefit (Windows Server, SQL Server) | Sole-tenant nodes |
+| Custom machine types | -- | -- | Yes, on supported series |
 | Spot/preemptible | Up to 90% off (2-min warning) | Up to 90% off (30-sec notice) | Up to 91% off (30-sec notice) |
 
 ### Network Egress Pricing
 
 | Tier | AWS | Azure | GCP |
 |------|-----|-------|-----|
-| Free egress/month | 100 GB | 100 GB | 200 GB |
-| First 10 TB/mo | $0.09/GB | $0.087/GB | $0.12/GB (premium) / $0.085/GB (standard) |
-| Same-region cross-AZ | $0.01/GB each direction | Free | Free |
+| Free egress/month | 100 GB | 100 GB | 200 GiB (Standard Tier); 1 GiB (Premium Tier) |
+| First paid tier | $0.09/GB | $0.087/GB (Microsoft network) / $0.08/GB (ISP routing) | $0.12/GiB (Premium) / $0.085/GiB (Standard) |
+| Same-region cross-zone | $0.01/GB each direction | No rate listed on the bandwidth pricing page | $0.01/GiB |
 
-**Key insight:** Azure and GCP do not charge for cross-AZ traffic within a region. AWS charges $0.01/GB each direction, which compounds for distributed architectures.
+**Key insight:** AWS and GCP both charge for cross-zone traffic within a region, which compounds for chatty distributed architectures. Sources: https://cloud.google.com/vpc/network-pricing, https://azure.microsoft.com/en-us/pricing/details/bandwidth/
 
-### Storage Pricing (Hot Tier, per GB/month)
+### Storage Pricing (Hot Tier)
 
 | Metric | AWS S3 Standard | Azure Blob Hot | GCP Standard |
 |--------|----------------|----------------|--------------|
-| Storage | $0.023/GB | $0.018/GB | $0.020/GB |
-| GET (per 1K) | $0.0004 | $0.004 | $0.004 |
-| PUT (per 1K) | $0.005 | $0.05 | $0.05 |
+| Storage per GB-month | $0.023 | $0.018 | $0.020 |
+| Reads (per 1K) | $0.0004 | See pricing page (quoted per 10K) | $0.0004 (Class B) |
+| Writes (per 1K) | $0.005 | See pricing page (quoted per 10K) | $0.005 (Class A) |
 
 ### Support Plan Comparison
 
+Percentages are tiered: the first rate applies to the first spend band and falls as spend grows. The minimum applies when it is higher.
+
 | Tier | AWS | Azure | GCP |
 |------|-----|-------|-----|
-| Business/Standard | $100/mo or 5-10% of usage | $100/mo | $500/mo (Enhanced) |
-| Enterprise/Premium | $15K/mo or 3-10% of usage | Custom pricing (Unified) | $12.5K/mo (Premium) |
-| Critical response SLA | <15 min | <15 min | <15 min |
-| TAM included | Enterprise | Unified (CSAM) | Premium |
+| Entry paid | -- | Developer $29/mo | Standard $29/mo or 3% |
+| Production | Business Support+ $29/mo or 9% falling to 3% | Standard $100/mo; Professional Direct $1,000/mo | Enhanced $100/mo or 10% falling to 3% |
+| Enterprise | Enterprise $5K/mo or 10% falling to 3% | Unified Enterprise (quoted) | Premium $15K/mo or 10% falling to 3% |
+| Mission-critical | Unified Operations $50K/mo or 10% falling to 5% | Unified Enterprise | Premium |
+| Fastest critical response | Check the plan page | 1 hour (Standard, ProDirect); 15 minutes (Unified, Sev 1) | 1 hour (Enhanced); 15 minutes (Premium) |
+
+Sources: https://aws.amazon.com/premiumsupport/pricing/, https://azure.microsoft.com/en-us/support/plans, https://cloud.google.com/support
 
 ### Free Tier Comparison
 
 | Aspect | AWS | Azure | GCP |
 |--------|-----|-------|-----|
-| Duration | 12-month + always-free | 12-month + always-free | 90-day $300 credit + always-free |
-| Functions (always free) | 1M invocations/mo | 1M executions/mo | 2M invocations/mo |
-| Always-free compute | -- | -- | 1 e2-micro (US regions) |
+| New-account offer | Up to $200 credits; the free plan ends after 6 months or when credits run out | 12-month offers + always-free | $300 credit for 90 days + always-free |
+| Functions (always free) | 1M invocations/mo | 1M executions/mo (Consumption) | 2M invocations/mo |
+| Always-free compute | -- | -- | 1 e2-micro (three US regions) |
+
+AWS accounts opened before the July 2025 change may still be on the older 12-month offer. Source: https://aws.amazon.com/free/

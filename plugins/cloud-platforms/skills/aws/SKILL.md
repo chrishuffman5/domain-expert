@@ -8,7 +8,7 @@ license: MIT
 
 Architecture and strategy for Amazon Web Services. Every recommendation resolves the tradeoff triangle: **performance**, **cost**, **operational complexity**.
 
-Prices are US East (N. Virginia) on-demand, verified against AWS pricing pages on 2026-08-08. AWS changes prices frequently — treat every dollar figure as an order-of-magnitude anchor and re-check https://aws.amazon.com/pricing/ before committing a number to a customer document.
+Prices are US East (N. Virginia) on-demand, verified against the AWS Price List on 2026-12-25. AWS changes prices frequently — treat every dollar figure as an order-of-magnitude anchor and re-check https://aws.amazon.com/pricing/ before committing a number to a customer document.
 
 ## Request Routing
 
@@ -52,10 +52,13 @@ Short-lived, event-driven task (< 15 min)?
   YES -> Needs > 10 GB memory or a GPU?
     YES -> ECS/EKS on EC2 (GPU instances) or EC2 directly
     NO  -> Lambda (start here; move to containers if sustained cost exceeds it)
+  Keep the Lambda model past those limits? -> Lambda Managed Instances (EC2-backed; up to 32 GB /
+    16 vCPU; 90-minute timeout for async and event-source-mapping invocations, sync stays 15 min).
+    Multi-step workflows up to 1 year -> Lambda durable functions
   NO -> Long-running service?
     YES -> Need the K8s ecosystem / multi-cloud portability?
       YES -> Want K8s without cluster ops? -> EKS Auto Mode (AWS provisions and
-             patches compute, storage, networking; K8s 1.29+, no extra control-plane fee)
+             patches compute, storage, networking; K8s 1.29+; per-instance management fee on top of EC2)
           -> Otherwise EKS ($0.10/cluster-hour Standard Support, ~$73/mo)
       NO  -> ECS (free control plane)
         -> Fargate vs EC2? see references/compute.md
@@ -77,8 +80,9 @@ Durable in-memory primary datastore?               -> MemoryDB (Valkey or Redis 
 MongoDB-compatible documents?                      -> DocumentDB
 Graph traversal?                                   -> Neptune
 Time-series?                                       -> Timestream for InfluxDB
-                                                      (LiveAnalytics is legacy; AWS steers
-                                                       migrations to InfluxDB 3 Enterprise)
+                                                      (LiveAnalytics is closed to new customers
+                                                       since 2025-06-20; AWS steers migrations
+                                                       to InfluxDB 3 Enterprise)
 Full-text search + log analytics?                  -> OpenSearch Service
 Data warehouse?                                    -> Redshift Serverless by default
                                                       (per-second RPU billing, no pause/resume,
@@ -95,6 +99,7 @@ Data warehouse?                                    -> Redshift Serverless by def
 ```
 Objects, images, video, backups?      -> S3 (pick class by access pattern)
 Analytics tables (Iceberg)?           -> S3 Tables (Iceberg-native, queryable by Athena/Redshift/Spark)
+S3 data needing file-system access?   -> S3 Files
 Shared POSIX filesystem?
   Linux   -> EFS (elastic, three classes: Standard/IA/Archive) or FSx for Lustre (HPC/ML)
   Windows -> FSx for Windows File Server
@@ -106,15 +111,15 @@ Block storage attached to an instance -> EBS gp3 (never gp2)
 
 > Source: https://aws.amazon.com/ec2/instance-types/graviton/, https://aws.amazon.com/savingsplans/compute-pricing/, https://aws.amazon.com/compute-optimizer/pricing/, https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-allocation-strategies.html, https://aws.amazon.com/vpc/pricing/ (official)
 
-1. **Graviton by default.** AWS states up to 20% lower cost versus comparable x86, with up to 30-40% better performance on compute-bound workloads and up to 60% less energy. Baseline on Graviton4 (`8g`: M8g/C8g/R8g); Graviton5 (`9g`) is the new frontier — M9g/M9gd GA June 2026.
+1. **Graviton by default.** AWS states up to 20% lower cost versus comparable x86, with up to 30-40% better performance on compute-bound workloads and up to 60% less energy. Use Graviton5 (`9g`: M9g/C9g since June 2026, R9g August, T9g November, X9g December) where the Region offers it; otherwise Graviton4 (`8g`: M8g/C8g/R8g).
 2. **gp3 over gp2, always.** gp3 includes 3,000 IOPS and 125 MBps at a lower per-GB rate and scales to 80,000 IOPS / 2,000 MBps; gp2 is tied to 3 IOPS/GB.
 3. **Create S3 and DynamoDB Gateway Endpoints.** They carry no hourly or data-processing charge and remove that traffic from NAT Gateway billing.
 4. **Lifecycle every bucket.** Standard -> Standard-IA (30d) -> Glacier Flexible (90d) -> Deep Archive (365d) is the canonical ladder; savings compound to roughly 85-90% for cold data.
-5. **Compute Savings Plans for steady state.** Up to 66% (3-year all-upfront), covering EC2 across family/size/AZ/Region/OS/tenancy plus Fargate and Lambda.
-6. **Right-size quarterly with Compute Optimizer.** Basic recommendations are free over a 14-day lookback; the paid enhanced tier ($0.0003360215/resource-hour) extends the lookback to about three months and now covers EC2, ASGs, Lambda, EBS, ECS on Fargate, RDS/Aurora, NAT Gateway, DynamoDB, ElastiCache, MemoryDB, DocumentDB, WorkSpaces, SageMaker, and licenses.
+5. **Compute Savings Plans for steady state.** Up to 66% (3-year all-upfront), covering EC2 across family/size/AZ/Region/OS/tenancy plus Fargate and Lambda. **Database Savings Plans** (1-year, up to 35%) cover the managed databases.
+6. **Right-size quarterly with Compute Optimizer.** Basic recommendations are free over a 14-day lookback and span EC2, ASGs, Lambda, EBS, ECS on Fargate, RDS/Aurora, NAT Gateway, DynamoDB, ElastiCache, MemoryDB, DocumentDB, WorkSpaces, SageMaker, and licenses. Paid enhanced infrastructure metrics ($0.0003360215/resource-hour, EC2 and RDS instances) extend the lookback to about three months.
 7. **Stop dev/test out of hours.** AWS's own cost pillar cites ~75% savings for a 40-hour-vs-168-hour week.
 8. **Move steady DynamoDB tables off On-Demand.** Provisioned + Auto Scaling is materially cheaper at sustained throughput — but size the claim against post-November-2024 on-demand rates, not the old ones (see `references/cost.md`).
-9. **Watch NAT Gateway.** $0.045/hour ($32.85/month) plus $0.045/GB processed; three AZs is $98.55/month before a byte moves.
+9. **Watch NAT Gateway.** $0.045/hour ($32.85/month) plus $0.045/GB processed; three AZs is $98.55/month before a byte moves. A regional NAT gateway bills the same hourly rate per AZ it covers, so it simplifies HA without cutting this cost.
 10. **Spot for interruption-tolerant work.** Up to 90% off. Diversify across 6+ instance types and all AZs; use `price-capacity-optimized` (AWS's balanced modern default) or `capacity-optimized`.
 
 ## Common Pitfalls
@@ -138,14 +143,14 @@ Block storage attached to an instance -> EBS gp3 (never gp2)
 
 ### Savings Plans vs Reserved Instances
 
-> Source: https://aws.amazon.com/savingsplans/compute-pricing/ and https://aws.amazon.com/ec2/pricing/reserved-instances/ (official)
+> Source: https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html, https://aws.amazon.com/blogs/aws/introducing-database-savings-plans-for-aws-databases/, https://aws.amazon.com/about-aws/whats-new/2026/03/dbsp-opensearch-service-neptune-analytics/ and https://aws.amazon.com/ec2/pricing/reserved-instances/ (official)
 
 | Feature | Savings Plans | Reserved Instances |
 |---|---|---|
 | Flexibility | Compute SP: any family/size/AZ/Region/OS/tenancy. EC2 Instance SP: family + Region | Locked to type + Region (Convertible RIs allow family change) |
-| Services | EC2, Fargate, Lambda (plus separate SageMaker AI Savings Plans) | EC2, RDS, ElastiCache, OpenSearch, Redshift |
-| Max discount | Compute SP up to 66%; EC2 Instance SP up to 72% | Standard RI up to 72%; Convertible RI up to 66% |
-| Use | **Default for EC2/Fargate/Lambda** | **Required for RDS/ElastiCache/OpenSearch/Redshift** (no SP option) |
+| Services | Compute: EC2, Fargate, Lambda. Database: Aurora, RDS, DynamoDB, ElastiCache, DocumentDB, Neptune, Keyspaces, Timestream, DMS, OpenSearch. Separate SageMaker AI plan | EC2, RDS, ElastiCache, OpenSearch, Redshift |
+| Max discount | Compute SP 66%; EC2 Instance SP 72%; Database SP 35% (serverless; 20% provisioned) | Standard RI up to 72%; Convertible RI up to 66% |
+| Use | **Default for EC2/Fargate/Lambda**; Database SP (1-year, latest instance generations and serverless) when the engine or family may change | **Redshift** (no SP option), older database instance generations, or a deeper discount on a stable database shape |
 
 ### ECS vs EKS
 
@@ -242,7 +247,7 @@ Ordered by increasing cost and complexity, decreasing RTO/RPO. Multi-AZ inside o
 
 The seven migration strategies are **retire, retain, rehost, relocate, repurchase, replatform, refactor**. AWS's own large-migration guidance: use rehost/replatform/relocate/retire at scale and **modernize after the migration completes**, not during it.
 
-**Currency note — teach both facts.** The certification guides still name AWS Migration Hub, Application Discovery Service, and the Snow Family. As of AWS's current documentation, Migration Hub and Application Discovery Service are **closed to new customers (November 7, 2025)**, Snowball Edge is closed to new customers with **full commercial-Region discontinuation dated December 31, 2026** (Snowcone discontinued November 12, 2024), and **Application Migration Service is now "AWS Transform MGN."** A 2026 migration project provisions AWS Transform, DataSync, and Data Transfer Terminal. Detail in `references/resilience-migration.md`.
+**Currency note — teach both facts.** The certification guides still name AWS Migration Hub, Application Discovery Service, and the Snow Family. As of AWS's current documentation, Migration Hub and Application Discovery Service are **closed to new customers (November 7, 2025)**, Snowball Edge is closed to new customers and AWS **ends Snowball support in all commercial Regions on December 31, 2026** (GovCloud and ADC Region customers with active jobs are unaffected; Snowcone discontinued November 12, 2024), and **Application Migration Service is now "AWS Transform MGN."** A 2026 migration project provisions AWS Transform, DataSync, and Data Transfer Terminal. Detail in `references/resilience-migration.md`.
 
 ## Analytics Baseline
 
@@ -266,15 +271,15 @@ Selection shortcuts: new to streaming -> Kinesis Data Streams; prefer open sourc
 | Resource | Approximate monthly cost |
 |---|---|
 | t4g.micro (2 vCPU, 1 GB) | $6 |
-| m7g.large (2 vCPU, 8 GB) | $56 |
-| m7g.xlarge (4 vCPU, 16 GB) | $112 |
+| m7g.large (2 vCPU, 8 GB) | $60 |
+| m7g.xlarge (4 vCPU, 16 GB) | $119 |
 | ALB (base, before LCU) | $16 |
 | NAT Gateway per AZ | $32.85 + $0.045/GB |
 | EBS gp3 100 GB | $8 |
 | S3 Standard 1 TB | $23 |
-| Aurora db.r6g.large | $194 |
+| Aurora db.r6g.large | $190 |
 | RDS db.t4g.micro | $12 |
-| ElastiCache cache.t4g.micro | $12 |
+| ElastiCache cache.t4g.micro (Redis OSS; Valkey ~$9) | $12 |
 | EKS control plane (Standard Support) | $73 |
 | Public IPv4 address | $3.60 |
 | VPC interface endpoint per ENI/AZ | $7.30 + $0.01/GB |
@@ -317,7 +322,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Diagnostic Scripts
 
-Read-only AWS CLI FinOps scripts in `scripts/`. All commands, flags, and `--query` paths verified against the official AWS CLI v2 reference on 2026-08-08.
+Read-only AWS CLI FinOps scripts in `scripts/`. Commands, flags, and `--query` paths match the AWS API service models as of December 2026.
 
 - `scripts/01-account-cost-summary.sh` — month-to-date spend by service with prior-month trend
 - `scripts/02-savings-coverage.sh` — Savings Plans / RI coverage and utilization (commitment lever)
@@ -330,6 +335,13 @@ Read-only AWS CLI FinOps scripts in `scripts/`. All commands, flags, and `--quer
 - https://aws.amazon.com/about-aws/whats-new/2024/12/amazon-eks-auto-mode/
 - https://aws.amazon.com/ec2/instance-types/graviton/
 - https://aws.amazon.com/savingsplans/compute-pricing/
+- https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html
+- https://aws.amazon.com/blogs/aws/introducing-database-savings-plans-for-aws-databases/
+- https://aws.amazon.com/about-aws/whats-new/2026/03/dbsp-opensearch-service-neptune-analytics/
+- https://aws.amazon.com/blogs/compute/announcing-90-minute-function-timeout-on-aws-lambda-managed-instances/
+- https://aws.amazon.com/about-aws/whats-new/2026/03/lambda-32-gb-memory-16-vcpus/
+- https://docs.aws.amazon.com/ec2/latest/instancetypes/doc-history.html
+- https://aws.amazon.com/blogs/aws/launching-s3-files-making-s3-buckets-accessible-as-file-systems/
 - https://aws.amazon.com/ec2/pricing/reserved-instances/
 - https://aws.amazon.com/compute-optimizer/pricing/
 - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-allocation-strategies.html

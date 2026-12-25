@@ -52,7 +52,7 @@ At scale, use **Control Tower** as the orchestration layer instead of replicatin
 
 "The Security Tooling account is dedicated to operating security services, monitoring AWS accounts, and automating security alerting and response." Three objectives: a dedicated account with controlled access for guardrails, monitoring, and response; centralized security infrastructure supporting traceability; and defense in depth via a control layer separate from workload accounts.
 
-**This is the delegated-administrator account for nearly every org-wide security service:** IAM centralized root-access management, AWS Config, Firewall Manager, GuardDuty, IAM Access Analyzer, Macie, Security Hub / Security Hub CSPM, Detective, Audit Manager, Inspector, CloudTrail, Systems Manager, CloudWatch, and AWS Security Incident Response. Whenever a per-service checklist says "delegated administrator," this is the account it means.
+**This is the delegated-administrator account for nearly every org-wide security service:** IAM centralized root-access management, AWS Config, Firewall Manager, GuardDuty, IAM Access Analyzer, Macie, Security Hub / Security Hub CSPM, Detective, Audit Manager (closed to new setups since April 30, 2026; use Config conformance packs), Inspector, CloudTrail, Systems Manager, CloudWatch, and AWS Security Incident Response. Whenever a per-service checklist says "delegated administrator," this is the account it means.
 
 ### Log Archive account
 
@@ -98,6 +98,8 @@ Mechanics: CloudTrail creates the `AWSServiceRoleForCloudTrail` service-linked r
 
 **Management versus data events:** by default trails log management events but not data events. Data-event logging is opt-in per resource and carries volume-driven cost. For an organization trail configured in the console, only management-account resources are listed, but you can add member-account resource ARNs directly with no cross-account resource-policy setup.
 
+**Do not design new log analytics on CloudTrail Lake.** It is closed to new customers; query the trail in S3 or route events to CloudWatch or Security Lake.
+
 **SRA target state:** organization trail delivering management events across the management account and every member account, **multi-Region** with global-resource events, additional trails for data events on sensitive resources only, **Security Tooling as delegated administrator**, auto-enabled for new accounts, logs to a central bucket in **Log Archive**, **log file validation enabled**, integrated with CloudWatch Logs, **encrypted with a customer-managed KMS key**, and the bucket carrying **Object Lock and versioning** plus a resource policy restricting uploads to the trail ARN.
 
 ### Amazon GuardDuty
@@ -127,7 +129,7 @@ Optional protection plans, each individually enabled and billed: EKS audit logs,
 
 > Source: https://docs.aws.amazon.com/securityhub/latest/userguide/central-configuration-intro.html, .../securityhub-accounts-orgs.html, .../standards-reference.html (official)
 
-Recent documentation calls the finding-aggregation and standards service **"Security Hub CSPM"**, distinguishing it from the newer exposure-correlation layer built on top. One delegated administrator can manage up to **10,000 member accounts**.
+**"Security Hub CSPM"** is the standards-and-controls service. **"AWS Security Hub"** is the unified findings layer above it: core aggregation is free and exposure correlation is in the optional Essentials plan (pricing in `references/security.md`). AWS Organizations also has Security Hub, GuardDuty, and Inspector policy types for managing these services centrally. One delegated administrator can manage up to **10,000 member accounts**.
 
 **Use central configuration.** "AWS strongly recommends using it because it lets the administrator customize security coverage for the organization." From the delegated-administrator account in one **home Region**, you configure Security Hub CSPM, standards, and controls for accounts and OUs across all **linked Regions**.
 
@@ -240,7 +242,7 @@ AWS's own one-line positioning within the detection-and-response domain:
 
 **The complementarity to keep straight:** Config asks *what is this resource's configuration*; Security Hub CSPM asks *does that configuration match a standard*; CloudTrail asks *what actions were taken*; GuardDuty asks *was any of that behavior malicious*; Inspector asks *does this workload have a known vulnerability regardless of behavior*; Detective asks *given a finding, what is the full story*. **Security Hub CSPM checks are configuration-state; GuardDuty checks are behavioral.** None substitutes for another, which is why the SRA enables nearly all of them org-wide and feeds them into Security Hub for correlation.
 
-Integration relationships worth preserving: Security Hub CSPM, Config, GuardDuty, Inspector, and Audit Manager all integrate *into* Security Hub CSPM; GuardDuty integrates with Detective and Security Lake; Detective integrates with all three.
+Integration relationships worth preserving: GuardDuty, Inspector, and Macie findings flow into Security Hub, and Config supplies the rules behind Security Hub CSPM; GuardDuty integrates with Detective and Security Lake; Detective integrates with all three.
 
 ## Sources
 
@@ -267,5 +269,8 @@ Integration relationships worth preserving: Security Hub CSPM, Config, GuardDuty
 - https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html
 - https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html
 - https://docs.aws.amazon.com/decision-guides/latest/security-on-aws-how-to-choose/choosing-aws-security-services.html
+- https://aws.amazon.com/about-aws/whats-new/2026/12/security-hub-core-capabilities-no-cost/
+- https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html
+- https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies.html
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08; lifecycle, quota and pricing items re-checked December 2026

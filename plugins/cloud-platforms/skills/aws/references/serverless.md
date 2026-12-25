@@ -13,6 +13,13 @@
 - **Layers:** maximum **5 layers per function**; **250 MB unzipped deployment package including layers and custom runtimes**. Use for large dependencies, custom runtimes, and shared utility code; version layers independently from functions.
 - **Extensions:** companion processes alongside the function. Internal extensions run in-process; external extensions run as separate processes. Common uses are observability agents, secrets prefetching, and custom log routing.
 
+### Long-running and stateful Lambda
+
+> Source: https://aws.amazon.com/blogs/compute/announcing-90-minute-function-timeout-on-aws-lambda-managed-instances/ (official)
+
+- **Durable functions** checkpoint and resume multi-step code. The whole execution can run up to 1 year when invoked asynchronously. Choose them for code-first workflows; choose Step Functions for visual, service-integration-driven orchestration.
+- **Lambda Managed Instances** allow a 90-minute timeout on asynchronous invocations and most event source mappings (Amazon MQ and DocumentDB mappings and synchronous calls stay at 15 minutes). Standard functions stay at 15 minutes.
+
 ### Edge compute: CloudFront Functions vs Lambda@Edge
 
 > Source: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html and https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-function-restrictions.html (official)
@@ -109,6 +116,12 @@ Express is orders of magnitude cheaper for high-volume, short workflows because 
 
 EventBridge is the default event router on AWS: content-based filtering on any JSON field, schema registry, archive and replay, and third-party SaaS sources.
 
+### Enhanced and classic custom buses
+
+> Source: https://aws.amazon.com/about-aws/whats-new/2026/09/eventbridge-relaunches-custom-event-buses/ and https://aws.amazon.com/eventbridge/pricing/ (official)
+
+Custom buses come in two kinds. The **enhanced custom event bus** (September 2026, 14 Regions at launch) adds native strict ordering, content-based deduplication, retention of 24 hours extendable to 1 year, a Subscriber resource for filtering and delivery, and cross-account sharing through AWS RAM. It bills by data: ingress $0.18/GB (first 5,000 GB/month), egress $0.05/GB, extra retention $0.08/GB-month. The earlier kind is now **custom event bus - classic**, billed per event, with unchanged APIs. Evaluate the enhanced bus first for new high-volume or ordered workloads in supported Regions. The rules, targets, archive, and per-event figures below describe classic buses.
+
 ### Buses, rules, and quotas
 
 - Bus types: **default** (AWS service events), **custom** (your application events, one per bounded context), **partner** (SaaS sources).
@@ -152,4 +165,4 @@ Same-account event delivery is free; cross-account delivery is billed per millio
 - https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html
 - https://aws.amazon.com/eventbridge/pricing/
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08 to 2026-12-25

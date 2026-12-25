@@ -43,7 +43,7 @@ The right cloud is determined by workload requirements, organizational context, 
 
 #### Amazon Web Services (AWS)
 
-**Best for:** General-purpose workloads, broadest service catalog (200+ services), largest talent pool, most third-party integrations (ISVs support AWS first), serverless-first architectures (Lambda ecosystem most mature), IoT workloads, broadest geographic coverage (33+ regions).
+**Best for:** General-purpose workloads, broad service catalog (200+ services), largest talent pool, most third-party integrations (ISVs support AWS first), serverless-first architectures (Lambda ecosystem most mature), IoT workloads, wide geographic coverage.
 
 **Strengths:** Service breadth, marketplace, documentation depth, community size, partner network, compliance frameworks (GovCloud, FedRAMP High).
 
@@ -51,7 +51,7 @@ The right cloud is determined by workload requirements, organizational context, 
 
 #### Microsoft Azure
 
-**Best for:** Organizations with existing Microsoft investments (O365, Active Directory, SQL Server, .NET), hybrid cloud (Azure Arc, Azure Stack HCI -- strongest hybrid story), Windows Server workloads, Entra ID identity, SAP on cloud, government/regulated industries (sovereign clouds).
+**Best for:** Organizations with existing Microsoft investments (Microsoft 365, Active Directory, SQL Server, .NET), hybrid cloud (Azure Arc, Azure Local, formerly Azure Stack HCI), Windows Server workloads, Entra ID identity, SAP on cloud, government/regulated industries (sovereign clouds).
 
 **Strengths:** Enterprise identity (Entra ID), hybrid cloud (Arc), Microsoft ecosystem integration, enterprise sales relationships, single vendor for productivity + cloud.
 
@@ -59,7 +59,7 @@ The right cloud is determined by workload requirements, organizational context, 
 
 #### Google Cloud Platform (GCP)
 
-**Best for:** Data-intensive/analytics workloads (BigQuery is best-in-class), Kubernetes-native architectures (GKE -- Google invented K8s), AI/ML workloads (Vertex AI, TPU access), cost-sensitive workloads (automatic Sustained Use Discounts, custom machine types), real-time data processing (Pub/Sub + Dataflow).
+**Best for:** Data-intensive/analytics workloads (BigQuery), Kubernetes-native architectures (GKE; Kubernetes originated at Google), AI/ML workloads (Gemini Enterprise Agent Platform, formerly Vertex AI; TPU access), cost-sensitive workloads (custom machine types, flexible commitments), real-time data processing (Pub/Sub + Dataflow).
 
 **Strengths:** Data analytics, Kubernetes, AI/ML, network performance (private global backbone), pricing simplicity, custom machine types.
 
@@ -73,8 +73,8 @@ The right cloud is determined by workload requirements, organizational context, 
 | Vendor relationships | AWS partner agreements | Microsoft EA/CSP | Google enterprise deal |
 | Service-specific strength | Broadest catalog | Identity/hybrid | Data/AI/K8s |
 | Talent availability | Largest pool | Large (.NET + cloud) | Smaller, specialized |
-| Cost optimization | RIs + Savings Plans | RIs + Hybrid Benefit | SUDs + Custom VMs |
-| Enterprise integration | Broad ISV support | O365/AD/SAP integration | Workspace/BigQuery |
+| Cost optimization | RIs + Savings Plans | RIs + Savings Plans + Hybrid Benefit | CUDs + Custom VMs |
+| Enterprise integration | Broad ISV support | Microsoft 365/AD/SAP integration | Workspace/BigQuery |
 | Compliance | Most certifications | Sovereign clouds, Gov | Strong EU data residency |
 
 ### Decision Process
@@ -89,10 +89,10 @@ The right cloud is determined by workload requirements, organizational context, 
 ### Quick Decision Tree
 
 ```
-Heavy Microsoft ecosystem (AD, O365, .NET, SQL Server)?
+Heavy Microsoft ecosystem (AD, Microsoft 365, .NET, SQL Server)?
   YES --> Azure
   NO --> Primary workload is data/analytics or AI/ML?
-    YES --> GCP (BigQuery, Vertex AI)
+    YES --> GCP (BigQuery, Agent Platform)
     NO --> Kubernetes-native architecture?
       YES --> GCP (GKE) or AWS (EKS) -- both strong
       NO --> Need broadest service catalog + largest talent pool?
@@ -154,7 +154,7 @@ Regulatory/compliance requires multiple clouds?
 **Landing zone per cloud:**
 - AWS: Control Tower + Organizations + SCPs
 - Azure: Azure Landing Zones + Management Groups + Azure Policy
-- GCP: Cloud Foundation Toolkit + Organization Policies + Shared VPC
+- GCP: Cloud Foundation Fabric FAST + Organization Policies + Shared VPC
 
 **Shared services layer:**
 - CI/CD: single platform deploying to all clouds
@@ -171,33 +171,34 @@ For complete tables, load `references/service-mapping.md`. Key equivalences:
 | VMs | EC2 | Virtual Machines | Compute Engine |
 | Kubernetes | EKS | AKS | GKE |
 | Serverless containers | Fargate | Container Apps | Cloud Run |
-| Functions | Lambda | Functions | Cloud Functions |
+| Functions | Lambda | Functions | Cloud Run functions |
 | Object storage | S3 | Blob Storage | Cloud Storage |
 | Managed RDBMS | RDS / Aurora | Azure SQL / Azure DB | Cloud SQL / AlloyDB |
 | NoSQL key-value | DynamoDB | Cosmos DB | Bigtable |
-| Data warehouse | Redshift | Synapse Analytics | BigQuery |
+| Data warehouse | Redshift | Fabric Data Warehouse (Synapse: existing estates) | BigQuery |
 | CDN | CloudFront | Front Door | Cloud CDN |
 | Identity | IAM | Entra ID + RBAC | IAM |
+| In-memory cache | ElastiCache | Azure Managed Redis | Memorystore |
 | Secrets | Secrets Manager | Key Vault | Secret Manager |
-| IaC (native) | CloudFormation | Bicep | Config Connector |
+| IaC (native) | CloudFormation | Bicep | Infrastructure Manager / Config Connector |
 | Monitoring | CloudWatch | Monitor + Log Analytics | Cloud Monitoring |
-| ML Platform | SageMaker | Azure ML | Vertex AI |
-| LLM Hosting | Bedrock | Azure OpenAI | Vertex AI Model Garden |
+| ML Platform | SageMaker AI | Azure ML | Agent Platform (formerly Vertex AI) |
+| LLM Hosting | Bedrock | Microsoft Foundry (Azure OpenAI) | Agent Platform Model Garden |
 
 ### Pricing Model Differences
 
 | Mechanism | AWS | Azure | GCP |
 |-----------|-----|-------|-----|
-| Auto-discount | -- | -- | SUDs: up to 30% for VMs running 25%+ of month |
-| Reserved (1yr / 3yr) | Up to 42% / 60% | Up to 40% / 60% | CUDs: up to 37% / 55% |
-| Flexible commitment | Savings Plans | Savings Plans | CUDs |
-| BYOL savings | -- | Hybrid Benefit (up to 85%) | -- |
-| Custom machine types | -- | -- | Yes (pay for exact vCPU/RAM) |
+| Auto-discount | -- | -- | SUDs: up to 30%, older series only (N1, N2, N2D, C2, M1, M2) |
+| Resource commitment (maximum) | RIs: up to 72% | Reservations: up to 72% | CUDs: up to 55% (70% memory-optimized) |
+| Flexible compute commitment | Savings Plans: up to 66% | Savings plan: up to 65% | Flexible CUDs: typically 28% / 46% (1yr / 3yr) |
+| BYOL savings | Dedicated Hosts | Hybrid Benefit (Windows Server, SQL Server) | Sole-tenant nodes |
+| Custom machine types | -- | -- | Yes, on supported series |
 | Spot/preemptible | Up to 90% (2-min warning) | Up to 90% (30-sec) | Up to 91% (30-sec) |
-| Cross-AZ egress | $0.01/GB each direction | **Free** | **Free** |
-| Internet egress (10 TB) | $0.09/GB | $0.087/GB | $0.085-0.12/GB |
+| Cross-zone, same region | $0.01/GB each direction | No rate listed | $0.01/GiB |
+| Internet egress (first paid tier) | $0.09/GB | $0.087/GB | $0.12/GiB (Premium), $0.085/GiB (Standard) |
 
-**Key insight:** Azure and GCP do not charge for cross-AZ traffic within a region. AWS charges $0.01/GB each direction, which compounds for distributed architectures. GCP's automatic Sustained Use Discounts require no commitment -- they apply automatically.
+**Key insight:** AWS and GCP charge for cross-zone traffic within a region, which compounds for distributed architectures. GCP's Sustained Use Discounts need no commitment but do not apply to current series such as E2, N4, C3 and C4, so plan on CUDs there.
 
 ## Well-Architected Principles (Cross-Cloud)
 
@@ -234,7 +235,7 @@ Every application in a migration portfolio should be assigned one of the 7 Rs. F
 | **Relocate** | VMware-to-VMware cloud migration. | Low | Large VMware estate |
 | **Replatform** | Targeted optimizations (e.g., self-hosted DB to managed). | Medium | Quick wins available |
 | **Refactor** | Redesign as cloud-native (microservices, serverless). | High | Strategic applications |
-| **Repurchase** | Replace with SaaS (Exchange to O365, CRM to Salesforce). | Medium | SaaS meets requirements |
+| **Repurchase** | Replace with SaaS (Exchange to Microsoft 365, CRM to Salesforce). | Medium | SaaS meets requirements |
 
 ### Migration Sequencing
 
@@ -274,7 +275,7 @@ For vendor-specific implementation guidance, use:
 
 - `aws` skill -- EC2, S3, Lambda, RDS, Aurora, DynamoDB, EKS, ECS, VPC, IAM, CloudFront, cost optimization. Compute selection, storage tiering, database selection, networking, security, serverless patterns.
 - `azure` skill -- Virtual Machines, App Service, Functions, Blob Storage, Azure SQL, Cosmos DB, AKS, Entra ID, networking, cost optimization.
-- `gcp` skill -- Compute Engine, Cloud Run, GKE, Cloud Storage, BigQuery, Cloud SQL, AlloyDB, Spanner, Vertex AI, networking, cost optimization.
+- `gcp` skill -- Compute Engine, Cloud Run, GKE, Cloud Storage, BigQuery, Cloud SQL, AlloyDB, Spanner, Agent Platform (formerly Vertex AI), networking, cost optimization.
 - `cloudflare` skill -- Workers, Durable Objects, D1, KV, Queues, Workflows, Containers, Workers AI. An edge developer platform rather than a full hyperscaler, so the comparison tables here leave it out.
 
 ## Official Vendor Sources
@@ -294,6 +295,6 @@ As of 2026-12, all three providers terminate hybrid ML-KEM TLS somewhere but def
 Load these when you need deep knowledge for a specific area:
 
 - `references/service-mapping.md` -- Complete cross-cloud service equivalence tables across compute, storage, database, networking, security, serverless, AI/ML, data analytics, and DevOps. Read when comparing services across clouds.
-- `references/well-architected.md` -- Cross-cloud design principles by pillar, per-cloud framework summaries (AWS 6 pillars, Azure 5 pillars, GCP 5 focus areas), tools, and recommended organizational structures. Read for architecture reviews.
+- `references/well-architected.md` -- Cross-cloud design principles by pillar, per-cloud framework summaries (AWS 6 pillars, Azure 5 pillars, Google Cloud 6 pillars), tools, and recommended organizational structures. Read for architecture reviews.
 - `references/migration.md` -- 7 Rs framework, migration sequencing, tools by cloud, data migration patterns (online vs offline), database migration, cross-cloud migration. Read for migration planning.
 - `references/finops.md` -- FinOps phases, tagging strategy, chargeback vs showback, anomaly detection, commitment management, unit economics, cost optimization wins by category. Read for cost management questions.

@@ -2,29 +2,29 @@
 
 > Prices are us-central1 unless noted. Verify at https://cloud.google.com/pricing.
 
-## 1. Vertex AI (AI/ML Platform)
+## 1. Gemini Enterprise Agent Platform (formerly Vertex AI)
 
-Comprehensive ML platform covering the full lifecycle.
+ML and agent platform covering the full lifecycle. Renames in 2026: Vertex AI -> Agent Platform, Vertex AI Studio -> Agent Studio, Vertex AI Agent Engine -> Agent Runtime. APIs and `gcloud ai` commands still use Vertex identifiers in places.
 
 ### AutoML (No-Code/Low-Code)
 
-- Image classification/detection, text classification/extraction/sentiment, video, tabular.
-- Upload data -> train -> deploy. No code required.
+- Image, video, and tabular models without writing code. Supported data types change; check the docs.
 - Pricing: $3.15-$13.00/node-hour (training) + prediction compute.
 
 ### Custom Training
 
 - Pre-built containers (TensorFlow, PyTorch, XGBoost, scikit-learn) or custom.
-- GPUs: T4, V100, A100, H100. TPUs: v2, v3, v4, v5e.
+- Accelerators: GPUs from the G2/G4/A2/A3/A4 series; TPUs. Check regional availability.
 - Distributed training: multi-worker, multi-GPU, parameter servers.
 - Hyperparameter tuning: Bayesian optimization via Vizier.
 
 ### Model Garden
 
-200+ pre-trained and open models:
-- Foundation: Gemini (1.5 Pro, 1.5 Flash, 2.0), Imagen, Codey, Chirp.
-- Open: Llama, Mistral, Gemma.
+Google, partner, and open models:
+- Google: Gemini, Imagen, Chirp, Gemma.
+- Partner and open: for example Llama and Mistral.
 - One-click deployment or fine-tuning.
+- Never hard-code a model version from memory; check the model lifecycle page for current and retiring versions.
 
 ### Prediction
 
@@ -45,7 +45,7 @@ Comprehensive ML platform covering the full lifecycle.
 | Component | Cost |
 |-----------|------|
 | AutoML training | $3.15-$13.00/node-hour |
-| Gemini API | $0.075-$5.00/M tokens |
+| Gemini API | Per token, by model |
 | Prediction endpoints | Per allocated resources |
 | Storage | $0.023/GB/month |
 
@@ -54,9 +54,10 @@ Comprehensive ML platform covering the full lifecycle.
 ## 2. TPUs (Tensor Processing Units -- Unique to GCP)
 
 Custom ASICs designed for ML workloads:
-- **TPU v5e:** Cost-efficient inference and small-medium training. $1.20/chip/hr on-demand, $0.48/chip/hr 3yr CUD.
-- **TPU v5p:** Large-scale training, up to 8960 chips per pod.
-- **TPU v4:** Mature, well-supported, pod-scale training.
+- **TPU v7x:** newest generation; large-scale training and inference.
+- **TPU v6e:** current general choice for training and inference.
+- **TPU v5p / v5e:** earlier generations; v5p for large-scale training, v5e for cost-efficient work ($1.20/chip/hr on-demand, $0.48/chip/hr 3yr CUD).
+- Check TPU regions and versions before sizing.
 - vs GPUs: TPUs excel at large matrix operations (transformers). GPUs more flexible (custom CUDA kernels, diverse architectures).
 - Multislice training: span jobs across TPU slices for massive parallelism.
 
@@ -68,21 +69,20 @@ Custom ASICs designed for ML workloads:
 
 Fully managed, globally distributed messaging:
 - Publisher -> Topic -> Subscription -> Subscriber.
-- Push (HTTP), Pull (poll), BigQuery (direct write) subscriptions.
-- At-least-once delivery. Exactly-once with ordering key.
-- Retention: 7 days default, up to 31 days.
+- Push (HTTP), Pull, BigQuery, and Cloud Storage subscriptions.
+- At-least-once delivery by default. Exactly-once delivery is a pull-subscription option; ordering (by key) is a separate subscription setting.
+- Subscription retention: 7 days default, up to 31 days.
 
 ### Pricing
 
-- Messages: $0.04/GB (after 10 GB free/month).
+- Message delivery: $40/TiB (first 10 GiB/month free); BigQuery and Cloud Storage subscriptions $50/TiB.
+- Storage: $0.27/GiB-month for retained messages and backlog older than 1 day.
 - Seek (replay): $0.006/GB scanned.
 - Minimum 1 KB per message for billing.
 
-### Pub/Sub Lite (Cost-Optimized)
+### Pub/Sub Lite
 
-- Zonal (not global): lower availability, lower cost.
-- Reserved throughput: $0.006/MiB/hr (publish), $0.003/MiB/hr (subscribe).
-- 5-10x cheaper than standard for high-volume, latency-tolerant workloads.
+Turned down on March 18, 2026. Use Pub/Sub, or Google Cloud Managed Service for Apache Kafka.
 
 ---
 
@@ -93,17 +93,17 @@ Managed Apache Beam runner (unified batch + stream):
 - Streaming Engine: offloads shuffle to managed service (reduces worker cost).
 - FlexRS: batch jobs on Spot VMs (40% savings).
 - Pricing: vCPU $0.056/hr, memory $0.003557/GB/hr, Streaming Engine $0.018/hr.
-- vs Dataproc (Spark): Dataflow = fully managed, Beam SDK. Dataproc = managed Spark/Hadoop, Spark ecosystem.
+- vs Managed Service for Apache Spark: Dataflow runs Beam; Managed Spark runs the Spark ecosystem.
 
 ---
 
-## 5. Dataproc (Managed Spark/Hadoop)
+## 5. Managed Service for Apache Spark (formerly Dataproc)
 
-- Managed Spark, Hadoop, Flink, Presto.
+- Managed Spark, Hadoop, Flink, Presto. CLI remains `gcloud dataproc`.
 - 90-second cluster startup.
 - Pricing: $0.01/vCPU/hr premium on Compute Engine costs.
-- **Dataproc Serverless:** Submit Spark jobs without cluster management.
-- Cost optimization: preemptible secondary workers, autoscaling, ephemeral clusters (store data in GCS).
+- **Serverless mode** (formerly Dataproc Serverless): submit Spark jobs without cluster management.
+- Cost optimization: Spot secondary workers (`--num-secondary-workers`), autoscaling, ephemeral clusters (store data in GCS).
 
 ---
 
@@ -115,10 +115,10 @@ Managed Apache Beam runner (unified batch + stream):
 
 ---
 
-## 7. Composer (Managed Apache Airflow)
+## 7. Managed Service for Apache Airflow (formerly Composer)
 
 - Workflow orchestration with DAGs.
-- Composer 2: auto-scaling, pay-per-use compute.
+- Use the Gen 3 environment (`composer-3-airflow-*` images) for new deployments; autoscaling, pay-per-use compute. CLI remains `gcloud composer`.
 - Minimum ~$300-400/month.
 - For complex pipeline orchestration with scheduling, dependencies, monitoring.
 
@@ -128,7 +128,7 @@ Managed Apache Beam runner (unified batch + stream):
 
 - Unified eventing for GCP. 130+ source services.
 - Sources: Google Cloud services, Pub/Sub, third-party (Cloud Audit Logs).
-- Targets: Cloud Run, Cloud Functions (2nd gen), GKE, Workflows.
+- Targets: Cloud Run, Cloud Run functions, GKE, Workflows.
 - No separate Eventarc charge (pay for underlying services).
 
 ---
@@ -138,14 +138,14 @@ Managed Apache Beam runner (unified batch + stream):
 - Serverless CI/CD. Build steps as Docker containers.
 - Triggers: GitHub, Cloud Source, Bitbucket, webhook, Pub/Sub.
 - Private pools for VPC access.
-- Pricing: $0.003/build-minute (first 120 min/day free).
+- Pricing: $0.003/build-minute; first 2,500 build-minutes/month free (e2-standard-2, default pool).
 
 ---
 
 ## 10. Artifact Registry
 
 - Container images + language packages (Docker, Maven, npm, Python, Go, Helm, Apt, Yum).
-- Replaces Container Registry (GCR).
+- Container Registry is turned down; use Artifact Registry (`gcloud artifacts docker upgrade` helps migrate).
 - Remote repositories: proxy upstream (Docker Hub, npm, Maven Central).
 - Vulnerability scanning.
 - Pricing: $0.10/GB/month + egress.

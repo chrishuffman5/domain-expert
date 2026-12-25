@@ -18,11 +18,11 @@ Keep in current environment. Recently upgraded on-prem, regulatory constraints, 
 
 ### 3. Rehost (Lift and Shift)
 
-Move as-is to cloud VMs with minimal changes. Fast but doesn't leverage cloud-native benefits. Often results in higher cloud costs than on-prem without optimization. Tools: AWS Application Migration Service (MGN), Azure Migrate, GCP Migrate for Compute Engine.
+Move as-is to cloud VMs with minimal changes. Fast but doesn't leverage cloud-native benefits. Often results in higher cloud costs than on-prem without optimization. Tools: AWS Transform MGN, Azure Catalyst (formerly Azure Migrate), Google Migrate to Virtual Machines.
 
 ### 4. Relocate (Hypervisor-Level Lift and Shift)
 
-Move VMware VMs to cloud VMware environment without re-platforming. Low effort. Options: VMware Cloud on AWS, Azure VMware Solution, Google Cloud VMware Engine.
+Move VMware VMs to cloud VMware environment without re-platforming. Low effort. Options: Amazon Elastic VMware Service (EVS), Azure VMware Solution, Google Cloud VMware Engine. VMware Cloud on AWS is a Broadcom offering. Confirm VMware Cloud Foundation licensing before choosing.
 
 ### 5. Replatform (Lift, Tinker, and Shift)
 
@@ -34,7 +34,7 @@ Redesign to be cloud-native. Microservices, serverless, event-driven. Best long-
 
 ### 7. Repurchase (Replace with SaaS)
 
-Replace custom/on-prem software with SaaS equivalent. Examples: on-prem Exchange to O365, on-prem CRM to Salesforce, self-hosted monitoring to Datadog. Medium effort (data migration + user training).
+Replace custom/on-prem software with SaaS equivalent. Examples: on-prem Exchange to Microsoft 365, on-prem CRM to Salesforce, self-hosted monitoring to Datadog. Medium effort (data migration + user training).
 
 ### Quick Decision Tree
 
@@ -80,12 +80,12 @@ Too complex or risky to move now?
 
 | Tool | Purpose |
 |------|---------|
-| Migration Hub | Central tracking dashboard for all migrations |
-| Application Migration Service (MGN) | Automated rehost of servers (replaces CloudEndure) |
+| AWS Transform | Discovery, assessment, planning, and modernization (VMware, .NET, mainframe). Use it instead of Migration Hub and Application Discovery Service, which are closed to new customers |
+| AWS Transform MGN (formerly Application Migration Service) | Automated rehost of servers |
 | Database Migration Service (DMS) | Continuous database replication for migration |
 | Schema Conversion Tool (SCT) | Convert database schemas between engines |
 | DataSync | High-speed data transfer to/from AWS |
-| Snow Family (Snowball, Snowcone, Snowmobile) | Physical data transfer for large datasets |
+| Data Transfer Terminal | Bring your own storage devices to an AWS location for upload. Do not plan on the Snow Family: Snowball Edge is closed to new customers and ends in commercial Regions on December 31, 2026 |
 | Transfer Family | Managed SFTP/FTPS/FTP for S3 and EFS |
 | Migration Evaluator | Build business case for migration (TCO analysis) |
 
@@ -93,24 +93,25 @@ Too complex or risky to move now?
 
 | Tool | Purpose |
 |------|---------|
-| Azure Migrate | Central hub: discovery, assessment, migration of servers, databases, web apps |
+| Azure Catalyst (renamed from Azure Migrate, November 2026) | Central hub: discovery, assessment, migration of servers, databases, web apps |
 | Database Migration Service | Online and offline database migration |
-| Data Box (Disk, Standard, Heavy) | Physical data transfer devices |
+| Data Box (Disk; 120 TB and 525 TB devices) | Physical data transfer. Data Box Heavy is retired |
 | AzCopy | High-performance command-line data transfer |
 | Azure Site Recovery | Disaster recovery and rehost migration |
-| Azure Migrate: App Containerization | Containerize ASP.NET and Java web apps |
+| App Containerization (Azure Catalyst) | Containerize ASP.NET and Java web apps |
 | Storage Migration Service | Migrate file servers to Azure |
-| Total Cost of Ownership Calculator | Build business case for Azure migration |
+| Business case (Azure Catalyst) | TCO and return on investment from discovered inventory |
 
 ### GCP Migration Tools
 
 | Tool | Purpose |
 |------|---------|
-| Migrate for Compute Engine | Automated VM migration with minimal downtime |
-| Database Migration Service | Managed migration for MySQL, PostgreSQL, SQL Server to Cloud SQL / AlloyDB |
-| Transfer Service | Online data transfer from on-prem, other clouds, or internet sources |
+| Migration Center | Discovery, assessment, and planning |
+| Migrate to Virtual Machines | Automated VM migration with minimal downtime |
+| Database Migration Service | Managed migration for MySQL, PostgreSQL, SQL Server, Oracle to Cloud SQL / AlloyDB |
+| Storage Transfer Service | Online data transfer from on-prem, other clouds, or internet sources |
 | Transfer Appliance | Physical data transfer device for large datasets |
-| Migrate for Anthos | Containerize and migrate VMs to GKE |
+| Migrate to Containers | Convert VM workloads to containers for GKE or Cloud Run (local CLI) |
 | BigQuery Data Transfer Service | Automated data loading into BigQuery |
 | Cloud Foundation Toolkit | IaC templates for landing zone setup |
 | Rapid Migration Program (RaMP) | Methodology and tools for accelerated migration |
@@ -121,7 +122,7 @@ Too complex or risky to move now?
 
 ### Online vs. Offline Migration
 
-**Online (network-based):** Continuous replication over network. Best for databases and active file systems. Tools: DMS (all clouds), DataSync (AWS), AzCopy (Azure), Transfer Service (GCP).
+**Online (network-based):** Continuous replication over network. Best for databases and active file systems. Tools: DMS (all clouds), DataSync (AWS), AzCopy (Azure), Storage Transfer Service (GCP).
 
 **Offline (physical transfer):** Ship physical devices when network transfer would take too long.
 
@@ -157,10 +158,10 @@ When migrating between clouds (not just from on-prem):
 
 ## Certification Paths by Cloud
 
-For teams building cloud skills during/before migration:
+For teams building cloud skills during/before migration (as of December 2026):
 
-**AWS:** Cloud Practitioner > Solutions Architect Associate > Developer/SysOps Associate > Solutions Architect Professional > Specialty (Security, Networking, Database, ML)
+**AWS:** Cloud Practitioner or AI Practitioner > Solutions Architect / Developer / CloudOps Engineer (formerly SysOps) / Data Engineer / Machine Learning Engineer Associate > Solutions Architect / DevOps Engineer / Generative AI Developer Professional > Specialty (Advanced Networking, Security). Source: https://docs.aws.amazon.com/aws-certification/latest/examguides/aws-certification-exam-guides.html
 
-**Azure:** AZ-900 Fundamentals > AZ-104 Administrator / AZ-204 Developer > AZ-305 Architect Expert > AZ-400 DevOps Engineer > Specialty (AZ-500 Security, DP-300 Database)
+**Azure:** AZ-900 Fundamentals > AZ-104 Administrator > AZ-305 Architect Expert, with DP-300 for databases. Do not plan on AZ-204, AZ-500, AZ-800, AZ-801, AI-900, AI-102 or DP-100: all retired in 2026. AZ-400 retires February 1, 2027. Check the retirement list before booking: https://learn.microsoft.com/en-us/credentials/support/retired-certification-exams
 
-**GCP:** Cloud Digital Leader > Associate Cloud Engineer > Professional Cloud Architect > Professional Cloud DevOps / Security / Data / ML Engineer
+**GCP:** Cloud Digital Leader or Generative AI Leader > Associate Cloud Engineer / Data Practitioner > Professional Cloud Architect > Professional specializations (DevOps, Security, Network, Database, Data, Machine Learning, Developer, Security Operations). Source: https://cloud.google.com/learn/certification

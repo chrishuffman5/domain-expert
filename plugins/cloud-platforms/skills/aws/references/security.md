@@ -144,13 +144,14 @@ GuardDuty's foundational sources — CloudTrail management events, VPC Flow Logs
 | Source / plan | Current billing metric |
 |---|---|
 | CloudTrail management events | **$4.00 per million events** |
-| VPC Flow Logs | **Tiered per GB: $1.00/GB first 500 GB, $0.50/GB next 2,000 GB, $0.25/GB beyond** |
+| VPC Flow Logs | **Tiered per GB: $1.00/GB first 500 GB, $0.50/GB next 2,000 GB, $0.25/GB next 7,500 GB, $0.15/GB beyond 10,000 GB** |
 | **DNS query logs** | **Now billed per GB on the same tiers as flow logs — no longer per million queries** |
 | S3 data events (S3 Protection) | $0.80 per million events (first 500M tier) |
 | EKS audit logs (EKS Protection) | $1.60 per million events (first 100M tier) |
 | **Lambda Protection** | **A share of the same tiered per-GB flow-log pricing — not a per-million-events rate** |
-| **EC2 Runtime Monitoring** | **Tiered per vCPU per MONTH: $1.50/vCPU-month first 500 vCPUs, $0.75 beyond — not an hourly rate** |
-| **Malware Protection** | EBS scanning $0.03/GB; S3 scanning ~$0.09/GB plus $0.215 per 1,000 objects; AWS Backup scanning $0.05/GB |
+| **EC2 Runtime Monitoring** | **Tiered per vCPU per MONTH: $1.50/vCPU-month first 500 vCPUs, $0.75 next 4,500, $0.25 beyond 5,000 — not an hourly rate** |
+| **Malware Protection** | EBS scanning $0.03/GB; S3 scanning $0.09/GB plus $0.215 per 1,000 objects; AWS Backup scanning $0.05/GB |
+| AI data events | $1.00/GB first 500 GB, tiering down to $0.15/GB |
 | **RDS Protection** | $1.00 per vCPU-month (provisioned instances); $0.25 per ACU-month (Aurora Serverless v2) |
 
 Three of these are **metric changes, not price drift** — DNS logs, Lambda Protection, and EC2 Runtime Monitoring are billed on a different unit than older material states, so a cost estimate built on the old metrics will be wrong by more than a rounding error.
@@ -161,11 +162,18 @@ Three of these are **metric changes, not price drift** — DNS logs, Lambda Prot
 
 ## Security Hub
 
-> Source: https://aws.amazon.com/security-hub/pricing/ (official)
+> Source: https://aws.amazon.com/security-hub/pricing/ and https://aws.amazon.com/about-aws/whats-new/2026/12/security-hub-core-capabilities-no-cost/ (official)
 
-**The per-check pricing model is gone.** Security Hub is now priced through a consolidated, resource-based **Essentials plan at $3.75 per resource unit per month**, pay-as-you-go, where a resource unit counts per asset class — for example 1 EC2 instance or Azure VM = 1 unit, 12 Lambda functions = 1 unit, 18 container images = 1 unit, 125 IAM users or roles = 1 unit. The Essentials plan **consolidates Security Hub, Amazon Inspector, and CSPM into a single per-resource price**. A 30-day unlimited free trial is available, and an **Extended plan** adds per-solution pricing across endpoint, identity, email, network, and data categories via third-party integrations.
+**Two products share the name.** **AWS Security Hub** is the unified layer over findings; **Security Hub CSPM** is the standards-and-controls posture service. As of December 2026 they bill as follows:
 
-Any cost model quoting "$0.0010 per check per account per Region" is describing a pricing scheme AWS no longer uses as its primary mechanism — rebuild the estimate on resource units.
+| Tier | What you get | Billing |
+|---|---|---|
+| Security Hub core | Findings from enabled AWS security services in OCSF, cross-account and cross-Region aggregation, automation rules, Jira/ServiceNow ticketing | **No additional charge** (since December 16, 2026); the services producing findings still bill |
+| Essentials plan (optional) | Adds exposure findings and attack paths, remediation plans, inventory, SBOM, network scanning, unused-access findings, Azure and GCP coverage | **About $3.75 per resource unit per month** (1 EC2 instance or VM = 1 unit, 12 Lambda functions, 18 container images, 125 identities); 30-day trial |
+| Add-ons and Extended plan | Threat analytics, scanning add-ons, partner solutions | Usage-based, per add-on or partner |
+| Security Hub CSPM without Essentials | Standards checks | **Per security check** per account per Region per month: $0.0010 for the first 100,000, $0.0008 to 500,000, $0.0005 beyond |
+
+Estimate on the model the account actually has enabled: resource units with Essentials, checks for CSPM alone.
 
 Standards guidance is unchanged: enable **AWS Foundational Security Best Practices** everywhere as the baseline, add **CIS AWS Foundations Benchmark**, and add NIST/PCI DSS as compliance scope requires. Aggregate findings to one home Region. Org-wide enablement (central configuration, delegated administration, auto-enable) is in `references/security-platform.md`.
 
@@ -231,5 +239,6 @@ Deploy every managed rule group in **COUNT** mode first, run 1-2 weeks, analyze 
 - https://aws.amazon.com/security-hub/pricing/
 - https://aws.amazon.com/config/pricing/
 - https://aws.amazon.com/waf/pricing/
+- https://aws.amazon.com/about-aws/whats-new/2026/12/security-hub-core-capabilities-no-cost/
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08; lifecycle, quota and pricing items re-checked December 2026

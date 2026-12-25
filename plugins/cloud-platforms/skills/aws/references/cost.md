@@ -49,7 +49,7 @@ Two corrections at once versus older material: the rate is **$0.10/day, not $0.0
 > Source: https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html and https://aws.amazon.com/compute-optimizer/pricing/ (official)
 
 - Default analysis window: **14 days** of CloudWatch metrics. Free.
-- Enhanced infrastructure metrics (paid opt-in, **$0.0003360215 per resource-hour**) extend the lookback to **93 days**.
+- Enhanced infrastructure metrics (paid opt-in for EC2 and RDS instances, **$0.0003360215 per resource-hour**) extend the lookback to **93 days**.
 - **Coverage is far wider than EC2/Lambda/EBS/Fargate:** it now also covers **EC2 Auto Scaling groups, Aurora and RDS databases, NAT Gateway, DynamoDB, ElastiCache, MemoryDB, DocumentDB, WorkSpaces, SageMaker, and commercial software licenses.**
 
 That coverage matters for the traps below: idle RDS, oversized ElastiCache, and DynamoDB capacity-mode choices now all have a native recommendation path rather than requiring a hand-built CloudWatch threshold review.
@@ -79,18 +79,20 @@ Organization-wide S3 visibility: bucket sizes, access patterns, cost efficiency.
 
 ## Purchasing Options
 
-> Source: https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html (official)
+> Source: https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html and https://aws.amazon.com/blogs/aws/introducing-database-savings-plans-for-aws-databases/ (official)
 
 | Feature | Savings Plans | Reserved Instances |
 |---|---|---|
 | Flexibility | Compute SP: any family/size/AZ/Region/OS/tenancy. EC2 Instance SP: one family in one Region | Locked to type and Region (Convertible RIs allow family change) |
-| Services covered | EC2, Fargate, Lambda | EC2, RDS, ElastiCache, OpenSearch, Redshift |
+| Services covered | EC2, Fargate, Lambda; managed databases and OpenSearch (Database SP); SageMaker AI | EC2, RDS, ElastiCache, OpenSearch, Redshift |
 | Max discount | "Up to 72% on your AWS compute workloads" | Up to 72% (Standard), up to 66% (Convertible) |
 | Payment options | All Upfront, Partial Upfront, No Upfront | Same |
 
-**Three plan types, not two.** Alongside Compute Savings Plans and EC2 Instance Savings Plans, AWS documents **SageMaker AI Savings Plans** — "lower prices for your Amazon SageMaker AI instance usage, regardless of instance family, size, component, or Region." It is a separate commitment from a Compute Savings Plan and is easy to miss on accounts with significant SageMaker spend.
+**Four plan types.** Compute (up to 66%), EC2 Instance (up to 72%), Database (up to 35%), and SageMaker AI (up to 64%). Each is a separate commitment, so check database and SageMaker spend, not only compute.
 
-**Start with Compute Savings Plans.** Move to EC2 Instance Savings Plans only where family and Region are certain for the whole term. Use Reserved Instances where there is no Savings Plans option at all (RDS, ElastiCache, OpenSearch, Redshift).
+**Database Savings Plans** are 1-year plans covering Aurora, RDS, DynamoDB, ElastiCache, DocumentDB, Neptune (including Neptune Analytics), Keyspaces, Timestream, DMS, and OpenSearch: up to 35% serverless, 20% provisioned instances on the latest generations, 18% DynamoDB/Keyspaces on-demand, 12% their provisioned capacity.
+
+**Start with Compute Savings Plans.** Move to EC2 Instance Savings Plans only where family and Region are certain for the whole term. Use Reserved Instances for Redshift, for database instance generations Database Savings Plans do not cover, and where a stable database shape earns a deeper reserved discount.
 
 **Spot** for batch, CI/CD runners, data processing, and stateless web tiers behind a mixed-instances ASG. Never for databases, stateful services, or anything that cannot absorb a 2-minute interruption notice.
 
@@ -143,7 +145,7 @@ Organization-wide S3 visibility: bucket sizes, access patterns, cost efficiency.
 
 Ordered by typical impact:
 
-1. Savings Plans and RIs on steady-state compute and databases
+1. Savings Plans (Compute, Database) and RIs on steady-state compute and databases
 2. Right-size over-provisioned resources (Compute Optimizer)
 3. Storage tiering and lifecycle policies
 4. Eliminate waste — unattached EBS, idle RDS, unassociated EIPs, forgotten Regions
@@ -160,13 +162,13 @@ Ordered by typical impact:
 
 All figures are PRICE-VOLATILE illustrations of *shape* — which line dominates — not quotes.
 
-### Web application stack (~$625/mo on-demand, ~$470/mo with Savings Plans)
+### Web application stack (~$580/mo on-demand; commitments lower the compute, database, and cache lines)
 
 ```
-Compute   2x m7g.large Multi-AZ                $112
+Compute   2x m7g.large Multi-AZ                $119
 ALB       base + LCU                            $26
-Aurora    db.r6g.large + 100 GB storage        $204
-Cache     ElastiCache cache.r6g.large          $165
+Aurora    db.r6g.large + 100 GB storage        $200
+Cache     ElastiCache Valkey cache.r6g.large   $120
 S3        500 GB + requests                     $19
 NAT       2 AZs + 100 GB processed              $70
 CloudWatch                                      $10
@@ -233,4 +235,4 @@ Dominant lever: Lambda duration (roughly 60% of the total). Second lever: log vo
 - https://aws.amazon.com/elasticache/pricing/
 - https://aws.amazon.com/athena/pricing/
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08 to 2026-12-25

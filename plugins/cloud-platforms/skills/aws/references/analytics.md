@@ -27,7 +27,7 @@
 "AWS Glue is a serverless data integration service that makes it easy for analytics users to discover, prepare, move, and integrate data from multiple sources." It fills two roles the exams and most architectures treat separately:
 
 1. **Data Catalog** — the persistent, **Hive Metastore-compatible** metadata repository. Once tables are registered, "You can immediately search and query cataloged data using Amazon Athena, Amazon EMR, and Amazon Redshift Spectrum."
-2. **ETL engine** — Spark-based (DynamicFrames) or Ray-based jobs, authored visually in Glue Studio or by code, with triggers and workflows.
+2. **ETL engine** — Spark or Python shell jobs (Ray jobs are closed to new customers), authored visually in Glue Studio or by code, with triggers and workflows.
 
 **Crawlers** are the automated schema-discovery mechanism: they connect to a store, infer schema and statistics, and populate the Data Catalog. Run them on a schedule so new partitions and schema drift are picked up — "Athena returns no rows for data that is definitely in S3" is almost always a missing or stale crawler run.
 
@@ -85,6 +85,8 @@ Producers write records; multiple independent consumer applications read the sam
 
 Documented limits: on-demand "accommodates up to double the peak write throughput observed in the previous 30 days" and auto-splits a shard when incoming traffic exceeds **500 KB/s**; **a single partition key is capped at 1 MB/s and 1,000 records/second even in on-demand mode** — uneven partition keys still throttle, and manual shard splitting in provisioned mode is the fix. **Enhanced Fan-Out supports up to 20 consumer applications** per stream in standard on-demand, raised to **50** under On-demand Advantage. Streams can switch between on-demand and provisioned **twice within 24 hours**.
 
+Records are 1 MiB by default and can be configured up to **10 MiB**. **Streaming tables** deliver a stream straight into Apache Iceberg tables on S3 Tables with inline compaction, without a consumer to write (https://aws.amazon.com/about-aws/whats-new/2026/08/kinesis/data-delivery-s3-tables/); compare it with Firehose for that path.
+
 Provisioned sizing formula: `shards = ceiling(max(write_KiB/1024, read_KiB/2048))`.
 
 ### Amazon Data Firehose
@@ -95,9 +97,9 @@ Provisioned sizing formula: `shards = ceiling(max(write_KiB/1024, read_KiB/2048)
 
 Destinations: S3, Redshift, OpenSearch Service, OpenSearch Serverless, Splunk, **Apache Iceberg Tables**, and custom or supported third-party HTTP endpoints (Datadog, Dynatrace, LogicMonitor, MongoDB, New Relic, Coralogix, Elastic).
 
-Mechanics: a Firehose stream buffers by **buffer size (MB)** or **buffer interval (seconds)** before flushing — which is exactly why there is no read-side API. It can also read from an existing Kinesis Data Stream instead of direct-PUT producers. Max record size **1,000 KB**.
+Mechanics: a Firehose stream buffers by **buffer size (MB)** or **buffer interval (seconds)** before flushing — which is exactly why there is no read-side API. It can also read from an existing Kinesis Data Stream instead of direct-PUT producers. Max record size **1,000 KB** (smaller than a Kinesis stream's 10 MiB ceiling).
 
-Pricing by source: **$0.029/GB** ingested for Direct PUT or Kinesis source (first 500 TB/month, billed in 5 KB increments); **$0.055/GB** for MSK source (no rounding, billed on the higher of ingested versus delivered); **$0.13/GB** for Vended Logs. Add-ons: format conversion (JSON to Parquet/ORC) **+$0.018/GB**; dynamic partitioning **+$0.020/GB** plus $0.005 per 1,000 S3 objects (plus $0.07 per JQ-processing-hour if JQ is used); VPC delivery **+$0.01/GB plus $0.01 per AZ-hour**. Destination surcharges: Snowflake $0.071/GB, Apache Iceberg Tables $0.045/GB from a Kinesis source.
+Pricing by source: **$0.029/GB** ingested for Direct PUT or Kinesis source (first 500 TB/month, billed in 5 KB increments); **$0.055/GB** for MSK source (no rounding, billed on the higher of ingested versus delivered); **$0.13/GB** for Vended Logs. Add-ons: format conversion (JSON to Parquet/ORC) **+$0.018/GB**; dynamic partitioning **+$0.020/GB** plus $0.005 per 1,000 S3 objects (plus $0.07 per JQ-processing-hour if JQ is used); VPC delivery **+$0.01/GB plus $0.01 per AZ-hour**. Destination surcharges: Snowflake $0.071/GB, Apache Iceberg Tables $0.045/GB from a Kinesis or MSK source, $0.075/GB from Direct PUT (first tier).
 
 ### Amazon MSK
 
@@ -149,7 +151,7 @@ The BI layer reads directly from Athena, Redshift Spectrum, S3, and many other s
 
 SPICE capacity mechanics: allocated **per Region and shared by all users in the account/Region**; a default allocation lands in the home Region and other Regions start at zero. Logical size is computed post-transformation — decimals and dates cost 8 bytes per cell plus 4 bytes overhead; **strings cost their UTF-8 length plus 24 bytes overhead**, making string-heavy datasets the most expensive to hold.
 
-**Pricing:** Author **$24/user/month**, Author Pro **$40**; every provisioned Author includes a **10 GB SPICE allocation**. Reader **$3/user/month** (or $250/month for 500 reader sessions), Reader Pro **$20**. SPICE beyond the included allocation: **$0.38/GB-month**. Standard Edition (self-serve via API) $9/user/month annual or $12 monthly with 10 GB SPICE per user. Enterprise Edition is quote-based. A **$250/month infrastructure fee** applies once an account has Pro users or Q&A enabled.
+**Pricing:** Author **$24/user/month** ($18 on an annual subscription), Author Pro **$40**; every provisioned Author includes a **10 GB SPICE allocation**. Reader **$3/user/month** (or $250/month for 500 reader sessions), Reader Pro **$20**. SPICE beyond the included allocation: **$0.38/GB-month**. Standard Edition (self-serve via API) $9/user/month annual or $12 monthly with 10 GB SPICE per user. Enterprise Edition is quote-based. A **$250/month infrastructure fee** applies once an account has Pro users or Q&A enabled.
 
 **Decision rule:** the 8x gap between Author ($24) and Reader ($3) makes **role assignment the single biggest Quick cost lever** — the same shape as DynamoDB capacity mode elsewhere in this skill. Provision Authors only for people who build dashboards.
 
@@ -240,4 +242,4 @@ Given a scenario, identify the missing layer rather than reciting features:
 - https://aws.amazon.com/what-is/data-lake/
 - https://docs.aws.amazon.com/whitepapers/latest/big-data-analytics-options/example-1-queries-against-an-amazon-s3-data-lake.html
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08 to 2026-12-25

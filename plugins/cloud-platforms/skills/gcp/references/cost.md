@@ -6,39 +6,41 @@
 
 ### Sustained Use Discounts (SUDs)
 
-Automatic 30% discount for running instances all month. No commitment, no reservation, no upfront payment.
+Automatic discount of up to 30% for eligible resources running most of the month. No commitment or upfront payment.
 
 - Usage tracked per vCPU-hour and memory-GB-hour per region.
-- Tiers: 0-25% = full price; 25-50% = 20% off; 50-75% = 40% off; 75-100% = 60% off.
-- Effective 100% monthly usage discount: ~30%.
-- Applies to: N1, N2, N2D, C2 families.
-- NOT: E2, Tau, A2, A3 (already optimized pricing).
+- Starts above 25% monthly usage and grows in steps; the maximum depends on series.
+- Applies to: N1, N2, N2D, C2, M1, M2, sole-tenant nodes, N1-attached GPUs.
+- NOT: E2, N4, C3, C4, Tau, accelerator-optimized series.
 - SUDs + CUDs do not stack. CUDs replace SUDs.
 
 ### Custom Machine Types
 
-Specify exact vCPU (1-96) and memory (0.9-6.5 GB/vCPU). Extended memory up to 12 GB/vCPU. Available for N1, N2, N2D, E2. AWS/Azure force fixed sizes.
+Specify vCPU and memory (with optional extended memory) on supported series instead of rounding up to a predefined size.
 
 ### Per-Second Billing
 
-All compute bills per second (1-minute minimum for VMs). Some AWS/Azure services have hourly minimums.
+Compute bills per second (1-minute minimum for VMs).
 
 ### Free Tier
 
 | Service | Free Amount | Monthly Value |
 |---------|-------------|---------------|
 | e2-micro VM | 1 per month (US regions) | ~$4-5 |
-| Cloud Functions | 2M invocations | Significant |
-| BigQuery | 1 TB queries + 10 GB storage | ~$6.25 |
-| Cloud Storage | 5 GB Standard | ~$0.10 |
+| Cloud Run functions | 2M invocations | Significant |
+| BigQuery | 1 TiB queries + 10 GiB storage | ~$6.25 |
+| Cloud Storage | 5 GB Standard (us-west1, us-central1, us-east1) | ~$0.10 |
 | Firestore | 50K reads, 20K writes/day | Significant |
 | Cloud Run | 2M requests | Significant |
-| Cloud Build | 120 build-min/day | ~$11 |
-| Pub/Sub | 10 GB | ~$0.40 |
+| Cloud Build | 2,500 build-min/month (e2-standard-2, default pool) | Significant |
+| Pub/Sub | 10 GiB | ~$0.40 |
+| Secret Manager | 6 active versions, 10K accesses | Small |
+| GKE | Cluster fee for one zonal or Autopilot cluster | $74.40 |
+| Cloud Logging | 50 GiB per project | Significant |
 
 ### CUD Flexibility
 
-Resource-based CUDs commit to vCPU/memory quantities, applying across any matching instance in the project/region. Simpler than AWS RIs.
+Resource-based CUDs commit to resource quantities in one project and region (shareable across the billing account). Compute flexible CUDs commit to hourly spend and follow usage across projects, regions, series, GKE, and Cloud Run.
 
 ### Billing Export to BigQuery
 
@@ -48,15 +50,24 @@ Export detailed billing to BigQuery and analyze with SQL. Build custom dashboard
 
 ## 2. Committed Use Discounts (CUDs)
 
-| Term | Discount |
-|------|----------|
-| 1-year | Up to 57% |
-| 3-year | Up to 70% |
+**Resource-based:** up to 55% off (up to 70% for memory-optimized series). Covers vCPU, memory, GPUs, Local SSD, sole-tenant nodes, OS licenses.
 
-- **Resource-based:** Commit vCPU + memory quantities. Apply across project/region.
-- **Spend-based:** Commit hourly spend for GPUs and local SSDs.
-- CUD sharing across projects within billing account (enable explicitly).
-- Start with 1-year, move to 3-year once confident.
+**Compute flexible (spend-based):**
+
+| Spend covered | 1-year | 3-year |
+|---------------|--------|--------|
+| C2, C2D, C3, C3D, C4, C4A, C4D, E2, N1, N2, N2D, N4, N4D, N4A, Z3 vCPU and memory | 28% | 46% |
+| GKE | 28% | 46% |
+| Cloud Run instance-based services, jobs, worker pools | 28% | 46% |
+| Cloud Run request-based services and Cloud Run functions | 17% | 17% |
+| C4N, M4N | 28% | 54% |
+| H3, H4D | 17% | 38% |
+| G2 (incl. L4) / G4 (incl. RTX PRO 6000) | 21% / 16% | 43% / 42% |
+| M1-M4 | none | 63% |
+
+- Flexible CUDs do not cover networking, or GPUs other than those in G2 and G4.
+- Other services have their own CUDs (BigQuery, Spanner, Bigtable, AlloyDB, Cloud SQL).
+- CUDs replace SUDs on committed usage. Start with 1-year, move to 3-year once confident.
 
 ---
 
@@ -94,8 +105,8 @@ Key-value pairs on resources (e.g., `team:data-platform`, `env:production`):
 2. Right-size with Recommender (check weekly).
 3. Use custom machine types to eliminate waste.
 4. Convert predictable workloads to CUDs (1yr first, then 3yr).
-5. Spot/preemptible for fault-tolerant work.
-6. Cloud Run / Cloud Functions for intermittent workloads (scale to zero).
+5. Spot VMs for fault-tolerant work.
+6. Cloud Run / Cloud Run functions for intermittent workloads (scale to zero).
 7. Schedule non-production VMs to stop outside business hours.
 
 ### Storage
@@ -111,14 +122,14 @@ Key-value pairs on resources (e.g., `team:data-platform`, `env:production`):
 1. Partition and cluster BigQuery tables (biggest lever).
 2. Set `maximum_bytes_billed` on all queries.
 3. Use BigQuery editions with autoscaling for heavy users.
-4. Batch-load into BigQuery (free) instead of streaming ($0.05/GB).
+4. Batch-load into BigQuery (free); when streaming, use the Storage Write API.
 5. Monitor INFORMATION_SCHEMA for expensive queries.
 6. Use materialized views for common aggregations.
 
 ### Networking
 
 1. Evaluate Standard Tier for latency-tolerant workloads.
-2. Cloud Interconnect for high-volume transfers (60-75% lower egress).
+2. Cloud Interconnect for high-volume transfers (much lower egress than Premium Tier internet).
 3. Same-zone traffic when possible (free).
 4. Cloud CDN for static content.
 
@@ -128,7 +139,7 @@ Key-value pairs on resources (e.g., `team:data-platform`, `env:production`):
 2. Spot pods for fault-tolerant workloads (60-91% savings).
 3. Standard: right-size nodes, cluster autoscaler, VPA.
 4. GKE cost allocation per namespace/team.
-5. Consolidate into fewer clusters (save $73/mo mgmt fee per cluster).
+5. Consolidate into fewer clusters (saves about $73/mo management fee per cluster, Autopilot included).
 
 ---
 
@@ -138,30 +149,30 @@ Key-value pairs on resources (e.g., `team:data-platform`, `env:production`):
 
 - **BigQuery** vs Redshift/Synapse: serverless model wins for variable analytics.
 - **GKE Autopilot** vs EKS/AKS: per-pod billing avoids overprovisioning.
-- **Cloud Run** vs Fargate: concurrency model means fewer billable instances.
-- **SUDs:** 30% automatic discount with no action required.
+- **Cloud Run** vs always-on container services: scale-to-zero and request-based billing.
+- **SUDs:** up to 30% automatic discount on eligible series.
 - **Custom machine types:** Avoid paying for unused resources.
 - **Sustained workloads without commitment:** SUDs = built-in advantage.
 
 ### Where GCP Is Typically More Expensive
 
-- **Network egress:** Premium Tier $0.08-0.23/GB vs AWS $0.05-0.09 vs Azure $0.05-0.08.
-- **GKE Standard management fee:** $73/mo (same as EKS, vs AKS free control plane).
-- **Spanner:** No equivalent at this price point in AWS/Azure.
+- **Network egress:** Premium Tier $0.08-0.23/GiB; compare with AWS and Azure list prices for the same path.
+- **GKE cluster fee:** $0.10/hr in both modes (AKS has a free control-plane tier).
+- **Spanner:** higher entry cost than a single-instance relational service.
 - **Object storage cold retrieval:** Fees can add up.
 
 ### Roughly Equivalent
 
-- Compute Engine vs EC2 vs Azure VMs (on-demand): within 5-10%.
+- Compute Engine vs EC2 vs Azure VMs (on-demand): similar; compare the specific series and region.
 - Cloud Storage vs S3 vs Blob: similar Standard pricing.
-- Cloud Functions vs Lambda vs Azure Functions: similar models.
-- Cloud SQL vs RDS vs Azure SQL: within 10-15%.
+- Cloud Run functions vs Lambda vs Azure Functions: similar models.
+- Cloud SQL vs RDS vs Azure SQL: similar; compare the specific configuration.
 
 ---
 
 ## 6. Budget and Alerts
 
-GCP does not stop resources when budget is exceeded. Set alerts:
+A budget alone does not stop resources. **Spend caps** (Preview) block further usage of one service in one project at a monthly limit until lifted; they cover the Gemini API, Agent Platform, Cloud Run, and Cloud Run functions (https://cloud.google.com/blog/topics/cost-management/new-early-anomalies-and-spend-caps-on-google-cloud-budgets). Set alerts:
 - Thresholds at 50%, 90%, 100%+ of budget.
 - Notifications via email or Pub/Sub.
 - Quotas: API rate limits and resource caps (request increases as needed).
