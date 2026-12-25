@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 — 2026-12-14
+
+- Re-verify all 23 families against official sources and raise the catalog from 63 to 88 model identities (28 added, 3 removed). `validate_catalog.py` and its regression test now expect 88 rows; evidence split is 5 observed / 41 proxy / 42 unknown. Catalog `as_of` is 2026-12-14.
+- Added: `qwen4-max`, `Qwen/Qwen4-35B-A3B`, `glm-5.4`, `kimi-k3.1-pro`, `MiniMax-M4`, `MiniMax-M3.1-Flash`, `doubao-seed-2-1-pro-260915`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-4-live`, `grok-4.3`, `us.amazon.ergo-1.0`, `pplx-decider-v1.3`, `pplx-decider-flash-v1.3`, `TabPFN-4`, `mistralai/Mistral-Large-4-1T-A52B`, `meta-models/Muse-Spark-Open-816B-A42B`, `meta-models/Muse-Glimmer-30B`, `microsoft/Phi-4-reasoning-vision-15B`, `ibm-granite/granite-4.2-30b`, `ibm-granite/granite-4.2-8b`, two NVIDIA Nemotron 3.5 checkpoints and three more Gemma 4 sizes. Each has a version reference.
+- Removed: `grok-build-0.1` (end of life 2026-11-19) and the redundant `gpt-6-sol` and `gpt-6.1-sol` rows (still served, superseded by `gpt-6.2-sol` at the same price).
+- Status changes on existing rows: `qwen3.8-max`, `glm-5.3`, `kimi-k3`, `MiniMax-M3`, `gpt-6-astra`, `pplx-decider-v1.1-27b`, `TabPFN-3.5` (hosted default) and `doubao-seed-2-1-pro-260628` are superseded; `gemini-4-argon` is deprecated and reroutes to `gemini-4-carbon` from 2026-12-15; `kimi-k2.7-code` is deprecated; Mistral Large 3 is deprecated on the API. The `gpt-5.6-sol` promotion ended ($5/$30 again) and `gemini-3.8-flash` is $0.75/$3.75 through 2026-12-31.
+- No newer model found for Claude, DeepSeek, Cohere Command, Jev, TabICL or gpt-oss; those rows were re-verified only.
+- Family skills updated for the new tiers; five trigger-eval prompts now name current models.
+- Two Seed rows (`dola-seed-2-1-turbo-260628`, `ByteDance-Seed/Seed-OSS-36B-Instruct`) keep their 2026-10-16 retrieval date.
+
 ## 1.1.1 — 2026-11-13
 
 - Rename the `jev-system-one` skill to `jev` (invoke as `/ai-models:jev`). Its catalog `family`, version-reference path, trigger evals, specialist knowledge map, README section and the tabpfn/tabicl boundary clauses follow the rename. API/SDK integration still routes to `ai:jev`.

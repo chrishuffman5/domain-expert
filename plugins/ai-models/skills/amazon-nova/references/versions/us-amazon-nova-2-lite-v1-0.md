@@ -34,6 +34,14 @@ The core inference guide says Nova requests may take up to 60 minutes. Client re
 
 > Source: https://docs.aws.amazon.com/nova/latest/nova2-userguide/what-is-nova-2.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html (inspected 2026-10-16)
 
+## Bedrock model card facts (2026-12-14)
+
+The Bedrock model card lists: launch date Dec 02, 2025; lifecycle Active; "EOL no sooner than" Dec 02, 2026 with a legacy period of at least 6 months (so the model cannot be retired before then, and a Legacy notice precedes any EOL); Model EOL date N/A; context 1M tokens; max output 64K; knowledge cutoff Oct 2025. Reasoning is supported but off by default; enable with `reasoningConfig` and set effort low, medium or high. Supported APIs: Converse and Invoke on `bedrock-runtime` only (Responses, Chat Completions and `bedrock-mantle` are not supported). Not supported on the card: structured outputs, count tokens, Knowledge Bases, intelligent prompt routing, Agents, Flows. Client-side tool calling, Guardrails, streaming and explicit prompt caching (5-minute TTL, up to 4 checkpoints) are supported. Service tiers: Standard, Priority and Flex supported; Reserved not.
+
+Inference IDs on the card: base `amazon.nova-2-lite-v1:0`; Geo `us.`, `eu.` and `jp.amazon.nova-2-lite-v1:0`; Global `global.amazon.nova-2-lite-v1:0`. In-Region inference is not supported in any region listed (Geo and Global only). The card links to Bedrock pricing and gives no rate, so the price stays not stated.
+
+> Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html (inspected 2026-12-14)
+
 ## Selection and limits
 
 Choose Nova 2 Lite when a managed Bedrock model, multimodal understanding and cost/latency-oriented high-volume processing are relevant. It is the general-purpose model in this selected Nova subset. Choose Nova 2 Sonic when the application needs live speech-to-speech interaction; Sonic is not a text-only Lite alternative. If the actual need is semantic similarity or cross-modal retrieval, choose an embeddings model, not this text-generating model; that embedding model is not in the current 63-model catalog subset.
@@ -56,5 +64,8 @@ The official core inference page currently documents `us.amazon.nova-2-lite-v1:0
 - https://docs.aws.amazon.com/nova/latest/nova2-userguide/what-is-nova-2.html
 - https://docs.aws.amazon.com/nova/latest/nova2-userguide/using-multimodal-models.html
 - https://docs.aws.amazon.com/nova/latest/nova2-userguide/on-demand-inference.html
+- https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html
+- https://docs.aws.amazon.com/nova/latest/nova2-userguide/whats-new.html
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/what-is-nova-2.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/whats-new.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html

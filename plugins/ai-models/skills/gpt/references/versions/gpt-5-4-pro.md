@@ -63,6 +63,15 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://openai.com/index/introducing-gpt-5-4/
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Pricing page (2026-12-14) unchanged: $30 / $180, over 272K $60 / $270, Batch/Flex $15/$90. The model page was not re-fetched.
+- No deprecation row for gpt-5.4-pro; the 2027-01-11 EU-residency/fast-tier deprecation names GPT-5.2, GPT-5.4 and GPT-5.4 mini only.
+
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+> Source: https://developers.openai.com/api/docs/models
+
 ## Sources
 
 - https://openai.com/index/introducing-gpt-5-4/
@@ -71,3 +80,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/deprecations
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models

@@ -124,7 +124,7 @@
     {
       "id": "grok-curation-pos",
       "skill": "grok",
-      "prompt": "xAI lists `grok-code-fast-1` and `grok-build-0.1`. Are these two models or an alias relationship? Compare the canonical coding identity with Grok 4.7 for repository work and long-context cost.",
+      "prompt": "xAI retired `grok-build-0.1`. Which Grok model is the coding identity now, and how do Grok 4.7 and Grok 4.3 compare for repository work and long-context cost?",
       "should_trigger": true
     },
     {
@@ -172,7 +172,7 @@
     {
       "id": "minimax-pos",
       "skill": "minimax",
-      "prompt": "Is MiniMax-M3 suitable for a long-context multimodal agent, and what do we know about its downloadable weights and license?",
+      "prompt": "Is MiniMax-M4 suitable for a long-context multimodal agent, and what do we know about its downloadable weights and license?",
       "should_trigger": true
     },
     {
@@ -208,7 +208,7 @@
     {
       "id": "perplexity-decider-curation-pos",
       "skill": "perplexity-decider",
-      "prompt": "We need typed probabilities for ticket routing, not prose. Explain whether Perplexity Decider `pplx-decider-v1.1-27b` fits, what output shapes it supports, and what calibration and context unknowns matter.",
+      "prompt": "We need typed probabilities for ticket routing, not prose. Explain whether Perplexity Decider `pplx-decider-v1.3` fits, what output shapes it supports, and what calibration and context unknowns matter.",
       "should_trigger": true
     },
     {
@@ -232,7 +232,7 @@
     {
       "id": "qwen-pos",
       "skill": "qwen",
-      "prompt": "Choose between hosted Qwen Max, Flash and local Qwen3.8-27B for visual document work; compare context and license differences.",
+      "prompt": "Choose between hosted Qwen4-Max, Qwen3.8-Flash and the local Qwen4-35B-A3B checkpoint for visual document work; compare context and license differences.",
       "should_trigger": true
     },
     {
@@ -268,7 +268,7 @@
     {
       "id": "tabpfn-pos",
       "skill": "tabpfn",
-      "prompt": "We have labeled structured data for a supervised classification/regression task. Assess whether current default TabPFN-3.5 fits our row/feature scale and compare its weight license and evaluation requirements.",
+      "prompt": "We have labeled structured data for a supervised classification/regression task. Assess whether hosted TabPFN-4 or the open-weight TabPFN-3.5 fits our row/feature scale and compare the weight license and evaluation requirements.",
       "should_trigger": true
     },
     {

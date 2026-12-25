@@ -89,3 +89,5 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/deprecations
 
 Fetched: 2026-11-13 UTC.
+
+Re-verified 2026-12-14: superseded by `gpt-6.2-sol` (same $2/$10 base rate) and dropped from the OpenAI models index; still served with no deprecation row. No longer a catalog row; kept as a lifecycle note. Source: https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/deprecations

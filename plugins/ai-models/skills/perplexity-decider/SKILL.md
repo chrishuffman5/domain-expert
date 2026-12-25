@@ -1,7 +1,7 @@
 ---
 name: perplexity-decider
 license: MIT
-description: "Select Perplexity Decider for structured probability-bearing semantic decisions over text, JSON or images. WHEN: classification, routing, yes/no, choice, rubric scoring, Decider versus Jev fit. Do NOT use for other model families, Perplexity API calls/SDKs, search or inference routing, agent harnesses, training, or eval infrastructure; use `ai-models-specialist` for alternatives and the existing `ai` plugin for operations."
+description: "Select Perplexity Decider (v1.3 27B, Flash v1.3 4B, older v1.1/v1.2) for structured probability-bearing semantic decisions over text, JSON or images. WHEN: classification, routing, yes/no, choice, rubric scoring, locate spans, pplx-decider-latest, Decider versus Jev fit. Do NOT use for other model families, Perplexity API calls/SDKs, search or inference routing, agent harnesses, training, or eval infrastructure; use `ai-models-specialist` for alternatives and the existing `ai` plugin for operations."
 ---
 
 # Perplexity Decider selection
@@ -12,7 +12,9 @@ This skill covers the selected Perplexity decision model's identity, behavior an
 
 | Request | Read |
 |---|---|
-| Exact ID, structured decision types, limits, price and lifecycle | [`pplx-decider-v1.1-27b`](references/versions/pplx-decider-v1-1-27b.md) |
+| Current flagship decider: exact ID, question types incl. `locate`, limits, price | [`pplx-decider-v1.3`](references/versions/pplx-decider-v1-3.md) |
+| Cheap/fast or local 4B decider | [`pplx-decider-flash-v1.3`](references/versions/pplx-decider-flash-v1-3.md) |
+| Previous version lifecycle, v1 / v1.1 alias confusion | [`pplx-decider-v1.1-27b`](references/versions/pplx-decider-v1-1-27b.md) |
 | Decide between Perplexity Decider, Jev and other model families | `ai-models-specialist`, then read each candidate reference |
 | Perplexity API/SDK operations or Search/Agent API configuration | Existing `ai` plugin's relevant API/integration material |
 | Agent policy, human approval or tool execution | Existing `ai` plugin's agent/security skills |
@@ -24,11 +26,23 @@ This skill covers the selected Perplexity decision model's identity, behavior an
 
 | Model | Canonical ID | Output form | Best-fit task |
 |---|---|---|---|
-| Perplexity Decider 27B | `pplx-decider-v1.1-27b` | Typed probability result | Semantic classification, routing, choice or rubric scoring |
+| Perplexity Decider v1.3 (27B) | `pplx-decider-v1.3` | Typed probability result; adds `locate` spans | Default for semantic classification, routing, choice, rubric scoring |
+| Perplexity Decider Flash v1.3 (4B) | `pplx-decider-flash-v1.3` | Same, distilled from the 27B | Low-latency, lowest-cost ($0.01/M) or local routing |
+| Perplexity Decider 27B v1.1 | `pplx-decider-v1.1-27b` | Same, no `locate` | Superseded; still served as a legacy alias of `pplx-decider-v1-27b` |
 
-The catalog contains one Perplexity Decider identity. The older `pplx-decider-v1-27b` is a prior version still listed as working in the October 2026 changelog/pricing docs, not a separate current selection. Keep the current versioned ID distinct from any floating alias a cookbook or client may expose.
+Always pin a versioned ID. `pplx-decider-latest` selects v1.3 and `pplx-decider-flash-latest` selects flash v1.3 as of 2026-12-14; the November changelog warns that moving to v1.3 requires revalidating thresholds tuned on v1.2. `pplx-decider-v1.2` and `pplx-decider-flash-v1.2` are still available by name but are not separate catalog rows. A changelog correction says the legacy v1.1/v1 names are not aliases for v1.2.
 
 > Source: https://docs.perplexity.ai/docs/decisions/quickstart ; https://docs.perplexity.ai/docs/resources/changelog (inspected 2026-10-16)
+
+## Version update (2026-12-14)
+
+- Always choose v1.3 over v1.1 or v1.2 for new work: same $0.02 per 1M input tokens (output free), 256K context window, plus `locate`. Choose Flash v1.3 ($0.01 per 1M, 4M tokens/minute versus 15M) when latency or cost dominates and your labeled set shows acceptable accuracy.
+- New in November 2026: `mode: "web_grounding"` (Fast Search per question at $0.001 each, up to 100 questions) and URL-as-state fetching ($0.0005 per successful fetch). Grounding adds evidence but also cost and latency; it is not a substitute for your own retrieval.
+- Rate limit: 10 requests per second per organization. Image limit: up to 8 per question; request body 32 MiB.
+- Hugging Face lists v1.3, flash v1.3, v1.2, flash v1.2 and v1.1 under Apache-2.0 per the model cards, while the API docs describe a hosted service. The cards say the repositories are gated and need a token; treat open-weight availability as unverified until your access works.
+- Docs describe Decider for Mac (October 2026), which runs `pplx-decider-flash-v1.2` locally on Apple silicon with the API at `http://127.0.0.1:8080/v1/decisions`.
+
+> Source: https://docs.perplexity.ai/docs/decisions/decisions ; https://docs.perplexity.ai/docs/resources/changelog ; https://docs.perplexity.ai/docs/getting-started/pricing ; https://huggingface.co/perplexity-ai (inspected 2026-12-14)
 
 ## What makes this a decision model
 
@@ -57,7 +71,7 @@ The interface may be exposed by an API product, but this skill is about model su
 
 ## Price, limits and unknowns
 
-The inspected Perplexity price table lists $0.02 per million input tokens, free output and no per-request fee for the versioned Decider ID. The same table lists the older v1 ID. Exact context length is not given on the inspected decision model page; keep it unknown and consult current request limits.
+The inspected Perplexity price table lists $0.02 per million input tokens, free output and no per-request fee for the versioned Decider ID. The same table lists the older v1 ID. The Decisions docs now state a 256K-token context for both latest models (the 2026-10-16 snapshot had none); the v1.3 Hugging Face card says training used sequences up to 30,720 tokens and inputs are never truncated, so validate long inputs on your task.
 
 The official documentation does not establish a downloadable license. This is a hosted proprietary API model. The model-level usage total for Perplexity's own API was not disclosed. A scoped OpenRouter usage signal is recorded in the version reference and should remain clearly labeled as router-only traffic.
 
@@ -79,7 +93,7 @@ Minimize state to relevant information. Unrelated documents can raise cost and i
 
 The selected catalog entry has a 2026-10-13 OpenRouter public token-volume observation, retrieved on 2026-10-16. This is only traffic routed through OpenRouter; it excludes private and direct provider calls and is not unique users or quality evidence. The Perplexity docs describe example applications but do not publish an aggregate first-party model usage total.
 
-Perplexity's changelog states that v1.1 replaced v1; no retirement date was found for the older ID. Check the exact model list and price table before pinning or migrating. Avoid floating aliases when you need reproducible behavior.
+Perplexity's October changelog said v1.1 replaced v1, and the 2026-12-14 docs say v1.2 and v1.3 followed; the pricing and models pages now treat `pplx-decider-v1.1-27b` as a legacy alias of `pplx-decider-v1-27b`. No retirement date was found for any older ID. Check the exact model list and price table before pinning or migrating. Avoid floating aliases when you need reproducible behavior.
 
 > Source: https://openrouter.ai/rankings?benchmark=intelligence ; https://docs.perplexity.ai/docs/resources/changelog (inspected 2026-10-16)
 
@@ -226,5 +240,11 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://docs.perplexity.ai/docs/getting-started/pricing
 - https://docs.perplexity.ai/docs/resources/changelog
 - https://openrouter.ai/rankings?benchmark=intelligence
+- https://docs.perplexity.ai/docs/decisions/decisions
+- https://huggingface.co/perplexity-ai
+- https://huggingface.co/perplexity-ai/pplx-decider-v1.3
+- https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3
+- https://openrouter.ai/perplexity
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.perplexity.ai/docs/decisions/quickstart ; https://docs.perplexity.ai/docs/decisions/decisions ; https://docs.perplexity.ai/docs/getting-started/pricing ; https://docs.perplexity.ai/docs/resources/changelog ; https://huggingface.co/perplexity-ai ; https://huggingface.co/perplexity-ai/pplx-decider-v1.3 ; https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3 ; https://openrouter.ai/perplexity

@@ -66,6 +66,16 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://openai.com/index/gpt-5-6/
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Model page unchanged: $2 / $0.20 / $12, cache writes 1.25x input, cutoff Feb 16, 2026, no deprecation notice.
+- Pricing page: Batch/Flex $1/$6, Fast $4/$24, over-272K $4 / $0.40 / $18.
+- Not on the 2026-12-14 models index flagship list; no deprecation row.
+
+> Source: https://developers.openai.com/api/docs/models/gpt-5.6-terra
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+
 ## Sources
 
 - https://openai.com/index/gpt-5-6/
@@ -75,3 +85,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/deprecations
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-5.6-terra, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models

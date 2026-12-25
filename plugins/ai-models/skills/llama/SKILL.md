@@ -1,12 +1,12 @@
 ---
 name: llama
-description: "Choose Meta Llama open-weight checkpoints for self-hosted text or multimodal assistants, including Llama 4 Scout, Llama 4 Maverick, and Llama 3.3 70B Instruct. Use for Llama checkpoint IDs, Meta Community License terms, MoE tradeoffs, or Llama migration questions. Do NOT use for AI fine-tuning/training workflows, generic model API/SDK mechanics, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill. Do NOT use for Google Gemma, Mistral, IBM Granite, NVIDIA Nemotron, or Microsoft Phi; use their family skills."
+description: "Choose Meta Llama open-weight checkpoints for self-hosted text or multimodal assistants, including Llama 4 Scout, Llama 4 Maverick, and Llama 3.3 70B Instruct, plus Meta's newer Muse Spark Open and Muse Glimmer open-weight checkpoints. Use for Llama checkpoint IDs, Meta Community License terms, the Muse Model License, MoE tradeoffs, \"is there a Llama 5\", or Llama migration questions. Do NOT use for AI fine-tuning/training workflows, generic model API/SDK mechanics, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill. Do NOT use for Google Gemma, Mistral, IBM Granite, NVIDIA Nemotron, or Microsoft Phi; use their family skills."
 license: MIT
 ---
 
 # Meta Llama
 
-Use this skill to compare the selected Llama checkpoints as downloadable weights. The catalog covers the multimodal Llama 4 Scout and Maverick releases and the text-only Llama 3.3 70B Instruct checkpoint. Model family membership does not make the model IDs or licenses interchangeable.
+Use this skill to compare the selected Llama checkpoints as downloadable weights. The catalog covers the multimodal Llama 4 Scout and Maverick releases, the text-only Llama 3.3 70B Instruct checkpoint, and Meta's newer non-Llama-branded open weights (Muse Spark Open 816B A42B and Muse Glimmer 30B). As of 2026-12-14 no newer Llama-branded release was found: Meta's developer model list shows the Muse family and no Llama models, and the meta-llama Hugging Face org's newest upload is 2025. Model family membership does not make the model IDs or licenses interchangeable.
 
 ## Choose by workload and footprint
 
@@ -14,9 +14,13 @@ Use this skill to compare the selected Llama checkpoints as downloadable weights
 |---|---|---|
 | `meta-llama/Llama-4-Scout-17B-16E-Instruct` | Long-context or image understanding is central and you can serve a 109B-total MoE | Meta advertises up to 10M tokens, but runtime support, memory, and long-range quality need validation |
 | `meta-llama/Llama-4-Maverick-17B-128E-Instruct` | General multimodal assistant quality matters and a much larger 400B-total MoE is operationally acceptable | 17B active parameters do not represent storage needs; check distributed serving capacity |
+| `meta-models/Muse-Spark-Open-816B-A42B` | You want Meta's current open-weight flagship: 816B total / 42B active MoE, 1M context, text/image/video/audio input | Card requires at least 700GB VRAM (NVFP4) or 2TB (BF16); gated; Muse Model License with attribution and MaaS revenue threshold |
+| `meta-models/Muse-Glimmer-30B` | You need a small local agent model: dense 30B, text+image, 128K, distilled from Muse Spark | Apache 2.0; no audio; roughly 24-32GB device at 4-bit per the card |
 | `meta-llama/Llama-3.3-70B-Instruct` | You need a mature, text-only 70B baseline with 128K context and broad runtime support | Older generation, dense weight footprint, custom Llama license |
 
 Use Scout when its long-context and image capabilities solve a real requirement. Its total expert weights matter even though only 17B parameters are active per token. Use Maverick when evaluation supports its general multimodal quality and the higher overall weight footprint is viable. Use Llama 3.3 when a mature ecosystem and text-only tasks are more important than newer image capabilities.
+
+Muse models are not described by Meta as Llama successors: the cards do not state a Llama lineage, so do not call them "Llama 5" and do not apply Llama Community License terms to them. Muse Spark Open uses the Muse Model License (attribution "Built with Muse Spark Open"; a separate written agreement before offering it as a Model-as-a-Service above $20M aggregate affiliate gross revenue); Muse Glimmer is Apache 2.0. Muse Spark Open release is 2026-10-15 per its card; Muse Glimmer is "August 2026" per its card. Vendor benchmarks show other open models (GLM 5.3, Kimi K3) ahead on some tests, so evaluate on your workload.
 
 Do not select based only on Meta benchmark tables, active parameter counts, or advertised input ceiling. Compare exact quantized artifacts on representative prompts and serving hardware.
 
@@ -58,6 +62,8 @@ The model is still available and carries its own Llama 3.3 Community License. It
 
 ## License and gated access
 
+The Muse checkpoints are covered in the paragraph after the selection table; the rules below apply to the Llama-branded checkpoints.
+
 Llama 4 Scout and Maverick use Meta's Llama 4 Community License; Llama 3.3 70B uses the Llama 3.3 Community License. These are custom terms, not OSI-approved open-source licenses. Do not write “Apache”, “MIT”, “unrestricted open source”, or “commercial use is automatically allowed” for these weights.
 
 - Accept and retain the exact license terms for the selected version.
@@ -92,7 +98,7 @@ For long-context workloads, measure answer correctness as well as whether the ba
 
 ## Adoption and ecosystem signals
 
-The selected Scout card showed 5.0M Hugging Face downloads and 700 likes in the dated source snapshot, a platform-specific family-card proxy rather than unique production users. The Llama 3.3 card/collection showed 266K downloads and 3.14K likes in the research snapshot. The Maverick card's inspected evidence identified integrations but did not capture a current download count; that value remains unknown.
+On 2026-12-14 the Scout card showed 103,505 downloads last month and 1.41k likes, Maverick 21,604 and 536, Llama 3.3 70B 367,103 and about 3.2k, Muse Spark Open 9,425 and 766, and Muse Glimmer 158,178 and 2.16k (HF-defined windows). The earlier snapshot showed 5.0M Scout family-card downloads and 700 likes, a platform-specific family-card proxy rather than unique production users. The Llama 3.3 card/collection showed 266K downloads and 3.14K likes in the research snapshot. The Maverick card's inspected evidence identified integrations but did not capture a current download count; that value remains unknown.
 
 Use these figures only as dated distribution or interest indicators. Hugging Face downloads may reflect repeated or automated downloads and do not measure active installations, user count, inference tokens, quality, or commercial use. Compare signals only when their scope and time window align.
 
@@ -221,6 +227,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference map
 
+- `references/versions/muse-spark-open-816b-a42b.md`: Muse Spark Open identity, 1M context, hardware, Muse Model License.
+- `references/versions/muse-glimmer-30b.md`: Muse Glimmer identity, Apache 2.0, local-agent profile.
 - `references/versions/llama-4-scout-17b-16e-instruct.md`: exact Scout ID, release, gating, advertised versus documented context, and platform adoption proxy.
 - `references/versions/llama-4-maverick-17b-128e-instruct.md`: exact Maverick ID, total/active parameters, modality, context, and access/license caveats.
 - `references/versions/llama-3-3-70b-instruct.md`: exact older-generation text checkpoint and dated repository evidence.
@@ -250,3 +258,4 @@ Recheck the official model card and license before upgrading an artifact or shar
 - https://huggingface.co/meta-llama/collections
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://www.llama.com/ (redirects to https://dev.meta.ai/), https://ai.meta.com/blog/, https://huggingface.co/meta-llama, https://dev.meta.ai/docs/models.md, https://dev.meta.ai/, https://dev.meta.ai/docs/muse-glimmer, https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B, https://huggingface.co/meta-models/Muse-Glimmer-30B, https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct, https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct, https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct

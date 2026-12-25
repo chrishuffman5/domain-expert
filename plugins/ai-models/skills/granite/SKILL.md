@@ -1,12 +1,22 @@
 ---
 name: granite
-description: "Select IBM Granite open-weight models for enterprise text workflows, local or managed deployment, and IBM ecosystem use. Use for Granite 4.0 H Small, Granite checkpoint IDs, Apache-2.0 weight terms, or IBM-documented serving support. Do NOT use for AI fine-tuning/training workflows, generic model API/SDK mechanics, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill. Do NOT use for Gemma, Llama, Mistral, Nemotron, or Phi models; use their family skills."
+description: "Select IBM Granite open-weight models for enterprise text workflows, local or managed deployment, and IBM ecosystem use. Use for Granite 4.2 30B and 8B, Granite 4.0 H Small, Granite 4.1/4.2/5.0 version questions, Granite checkpoint IDs, Apache-2.0 weight terms, or IBM-documented serving support. Do NOT use for AI fine-tuning/training workflows, generic model API/SDK mechanics, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill. Do NOT use for Gemma, Llama, Mistral, Nemotron, or Phi models; use their family skills."
 license: MIT
 ---
 
 # IBM Granite
 
-This skill covers the selected Granite identity `ibm-granite/granite-4.0-h-small` and how to evaluate it for a deployment. The catalog currently selects one Granite model; it does not imply that every IBM Granite modality or release is covered here.
+This skill covers three selected Granite language-model identities: `ibm-granite/granite-4.2-30b` and `ibm-granite/granite-4.2-8b` (current generation, released 2026-08-25) and the older `ibm-granite/granite-4.0-h-small`. It does not imply that every IBM Granite modality or release is covered: Granite 4.2 3B, Granite Switch 4.1, Granite Vision 5.0, Granite Speech 5.0 and docling checkpoints exist on Hugging Face but are not catalogued. IBM's granite4-2 docs page mentions no Granite 5 language model; the ibm.com Granite page only shows a "Granite 5.0" image alt text, so do not assume a Granite 5 language model exists.
+
+## Granite 4.2 (current)
+
+Default to `ibm-granite/granite-4.2-30b` for the strongest Granite text model, and `ibm-granite/granite-4.2-8b` when memory or cost matters. Both are dense decoder-only (`GraniteForCausalLM`) reasoning models post-trained from Granite-4.1 base with SFT and RL, Apache 2.0, 128K native context (30B card: extension to 512K), built-in `<think>` reasoning with full, non-thinking and low-effort modes, tool calling, code generation, and 12 tested languages. The 30B card reports SWE-Bench Verified 57, AIME25 89.17, GPQA 66.41 and MMLU-Pro 77.60 (vendor-reported). IBM docs require vLLM 0.20+ for serving. The IBM docs site banner says it is no longer updated and points to Hugging Face and GitHub for current information. The GitHub repo `ibm-granite/granite-4.2-language-models` and the HF cards are the live sources. A 3B size and quantized variants (FP8, MXFP4, NVFP4, MLX) exist and are not separate identities here. On 2026-12-14 the 30B card showed 27,866 downloads last month and 158 likes; the 8B showed 65,019 and 138.
+
+> Source: https://huggingface.co/ibm-granite/granite-4.2-30b ; https://huggingface.co/ibm-granite/granite-4.2-8b ; https://www.ibm.com/granite/docs/models/granite4-2 ; https://github.com/ibm-granite/granite-4.2-language-models ; https://github.com/ibm-granite
+
+## Granite 4.0 H Small (prior generation)
+
+Granite 4.0 H Small is the prior generation (hybrid, released 2025-10-02 per its card); prefer Granite 4.2 for new work unless the hybrid architecture is the reason you chose it. The sections below cover this checkpoint.
 
 ## When Granite 4.0 H Small fits
 
@@ -41,7 +51,7 @@ If a managed IBM endpoint exposes the same model, confirm that the serving endpo
 
 ## Context and quality limits
 
-The inspected catalog record describes Granite 4.0 H Small as long-context but leaves its numeric maximum unknown because the extracted official card did not surface a specific cap. Preserve that unknown. Do not copy a context figure from a different Granite model, IBM API, or a third-party quantization.
+The Granite 4.0 H Small card lists a 128K sequence length (re-verified 2026-12-14; the earlier snapshot recorded it as unknown). Do not copy a context figure from a different Granite model, IBM API, or a third-party quantization.
 
 Before using long prompts:
 
@@ -103,7 +113,7 @@ Do not invent hardware requirements or throughput from the 32B parameter label. 
 
 The inspected official card documents serving options but does not provide a captured usage or download count. IBM's deployment documentation establishes ecosystem support, not the number of active users or production requests.
 
-Keep adoption marked unknown in this snapshot. If a later source publishes a count, record the platform, measurement window, retrieval date, whether it is downloads or active usage, and limitations. Do not compare a download count directly with API token totals or treat a card's likes as quality.
+On 2026-12-14 the Granite 4.0 H Small card showed 23,592 downloads last month and 313 likes (HF-defined window; not usage). If a later source publishes a count, record the platform, measurement window, retrieval date, whether it is downloads or active usage, and limitations. Do not compare a download count directly with API token totals or treat a card's likes as quality.
 
 > Source: https://huggingface.co/ibm-granite/granite-4.0-h-small ; https://www.ibm.com/granite/docs/run/granite-with-vllm-containerized ; https://www.ibm.com/granite/docs/models/granite4-0
 
@@ -145,9 +155,9 @@ This information is necessary to reproduce results. The model card's Apache 2.0 
 
 > Source: https://huggingface.co/ibm-granite/granite-4.0-h-small ; https://www.ibm.com/granite/docs/run/granite-with-vllm-containerized ; https://www.ibm.com/granite/docs/models/granite4-0
 
-## What to do about the unknown context limit
+## Verifying the practical context limit
 
-The absence of an extracted numeric limit is a real evidence gap. Use this sequence to resolve it before accepting long-document workloads:
+The cards state 128K, but a stated maximum is not a validated one. Use this sequence before accepting long-document workloads:
 
 1. Open the current official model repository at the pinned revision.
 2. Inspect model configuration fields that define supported sequence length.
@@ -229,6 +239,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## References to load
 
+- `references/versions/granite-4-2-30b.md` and `references/versions/granite-4-2-8b.md` for the current Granite 4.2 identities, license, context and adoption proxies.
 - `references/encryption.md` for weight storage, signature verification, transport, PQ status, actions and sources.
 - `references/versions/granite-4-0-h-small.md` for canonical ID, catalog lifecycle, license, recorded context caveat, sources, and unknown price/adoption values.
 - IBM's model page and deployment guide for details that change independently of the catalog snapshot.
@@ -240,3 +251,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://www.ibm.com/granite/docs/models/granite4-0
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://huggingface.co/ibm-granite/granite-4.2-30b, https://huggingface.co/ibm-granite/granite-4.2-8b, https://huggingface.co/ibm-granite/granite-4.2-3b, https://huggingface.co/ibm-granite/granite-4.0-h-small, https://www.ibm.com/granite/docs/models/granite4-2, https://www.ibm.com/granite, https://github.com/ibm-granite, https://github.com/ibm-granite/granite-4.2-language-models

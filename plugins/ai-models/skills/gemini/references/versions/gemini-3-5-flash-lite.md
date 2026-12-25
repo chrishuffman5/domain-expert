@@ -8,7 +8,7 @@ Canonical model ID: `gemini-3.5-flash-lite`
 - Family: `gemini`.
 - Catalog role: low-cost, high-volume, agentic.
 - Status: stable.
-- Release: unknown.
+- Release: unknown (not stated on the model page; Vertex lists GA Jul 21 2026 per the 2026-12-14 corpus).
 - License/serving model: proprietary hosted model.
 - Availability: Gemini API, Google AI Studio.
 
@@ -62,9 +62,22 @@ Canonical model ID: `gemini-3.5-flash-lite`
 
 > Source: https://ai.google.dev/gemini-api/docs/pricing.md
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Model page: 1,048,576 input / 65,536 output, text/image/video/audio/PDF input, thinking supported, latest update July 2026, no deprecation notice; knowledge cutoff not stated.
+- Pricing confirmed: Standard $0.30/$2.50 (cache $0.03 + $1.00 per 1M tokens/hour storage), Batch $0.15/$1.25, Flex $0.15/$1.25, Priority $0.54/$4.50; free tier on Standard, Batch and Priority.
+- gemini-2.5-flash requests route to gemini-3.5-flash-lite from 2026-12-01 (changelog).
+
+> Source: https://aistudio.google.com/docs/models/gemini-3.5-flash-lite
+> Source: https://aistudio.google.com/docs/models
+> Source: https://aistudio.google.com/docs/pricing
+
 ## Sources
 
 - https://ai.google.dev/gemini-api/docs/models.md
 - https://ai.google.dev/gemini-api/docs/pricing.md
+- https://aistudio.google.com/docs/changelog
+- https://aistudio.google.com/docs/deprecations
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://aistudio.google.com/docs/models/gemini-3.5-flash-lite, https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/pricing, https://aistudio.google.com/docs/changelog, https://aistudio.google.com/docs/deprecations

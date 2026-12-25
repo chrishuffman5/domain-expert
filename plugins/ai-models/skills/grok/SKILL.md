@@ -1,202 +1,145 @@
 ---
 name: grok
 license: MIT
-description: "Select and compare xAI Grok model identities, capabilities, costs, context and lifecycle. WHEN: Grok 4.7 vs Grok Code Fast, xAI model IDs, coding/general Grok fit, current limits or costs. Do NOT use for other model families, xAI API/SDK mechanics, agent harness/tool implementation, cloud or router setup, training, or evaluation infrastructure; use the relevant family skill or existing `ai` plugin."
+description: "Select and compare xAI Grok model identities, capabilities, costs, context and lifecycle. WHEN: Grok 4.7 vs Grok 4.3, xAI model IDs, Grok Build / grok-build-0.1 retirement, grok-code-fast aliases, coding/general Grok fit, current limits or costs. Do NOT use for other model families, xAI API/SDK mechanics, agent harness/tool implementation, cloud or router setup, training, or evaluation infrastructure; use the relevant family skill or existing `ai` plugin."
 ---
 
 # xAI Grok model selection
 
-This family skill helps identify which selected Grok model fits a workload and what its documented tradeoffs are. It owns model identity, model-level capabilities, selection, price/limit caveats and lifecycle checks. It does not explain how to call the xAI API or wire an agent harness.
+This family skill identifies which selected Grok model fits a workload and what its documented tradeoffs are. It owns model identity, model-level capabilities, selection, price/limit caveats and lifecycle checks. It does not explain how to call the xAI API or wire an agent harness.
+
+Docs host note: xAI's developer docs now live at `docs.grok.com`; `docs.x.ai` URLs 301-redirect there. xAI/SpaceX also operates the "Grok Build" coding product (CLI/agent). The Grok Build docs section states that Grok Build's coding model is `grok-4.7`; there is no separate current `grok-build-*` model ID on the API.
 
 ## Routing
 
 | Question | Read |
 |---|---|
-| General xAI flagship, multimodal input, configurable reasoning, broad work | [`grok-4.7`](references/versions/grok-4-7.md) |
-| Coding-oriented Grok, alias vs canonical identity, lower listed base rates | [`Grok Code Fast 1 / Grok Build 0.1`](references/versions/grok-build-0-1.md) |
+| xAI flagship, coding agents, image input, configurable reasoning, batch | [`grok-4.7`](references/versions/grok-4-7.md) |
+| 1M-token context or lower per-token price than the flagship | [`grok-4.3`](references/versions/grok-4-3.md) |
+| `grok-build-0.1`, `grok-code-fast-1` and aliases | Retired. See "Retired identities" below; migrate to `grok-4.7` |
 | Current xAI API payloads, auth, SDKs, streaming or function-call execution | Existing `ai` plugin's API/integration guidance and current xAI API docs |
 | Agent harness and permissions | Existing `ai` plugin's harness or agent-SDK skill |
 | Compare Grok with unrelated model families | `ai-models-specialist` agent, then read each competing family skill |
 
-> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/release-notes (inspected 2026-12-14)
 
 ## Selected model identities
 
-| Canonical identity | Public/API alias | Main fit | Important constraints |
+| Canonical identity | Alias | Main fit | Key figures |
 |---|---|---|---|
-| `grok-4.7` | none listed | Broad reasoning, coding, agentic and knowledge work | 500K context; over-200K rates; batch unsupported |
-| `grok-build-0.1` | `grok-code-fast-1`, `grok-code-fast`, `grok-code-fast-1-0825` | Coding and software-engineering workflows | 256K context; over-200K rates; batch unsupported |
+| `grok-4.7` | `grok-4.7-latest` | Flagship: coding, agentic work, knowledge work | 500K context; $2.00 / $0.50 cached / $6.00 per 1M; batch -20% |
+| `grok-4.3` | `grok-4.3-latest` | Long context and lower cost | 1M context; $1.25 / $0.20 cached / $2.50 per 1M; batch -20% |
 
-The alias is not another model. Keep `grok-build-0.1` as the canonical identity in a catalog comparison; use the alias required by the particular official API route only after checking the current model list. Do not count aliases, regions or clusters as additional models.
+Both accept text and images, return text, and support function calling, structured outputs and reasoning. Above 200K prompt tokens the higher rate applies to every token in the request ($4.00/$1.00/$12.00 for 4.7; $2.50/$0.40/$5.00 for 4.3).
 
-> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+The catalog lists other text models that are not selected rows: `grok-4.6`, `grok-4.5` (500K context, priced like 4.7 aside from cached input) and the `grok-4.20-0309` reasoning, non-reasoning and multi-agent models (1M context, 4.3 pricing). Treat them as older generations of the same tiers; select 4.7 or 4.3 unless a user is pinned to one. Image, video and voice models (`grok-imagine-*`, `grok-voice-3.0`) are separate modalities outside this family selection.
+
+> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-4.3 (inspected 2026-12-14)
+
+## Retired identities
+
+- Always treat `grok-build-0.1` as retired. xAI's release notes state it reached end of life on 2026-11-19 and is no longer served on the API; the page names no replacement model. It was released in early access in May 2026.
+- Never recommend `grok-code-fast-1`, `grok-code-fast` or `grok-code-fast-1-0825`. They were aliases of `grok-build-0.1` per the 2026-10-16 catalog snapshot, and the `grok-code-fast-1` model page now returns 404. Whether requests using these aliases are redirected is not stated; do not assume it.
+- Migrate coding workloads to `grok-4.7` (the model the Grok Build docs name as its coding model) and re-run the workload evaluation. Expect a higher per-token price ($2.00/$6.00 versus the retired $1.00/$2.00).
+- `grok-4.7 Fast` exists only inside Grok Build (same model at 2x token rates, 1.5x long-context, billed through the plan). It is not an API model ID.
+
+> Source: https://docs.x.ai/developers/release-notes ; https://docs.x.ai/ ; https://docs.x.ai/developers/models (inspected 2026-12-14)
 
 ## Choose by task
 
-- Start with Grok 4.7 if the need includes broad general work, image understanding, tool use or configurable reasoning.
-- Start with Grok Code Fast 1 when the work is specifically coding, repository engineering or coding-agent workflow, and a task evaluation supports its fit.
-- Use Grok 4.7 when the documented 500K context may be needed; Grok Code Fast is documented at 256K.
-- Compare Grok Code Fast's lower listed base rate against Grok 4.7 only after accounting for long-context, cache and output rates.
-- Do not choose from model naming alone. “Fast” describes positioning; it does not promise lower latency for every prompt or deployment region.
-
-A practical first-pass choice is:
+- Start with Grok 4.7 for coding, agentic tool loops, image understanding, or whenever quality matters more than price. It defaults to high reasoning effort and supports low, medium, high and xhigh.
+- Start with Grok 4.3 when a prompt may exceed 500K tokens, or when budget dominates and a prior-generation model passes your evaluation. It defaults to low reasoning effort and also accepts `none`.
+- Use Grok 4.7 over 4.3 when you need the higher rate limit (150 requests/second and 50M tokens/minute versus 37 and 10M).
+- Do not choose from model naming alone. "Fast" and "build" describe positioning, not guaranteed latency or a distinct API model.
 
 | Workload condition | First candidate | Check before committing |
 |---|---|---|
-| General knowledge, mixed tasks or image input | Grok 4.7 | Need for fresh external evidence; 200K pricing threshold |
-| Software engineering and code agent | Grok Code Fast 1 | Repository task accuracy and tool-call success |
-| Long context above 256K | Grok 4.7 | Long-context rates apply beyond 200K |
-| Offline batch processing | Neither by default | Both inspected model pages list batch unsupported |
-| Lowest possible cost | Neither by name alone | Compare effective task cost on the chosen region and workload |
+| Coding agent, repository work | Grok 4.7 | Tool-call success, tests passing, cost per solved task |
+| Prompt between 500K and 1M tokens | Grok 4.3 | Long-context rate applies beyond 200K |
+| Broad assistant with images and tools | Grok 4.7 | 200K pricing threshold |
+| Offline bulk jobs | Either with Batch API | Batch gives 20% off standard rates on both |
+| Verified current web facts | Neither by default | Add Web Search / X Search tools or retrieval |
+| Image output or video generation | Neither selected identity | Select a modality-specific model |
 
-> Source: https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-4.3 (inspected 2026-12-14)
 
 ## Reasoning, tools and output
 
-Grok 4.7 supports low, medium, high and xhigh reasoning effort, with high listed as the default. The model page describes function calling and structured outputs. Grok Code Fast's page also lists reasoning, function calling and structured outputs. These capabilities do not mean either model has permission to perform an action. The application still needs to validate tool arguments, authorize every operation and handle untrusted model output.
+Grok 4.7 supports low, medium, high and xhigh effort; Grok 4.3 supports none through xhigh. Pick effort by task difficulty and risk, then measure latency, cost and success on real examples. More effort is not proof of correctness. Reasoning models on the Responses API always return `reasoning.encrypted_content`; keep it in `include` for multi-turn continuity. `logprobs` and `top_logprobs` are silently ignored on grok-4.20 and newer models.
 
-Reasoning effort is a model-level choice; set it based on the complexity and risk of the workload, then measure latency, cost and success on real examples. More reasoning effort is not proof of correctness. For code changes, use tests, review and least-privilege tools rather than treating an accepted function call as a safe result.
+Function-call support does not grant permission to act. The application must validate tool arguments, authorize each operation and handle untrusted repository or web content. Without Web Search or X Search tools enabled, models have no knowledge past training data (Grok 4.7's cutoff: May 2026).
 
-Both selected entries accept image input per their inspected model pages and emit text. Neither is an image-generation or video model in this family selection. For real-time information, supply retrieval or another verified source rather than assuming a model's pretrained knowledge is current.
+Image input limits (chat models): 25 MiB per image, JPEG/PNG/WebP/ICO, https URLs publicly reachable and downloadable within 5 seconds, minimum 8 px per side.
 
-> Source: https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+> Source: https://docs.x.ai/developers/models (inspected 2026-12-14)
 
 ## Pricing and context
 
-The quoted rates in each version reference are dated snapshots for the selected region. Grok 4.7's inspected US East rates are $2.00/M input, $0.50/M cached input and $6.00/M output. Grok Code Fast's inspected rate is $1.00/M input, $0.20/M cached input and $2.00/M output. Both model pages state that requests above 200K use a higher-context rate. The higher rate is a material cost boundary; re-open the model-specific rate card rather than extending the base rate to long prompts.
+Quoted rates are per 1M tokens in the fetched model pages (2026-12-14):
 
-For an estimate, calculate uncached input, cached input and output separately. Include the actual context length and selected region. Check whether agent loops or tool calls multiply model invocations. Batch is unsupported on both inspected pages, so don't include a batch discount in a budget.
+| Model | Input | Cached input | Output | >=200K prompt (in/cached/out) |
+|---|---|---|---|---|
+| `grok-4.7` | $2.00 | $0.50 | $6.00 | $4.00 / $1.00 / $12.00 |
+| `grok-4.3` | $1.25 | $0.20 | $2.50 | $2.50 / $0.40 / $5.00 |
 
-Region selectors can change rates, rate limits and availability. The per-model reference includes the captured region facts and source. Confirm current terms before a contract, rollout or price-sensitive migration.
+Estimate uncached input, cached input and output separately, then multiply by the number of model turns per task. Count tool calls and any separately metered services. Batch requests are 20% cheaper, but batch support varies by model; check each model page. Regions differ: 4.7 lists us-east-1, us-west-2 and us-central-1; 4.3 lists us-east-1, eu-west-1 and us-west-2.
 
-> Source: https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+Do not compare 4.3's lower list price with 4.7's while ignoring task success rate. A cheaper model that needs many more turns can cost more per completed task.
 
-## Evidence, unknowns and lifecycle
-
-The inspected xAI catalog does not give comparable model-level usage/download totals for these entries. Adoption is marked unknown. Do not substitute general X audience size, company growth, or model descriptions for API usage evidence.
-
-Grok 4.7's catalog page update date was not treated as its launch date. The inspected sources do not establish a verified Grok 4.7 release date, nor a retirement date for either model. Keep the canonical ID, active status, aliases and current rate conditions attached to their official source and retrieval date. Recheck the catalog before relying on an alias or a lifecycle claim.
-
-> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+> Source: https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-4.3 (inspected 2026-12-14)
 
 ## Selection checklist
 
 Before recommending a Grok tier, establish:
 
-1. Whether the task is general or specifically code-focused.
-2. Required context length and whether it crosses 200K.
+1. Whether the task is general, coding, or needs more than 500K tokens of context.
+2. Whether any request crosses the 200K pricing boundary.
 3. Whether image input, tool use, structured outputs or configurable reasoning are needed.
 4. Region and account availability, not just the base model ID.
-5. Effective cost for uncached input, cached input, output and repeated agent turns.
-6. Whether online sources or another freshness mechanism are required.
+5. Effective cost for uncached input, cached input, output and repeated agent turns, with or without batch.
+6. Whether web or X sources or another freshness mechanism are required.
 7. A workload-specific evaluation and a human review path for consequential code or tool actions.
 
 If the user asks how to make an API call, configure a key, stream a response or execute a function call, hand off to the existing `ai` plugin's API/integration material. This skill answers which model and why, not how to operate the endpoint.
 
-> Source: https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+> Source: https://docs.x.ai/developers/models (inspected 2026-12-14)
 
-## Compare effective task cost
+## Alias and lifecycle discipline
 
-Use model-specific, region-specific rates and count all requests in an agent run. For a first comparison, estimate:
+- Aliases follow xAI's documented pattern: `<model>` points to the latest stable version, `<model>-latest` to the newest, `<model>-<date>` to a fixed release. The models page lists no specific mappings, so log both the requested alias and the canonical ID.
+- Pin the canonical ID when reproducibility matters. xAI retires models with release-note notice only (`grok-build-0.1` EOL 2026-11-19; `grok-voice-transcribe-1.0` EOL 2026-10-02; `grok-imagine-image-quality` retired 2026-11-02). Subscribe to the release notes for any production dependency.
+- Release dates: the model pages state none. The release notes place Grok 4.5 in July, Grok 4.6 in August and Grok 4.7 in September 2026; Grok 4.3's release is not covered by the fetched notes. Do not promote a page-update date to a launch date.
+- Adoption: xAI publishes no model-level usage or download figures. Do not substitute X audience size.
 
-- Uncached prompt input.
-- Cached input, if the chosen API route supports and reports it.
-- Output tokens, including reasoning or intermediate responses if billed as output.
-- Number of retries and model turns per user task.
-- Tool calls or other separately billed services.
-- Context length for the largest request.
-- Long-context rate when any request exceeds 200K.
-
-Do not compare the $1/$2 base rates of Grok Code Fast with Grok 4.7's $2/$6 rates while ignoring the total task success rate. A cheaper model that requires many more turns or a stronger reviewer can cost more per successfully completed task. The official pages list separate cached-input rates; use them only for requests actually counted as cached by the service.
-
-No batch discount is available on either selected model in the inspected pages. Region selectors can change model rates, and long-context rows apply above the published threshold. Recheck before producing a budget commitment.
-
-> Source: https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
-
-## Selection examples
-
-| User requirement | Initial choice | Reason to reconsider |
-|---|---|---|
-| Multi-purpose assistant that uses image input and tools | Grok 4.7 | Need benchmark or price evidence for this workload |
-| Code-writing loop with repository context under 256K | Grok Code Fast | Tool reliability or coding quality fails the eval |
-| Prompt likely reaches 300K tokens | Grok 4.7 | Higher-context rate applies after 200K; budget may dominate |
-| Need many unattended offline jobs | Neither by default | Batch unsupported on the inspected pages |
-| Need a model with verified current web facts | Neither by default | Add retrieval and inspect source citations |
-| Need image output or video generation | Neither selected identity | Select a modality-specific family |
-| Need an enterprise regional guarantee | No assumption | Confirm supported region, service terms and deployment path |
-
-These are starting points only. The model choice must match the account's region, available features and actual task results.
-
-> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/release-notes (inspected 2026-12-14)
 
 ## Operational risk questions
 
-- Could a prompt or repository context cross the 200K pricing boundary unexpectedly?
-- Are image inputs necessary, or can the task work with text-only source material?
-- What untrusted instructions can arrive inside repository files, logs or images?
-- Which model outputs can trigger tools, file edits, deployments or external messages?
-- What validation runs before model-proposed code is applied?
-- What tool permissions are minimized and what actions require approval?
-- Is current factual information grounded in retrieved sources?
+- Could repository context cross the 200K pricing boundary unexpectedly?
+- What untrusted instructions can arrive inside repository files, logs, images or web results?
+- Which model outputs can trigger tool calls, file edits, deployments or external messages?
+- What validation runs before model-proposed code is applied, and which actions need approval?
 - Can the application detect tool loops, invalid arguments and repeated failures?
-- Are API IDs and aliases logged so a later behavior change can be investigated?
-- Does the product need a fallback if one region or model alias disappears?
+- Does the product have a fallback if a model ID is retired on short notice?
 
 Model selection does not remove injection, authorization or software-quality risks. The existing `ai` plugin owns the detailed harness and security controls.
 
-> Source: https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
-
-## Facts to recheck before use
-
-Re-open the canonical model page when a user needs a current figure. At minimum verify:
-
-- Exact model name and alias mapping.
-- Region and account availability.
-- Context window and output limit.
-- Current uncached and cached token rates.
-- Whether requests above 200K receive higher rates.
-- Batch support and rate limits.
-- Reasoning effort options and default.
-- Release announcement or retirement notice.
-
-A model catalog's page-update timestamp is not a release date. The catalog leaves Grok 4.7 release date unknown because the official page date only established when the page was updated. Grok Code Fast release date is also unknown in the inspected material.
-
-> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
+> Source: https://docs.x.ai/developers/release-notes (inspected 2026-12-14)
 
 ## What a recommendation should include
 
-A useful response should distinguish identity, fit, constraints and evidence:
-
-- State the canonical ID and any official alias relationship.
-- Name the task conditions that favor the selected tier.
-- Give context/output/rate information only with source and retrieval date.
-- Call out the 200K higher-context price boundary.
-- Include cached input and output as different price components.
-- Name the selected region when quoting rates or limits.
-- State batch support accurately; both current pages say unsupported.
-- Mark release date and model-level adoption unknown where the official source is silent.
-- Explain that tool use still needs application-level authorization.
+- State the canonical ID and any alias relationship.
+- Name the task conditions that favor the chosen tier, phrased conditionally ("for coding, start with 4.7; for 700K-token inputs, test 4.3").
+- Give context, price and rate-limit figures only with source and retrieval date, and call out the 200K boundary.
+- State that the older coding identity (`grok-build-0.1`) is retired, if the user mentions it.
+- Mark release date and adoption unknown where the official source is silent.
 - Identify one evaluation that could overturn the recommendation.
 
-Do not call one model categorically better. Phrase the choice conditionally: “For a coding workload, start with Code Fast if it meets the task accuracy target; for broader mixed work or larger context, test Grok 4.7.”
+## Facts to recheck before use
 
-When estimating cost, count cached and uncached input separately and apply the high-context rate whenever the request crosses the documented 200K threshold. Include the expected output length; a low input rate does not imply low total cost.
+Re-open the model page and release notes for: exact alias mapping, region availability, rate limits, cached and uncached rates, batch support, reasoning effort options, and any retirement notice. Remember the docs host moved to `docs.grok.com`.
 
-Keep alias logging separate from identity reporting: record which API alias was requested and the canonical identity to which the official page maps it. This makes behavior changes easier to investigate if alias mappings change.
-
-> Source: https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
-
-> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-code-fast-1 (inspected 2026-10-16)
-
-## Evaluate coding fit before adoption
-
-For Code Fast, build a repository-task set that includes edits, tests, debugging, shell use and cases where the correct action is to stop and ask for missing context. Measure whether proposed patches pass the project's tests and whether the model preserves unrelated behavior.
-
-Run the same tasks with and without representative repository context. This shows whether the narrower coding identity's cost and latency are useful relative to Grok 4.7's broader context window. Include prompts near the 200K pricing boundary, because long repositories can change the cost profile.
-
-Count tool-call failures and unsafe proposed actions as quality failures. Neither coding specialization nor function-call support removes the need for the caller to validate diffs and control tool permissions.
-
-> Source: https://docs.x.ai/developers/models/grok-code-fast-1 ; https://docs.x.ai/developers/models/grok-4.7 (inspected 2026-10-16)
+> Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/release-notes (inspected 2026-12-14)
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Grok; anything else needs owner vetting.
@@ -221,6 +164,11 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 - https://docs.x.ai/developers/models
 - https://docs.x.ai/developers/models/grok-4.7
-- https://docs.x.ai/developers/models/grok-code-fast-1
+- https://docs.x.ai/developers/models
+- https://docs.x.ai/developers/models/grok-4.7
+- https://docs.x.ai/developers/models/grok-4.3
+- https://docs.x.ai/developers/release-notes
+- https://docs.x.ai/
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-4.3 ; https://docs.x.ai/developers/release-notes ; https://docs.x.ai/ ; https://docs.x.ai/build

@@ -63,6 +63,16 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://openai.com/index/introducing-gpt-5-5/
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Model page unchanged: $5 / $0.50 / $30, over 272K 2x input and 1.5x output, 1,050,000 context, 128K max output, cutoff Dec 1, 2025; no deprecation notice and no replacement statement.
+- Pricing page: Batch/Flex $2.50/$15, Fast $12.50/$75.
+- gpt-5.5-cyber-preview (a separate specialist ID) shuts down 2027-02-01; gpt-5.5 itself has no deprecation row.
+
+> Source: https://developers.openai.com/api/docs/models/gpt-5.5
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+
 ## Sources
 
 - https://openai.com/index/introducing-gpt-5-5/
@@ -71,3 +81,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/deprecations
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-5.5, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models

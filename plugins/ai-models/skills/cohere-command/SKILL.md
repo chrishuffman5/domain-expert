@@ -34,6 +34,15 @@ The broader Command family also includes other models, including general Command
 
 > Source: https://docs.cohere.com/docs/models (inspected 2026-10-16)
 
+## Lifecycle check (2026-12-14)
+
+- Always treat `command-a-plus-05-2026` as the newest Command model. The models page labels it Live and newest; no later Command release, Command deprecation or Command A retirement appeared in the models page, the deprecations page or the changelog.
+- The models page lists other Live models outside this subset: `command-a-03-2025` (256k context, 8k output), `command-a-translate-08-2025` (8k/8k), `command-r7b-12-2024`, `command-r-plus-08-2024`, `command-r-08-2024` (128k/4k). Deprecated since 2025-09-15: `command-r-03-2024`, `command-r-plus-04-2024` (and aliases `command-r`, `command-r-plus`), `command-light`, `command`.
+- The A+ model page itself states no context, output limit, rate limit or price; the 128K/64K figures come from the models page and the Hugging Face card. Cohere's public pricing page lists only legacy models' per-token prices, none for the Command A family, so keep Command A pricing unknown.
+- The Hugging Face card for A+ links BF16 and FP8 checkpoints in addition to the W4A4 one, so a non-quantized self-hosted artifact exists (Apache 2.0 stated on the W4A4 card; check each artifact's own card).
+
+> Source: https://docs.cohere.com/docs/models ; https://docs.cohere.com/docs/deprecations ; https://huggingface.co/CohereLabs/command-a-plus-05-2026-w4a4 ; https://cohere.com/pricing (inspected 2026-12-14)
+
 ## Quick selection rules
 
 - Choose **A+** when one model needs image and text input together with reasoning and tool use, and its 128K context and production pricing are acceptable.
@@ -227,3 +236,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://docs.cohere.com/docs/command-a-vision
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.cohere.com/docs/models ; https://docs.cohere.com/docs/command-a-plus ; https://docs.cohere.com/docs/command-a-reasoning ; https://docs.cohere.com/docs/command-a-vision ; https://docs.cohere.com/docs/deprecations ; https://docs.cohere.com/changelog ; https://cohere.com/pricing ; https://huggingface.co/CohereLabs ; https://huggingface.co/CohereLabs/command-a-plus-05-2026-w4a4

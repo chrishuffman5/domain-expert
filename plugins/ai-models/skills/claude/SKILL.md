@@ -27,7 +27,7 @@ Claude is a family, not a single interchangeable endpoint. The catalog has five 
 
 | Workload | First candidate | Compare against | Why |
 |---|---|---|---|
-| General knowledge work or coding | Claude Opus 5.5 | Sonnet 5.5 | Anthropic recommends Opus as the starting point (2026-08-05 models overview; not re-captured 2026-11-13); Sonnet trades some headroom for speed and lower token price. |
+| General knowledge work or coding | Claude Opus 5.5 | Sonnet 5.5 | Anthropic's models overview (2026-12-14) says to start with Opus 5.5 for most workloads; Sonnet trades some headroom for speed and lower token price. |
 | High-throughput classification, routing, extraction | Claude Haiku 5.5 | Sonnet 5.5 | Haiku is the low-cost, latency-sensitive tier; measure quality on representative examples. |
 | Long-running coding agent or knowledge workflow | Claude Opus 5.5 | Fable 5.2 | Start with Opus; move to the more expensive Fable only if evaluation at higher Opus effort falls short. |
 | Demanding multistep reasoning or research | Claude Fable 5.2 | Opus 5.5 | Fable is positioned for harder reasoning and long-horizon work; compare quality gain against latency and cost. |
@@ -178,17 +178,17 @@ Anthropic says it notifies customers with active deployments at least 60 days be
 
 The catalog is a dated selection snapshot. An `active` status is not a promise of future availability. Revalidate status, ID, price, context, region, and account eligibility for any new production choice.
 
-### Deprecations, retirements, and replacements (as of 2026-11-13)
+### Deprecations, retirements, and replacements (as of 2026-12-14)
 > Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
 
 
 | Model or feature | Status | Date | Replacement |
 |---|---|---|---|
-| `claude-sonnet-4-5-20250929` | Deprecated 2026-09-30 | Retires 2026-11-30 | `claude-sonnet-5-5` |
-| Opus 4.8 fast mode (`speed: "fast"`) | Deprecated 2026-10-30 | Removed 2026-11-30 (requests then error); the model itself stays Active, not sooner than 2027-05-28 | Opus 5.5 fast mode |
+| `claude-sonnet-4-5-20250929` | Retired on Anthropic-operated platforms | Retired 2026-11-30 (still available as deprecated on Bedrock bedrock-runtime) | `claude-sonnet-5-5` |
+| Opus 4.8 fast mode (`speed: "fast"`) | Removed | Removed 2026-11-30 (requests now error); the model itself stays Active, not sooner than 2027-05-28 | Opus 5.5 fast mode |
 | `claude-opus-4-1-20250805` | Retired on the Claude API | 2026-08-05 | `claude-opus-4-8` (release notes recommend Opus 5); still listed on Bedrock and Google managed |
-| `claude-haiku-4-5-20251001` | Active | Not sooner than 2026-10-15 (passed; no retirement announced) | Plan for `claude-haiku-5-5` |
-| `claude-opus-4-5-20251101` | Active | Not sooner than 2026-11-24 | No replacement announced |
+| `claude-haiku-4-5-20251001` | Active | Not sooner than 2026-10-15 (passed; still Active on 2026-12-14, no retirement announced) | Plan for `claude-haiku-5-5` |
+| `claude-opus-4-5-20251101` (also `claude-opus-4-5`) | Deprecated 2026-11-23 | Retires 2027-01-22 on the Claude API (at least 60 days notice) | `claude-opus-5-5` |
 | `claude-fable-5-1` | Active, superseded | Not sooner than 2027-09-01 | `claude-fable-5-2` |
 
 Retirement floors for the catalog models: Fable 5.2 2027-11-09, Haiku 5.5 2027-10-07, Sonnet 5.5 2027-09-28, Opus 5.5 2027-09-22, Fable 5.1 2027-09-01. Sonnet 5 kept its $2/$10 price: the increase to $3/$15 scheduled for 2026-09-01 was cancelled on 2026-08-10.
@@ -209,7 +209,7 @@ Model IDs differ by serving surface. This table is identity information for sele
 
 - Bedrock has two endpoints: bedrock-mantle (Messages API) and bedrock-runtime (InvokeModel/Converse). Fable 5.2 and Mythos 5.2 are only on bedrock-runtime; the other 5.x models use the mantle table. Regional endpoints cost 10% more than global.
 - Google Cloud has two offerings: Google managed (formerly Vertex AI; Google sets prices and lifecycle dates) and Anthropic managed (same IDs as the Claude API; Google Cloud credentials only, no API keys; billed through Google Cloud Marketplace).
-- Claude Platform on AWS uses Claude API IDs with no `anthropic.` prefix, follows Anthropic lifecycle, and offers no fast mode, HIPAA readiness, or Mythos models.
+- Claude Platform on AWS uses Claude API IDs with no `anthropic.` prefix, follows Anthropic lifecycle, and offers no fast mode or Mythos models; HIPAA readiness is available with a private offer (2026-12-14 corpus of the Claude Platform on AWS page, not re-fetched).
 - Foundry follows the Claude API lifecycle and has no Message Batches or Models API.
 
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy
@@ -364,3 +364,4 @@ The model-specific references below carry the catalog claims, limitations, adopt
 - [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws)
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview (first 100K characters). Cloud-platform statements come from the 2026-12-14 corpus (research/ai-refresh-2026-12/anthropic.md), not re-fetched. No new Claude model since 2026-11-13.

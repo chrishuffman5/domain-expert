@@ -7,8 +7,8 @@ Canonical model ID: `gemini-4-argon`
 - Provider: Google.
 - Family: `gemini`.
 - Catalog role: frontier, reasoning, coding, agentic.
-- Status: stable.
-- Release: 2026-10.
+- Status: deprecated (effective 2026-12-15 it is no longer selectable in AI Studio and API requests route to gemini-4-carbon at Carbon rates).
+- Release: 2026-10-13.
 - License/serving model: proprietary hosted model.
 - Availability: Gemini API, Google AI Studio; no free tier / Google AI Pro.
 
@@ -38,7 +38,7 @@ Canonical model ID: `gemini-4-argon`
 
 ## Price and billing conditions
 
-- Catalog price: Intro through 2026-11-30: $2/1M input, $10/1M output; from 2026-12-01 $4/$20; implicit cache hits 95% discount; no free tier.
+- Catalog price: $4/1M input, $20/1M output Standard (introductory $2/$10 ended 2026-11-30); Batch/Flex $2/$10; Priority $7.20/$36; implicit cache $0.20; no free tier.
 - Treat rates as provider- and tier-specific; modality, region, cache, batch, long-context, and contract modifiers may apply. Confirm current terms before budgeting.
 
 > Source: https://ai.google.dev/gemini-api/docs/pricing.md
@@ -67,6 +67,16 @@ Canonical model ID: `gemini-4-argon`
 
 > Source: https://ai.google.dev/gemini-api/docs/pricing.md
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Deprecated: the deprecations page and the 2026-12-01 changelog entry say gemini-4-argon will no longer be selectable in AI Studio on 2026-12-15 and that API requests will automatically route to gemini-4-carbon at Carbon rates (same API schema, rate limits and Standard/Batch/Flex/Priority rates; Carbon can spend more thinking tokens). Google suggests gemini-4-neon for faster responses. No shutdown date is stated.
+- GA date 2026-10-13 (changelog). Standard $4/$20 since 2026-12-01.
+- Catalog recommendation: use gemini-4-carbon; remove this row once the reroute takes effect.
+
+> Source: https://aistudio.google.com/docs/models/gemini-4-argon
+> Source: https://aistudio.google.com/docs/deprecations
+> Source: https://aistudio.google.com/docs/changelog
+
 ## Sources
 
 - https://ai.google.dev/gemini-api/docs/models/gemini-4-argon
@@ -74,3 +84,4 @@ Canonical model ID: `gemini-4-argon`
 - https://ai.google.dev/gemini-api/docs/pricing.md
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://aistudio.google.com/docs/models/gemini-4-argon, https://aistudio.google.com/docs/deprecations, https://aistudio.google.com/docs/changelog, https://aistudio.google.com/docs/models

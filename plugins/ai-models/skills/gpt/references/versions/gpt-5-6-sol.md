@@ -8,7 +8,7 @@
 ## Identity and status
 
 - Category: frontier.
-- Status: current/api GA.
+- Status: current/api GA (promotional $4/$20 ended 2026-11-30; no longer on the models index).
 - Release date: 2026-07-09.
 - Availability: OpenAI API / Codex (alias `gpt-5.6`); Amazon Bedrock `openai.gpt-5.6-sol`; Microsoft Foundry (version 2026-07-09).
 - License: unknown.
@@ -73,6 +73,16 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://openai.com/index/gpt-5-6/
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Promotion ended: the pricing page (2026-12-14) shows Standard $5 / $0.50 / $30 (cache write $6.25 / $12.50; >272K $10 / $1 / $45) with no promotion note; the model page agrees ($5/$0.50/$30, effort none-max, no deprecation mention).
+- Batch/Flex $2.50/$15 and Fast $10/$60 per the pricing page.
+- The deprecations page lists no gpt-5.6 model; gpt-5.6-* appear only as replacements in past deprecations.
+
+> Source: https://developers.openai.com/api/docs/models/gpt-5.6-sol
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+
 ## Sources
 
 - https://openai.com/index/gpt-5-6/
@@ -83,3 +93,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/deprecations
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-5.6-sol, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models

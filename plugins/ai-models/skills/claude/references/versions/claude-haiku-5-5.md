@@ -96,6 +96,16 @@ Canonical model ID: `claude-haiku-5-5`
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- No new Claude model, no price change and no change to the model's ID, context, output limit or retirement floor in the release notes (newest entry 2026-12-11), models overview, pricing page or deprecations page.
+- Models overview labels comparative latency Fastest; default effort medium; cutoff Jun 2026; retirement not sooner than 2027-10-07 (Active). Haiku 4.5 remains Active (past its 2026-10-15 floor, no retirement announced).
+- Pricing page: up to 100K-token prompts $0.10 / $0.50 (cache writes $0.125 / $0.20, hit $0.01), over 100K $0.50 / $2.50; Batch $0.05 / $0.25 and $0.25 / $1.25; tool-use system prompt 286 tokens (406 forced tool).
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/about-claude/pricing
+> Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
 ## Sources
 
 - https://platform.claude.com/docs/en/models/haiku-5-5/overview
@@ -109,3 +119,4 @@ Canonical model ID: `claude-haiku-5-5`
 - https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview

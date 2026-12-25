@@ -7,7 +7,7 @@ Canonical model ID: `kimi-k2.7-code`
 - Provider: Moonshot AI.
 - Family: `kimi`.
 - Role: code.
-- Status: Current specialized coding API model; high-speed variant is a serving tier and not counted as a separate identity.
+- Status: Deprecated (restricted): not available to users registered after 2026-10-31 (docs say users registered before November 1 can continue); Moonshot plans to retire all K2-series models by the end of December 2026. High-speed variant kimi-k2.7-code-highspeed carries the same restriction.
 - Release: 2026-06-16.
 - Availability: Kimi API; Kimi Code.
 
@@ -28,9 +28,9 @@ Canonical model ID: `kimi-k2.7-code`
 ## Capabilities and context
 
 - Capabilities: coding; programming-agent tasks; higher-speed code generation variant.
-- Context/output: Unknown in inspected model-list excerpt; check current model-specific page before selection.
+- Context/output: 262,144 tokens (pricing page states this for all K2-series models).
 - Strengths: Purpose-specific coding model; Official model list separates its use case from general Kimi flagship; A high-speed alias exists for latency-sensitive workflows.
-- Limitations: Narrower coding specialization than Kimi K3 general flagship; Preview/high-speed naming can be confused with a new base-model identity; Exact context and current pricing require model-specific pricing page review.
+- Limitations: Narrower coding specialization than Kimi K3 general flagship; Preview/high-speed naming can be confused with a new base-model identity; Retiring by end of December 2026; not available to newly registered users.
 
 > Source: https://platform.moonshot.ai/docs/models
 
@@ -38,7 +38,7 @@ Canonical model ID: `kimi-k2.7-code`
 
 ## Pricing and access
 
-- Price: Token-priced through Kimi API; exact current rate not recorded here.
+- Price: Kimi API pricing page per MTok: uncached input $0.95, output $4.00, cached input $0.19 (column order inferred); kimi-k2.7-code-highspeed $1.90 / $8.00 / $0.38.
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
@@ -83,3 +83,4 @@ Use this entry when the task matches its documented strengths: Purpose-specific 
 - https://platform.moonshot.ai/docs/pricing/chat
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://platform.moonshot.ai/docs/models, https://platform.moonshot.ai/docs/pricing/chat
