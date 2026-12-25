@@ -6,7 +6,7 @@ Read when enabling Anthropic-hosted tools, sizing their cost, or debugging their
 
 > Source: https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool
 
-Tool versions as of 2026-08-05:
+Tool versions as of 2026-12-25:
 
 | Type string | Adds |
 |---|---|
@@ -39,7 +39,7 @@ Use `allowed_domains` **or** `blocked_domains`, never both — setting both is a
 
 **Errors** inside `web_search_tool_result_error`: `too_many_requests`, `invalid_tool_input`, `max_uses_exceeded`, `query_too_long`, `request_too_large`, `unavailable`. They return HTTP 200 with the error embedded and are not billed.
 
-**Availability**: Claude API, Claude Platform on AWS, Microsoft Foundry (Hosted-on-Anthropic only). **Not** on Amazon Bedrock. Google Cloud supports only basic (non-dynamic-filtering) search.
+**Availability**: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Microsoft Foundry (Hosted-on-Anthropic). Google Cloud (Google managed) and Foundry Hosted-on-Azure support only basic `web_search_20250305`. **Not** on Amazon Bedrock.
 
 **Pricing**: $10 per 1,000 searches plus standard token costs for search-generated content.
 
@@ -56,9 +56,9 @@ Fetches full content from URLs and PDFs. Results are inserted directly into the 
 | `web_fetch_20260309` | + cache bypass (`use_cache`) |
 | `web_fetch_20260318` | + `response_inclusion` |
 
-Dynamic filtering models: Fable 5, Opus 4.8, Mythos 5, Mythos Preview, Opus 4.7, Opus 4.6, Sonnet 5, Sonnet 4.6.
+Dynamic filtering is available with Claude 4.6 and later models and Mythos Preview. `web_fetch_20260209`+ is not eligible for Legacy ZDR or EFS ZDR by default; set `"allowed_callers": ["direct"]` to turn filtering off.
 
-Availability: Claude API, Claude Platform on AWS, Microsoft Foundry (Hosted-on-Anthropic). **Not** on Amazon Bedrock or Google Cloud. Mythos Preview: API and Microsoft Foundry only.
+Availability: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Microsoft Foundry (Hosted-on-Azure deployments get only `web_fetch_20250910`). **Not** on Amazon Bedrock or Google Cloud (Google managed). Mythos Preview: API and Microsoft Foundry only.
 
 ```json
 {
@@ -118,7 +118,7 @@ All three are GA — no beta header. Web search/fetch `_20260209`+ require `code
 
 ```json
 {
-  "model": "claude-opus-5",
+  "model": "claude-opus-5-6",
   "max_tokens": 4096,
   "messages": [{"role": "user", "content": "Use the code execution tool to calculate the mean and standard deviation of [1,2,...,10]"}],
   "tools": [{"type": "code_execution_20250825", "name": "code_execution"}]
@@ -137,7 +137,7 @@ Pre-installed: pandas, numpy, scipy, scikit-learn, statsmodels, matplotlib, seab
 
 **Pricing**: free alongside `web_search_20260209`+ or `web_fetch_20260209`+. Standalone, billed by execution time with a 5-minute minimum, 1,550 free hours/org/month, then $0.05/hour/container. Attaching files bills execution time even when the tool is never called, because files preload onto the container.
 
-**Availability**: Claude API, Claude Platform on AWS, Microsoft Foundry (Hosted-on-Anthropic). **Not** on Amazon Bedrock or Google Cloud.
+**Availability**: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Microsoft Foundry (Hosted-on-Anthropic). **Not** on Amazon Bedrock or Google Cloud (Google managed).
 
 ## Sources
 
@@ -148,3 +148,4 @@ Pre-installed: pandas, numpy, scipy, scikit-learn, statsmodels, matplotlib, seab
 - https://platform.claude.com/docs/en/about-claude/pricing
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool.md, https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool.md, https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool.md (availability, versions, containers, limits)

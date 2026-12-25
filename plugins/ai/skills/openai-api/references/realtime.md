@@ -12,7 +12,7 @@ Read when building voice agents, live translation, or streaming transcription. T
 | **WebSocket** | Server-side audio pipelines, call systems, worker processes |
 | **SIP** | Telephony voice agents |
 
-Pick by where the audio physically lives. WebRTC handles jitter, packet loss, and echo control for client-captured audio; a WebSocket carrying raw audio from a browser makes those your problem. SIP model support "requires confirmation per model" — verify before committing to a telephony design. On the 2026-12-14 realtime page SIP is not mentioned (unverified); the changelog adds outbound SIP calling for GPT-Live (2026-11-02). GA sessions set `session.type`; `POST /v1/realtime/client_secrets` mints ephemeral credentials and `/v1/realtime/calls` establishes WebRTC sessions. `gpt-realtime-2` and `gpt-live-1` shut down 2027-06-01; GPT-Live (`gpt-live-1.1`) is a separate full-duplex product with its own guide and per-minute billing.
+Pick by where the audio physically lives. WebRTC handles jitter, packet loss, and echo control for client-captured audio; a WebSocket carrying raw audio from a browser makes those your problem. The telephony guide is https://developers.openai.com/api/docs/guides/voice-sip; confirm model support there before committing to a design. Outbound SIP calling for GPT-Live is available to all organizations (2026-11-02). GA sessions set `session.type`; `POST /v1/realtime/client_secrets` mints ephemeral credentials and `/v1/realtime/calls` establishes WebRTC sessions. `gpt-realtime-2` and `gpt-live-1` shut down 2027-06-01; GPT-Live is a separate full-duplex product, described below.
 
 ## Model IDs
 
@@ -24,9 +24,15 @@ Pick by where the audio physically lives. WebRTC handles jitter, packet loss, an
 | `gpt-realtime-translate` | Continuous live speech translation |
 | `gpt-live-transcribe` | Streaming transcription with controllable latency |
 
-Pricing for `gpt-realtime-2.1` and `gpt-realtime-2.1-mini` is in `models-and-pricing.md` (from the pricing page — the `-mini` variant was not independently confirmed as a distinct entry on the realtime guide).
+Pricing for `gpt-realtime-2.1` and `gpt-realtime-2.1-mini` is in `models-and-pricing.md` (the `-mini` price row is unverified; the models page lists the ID).
 
 Audio tokens run $32/MTok in and $64/MTok out on `gpt-realtime-2.1`. Estimate realtime cost from expected audio minutes, then convert — reasoning about it in text-token terms will understate it badly.
+
+## GPT-Live
+
+> Source: https://developers.openai.com/api/docs/guides/live
+
+`gpt-live-1.2` (2026-12-18) is the current GPT-Live model and the only one with live video. Sessions use `/v1/live/sessions`, over WebRTC (main path), WebSocket, or SIP, with an optional sideband WebSocket for server-side control. Choose one delegation mode per session: Responses delegation (OpenAI runs a Responses model as backend) or client delegation (you run any backend). Billing is by duration, plus backend model and tool usage.
 
 ## Session types
 
@@ -57,7 +63,7 @@ Note that audio and its transcript arrive as **separate delta streams** — rend
 
 - **The complete Realtime event catalog was not captured.** Names such as `session.created`, `session.updated`, `input_audio_buffer.*`, and `conversation.item.*` were not enumerated on the fetched page. Do not assert event names beyond the three confirmed above — direct users to a Realtime event reference.
 - No pricing appeared on the realtime guide page itself; figures came from the separate pricing page.
-- SIP telephony model support was described as "requiring confirmation" and never resolved to a concrete model list.
+- The SIP model list was not captured.
 
 ## Sources
 
@@ -66,3 +72,4 @@ Note that audio and its transcript arrive as **separate delta streams** — rend
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/realtime, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/changelog
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/guides/live, https://developers.openai.com/api/docs/guides/realtime, https://developers.openai.com/api/docs/changelog

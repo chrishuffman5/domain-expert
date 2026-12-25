@@ -8,11 +8,10 @@
 - Encrypt them with volume or object-store encryption, using KMS-wrapped keys.
 - `push_to_hub*` uploads weights to Hugging Face. Keep the `token=` argument out of code and notebooks; read it from the environment.
 
-**OpenAI fine-tuning:**
-- `/v1/fine_tuning/jobs`, `/v1/files` and `/v1/evals` keep application state **until deleted**. Abuse-monitoring logs are kept up to 30 days. None of the three is ZDR-eligible.
-- Files can auto-delete via `expires_after`.
+**OpenAI (self-serve fine-tuning shut down 2026-12-15; job endpoints return HTTP 410):**
+- Files and fine-tuned models left from earlier jobs remain your responsibility. `/v1/files` application state is kept **until deleted**; abuse-monitoring logs up to 30 days.
 - API data is not used for training unless you opt in.
-- **Enterprise Key Management (EKM)** encrypts customer content at OpenAI with keys in your AWS KMS, Google Cloud KMS or Azure Key Vault. It does **not** cover vision fine-tuning (or Assistants).
+- **Enterprise Key Management (EKM)** encrypts customer content at OpenAI with keys in your AWS KMS, Google Cloud KMS or Azure Key Vault.
 - At-rest algorithm: not stated on the page read.
 
 **Vertex AI (Gemini tuning):**
@@ -42,7 +41,7 @@
 ## Actions
 
 1. Encrypt datasets, checkpoints and exported weights at rest with KMS-wrapped keys, and delete intermediate checkpoints after export.
-2. On OpenAI, delete training files and jobs when done (`expires_after` on files), and enable EKM if key custody is required (not for vision fine-tuning).
+2. On OpenAI, delete leftover training files, and retire fine-tuned models you no longer call.
 3. On Bedrock, always set `customModelKmsKeyId` and SSE-KMS on the training buckets.
 4. Run Python clients on OpenSSL 3.5+ (`python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"`). On Linux, also check that the system crypto policy enables PQ groups.
 5. Keep weight signing crypto-agile so keys and algorithms can rotate.

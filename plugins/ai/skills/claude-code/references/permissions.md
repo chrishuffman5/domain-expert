@@ -39,7 +39,7 @@ Rules live under `permissions` in `settings.json`: `permissions.allow`, `permiss
 | `plan` | Reads, plus classifier-approved commands when auto mode is available | Exploring before changing |
 | `auto` | Everything, with background classifier safety checks | Long tasks, reducing prompt fatigue |
 | `dontAsk` | Only pre-approved tools (auto-denies everything else) | Locked-down CI/scripts |
-| `bypassPermissions` | Everything (explicit `ask` rules and the root/home `rm -rf` circuit breaker still prompt) | Isolated containers/VMs only |
+| `bypassPermissions` | Everything (explicit `ask` rules and critical-path `rm`/`rmdir` removals still prompt) | Isolated containers/VMs only |
 
 Set with `claude --permission-mode <mode>` (`--dangerously-skip-permissions` equals `bypassPermissions`) or persist:
 
@@ -47,7 +47,7 @@ Set with `claude --permission-mode <mode>` (`--dangerously-skip-permissions` equ
 { "permissions": { "defaultMode": "acceptEdits" } }
 ```
 
-`Shift+Tab` cycles `default → acceptEdits → plan`, plus `bypassPermissions`/`auto` if enabled, in that order. `dontAsk` never appears in the cycle — set it via flag or setting only.
+`Shift+Tab` cycles `default → acceptEdits → plan`, plus `bypassPermissions`/`auto` when available. `dontAsk` never appears in the cycle — set it via flag or setting only.
 
 ### `acceptEdits`
 
@@ -61,19 +61,19 @@ Claude researches and proposes without editing. Enter via the `/plan` prefix or 
 
 A separate classifier model (Sonnet 5 by default) reviews each risky action before it runs, replacing fixed rule prompts for most actions.
 
-Requirements: available on all plans (Team/Enterprise on by default; admins can disable with `permissions.disableAutoMode: "disable"`); model Opus 4.6+/Sonnet 4.6+/Haiku 5.5/any Fable model on the Anthropic API, Claude Platform on AWS, or Claude Models on Google Cloud, or Sonnet 5+/Opus 4.7+/Haiku 5.5 (v2.1.293+)/Fable on Bedrock/Vertex/Foundry/gateway. Since v2.1.283 auto is the built-in starting mode for interactive terminal and VS Code sessions; `-p`/SDK start in `default`. The classifier is Sonnet 5 by default (Sonnet 4.6 if the session runs on it; a `ANTHROPIC_DEFAULT_SONNET_MODEL` pin is used unless it names Sonnet 5.5/Opus 5.5, which falls back to Sonnet 5); `CLAUDE_CODE_AUTO_MODE_MODEL` (v2.1.302+) overrides it. Newer versions can have the server review actions as part of the model request (`/status` shows `Auto mode server`; `CLAUDE_CODE_AUTO_MODE_SERVER=1` forces it on direct connections, v2.1.281+).
+Requirements: all plans (admins disable with `permissions.disableAutoMode: "disable"`); Opus 4.6+, Sonnet 4.6+, Haiku 5.5, or a Fable model. On Bedrock/Agent Platform/Foundry/gateway, Opus 4.6 and Sonnet 4.6 need v2.1.328+ and Haiku 5.5 needs v2.1.293+. Since v2.1.283 auto is the built-in starting mode for interactive terminal and VS Code sessions; `-p`/SDK runs with no mode set start in `default` (v2.1.302+). The classifier is Sonnet 5 by default (Sonnet 4.6 if the session runs on it; a `ANTHROPIC_DEFAULT_SONNET_MODEL` pin is used unless it names Sonnet 5.5+/Opus 5.5+, which falls back to Sonnet 5); `CLAUDE_CODE_AUTO_MODE_MODEL` (v2.1.302+) overrides it. The server can instead review actions as part of the model request (`/status` shows `Auto mode server`).
 
 `defaultMode: "auto"` is **ignored** in `.claude/settings.json` and `.claude/settings.local.json` as of v2.1.142+ — it must be set in `~/.claude/settings.json` so a repository cannot grant itself auto mode.
 
 **Blocked by default** (partial list): `curl | bash`; sending sensitive data externally; production deploys and migrations; mass cloud-storage deletion; granting IAM or repo permissions; `git reset --hard`, `git checkout -- .`, `git restore .`, `git clean -fd`, `git stash drop`/`clear`; force push; `git commit --amend` on non-session or already-pushed commits; `terraform`/`pulumi`/`cdk`/`terragrunt destroy`; writing to secret managers; merging unapproved PRs; disabling CI checks; toggling production feature flags; printing live credentials to the transcript; routing installs around internal package registries; `--insecure`-style safety-disarming flags; launching nested `--dangerously-skip-permissions`/`--no-sandbox` agent loops; deleting files in `/tmp` by wildcard, glob, or age rather than a named path; writing to Claude Code's own session transcripts (`.jsonl` under `~/.claude/projects/`).
 
-**Allowed by default**: local file operations in the working directory; installing dependencies from lock files/manifests; reading `.env` and sending those credentials to the matching API; read-only HTTP; pushing to any branch of the current repo except deploy-named branches like `production`/`gh-pages` (judged on content); deleting jobs Claude created earlier in the session; agent-to-agent messages in multi-agent sessions.
+**Allowed by default**: local file operations in the working directory; installing dependencies from lock files/manifests; reading `.env` and sending those credentials to the matching API; read-only HTTP; pushing to any branch of the current repo, including the default branch (non-default deploy-named branches like `production`/`gh-pages` are judged on content); deleting jobs Claude created earlier in the session; agent-to-agent messages in multi-agent sessions.
 
 Boundaries stated in conversation ("don't push", "wait for review") are treated as a hard block signal by the classifier but are **not** stored as rules and are lost on context compaction. Use a `permissions.deny` rule for a guarantee.
 
-Fallback: 3 consecutive blocks or 20 total blocks pauses auto mode and reverts to prompting; thresholds are not configurable. `claude auto-mode defaults` prints the full rule lists as JSON. Administrators narrow trusted infrastructure with `autoMode.environment` in managed settings.
+Fallback: 3 consecutive blocks or 20 total blocks pauses auto mode and reverts to prompting; thresholds are not configurable. `claude auto-mode defaults` prints the full rule lists as JSON (`config` shows the merged result, `reset` removes your `autoMode` section). Administrators narrow trusted infrastructure with `autoMode.environment` in managed settings.
 
-Subagents under auto mode get three classifier checks: the delegated task description at spawn, each subagent action during the run, and the full action history when the subagent finishes (a security warning is prepended to flagged results). Any `permissionMode` in subagent frontmatter is ignored while the parent is in auto mode.
+Subagents under auto mode get three classifier checks: the delegated task description at spawn, each subagent action during the run, and the full action history when the subagent finishes (a security warning is prepended to flagged results). Any `permissionMode` in subagent frontmatter is ignored while the parent is in `auto`, `acceptEdits`, or `bypassPermissions`.
 
 ### `dontAsk`
 
@@ -85,7 +85,7 @@ claude --permission-mode dontAsk
 
 ### `bypassPermissions`
 
-Disables permission prompts and safety checks entirely, including protected-path writes (that exemption requires v2.1.126+). Explicit `ask` rules and org-`ask` connector tools still prompt. `rm -rf /` and `rm -rf ~`, including command- and process-substitution variants, still prompt as a circuit breaker (v2.1.208+).
+Disables permission prompts and safety checks entirely, including protected-path writes. Explicit `ask` rules, org-`ask` connector tools, and critical-path removals (such as `rm -rf /` or `~`) still prompt.
 
 Enable with `permissions.defaultMode: "bypassPermissions"` or `--permission-mode bypassPermissions` / `--dangerously-skip-permissions` at launch; you cannot switch into it mid-session unless it was enabled at launch. First interactive use shows a one-time acceptance dialog. It refuses to start as root/sudo on Linux/macOS outside a recognized sandbox — run a dev container as a non-root user instead. Administrators block it with `permissions.disableBypassPermissionsMode: "disable"` in managed settings.
 
@@ -103,7 +103,7 @@ Writes to protected paths are never auto-approved except in `bypassPermissions`.
 
 Protected directories: `.git`, `.config/git`, `.vscode`, `.idea`, `.husky`, `.cargo`, `.devcontainer`, `.yarn`, `.mvn`, `.claude` (except `.claude/worktrees`).
 
-Protected files: `.gitconfig`, `.gitmodules`, shell rc files (`.bashrc`, `.zshrc`, …), `.npmrc`, `.yarnrc`, `.pnpmfile.cjs`, `bunfig.toml`, `.bazelrc`, `.pre-commit-config.yaml`, `lefthook.yml`, `gradle-wrapper.properties`, `.devcontainer.json`, `.mcp.json`, `.claude.json`, and similar.
+Protected files: `.gitconfig`, `.gitmodules`, shell rc files (`.bashrc`, `.zshrc`, `.envrc`, …), `.npmrc`, `.yarnrc`, `.pnpmfile.cjs`, `bunfig.toml`, `.bazelrc`, `.pre-commit-config.yaml`, `lefthook.yml`, `gradle-wrapper.properties`, `.devcontainer.json`, `.mcp.json`, `.claude.json`, `remote-settings.json`, files passed to `--settings`/`--mcp-config`/`--agents`, and similar. Loaded plugin directories and `~/.claude/dev-mods/` are protected too. `--restricted` sessions never let the classifier approve protected-path writes.
 
 ## Sources
 
@@ -111,4 +111,4 @@ Protected files: `.gitconfig`, `.gitmodules`, shell rc files (`.bashrc`, `.zshrc
 - https://code.claude.com/docs/en/permission-modes.md
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/permission-modes.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/permission-modes.md

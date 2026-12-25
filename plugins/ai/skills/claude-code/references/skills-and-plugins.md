@@ -12,7 +12,7 @@ Custom commands are merged into skills: `.claude/commands/deploy.md` and `.claud
 
 ### Bundled skills
 
-Prompt-based and available every session: `/doctor`, `/code-review`, `/batch`, `/debug`, `/loop`, `/claude-api`, and others. `disableBundledSkills` turns them all off except `/doctor`. `/verify` and `/code-review` run only when explicitly invoked and are not auto-triggerable by Claude as of v2.1.215+.
+Prompt-based: `/doctor`, `/code-review`, `/batch`, `/debug`, `/loop`, `/claude-api`, and others. `disableBundledSkills` turns them all off except `/doctor`. `/verify` and `/code-review` run only when explicitly invoked and are not auto-triggerable by Claude as of v2.1.215+.
 
 `/run`, `/verify`, and `/run-skill-generator` (v2.1.145+) work together to launch and verify apps against the real running app instead of falling back to tests. `/run-skill-generator` records a per-project recipe at `.claude/skills/run-<name>/`.
 
@@ -49,7 +49,7 @@ Only `description` is recommended; every field is optional.
 
 | Field | Description |
 |---|---|
-| `name` | Display name for personal/project skills (the command name still comes from the directory/file name). For plugin skills it sets the last command segment |
+| `name` | Command name (defaults to the directory name, which still invokes the skill). For plugin skills it sets the last command segment |
 | `description` | What and when. Combined with `when_to_use` and truncated at 1,536 chars in the listing — put the key use case first |
 | `when_to_use` | Extra trigger phrases appended to `description`; counts toward the 1,536 cap |
 | `argument-hint` | Autocomplete hint, e.g. `[issue-number]` |
@@ -58,7 +58,7 @@ Only `description` is recommended; every field is optional.
 | `user-invocable` | `false` = hidden from the `/` menu; only Claude can invoke |
 | `allowed-tools` | Tools pre-approved for the invoking turn only (cleared on the next message) |
 | `disallowed-tools` | Tools removed from the pool while the skill is active (cleared on the next message) |
-| `model` | Model override for the turn (not saved); accepts `/model` values or `inherit` |
+| `model` | Model for the turn when you run the skill with `/name` (when Claude runs it, the session keeps its model); accepts `/model` values or `inherit` |
 | `effort` | Effort override for the turn |
 | `context` | `fork` = run in a forked subagent context |
 | `agent` | Which subagent type to use with `context: fork` (default `general-purpose`) |
@@ -93,6 +93,7 @@ Boolean fields accept `yes/no/on/off/1/0` in any case as well as `true/false` (v
 | `${CLAUDE_EFFORT}` | `low` \| `medium` \| `high` \| `xhigh` \| `max` (ultracode reports as `xhigh`) |
 | `${CLAUDE_SKILL_DIR}` | Directory containing this SKILL.md; also substitutes inside `allowed-tools` Bash rules (v2.1.129+) |
 | `${CLAUDE_PROJECT_DIR}` | Project root; also substitutes inside `allowed-tools` (v2.1.196+) |
+| `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_PLUGIN_DATA}` | Plugin skills only: install directory / persistent data directory |
 
 Escape a literal `$` before a digit, `ARGUMENTS`, or an arg name with a single backslash: `\$1.00`.
 
@@ -105,7 +106,7 @@ allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/render.sh *)
 Run `${CLAUDE_SKILL_DIR}/scripts/render.sh <csv-file>` to render the chart.
 ```
 
-Stacking: `/write-tests /fix-issue 123` loads both skills and both receive `123` as `$ARGUMENTS` (up to 6 skills chained, v2.1.199+). Expansion stops at the first token that is not an inline user-invocable skill — a forked-subagent skill like `/code-review` ends the chain.
+Stacking: `/write-tests /fix-issue 123` loads both skills and both receive `123` as `$ARGUMENTS` . Expansion stops at the first token that is not an inline user-invocable skill — a forked-subagent skill like `/code-review` ends the chain.
 
 ### Content lifecycle
 
@@ -245,7 +246,7 @@ claude plugin validate ./your-plugin [--strict]
 
 `--plugin-dir` beats an installed marketplace plugin of the same name for that session, except for plugins force-enabled/disabled by managed settings. `/reload-plugins` picks up changes without restart, reloading plugins, skills, agents, hooks, and plugin MCP/LSP servers.
 
-Community submission goes through `claude.ai/admin-settings/directory/submissions/plugins/new` (Team/Enterprise) or `platform.claude.com/plugins/submit` (individual). The official `claude-plugins-official` marketplace is auto-registered on first interactive launch and curated by Anthropic directly. In `claude-plugins-community`, approved plugins are pinned to a commit SHA with CI auto-bumping.
+Submit to Anthropic's directory from the developer portal at `claude.ai/directory/manage` (paid claude.ai plan). The official `claude-plugins-official` marketplace is auto-registered on first interactive launch and curated by Anthropic directly. In `claude-plugins-community`, approved plugins are pinned to a commit SHA with CI auto-bumping.
 
 ### Ship default settings
 
@@ -272,9 +273,9 @@ The `agent` key activates a plugin's custom agent as the main-thread agent when 
 
 Required top-level keys: `name` (kebab-case, public-facing, one marketplace per name per user), `owner` (`name` required; `email`/`url` optional), `plugins`.
 
-Reserved marketplace names, rejected for third parties and re-checked on every load (not just at add-time): `claude-code-marketplace`, `claude-code-plugins`, `claude-plugins-official`, `claude-plugins-community`, `claude-community`, `anthropic-marketplace`, `anthropic-plugins`, `agent-skills`, `anthropic-agent-skills`, `knowledge-work-plugins`, `life-sciences`, `claude-for-legal`, `claude-for-financial-services`, `financial-services-plugins`, `first-party-plugins`, `healthcare`, plus any name impersonating an official one.
+Reserved marketplace names (usable only from `github`/`git` sources under `github.com/anthropics/`, and checked on every load): `claude-code-marketplace`, `claude-code-plugins`, `claude-plugins-official`, `anthropic-marketplace`, `anthropic-plugins`, `agent-skills`, `anthropic-agent-skills`, `life-sciences`, `knowledge-work-plugins`, `claude-for-legal`, `claude-for-financial-services`, `financial-services-plugins`, `first-party-plugins`, `claude-tag-plugins`, `claude-community`, `claude-plugins-community`, `healthcare`, `anthropic-plugin-directory`, `claude-plugin-directory`. Also reserved: other spellings of these, impersonating names, `inline`, `builtin`, `skills-dir`, `synced`, `claude-plugin-test`, and names starting `claudeai-`.
 
-Optional top-level: `$schema`, `description`, `version`, `metadata.pluginRoot` (base directory for relative sources), `allowCrossMarketplaceDependenciesOn`, `renames` (map of old name → new name or `null`; append-only history, requires v2.1.193+).
+Optional top-level: `$schema`, `description`, `version`, `metadata.pluginRoot` (directory that bare plugin source names resolve under), `allowCrossMarketplaceDependenciesOn`, `renames` (map of old name → new name or `null`; append-only history, requires v2.1.193+).
 
 ### Plugin entry fields
 
@@ -288,7 +289,9 @@ Required: `name`, `source`. Optional: `displayName`, `description`, `version`, `
 | `github` | `repo`, `ref?`, `sha?` | `owner/repo` |
 | `url` | `url`, `ref?`, `sha?` | Full git URL, `.git` suffix optional |
 | `git-subdir` | `url`, `path`, `ref?`, `sha?` | Sparse clone of a monorepo subdirectory |
-| `npm` | `package`, `version?`, `registry?` | Installed via `npm install` |
+| `npm` | `package`, `version?`, `registry?` | Installed via `npm install` (npm 7+) |
+| `archive` | see marketplace reference | Archive download |
+| `command` | `command`, `timeout?`, `mode?` | Directory printed by a command run on the user's machine; admins disable with `disableCommandPluginSources` |
 
 When both `ref` and `sha` are set, `sha` is the effective pin and keeps working even if the branch/tag is later deleted on most hosts.
 
@@ -361,7 +364,7 @@ claude plugin marketplace add <source> [--scope user|project|local] [--sparse <p
 claude plugin marketplace list [--json]
 claude plugin marketplace remove <name> [--scope ...]
 claude plugin marketplace update [name]
-claude plugin validate <path> [--strict]
+claude plugin validate <path> [--strict] [--json] [--profile directory]
 ```
 
 ### Container/CI pre-population and private repos
@@ -388,4 +391,4 @@ Clone/pull timeout defaults to 120s; override with `CLAUDE_CODE_PLUGIN_GIT_TIMEO
 - https://code.claude.com/docs/en/plugin-marketplaces.md
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md, https://code.claude.com/docs/en/plugins-reference.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/skills.md, https://code.claude.com/docs/en/plugins/marketplace-reference.md, https://code.claude.com/docs/en/plugins/publish.md

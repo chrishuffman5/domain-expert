@@ -78,10 +78,10 @@ During OAuth metadata discovery, MCP **clients** fetch URLs sourced from a poten
 - **Enforce HTTPS** — reject `http://` except loopback (`localhost` / `127.0.0.1` / `::1`) in development, with an explicit dev-only opt-out.
 - **Block private and reserved IP ranges** (per RFC 9728 §7.7): `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`, `::1`, `169.254.0.0/16` (including cloud metadata), `fc00::/7`, `fe80::/10`. **Do not hand-roll IP validation** — attackers exploit octal, hex, and IPv4-mapped-IPv6 encoding tricks that custom parsers miss.
 - **Validate redirect targets** the same way; consider disabling automatic redirect-following and validating each hop.
-- **Use egress proxies** for server-side deployments (e.g. Stripe's Smokescreen, https://github.com/stripe/smokescreen) to enforce network policy at the infrastructure layer.
+- **Use egress proxies** for server-side deployments (an egress proxy that blocks internal destinations) to enforce network policy at the infrastructure layer.
 - **DNS TOCTOU awareness** — consider pinning DNS resolution between check and use, combined with other mitigations for defense in depth.
 
-References: OWASP SSRF Prevention Cheat Sheet (https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html), OWASP Top 10 A10:2021.
+References named by the spec: OWASP SSRF Prevention Cheat Sheet, OWASP Top 10 A10:2021.
 
 ## Attack class 4: Session hijacking
 
@@ -167,7 +167,6 @@ Risks: expanded blast radius; high revocation friction (revoking one max-privile
 
 - https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices
 - https://modelcontextprotocol.io/specification/2025-11-25
-- https://github.com/stripe/smokescreen
 - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
 
 Fetched: 2026-08-05

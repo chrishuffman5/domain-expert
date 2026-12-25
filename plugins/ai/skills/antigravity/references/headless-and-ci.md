@@ -10,6 +10,7 @@ Load this for scripting `agy`, parsing JSON or stream-json, structured output wi
 - Since 1.5.0 headless waits for background tasks before exiting. The default timeout is unlimited (since 1.2.6; it was 5 minutes). Always pass `--print-timeout`.
 - Continue a conversation with `-c` or `--conversation <id>`; since 1.5.20 an unknown ID exits non-zero instead of silently starting fresh.
 - Unknown `--model` exits 1 (`invalid model selection (--model "x" --effort ""): model x is not recognized ...`); headless never falls back silently (the TUI falls back with a warning).
+- Since 1.6.4 unresumed headless runs are left out of `@conversation:` completion and search; `showHeadlessSessions` controls `/resume` listing.
 - Standalone slash commands work: `agy -p "/usage"`, `agy -p "/changelog"`, `agy -p "/effort"` (read-only).
 
 ## `--output-format json`
@@ -42,7 +43,7 @@ Envelope fields: `conversation_id`, `status`, `response`, `error` (on failure), 
 - Pass inline JSON or a file path. Always use an object-rooted schema (`{"type":"object", ...}`) and read `.structured_output`.
 - DISPUTED: the headless page says primitive type names (`string`, `number`, `integer`, `boolean`) are accepted; changelog 1.2.14 says bare type names, plain text, missing files and any non-object root fail at startup with exit 1, and no later entry through 1.5.30 reverses it.
 - Since 1.5.29 external `$ref`/`$schema` (`file://`, relative paths, remote URLs) are blocked; internal `#/$defs/...` references work.
-- A soft-denied tool can still yield exit 0 and `status: SUCCESS` with no `structured_output` (community issue #794 is consistent with the documented soft-deny rule). Always check that `structured_output` is present.
+- A soft-denied tool can still yield exit 0 and `status: SUCCESS` with no `structured_output`. Always check that `structured_output` is present.
 
 ## Exit codes
 > Source: https://antigravity.google/docs/cli/headless
@@ -76,7 +77,7 @@ Envelope fields: `conversation_id`, `status`, `response`, `error` (on failure), 
 - ADC: `AGY_ADC_AUTH=true` with credentials from the standard ADC search order, optional `GOOGLE_CLOUD_QUOTA_PROJECT`, `GOOGLE_CLOUD_LOCATION`.
 - Interactive OAuth on a CI box: only for a single owner; never share a personal subscriber login across users (Terms of Service).
 - Set `AGY_CLI_DISABLE_AUTO_UPDATE=true` on runners. Pinned-version installs: docs do not state a method.
-- There is no first-party GitHub Action in the docs. Community actions exist (`rsamborski/run-agy-sdk`, `eagarsatya/pr-auto-review`); evaluate them yourself and never treat them as official.
+- The docs describe no first-party GitHub Action.
 
 ## Documented CI pattern
 > Source: https://antigravity.google/docs/cli/headless
@@ -105,7 +106,5 @@ A hardened version (mode pin, exit-code mapping, schema check, stderr capture) i
 - https://antigravity.google/docs/faq
 - https://antigravity.google/docs/hooks
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
-- https://api.github.com/repos/google-antigravity/antigravity-cli/issues/794 (community report)
-- https://raw.githubusercontent.com/rsamborski/run-agy-sdk/main/README.md (community)
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25 against: repo CHANGELOG (other pages not re-read).

@@ -9,7 +9,7 @@ Read when composing more than one agent, choosing between a workflow agent and a
 | Parameter | Type | Required | Purpose |
 |---|---|---|---|
 | `name` | string | Yes | Unique identifier; crucial for multi-agent systems |
-| `model` | string | Yes | LLM identifier, e.g. `"gemini-flash-latest"` |
+| `model` | string | Optional | LLM identifier, e.g. `"gemini-flash-latest"`; unset means inherited or the built-in default (`gemini-3.5-flash` in Python 2.17.1) |
 | `instruction` | string/function | Optional | Behavior, task definition, tool usage |
 | `description` | string | Optional | Summarizes capabilities so *other* agents can route to it |
 | `tools` | list | Optional | Functions/tools the agent can invoke |
@@ -47,6 +47,21 @@ capital_agent = LlmAgent(
 - `{var?}` — optional; a missing variable is ignored without error, e.g. `"Respond using the user's preferred language of {language?}"`
 
 `description` is what a coordinator agent reads when deciding whether to delegate here. Write it as a capability statement, not a restatement of `name`.
+
+## Workflow replaces the template agents
+
+> Source: https://github.com/google/adk-docs/blob/main/docs/workflows/patterns.md
+
+`SequentialAgent`, `ParallelAgent` and `LoopAgent` are deprecated in Python and TypeScript: constructing one emits a deprecation warning and the classes are scheduled for removal. Use graph workflows for new code. A `Workflow` cannot yet be an `LlmAgent` sub-agent. The sections below apply to existing code.
+
+```python
+from google.adk.workflow import START, JoinNode, Workflow
+
+sequence = Workflow(name="pipeline", edges=[(START, validator, processor)])
+
+join = JoinNode(name="join")
+fan_out = Workflow(name="gather", edges=[(START, (fetch_api1, fetch_api2), join, synthesizer)])
+```
 
 ## SequentialAgent
 
@@ -169,7 +184,7 @@ Inside it you can invoke sub-agents and yield their events, manage state via `ct
 
 Use a custom agent only when the built-ins cannot express: conditional logic based on runtime results, complex state management beyond simple sequential passing, external API integration inside the orchestration flow, dynamic agent selection, or a workflow pattern that is not Sequential/Parallel/Loop.
 
-**ADK 2.0 caution**: agents subclass `BaseNode` under the graph engine and overrides of legacy methods like `_run_async_impl()` are bypassed — use the standardized callback mechanisms instead. See `versions/2.0.md`.
+**ADK 2.0 caution**: `BaseAgent` subclasses `BaseNode`, and the migration guide says the graph engine bypasses 1.x overrides such as `_run_async_impl()`. The custom-agents page still documents that method, and a standalone custom agent runs it in Python 2.17.1. Test a ported agent inside its real workflow, and prefer callbacks or workflow nodes for new logic. See `versions/2.0.md`.
 
 ## Collaboration modes
 

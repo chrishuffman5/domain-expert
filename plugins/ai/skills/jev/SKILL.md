@@ -1,6 +1,6 @@
 ---
 name: jev
-description: "TypeSafe AI Jev/System One API and SDK operations: Jev 1.14/1.13, Choice/Score/Noul/Box schemas, state design, probability gates, image and long-context headers, direct /v1/systemone HTTP, typesafe-sdk (Python) and @typesafe-ai/sdk (JS), third-party purchase routes (Cloudflare typesafe/jev, Vercel AI Gateway, OpenRouter, DigitalOcean, Databricks), 401-vs-403 and other errors, limits, pricing, weaknesses, and porting jev code to wire-compatible APIs (Gemini/OpenAI Decisions shape differences, local /v1/systemone servers such as Ollama). WHEN: Jev, Jev 1.14, Jev 1.13, TypeSafe, typesafe.ai, systemone, system_one, typesafe/jev, typesafe-sdk, @typesafe-ai/sdk, Noul, Box question, jev-latest, Jev API/SDK/integration. DO NOT use for prompt-injection threat modeling (`ai-security`), MCP (`mcp`), agent loops/CLI harnesses, generic provider routing (`inference-providers`), general LLM choice (`model-selection`), LLM-as-judge (`evals`), Lightbend Typesafe/Scala, or deciding whether Jev fits versus other models and source-traced catalog comparisons; route model identity and suitability to `ai-models-specialist` when `ai-models` is installed."
+description: "TypeSafe AI Jev/System One API and SDK operations: Jev 1.16/1.14/1.13, Choice/Score/Noul/Box schemas, state design, probability gates, image and long-context headers, direct /v1/systemone HTTP, typesafe-sdk (Python) and @typesafe-ai/sdk (JS), third-party purchase routes (Cloudflare typesafe/jev, Vercel AI Gateway, OpenRouter, DigitalOcean, Databricks), 401-vs-403 and other errors, limits, pricing, weaknesses, and porting jev code to wire-compatible APIs (Gemini/OpenAI Decisions shape differences, local /v1/systemone servers such as Ollama). WHEN: Jev, Jev 1.14, Jev 1.13, TypeSafe, typesafe.ai, systemone, system_one, typesafe/jev, typesafe-sdk, @typesafe-ai/sdk, Noul, Box question, jev-latest, Jev API/SDK/integration. DO NOT use for prompt-injection threat modeling (`ai-security`), MCP (`mcp`), agent loops/CLI harnesses, generic provider routing (`inference-providers`), general LLM choice (`model-selection`), LLM-as-judge (`evals`), Lightbend Typesafe/Scala, or deciding whether Jev fits versus other models and source-traced catalog comparisons; route model identity and suitability to `ai-models-specialist` when `ai-models` is installed."
 license: MIT
 ---
 
@@ -10,7 +10,7 @@ Jev is TypeSafe AI's hosted "System One" model. You send one `state` plus a map 
 
 ## Volatility rule
 
-Every fact here is a snapshot as of **2026-11-13** (model list, aliases, price, and SDK versions re-checked 2026-12-14: still no model newer than `jev-1.14.0`; Python SDK moved to 0.7.6). Jev shipped 2026-09-15 and 1.14 followed on 2026-10-14; aliases, prices ("may be subsidized"), per-org rate limits, gateway surfaces (several `alpha`, `experimental` or preview) and competitor products all moved within weeks.
+As of 2026-12-25 the newest release is `jev-1.16.0` (2026-12-16), while `jev-latest`, the SDK default, still resolves to `jev-1.14.0`. SDKs: `typesafe-sdk` 0.7.6, `@typesafe-ai/sdk` 0.7.0. Gateway, competitor, legal and community facts are older snapshots (2026-11-13 to 2026-12-05) unless a file says otherwise; aliases, prices ("may be subsidized"), rate limits, gateway surfaces and competitor products move within weeks.
 - Always re-check the cited URL before committing a model id, price or limit to config.
 - Never state a figure this skill marks **not stated** or **unverified**. Say so and point to the page to check.
 
@@ -28,21 +28,22 @@ Every fact here is a snapshot as of **2026-11-13** (model list, aliases, price, 
 | Cost math, 64k/32k/262k limits, 32 MiB rules, full error table, 401-vs-403 defect, retry defaults | `references/pricing-limits-errors.md` |
 | Which APIs are wire-compatible with jev's, porting jev code to or from Gemini/OpenAI Decisions shapes, running local `/v1/systemone` servers (Ollama ≥ 0.35) | `references/decision-model-alternatives.md` |
 | Which framework wraps jev, community tools, company and funding | `references/ecosystem-and-alternatives.md` |
-| Model ids, alias targets, SDK release history, 1.14 vs 1.13 | `references/versions/jev-1.14.md`, `references/versions/jev-1.13.md` |
+| Model ids, alias targets, 1.16 migration, US endpoint, SDK release history | `references/versions/jev-1.16.md`, `references/versions/jev-1.14.md`, `references/versions/jev-1.13.md` |
 | Whether Jev is the right model versus another decision or chat model; model-family comparisons | `ai-models-specialist` when the `ai-models` plugin is installed |
 
 ## Models at a glance
 
-| | `jev-1.14.0` (current) | `jev-1.13.0` (superseded, still callable) |
-|---|---|---|
-| Aliases | `jev-latest` and `jev-preview` both resolve here | — |
-| Price | $0.042 / 1M input, output free | same |
-| Context | 64k request / 32k per question; 262k with long-context header | same |
-| Images (PNG/JPEG) | yes, behind `TypeSafe-Danger-Zone-Images: true` | yes, same header |
-| Box | yes | **no** (400) |
+| | `jev-1.16.0` (newest, LTSafe) | `jev-1.14.0` | `jev-1.13.0` |
+|---|---|---|---|
+| Aliases | `jev-preview` | `jev-latest` (SDK default) | — |
+| Price per 1M input, output free | $0.021 through 2026-12-31 (UTC), then $0.042 | $0.042 | $0.042 |
+| Context | 64k request / 32k per question; 262k with long-context header | same | same |
+| Images (PNG/JPEG) | yes, behind `TypeSafe-Danger-Zone-Images: true` | same | same |
+| Box | yes | yes | **no** (400) |
 
-- **Pin a versioned id** (`jev-1.14.0`) for anything audited, gated or threshold-tuned, and log `response.model` on every call. The date `jev-latest` moved to 1.14 is undocumented, and the vendor's deprecation notice (60 days for 1.13, 30 for 1.14) is a blog promise, not a published policy.
-- **No jev-1.14 jaggedness page exists.** Never invent 1.14-specific weaknesses; cite only the unversioned jaggedness page and the 1.14 blog caveats.
+- **Pin `jev-1.16.0` for new work** and for anything audited or threshold-tuned: it has a guaranteed life through at least 2028-12-16 and 12 months' retirement notice. Re-tune thresholds before moving a tuned system. Log `response.model` on every call.
+- **Expect deprecation notices for 1.13 and 1.14.** TypeSafe said on 2026-12-16 to expect them within a month; no dates are set.
+- **No version-specific jaggedness page exists for 1.14 or 1.16.** Never invent version-specific weaknesses; cite the unversioned jaggedness page and the release posts.
 - Never copy `"model": "jev-1.13.0"` or `release_date 2026-09-15` from the quickstart or primitive pages as current output: those samples are stale.
 
 ## Mental model
@@ -62,7 +63,7 @@ Always put facts in `state` and judgments in `questions`. Never embed the questi
 | One option from an unordered set | **Choice** | `criteria`: `{option: description}` | `choice`, `probabilities`, `confidence` | 1–255 options; reliable to ~240 |
 | A position on an ordered rubric | **Score** | `criteria`: `[level0, level1, ...]`, lowest first | `score` (fractional), `probabilities`, `legend`, `confidence` | 2–10 levels (spec says 1–10) |
 | Is this true? | **Noul** | `criteria` optional `{true, false}` | `noul` = P(yes); **no `confidence`** | — |
-| Where is it in the image? | **Box** (1.14) | `instructions` only, no `criteria` | `box` {top, bottom, left, right} 0–1; `confidence` may be `null` | one target; needs image + header |
+| Where is it in the image? | **Box** (1.14+) | `instructions` only, no `criteria` | `box` {top, bottom, left, right} 0–1; `confidence` may be `null` | one target; needs image + header |
 
 Primitives mix freely in one request.
 - **Choice for categories, Score for degree, Noul for one condition, Box for location.** Pick by the shape your code branches on.
@@ -104,7 +105,7 @@ More, in every language and framework: `references/examples.md`.
 ```python
 from typesafe_sdk import Choice, Noul, Score, TypeSafeClient
 
-client = TypeSafeClient(model="jev-1.14.0")
+client = TypeSafeClient(model="jev-1.16.0")
 response = client.system_one(
     state={"ticket": ticket_text, "plan": "business"},
     questions={
@@ -134,7 +135,7 @@ if a["frustration"].score > 1.5:          # useful regardless of category
 **2. Companion Noul in TypeScript: act only when an option fits.** Thresholds are TypeSafe's (0.7 / 0.3 / 0.7). The documented `noul()` builder takes instructions only, so the "what counts as no" boundary goes in the instruction text:
 ```ts
 import { choice, noul, TypeSafeClient } from "@typesafe-ai/sdk";
-const client = new TypeSafeClient({ defaultModel: "jev-1.14.0" });
+const client = new TypeSafeClient({ defaultModel: "jev-1.16.0" });
 const { answers } = await client.systemOne({
   state: { message, products: ["desk_pro: 140 cm standing desk", "chair_lite", "monitor_arm"] },
   questions: {
@@ -166,7 +167,7 @@ On 1,000 multi-hop answers from `gpt-6-luna`, this passed 73% at 95.7% accuracy 
 import { typeSafeAi } from "@ai-sdk/typesafe-ai";
 import { experimental_decide } from "ai";
 const result = await experimental_decide({
-  model: typeSafeAi.decisionModel("jev-1.14.0"),        // or "typesafe-ai/jev" via AI Gateway
+  model: typeSafeAi.decisionModel("jev-1.16.0"),        // or "typesafe-ai/jev" via AI Gateway
   state: { message: "I was charged twice. Please refund the duplicate." },
   questions: { requestsRefund: { type: "boolean", instructions: "Is the customer requesting money back?" } },
 });
@@ -178,29 +179,30 @@ The direct provider reads `TYPESAFE_AI_API_KEY` (not `TYPESAFE_API_KEY`). Confid
 
 | Route | Endpoint / call | Credential | Model id |
 |---|---|---|---|
-| Direct HTTP | `POST https://api.typesafe.ai/v1/systemone` | `Authorization: Bearer $TYPESAFE_API_KEY` | `"model"` **in the body**: `jev-1.14.0`, `jev-latest` |
-| Python | `pip install typesafe-sdk` (0.7.6, Py ≥ 3.11 per PyPI metadata); `TypeSafeClient().system_one(...)` | `TYPESAFE_API_KEY` | default `jev-latest` |
+| Direct HTTP | `POST https://api.typesafe.ai/v1/systemone` | `Authorization: Bearer $TYPESAFE_API_KEY` | `"model"` **in the body**: `jev-1.16.0`, `jev-latest` |
+| Python | `pip install typesafe-sdk` (0.7.6, Py ≥ 3.11); `TypeSafeClient().system_one(...)` | `TYPESAFE_API_KEY` | default `jev-latest` |
 | JS/TS | `npm install @typesafe-ai/sdk` (0.7.0, **Node ≥ 22**); `new TypeSafeClient().systemOne(...)` | `TYPESAFE_API_KEY` | default `jev-latest` |
-| Cloudflare Workers AI | `env.AI.run('typesafe/jev-1.14.0', {...})`; REST `.../ai/run` with model in the body | binding or CF token | `typesafe/jev` = **1.13**, `typesafe/jev-1.14.0` |
-| Vercel AI Gateway | `https://ai-gateway.vercel.sh/typesafe/v1/systemone`, `/v1/decisions`, AI SDK | `AI_GATEWAY_API_KEY` / OIDC | `typesafe-ai/jev`, `typesafe-ai/jev-1.14.0` |
+| Cloudflare Workers AI | `env.AI.run('typesafe/jev-1.14.0', {...})`; REST `.../ai/run` with model in the body | binding or CF token | `typesafe/jev` = **1.13**, `typesafe/jev-1.14.0` (no 1.16 card found) |
+| Vercel AI Gateway | `https://ai-gateway.vercel.sh/typesafe/v1/systemone`, `/v1/decisions`, AI SDK | `AI_GATEWAY_API_KEY` / OIDC | `typesafe-ai/jev`, `typesafe-ai/jev-1.16.0`, `typesafe-ai/jev-1.14.0` |
 | OpenRouter | `POST https://openrouter.ai/api/alpha/decisions` (alpha) or SDK `base_url="https://openrouter.ai/api"` | `OPENROUTER_API_KEY` | `typesafe/jev-1.14`, `~typesafe/jev-latest` |
-| Others | DigitalOcean (1.13 only), Databricks (1.14 only, preview), Netlify, Requesty (experimental), LiteLLM, Portkey, Kong, TrueFoundry, Zuplo, Pydantic AI Gateway | see `references/purchase-routes.md` | varies |
+| Others | DigitalOcean (1.13 only when checked 2026-11-13), Databricks (1.16 and 1.14, preview), Netlify (1.16), Requesty (experimental), LiteLLM, Portkey, Kong, TrueFoundry, Zuplo, Pydantic AI Gateway | see `references/purchase-routes.md` | varies |
 
 Route directives:
 - **Never put `model` inside the Cloudflare payload**, and never append the model to the Cloudflare URL path. On the direct API, `model` is required in the body.
 - **Never state a Cloudflare billing path or rate limit for jev.** No Cloudflare page ties jev to Neurons, Workers Paid or Unified Billing credits; say "not stated".
 - **jev is not on AWS Bedrock, Microsoft Foundry, Vertex AI, OCI or watsonx** (clean catalog negatives, 2026-11-13). AWS, Azure and GCP Marketplace searches are **unverified**, not denied.
-- **Reject the AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive)**: a self-hosted AMI with no TypeSafe connection, not jev [UNVERIFIED]. **Never use the `jevai[.]info` endpoint** from a community AWS article; the only official endpoint is `api.typesafe.ai`.
-- **Disable SDK compression for gateways that reject it.** Python 0.7.5+ and JS 0.7.0 zstd-compress bodies ≥ 1 KiB by default, and TypeSafe warns "non-official APIs may not support it yet."
+- **Reject the AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive)**: a self-hosted AMI with no TypeSafe connection, not jev [UNVERIFIED]. **Never use the `jevai[.]info` endpoint** from a community AWS article; the official endpoints are `api.typesafe.ai` and `api.us.typesafe.ai`.
+- **Disable SDK compression for gateways that reject it.** Python 0.7.5+ (Python 3.14+ or the `zstd` extra) and JS 0.7.0 (Node 22.15+) zstd-compress bodies ≥ 1 KiB by default, and TypeSafe warns "non-official APIs may not support it yet."
 - **Never set `dangerouslyAllowBrowser: true`** in production; it exposes the key client-side.
+- **US-only processing:** use `https://api.us.typesafe.ai` (1.1 times the token rate). From mid-January 2027 (not before 2027-01-16) `api.typesafe.ai` also processes in the EU and APAC.
 - **Do not plan for streaming or batch.** The OpenAPI spec has only `POST /v1/systemone` and `GET /v1/models`.
 - **Never assume SDK parity.** Python has `response_model`; JS has none. Score `criteria` is a list in both since 0.6.0.
 
 ## Danger-Zone headers: images, Box, long context
 
 All three are "dreamer-ready": TypeSafe says they have "way too much jaggedness" for production, and multimodal accuracy is below text-only.
-- **Images** (1.13 and 1.14): send `TypeSafe-Danger-Zone-Images: true` on every request with images or Box. Put images in `state`, `instructions` or `criteria` via a top-level `assets` map (`data_base64` + `format`, or a multipart `part`); every asset must be referenced or the request fails with 400. PNG/JPEG stills only, 16 MiB per file, each side 280–1,568 px, never resized. Put a shared image in `state`: an image in `instructions` is sent once per question.
-- **Box** (1.14 only): one target per question, coordinates are fractions from the top-left, `confidence` can be `null`. For small targets, find the region first, then Box a tile.
+- **Images** (1.13, 1.14 and 1.16): send `TypeSafe-Danger-Zone-Images: true` on every request with images or Box. Put images in `state`, `instructions` or `criteria` via a top-level `assets` map (`data_base64` + `format`, or a multipart `part`); every asset must be referenced or the request fails with 400. PNG/JPEG stills only, 16 MiB per file, each side 280–1,568 px, never resized. Put a shared image in `state`: an image in `instructions` is sent once per question.
+- **Box** (1.14 and 1.16): one target per question, coordinates are fractions from the top-left, `confidence` can be `null`. For small targets, find the region first, then Box a tile.
 - **Long context**: `TypeSafe-Danger-Zone-Long-Context: true` raises both limits (64k request, 32k state + longest question) to **262k** at the same per-token price, "slower and less accurate." The AI SDK exposes it as `providerOptions.typesafe.longContext`; OpenRouter auto-enables it above ~32,000 bytes or with any image; LiteLLM forwards `TypeSafe-Danger-Zone-*` headers. Cloudflare, Vercel's TypeSafe-compatible route and Requesty do not say whether they forward it.
 
 ## Errors and retries
@@ -223,11 +225,11 @@ All three are "dreamer-ready": TypeSafe says they have "way too much jaggedness"
 
 | Item | Value |
 |---|---|
-| Price (direct) | **$0.042 / 1M input tokens, output free**, both versions; image tokens bill as input |
+| Price (direct) | **$0.042 / 1M input tokens, output free**; `jev-1.16.0` $0.021 through 2026-12-31 (UTC); US endpoint 1.1×; image tokens bill as input |
 | Context | 64k per request, 32k for state + longest question; 262k opt-in |
 | Body | ≤ 32 MiB; UTF-8 JSON; nesting ≤ 64; finite numbers only (send ids as strings) |
 | Questions per request | no documented cap; only context limits it |
-| Rate limits | **per organisation, in the console.** CHANGED: the old 250,000 tok/s and 1,200 req/min figures were removed. Never hardcode numbers. |
+| Rate limits | **per organisation, in the console** (up to 100 workspaces, each with its own rate and spend limit). CHANGED: the old 250,000 tok/s and 1,200 req/min figures were removed. Never hardcode numbers. |
 | SLA | none; `status.typesafe.ai` is informational |
 
 - Batch questions, not requests: one 13-question request was 12.2× cheaper and 11.8× faster than 13 single-question requests in TypeSafe's cookbook, with no change in answers.
@@ -245,6 +247,7 @@ All three are "dreamer-ready": TypeSafe says they have "way too much jaggedness"
 ## Data and legal quick facts
 
 - **No training on input** (privacy policy; MCA requires consent). Retention is "as long as reasonably necessary", no fixed period. MCA Telemetry (logs, hashes, statistics) is kept perpetually.
+- **Processing region** changes in mid-January 2027; see the US-only route directive above. TypeSafe's Jev 1.16 post states HIPAA compliance, with BAAs on enterprise plans.
 - **Zero data retention** is enterprise-only, requested through `https://support.typesafe.ai/forms/support-request` (CHANGED: no longer `privacy@typesafe.ai`).
 - DPA: 72-hour breach notice, EU SCCs, **UK Addendum** (not "IDTA"), Swiss terms, 15 days to object to subprocessors.
 - **Trust Center (`trust.typesafe.ai`) is unfetchable.** Never claim SOC 2, ISO 27001 or any certification for TypeSafe; send users to the Trust Center.
@@ -266,7 +269,7 @@ Shapes, verbatim run commands and fallback facts: `references/decision-model-alt
 
 ## Scripts
 
-- `scripts/smoke-test.sh direct|cloudflare` sends one three-primitive request (default model `jev-1.14.0`; override with `JEV_MODEL`) and prints the raw body and HTTP status. **Requires `TYPESAFE_API_KEY`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, and spends real tokens.** Run it first when a user reports auth or shape errors, to separate credential and transport problems from question-design problems.
+- `scripts/smoke-test.sh direct|cloudflare` sends one three-primitive request (default model `jev-1.16.0` direct, `typesafe/jev-1.14.0` on Cloudflare; override with `JEV_MODEL`) and prints the raw body and HTTP status. **Requires `TYPESAFE_API_KEY`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, and spends real tokens.** Run it first when a user reports auth or shape errors, to separate credential and transport problems from question-design problems.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for jev (System One API); anything else needs owner vetting.
@@ -297,12 +300,13 @@ Sources: https://typesafe.ai/legal/data-processing (fetched 2026-12-05); https:/
 - `references/pricing-limits-errors.md`: cost math, the full limits table, the unified error table.
 - `references/decision-model-alternatives.md`: wire compatibility, porting between API shapes, local `/v1/systemone` servers and run commands; fallback facts when `ai-models-specialist` is not installed.
 - `references/ecosystem-and-alternatives.md`: integrations, community tools, company news.
-- `references/versions/jev-1.14.md`: current model, aliases, SDK release tables. `references/versions/jev-1.13.md`: superseded version notes.
+- `references/versions/jev-1.16.md`: newest model, support window, endpoints. `references/versions/jev-1.14.md`: what `jev-latest` serves, SDK release tables. `references/versions/jev-1.13.md`: oldest callable version.
 
 ## Sources
 
 - https://docs.typesafe.ai/models.md
 - https://docs.typesafe.ai/changelog.md
+- https://typesafe.ai/blog/jev-1-16
 - https://docs.typesafe.ai/llms.txt
 - https://api.typesafe.ai/openapi.json
 - https://docs.typesafe.ai/api/system-one.md
@@ -354,4 +358,4 @@ Sources: https://typesafe.ai/legal/data-processing (fetched 2026-12-05); https:/
 - https://github.com/ollama/ollama/releases/tag/v0.35.0
 
 Fetched: 2026-11-13
-Re-verified 2026-12-14: https://docs.typesafe.ai/models.md, https://docs.typesafe.ai/changelog.md, https://docs.typesafe.ai/llms.txt, https://typesafe.ai/blog, https://pypi.org/pypi/typesafe-sdk/json, https://registry.npmjs.org/@typesafe-ai/sdk, https://docs.typesafe.ai/sdk/python/changelog.md
+Re-verified 2026-12-25 (model, alias, price, lifecycle, SDK versions and 1.16 gateway availability only): https://docs.typesafe.ai/models, https://docs.typesafe.ai/changelog, https://docs.typesafe.ai/model-jaggedness, https://docs.typesafe.ai/legal, https://typesafe.ai/blog/jev-1-16, https://pypi.org/pypi/typesafe-sdk/json, https://registry.npmjs.org/@typesafe-ai/sdk, https://vercel.com/changelog/typesafe-ais-jev-1-16-now-available-on-ai-gateway, https://www.netlify.com/changelog/typesafe-jev-1-16-0-ai-gateway/, https://docs.databricks.com/aws/en/release-notes/unity-gateway/

@@ -1,12 +1,10 @@
-# OpenAI hosted fine-tuning: dataset formats and guidance
+# OpenAI fine-tuning JSONL: legacy formats
 
-Read when producing JSONL for an OpenAI fine-tuning job (SFT or DPO), or when deciding how many examples to collect.
+Read when you inherit JSONL built for OpenAI fine-tuning and need to interpret or convert it.
 
-> Sourcing note: as of 2026-08-05 `platform.openai.com/docs/guides/*` 301-redirects to
-> `developers.openai.com/api/docs/guides/*`. Both URLs are cited per section; the redirect target is
-> where content was retrieved, and `platform.openai.com` is OpenAI's canonical pointer to it.
+> **Platform status (2026-12-25):** OpenAI's self-serve fine-tuning API and dashboard tab shut down on 2026-12-15, and `/v1/fine_tuning` job endpoints return HTTP 410. Do not build a dataset for a new OpenAI tuning job. Source: https://developers.openai.com/api/docs/deprecations
 
-> **Platform status (2026-12-14):** OpenAI's fine-tuning is being wound down and is closed to new users. The SFT and DPO guides say eligible existing customers can create jobs only "until December 15, 2026" (provided the base model is still available); supported bases are gpt-4.1-2025-04-14 and gpt-4.1-mini-2025-04-14 (gpt-4.1-nano shut down 2026-10-23; gpt-4.1 / gpt-4.1-mini shut down 2027-01-14). The DPO guide no longer states its JSONL schema, minimum examples, or beta on the fetched page, so the DPO details below are from 2026-08-05 and unconfirmed. For a new project prefer self-hosted tuning (`fine-tuning`) or Vertex AI.
+**Converting:** SFT `messages` rows load directly as TRL conversational language-modeling data. For DPO rows, set `prompt` = `input.messages`, `chosen` = `preferred_output`, `rejected` = `non_preferred_output`, and `tools` = `input.tools`.
 
 ## Supervised fine-tuning (SFT) JSONL
 
@@ -45,7 +43,7 @@ Tool-calling example line:
 
 Multi-turn conversations are trained by putting multiple user/assistant pairs inside the `messages` array of a **single** example line — not by splitting turns across lines.
 
-Upload the file with purpose `"fine-tune"`.
+The file was uploaded with purpose `"fine-tune"`.
 
 ### Documented size guidance (SFT)
 
@@ -82,7 +80,7 @@ Three top-level fields per line — this is **not** the SFT shape:
 
 ### `beta` hyperparameter
 
-Set via the `method` field when creating the DPO job. Float in `[0, 2]`. Higher → more conservative (stays closer to the reference model); lower → more aggressive alignment to the preference data. Default `auto` (platform-selected).
+It was set via the `method` field when creating a DPO job. Float in `[0, 2]`. Higher → more conservative (stays closer to the reference model); lower → more aggressive alignment to the preference data. Default `auto` (platform-selected).
 
 No explicit minimum dataset size is documented for DPO as of 2026-08-05. Treat the SFT minimum (10) as a practical floor and prefer far more, given DPO's higher noise sensitivity.
 
@@ -104,6 +102,7 @@ No explicit minimum dataset size is documented for DPO as of 2026-08-05. Treat t
 
 ## Sources
 
+- https://developers.openai.com/api/docs/deprecations
 - https://platform.openai.com/docs/guides/supervised-fine-tuning
 - https://developers.openai.com/api/docs/guides/supervised-fine-tuning
 - https://platform.openai.com/docs/guides/direct-preference-optimization
@@ -112,4 +111,6 @@ No explicit minimum dataset size is documented for DPO as of 2026-08-05. Treat t
 - https://developers.openai.com/api/docs/guides/fine-tuning-best-practices
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/deprecations
+
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/supervised-fine-tuning, https://developers.openai.com/api/docs/guides/direct-preference-optimization (SFT: min 10 lines, start at 50, 50-100 shows gains, chat JSONL with tools: confirmed)

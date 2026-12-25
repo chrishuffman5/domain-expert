@@ -1,6 +1,6 @@
 # Egress Control, Container Hardening, and Secrets for Agents
 
-Read this for any network-policy, container-hardening, or credential-handling question about agent deployments. All facts as of 2026-08-05.
+Read this for any network-policy, container-hardening, or credential-handling question about agent deployments. As of 2026-12-25.
 
 ## Threat model and principles
 
@@ -77,7 +77,7 @@ docker run \
 | `--tmpfs /tmp:...` | Writable temp dir cleared on container stop |
 | `--network none` | Removes all network interfaces — only path out is the mounted Unix socket |
 | `--memory 2g` | Caps memory to prevent resource exhaustion |
-| `--pids-limit 600` | Caps process/thread count to prevent fork bombs (was 100 in the 2026-08-05 snapshot; the docs now show 600, and an extra `--tmpfs /home/agent:rw,noexec,nosuid,size=500m`) |
+| `--pids-limit 600` | Caps process/thread count to prevent fork bombs |
 | `--user 1000:1000` | Non-root |
 | `-v code:/workspace:ro` | Read-only code mount — **avoid mounting `~/.ssh`, `~/.aws`, `~/.config`** |
 | `-v proxy.sock:...` | Unix socket to a proxy running **outside** the container |
@@ -206,7 +206,9 @@ Allowlist these in proxy/firewall rules, especially in containerized or restrict
 | `platform.claude.com` | Anthropic Console auth; OAuth token exchange/refresh/revocation for claude.ai accounts too |
 | `mcp-proxy.anthropic.com` | MCP connectors from claude.ai (default-on; disable via `ENABLE_CLAUDEAI_MCP_SERVERS=false` or `disableClaudeAiConnectors`) |
 | `downloads.claude.ai` | Plugin downloads; native installer/auto-updater |
-| `storage.googleapis.com` | Install counts/plugin metadata for `/plugin`; native installer pre-v2.1.116 (the 2026-12-14 table no longer lists an artifact-upload fallback; it adds `*.frame.claudeusercontent.com` for artifact reads, only needed when the Artifact tool is available) |
+| `storage.googleapis.com` | Install counts/plugin metadata for `/plugin`; native installer pre-v2.1.116 |
+| `*.frame.claudeusercontent.com` | Artifact content reads, only when the Artifact tool is available |
+| `*-review.googlesource.com` | Gerrit change lookup in Claude Desktop Code-tab sessions on `googlesource.com` checkouts |
 | `bridge.claudeusercontent.com` | Claude in Chrome extension WebSocket bridge |
 | `raw.githubusercontent.com` | Changelog feed for `/release-notes` |
 | `http-intake.logs.us5.datadoghq.com` | Operational telemetry (direct Anthropic API only, never Bedrock/Vertex/Foundry) — optional |
@@ -214,7 +216,7 @@ Allowlist these in proxy/firewall rules, especially in containerized or restrict
 | `formulae.brew.sh` | Update checks for Homebrew installs only |
 | `code.claude.com` | Doc lookups by the built-in claude-code-guide agent; blocking only affects doc lookups |
 
-npm/bun installs additionally need `registry.npmjs.org` unless the org mirrors it. The two Datadog hosts are optional telemetry — `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` disables both (also `DISABLE_TELEMETRY`/`DO_NOT_TRACK` and `DISABLE_ERROR_REPORTING` respectively). Sessions on Bedrock/Vertex/Foundry route model traffic and auth to the provider instead of `api.anthropic.com`/`claude.ai`/`platform.claude.com`, but WebFetch's domain-safety check still calls `api.anthropic.com` unless `skipWebFetchPreflight: true`.
+`registry.npmjs.org` is needed for npm-source plugin installs, `npx`-launched MCP servers and npm/bun installs of Claude Code, unless the org mirrors it. The two Datadog hosts are optional telemetry — `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` disables both (also `DISABLE_TELEMETRY`/`DO_NOT_TRACK` and `DISABLE_ERROR_REPORTING` respectively). Sessions on Bedrock/Vertex/Foundry route model traffic and auth to the provider instead of `api.anthropic.com`/`claude.ai`/`platform.claude.com`, but WebFetch's domain-safety check still calls `api.anthropic.com` unless `skipWebFetchPreflight: true`.
 
 ### Proxy environment variables
 
@@ -279,4 +281,4 @@ Warning from the doc: sandbox isolation reduces breach impact but does not elimi
 - https://code.claude.com/docs/en/sandbox-environments
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/network-config.md, https://code.claude.com/docs/en/agent-sdk/secure-deployment.md, https://code.claude.com/docs/en/sandbox-environments.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/network-config.md, https://code.claude.com/docs/en/agent-sdk/secure-deployment.md (isolation table, docker flags, gVisor, VM sections)

@@ -1,6 +1,6 @@
 # Sandbox Runtime (`srt`) — Mechanics and Configuration
 
-`@anthropic-ai/sandbox-runtime` applies OS-level filesystem and network isolation to an entire process without a container. Read this when isolating MCP servers and hooks (not just Bash), or when Docker is unavailable. All facts as of 2026-08-05; re-verified 2026-12-14: the repo now lives at `https://github.com/anthropics/sandbox-runtime` (the old `anthropic-experimental` URL returns 200 after redirecting there), README still says Beta Research Preview + Apache-2.0 + `npm install -g @anthropic-ai/sandbox-runtime`, Windows still alpha (`srt-win.exe`, WFP fence, `srt-sandbox` account). The README's config key list has grown beyond what is documented below: it now also shows `credentials` (`files`/`envVars`, `mode: deny|mask`, `injectHosts`; masking needs `network.tlsTerminate` unless `credentials.allowPlaintextInject`; masked files Linux-only), `allowNestedUserNamespaces`, `enableWeakerNetworkIsolation`, `allowAppleEvents`, `git.safeDirectories`, `network.deniedDomains`, and `{ "path": ..., "literal": true }` entries — read the README before writing a config. The `allowGitConfig` / `mandatoryDenySearchDepth` keys are referenced by the Claude Code docs but were not found by grep in the README on 2026-12-14 (UNVERIFIED).
+`@anthropic-ai/sandbox-runtime` applies OS-level filesystem and network isolation to an entire process without a container. Read this when isolating MCP servers and hooks (not just Bash), or when Docker is unavailable. As of 2026-12-25 the current version is 0.0.84 (beta research preview, Apache-2.0, Node 22.12+). The README documents more keys than are listed here, including `credentials` (`deny`/`mask`, `injectHosts`), `allowNestedUserNamespaces`, `git.safeDirectories`, `bwrapPath`/`socatPath`, per-path `ask`/request rules and `{ "path": ..., "literal": true }` entries: read it before writing a config.
 
 ## What it is
 
@@ -33,7 +33,7 @@ srt --settings /path/to/srt-settings.json npm install
 srt --debug <command>
 ```
 
-Default config location `~/.srt-settings.json`, overridable with `--settings`.
+Default config location `~/.srt-settings.json`, overridable with `--settings`. Other options: `-d`/`--debug`, `-c <command string>`, `--control-fd <fd>` (replace the whole config while running). Subcommands: `srt proxy` (standalone proxy with an external decider), `srt windows-install`, `srt windows-uninstall`.
 
 ### Wrapping the whole Claude Code process
 
@@ -68,6 +68,7 @@ mkdir -p ~/.claude && echo '{}' > ~/.claude.json
     "deniedDomains": ["malicious.com"],
     "deniedDomainReasons": { "github.com:22": "SSH pushes blocked; use https://" },
     "allowLocalBinding": false,
+    "allowLocalPorts": [5432],
     "allowUnixSockets": ["/var/run/docker.sock"],
     "tlsTerminate": {
       "excludeDomains": ["internal-mtls.example.net"],
@@ -77,7 +78,7 @@ mkdir -p ~/.claude && echo '{}' > ~/.claude.json
 }
 ```
 
-Domains support wildcards (`*.example.com`) and optional port suffixes (`api.example.com:443`).
+Domains support wildcards (`*.example.com`) and optional port suffixes (`api.example.com:443`). `allowLocalPorts` is macOS only. Allowed hostnames are also checked after resolution: connections resolving to loopback, link-local, this host's or cloud-metadata addresses are refused; extend the list with `deniedResolvedAddresses` (private ranges are not denied by default). The check does not apply behind `parentProxy` or `mitmProxy`.
 
 ### Filesystem — dual patterns
 
@@ -94,7 +95,7 @@ Reads are **deny-then-allow** (allowed by default); writes are **allow-only** (d
 }
 ```
 
-Path syntax: macOS supports git-style globs (`*.ts`, `src/**/*.json`, `[abc]` ranges); **Linux supports literal paths only**; all platforms support `~` expansion plus absolute and relative paths.
+Path syntax: macOS supports git-style globs (`*.ts`, `src/**/*.json`, `[abc]` ranges); on Linux `denyRead`/`allowRead` accept the same globs, expanded when the command is wrapped (later files are not covered, and a pattern with a wildcard in its first path component is skipped and hides nothing), while `allowWrite`/`denyWrite` take literal paths (a trailing `/**` is dropped); all platforms support `~` expansion plus absolute and relative paths.
 
 ### Other settings
 
@@ -111,17 +112,17 @@ Path syntax: macOS supports git-style globs (`*.ts`, `src/**/*.json`, `[abc]` ra
 
 ### Mandatory deny paths
 
-Always write-blocked regardless of config: shell configs (`.bashrc`, `.zshrc`), git configs (`.gitconfig`, `.git/hooks/`), IDE dirs (`.vscode/`, `.idea/`), Claude configs (`.claude/commands/`).
+Write-blocked even inside an allowed path: `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.profile`, `.gitconfig`, `.gitmodules`, `.ripgreprc`, `.mcp.json`, `.vscode/`, `.idea/`, `.claude/commands/`, `.claude/agents/`, `.git/hooks/`, `.git/config` (unless `filesystem.allowGitConfig: true`). On Linux the scan goes `mandatoryDenySearchDepth` levels deep (default 3, range 1-10).
 
 > Source: https://code.claude.com/docs/en/sandbox-environments
 
 The runtime also blocks high-risk writes with **no configuration needed**:
 
 - `denyWrite` always takes precedence over `allowWrite`.
-- At project root: denies `.git/hooks`, `.git/config` (unless `filesystem.allowGitConfig: true`), `.mcp.json`, `.claude/commands`, `.claude/agents`, and shell startup files.
+- At project root: the mandatory paths above are denied.
 - **macOS** checks denies per-write, so nested files and repos created mid-session are covered.
-- **Linux/WSL2** builds the deny list **once at launch** — reliably covers the project root, best-effort shallow scan for nested copies existing at launch, and does **not** cover things created later (`git init`, `git clone`, scaffolding).
-- Without a valid `~/.srt-settings.json` the runtime still starts, blocks all network, and confines writes to built-in runtime paths (`/tmp/claude`, `~/.npm/_logs`, `~/.claude/debug`) — **a clean start is not proof your settings loaded**. With `--settings` passed explicitly, a load failure refuses to start (fails closed).
+- **Linux/WSL2** builds the deny list when it wraps a command; for a whole wrapped session that is **once at launch**: reliable for the project root, a shallow scan for nested copies that exist then, nothing for later `git init`, `git clone` or scaffolding.
+- With no `~/.srt-settings.json` the runtime starts on built-in defaults: no network, writes only to stdio, `/tmp/claude`, `~/.npm/_logs` and `~/.claude/debug`, and **unrestricted reads**. A settings file that exists but is empty, unreadable or invalid, or a `--settings` path that does not exist, stops `srt` with an error. **A clean start is not proof your settings loaded.**
 
 ## Platform mechanisms
 
@@ -138,7 +139,7 @@ The runtime also blocks high-risk writes with **no configuration needed**:
 
 ### Windows (alpha) — WFP filter + dedicated sandbox account
 
-Runs under a dedicated `srt-sandbox` local user account with a DPAPI-encrypted password. Network isolation uses a machine-wide **WFP `ALE_AUTH_CONNECT` filter** that blocks every outbound connect from the sandbox SID except loopback to the configured proxy port range (default `60080–60089`). Proxy env vars (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) point tools at the proxies, but **the WFP filter, not the env vars, is the enforced boundary** — a process that unsets them is still fenced. Filesystem isolation is additive, inheriting NTFS ACEs on configured paths (ALLOW for `allowRead`/`allowWrite`, DENY for denies). Setup is a one-time elevated `windows-install`, idempotent (re-running rotates the sandbox account password).
+Runs under a dedicated `srt-sandbox` local user account with a DPAPI-encrypted password. Network isolation uses a machine-wide **WFP `ALE_AUTH_CONNECT` filter** that blocks every outbound connect from the sandbox SID except loopback to the configured proxy port range (default `60080–60089`). Proxy env vars (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) point tools at the proxies, but **the WFP filter, not the env vars, is the enforced boundary** — a process that unsets them is still fenced. Filesystem isolation is additive, inheriting NTFS ACEs on configured paths (ALLOW for `allowRead`/`allowWrite`, DENY for denies). Setup is a one-time elevated `npx @anthropic-ai/sandbox-runtime windows-install`, idempotent (re-running rotates the sandbox account password; run it again after upgrades that ask for it). By default it also grants the sandbox account read access to much of your user profile, credential stores excluded; `--skip-profile-grant` omits that. An experimental `windows.backend: "mxc"` runs commands in an MXC container instead (needs `@microsoft/mxc-sdk` and Node 24+; no `tlsTerminate`).
 
 ## Proxy / egress design
 
@@ -161,7 +162,7 @@ Two proxy servers run **on the host, outside the sandbox**: an **HTTP proxy** th
 > Source: https://github.com/anthropics/sandbox-runtime
 
 - **Network** — verbatim: "The network filtering system operates by restricting the domains that processes are allowed to connect to. It does not otherwise inspect the traffic passing through the proxy and users are responsible for ensuring they only allow trusted domains in their policy." Domain fronting may bypass filtering; broad allowlists such as `github.com` enable exfiltration to any repo on that host.
-- **Filesystem** — overly broad write grants (`$PATH` dirs, shell configs) enable privilege escalation; on Linux mandatory-deny paths only block files existing at launch.
+- **Filesystem** — overly broad write grants (`$PATH` dirs, shell configs) enable privilege escalation; on Linux the nested mandatory-deny scan covers what exists when the command is wrapped.
 - **Unix sockets** (macOS/Linux) — `allowUnixSockets` can grant powerful system-service access; `/var/run/docker.sock` is effective host access.
 - **Linux** — `enableWeakerNestedSandbox` weakens security for Docker compatibility; needs `kernel.apparmor_restrict_unprivileged_userns=0` on Ubuntu 24.04+; proxy bypass is possible via programs that ignore `HTTP_PROXY`.
 - **macOS** — `enableWeakerNetworkIsolation` re-enables `com.apple.trustd.agent` for Go TLS verification, opening a data-exfiltration vector. `allowAppleEvents` enables `(allow appleevent-send)` and `(allow lsopen)`, removing code-execution isolation because launched apps run outside the sandbox.
@@ -205,4 +206,4 @@ The sandboxed Bash tool leaves built-in file tools, MCP servers, and hooks runni
 - https://code.claude.com/docs/en/sandbox-environments
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://github.com/anthropics/sandbox-runtime (+ raw README grep), https://code.claude.com/docs/en/sandbox-environments.md
+Re-verified 2026-12-25: https://github.com/anthropics/sandbox-runtime (README, package.json), https://code.claude.com/docs/en/sandbox-environments.md; `srt` 0.0.84 `--help` and settings-file error behaviour run locally

@@ -152,7 +152,7 @@ not `TIMEOUT = 47  # Why 47?`
 
 **Build evaluations BEFORE writing extensive documentation.** Evaluation-driven development: (1) run Claude on representative tasks *without* the skill and document gaps, (2) build ~3 test scenarios covering those gaps, (3) establish baseline performance, (4) write minimal instructions to pass the evals, (5) iterate.
 
-Example eval structure (Anthropic provides no built-in runner — teams build their own):
+Example eval structure (the docs give no built-in runner for this format; for plugin skills, Claude Code has `claude plugin eval` with its own case format):
 
 ```json
 {

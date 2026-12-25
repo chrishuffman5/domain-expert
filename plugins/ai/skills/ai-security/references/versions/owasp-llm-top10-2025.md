@@ -88,7 +88,7 @@ An LLM operating without resource constraints, enabling denial-of-wallet (excess
 
 > Source: https://genai.owasp.org/top-10-for-llm-applications-2026/
 
-The OWASP GenAI Security Project now also publishes an **LLM Top 10 for 2026** (page `datePublished` 2026-10-27, modified 2026-11-03). It **renumbers** the list, so always state which edition an `LLM0x` id belongs to:
+The OWASP GenAI Security Project now also publishes an **LLM Top 10 for 2026** (announced 2026-09-01; landing page dated 2026-10-27). The list page at https://genai.owasp.org/llm-top-10/ still presents 2025 as current (read 2026-12-25). It **renumbers** the list, so always state which edition an `LLM0x` id belongs to:
 
 | 2026 id | Name | 2025 id it corresponds to |
 |---|---|---|

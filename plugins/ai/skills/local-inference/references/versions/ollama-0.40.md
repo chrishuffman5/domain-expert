@@ -1,6 +1,6 @@
 # Ollama 0.40.x Changes
 
-Newest final release seen: 0.40.25. Windows and macOS apps update themselves, so a behaviour change can arrive without action on your part.
+Newest final release tag seen: 0.40.26 (2026-12-25). Windows and macOS apps update themselves, so a behaviour change can arrive without action on your part.
 
 ## Changes that alter results
 > Source: https://github.com/ollama/ollama/releases
@@ -15,6 +15,10 @@ Newest final release seen: 0.40.25. Windows and macOS apps update themselves, so
 > Source: https://github.com/ollama/ollama/releases/tag/v0.40.25
 
 - 0.40.25 moves to llama.cpp b13494. In the MLX runner, control-token text in input is now treated as plain text.
+
+> Source: https://github.com/ollama/ollama/compare/v0.40.25...v0.40.26
+
+- 0.40.26 (commit history) moves llama.cpp to b13665, adds a native agent runtime, buffers streamed Responses API text and reasoning by item, accepts blank tool-call arguments, and rejects MLX CUDA startup without a visible GPU.
 
 ## Sources
 

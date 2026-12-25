@@ -74,7 +74,7 @@ From 4.6 onward, resume an interrupted stream by putting the captured partial co
 
 Opus 4.6 and Sonnet 4.6 support the **300k output token** batch beta (`output-300k-2026-03-24`) — batch-only, not on synchronous Messages.
 
-Fast mode does **not** apply: on Opus 4.6 the `speed` parameter runs at standard speed and standard pricing rather than erroring, so a Fast-mode config silently does nothing here.
+Fast mode does **not** apply: on Opus 4.6, `speed: "fast"` with the `fast-mode-2026-02-01` beta header runs at standard speed and pricing instead of erroring (check `usage.speed`); Google Cloud (Anthropic managed) returns 400.
 
 ## Sources
 

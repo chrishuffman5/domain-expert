@@ -1,6 +1,6 @@
 # Dev Container Isolation and the init-firewall Egress Allowlist
 
-Read this when building or reviewing a containerized agent development environment. All facts as of 2026-08-05.
+Read this when building or reviewing a containerized agent development environment. As of 2026-12-25.
 
 ## What a dev container isolates
 
@@ -81,15 +81,7 @@ The reference container ships `init-firewall.sh`, which blocks all outbound traf
 
 Script safety: `set -euo pipefail` with `IFS=$'\n\t'` — strict word splitting, exits on any error, undefined var, or pipeline failure.
 
-Default-deny policy first:
-
-```bash
-iptables -P INPUT DROP
-iptables -P FORWARD DROP
-iptables -P OUTPUT DROP
-```
-
-Foundational allow rules, before restrictions apply:
+Order: preserve Docker's DNS NAT rules, add the DNS, SSH and localhost allows, build the ipset, allow the host network, then set the default policies to `DROP`:
 
 ```bash
 # DNS
@@ -101,10 +93,17 @@ iptables -A INPUT -p tcp --sport 22 -m state --state ESTABLISHED -j ACCEPT
 # Localhost
 iptables -A INPUT -i lo -j ACCEPT
 iptables -A OUTPUT -o lo -j ACCEPT
+# ... ipset populated here ...
 # Docker host network
 iptables -A INPUT -s "$HOST_NETWORK" -j ACCEPT
 iptables -A OUTPUT -d "$HOST_NETWORK" -j ACCEPT
+# Default deny
+iptables -P INPUT DROP
+iptables -P FORWARD DROP
+iptables -P OUTPUT DROP
 ```
+
+DNS (UDP 53) and SSH (TCP 22) are open to **any** destination; both are exfiltration paths. Narrow them if that matters.
 
 Stateful connection tracking:
 
@@ -127,7 +126,7 @@ iptables -A OUTPUT -j REJECT --reject-with icmp-admin-prohibited
 **Sources populated into the ipset:**
 
 - Dynamic: the GitHub API meta endpoint `https://api.github.com/meta` → `.web[]`, `.api[]`, `.git[]` CIDR lists, aggregated with `aggregate -q`.
-- Static domains resolved and added by IP: `registry.npmjs.org`, `api.anthropic.com`, `sentry.io`, `statsig.anthropic.com`, `statsig.com`, `marketplace.visualstudio.com`, `vscode.blob.core.windows.net`, `update.code.visualstudio.com`.
+- Static domains resolved and added by IP: `registry.npmjs.org`, `api.anthropic.com`, `sentry.io`, `statsig.com`, `marketplace.visualstudio.com`, `vscode.blob.core.windows.net`, `update.code.visualstudio.com`.
 
 Input validation before adding to the ipset, failing fast on malformed data:
 
@@ -199,4 +198,4 @@ Variable interpolation: `${localEnv:VAR}`, `${containerEnv:VAR}` (remoteEnv only
 - https://containers.dev/implementors/json_reference/
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/devcontainer.md, https://raw.githubusercontent.com/anthropics/claude-code/main/.devcontainer/init-firewall.sh (domain list and REJECT/verification steps unchanged)
+Re-verified 2026-12-25: https://code.claude.com/docs/en/devcontainer.md, https://github.com/anthropics/claude-code/blob/main/.devcontainer/init-firewall.sh

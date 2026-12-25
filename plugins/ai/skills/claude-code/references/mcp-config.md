@@ -43,6 +43,7 @@ claude mcp add-json events-server '{"type":"ws","url":"wss://mcp.example.com/soc
 claude mcp list
 claude mcp get notion
 claude mcp remove notion
+/mcp reconnect all   # retry failed or needs-auth servers (v2.1.284+)
 /mcp   # in-session status and auth panel
 ```
 
@@ -53,6 +54,7 @@ Reserved server names, rejected or skipped: `workspace`, `claude-in-chrome`, `co
 ```bash
 -s / --scope local|project|user       # local=default (per-project private); project=.mcp.json shared; user=all projects
 -e / --env KEY=value                  # repeatable
+--web                                 # add as a claude.ai connector instead (paid plan)
 --transport / -t   --header / -H
 MCP_TIMEOUT=10000 claude              # server startup timeout in ms
 ```
@@ -139,7 +141,7 @@ Or a JSON `oauth` object `{"clientId": "...", "callbackPort": 8080}` plus the `-
 { "mcpServers": { "internal-api": { "type": "http", "url": "https://mcp.internal.example.com", "headersHelper": "/opt/bin/get-mcp-auth-headers.sh" } } }
 ```
 
-The helper prints a JSON object of string key-values to stdout, runs in a shell with a 10s timeout, and is **not** cached — it re-runs on every connection and reconnect. Env vars available to it: `CLAUDE_CODE_MCP_SERVER_NAME`, `CLAUDE_CODE_MCP_SERVER_URL`, `CLAUDE_PLUGIN_ROOT` (plugin-provided only). A project- or local-scoped `headersHelper` runs only after workspace-trust acceptance.
+The helper prints a JSON object of string key-values to stdout, runs in a shell with a 10s timeout, and is **not** cached — it re-runs on every connection and reconnect, and once more on a 401/403 tool call. Env vars available to it: `CLAUDE_CODE_MCP_SERVER_NAME`, `CLAUDE_CODE_MCP_SERVER_URL`, `CLAUDE_PLUGIN_ROOT` (plugin-provided only). A project- or local-scoped `headersHelper` runs only after workspace-trust acceptance.
 
 ## Plugin-provided servers
 
@@ -159,7 +161,7 @@ Lifecycle: auto-connect at session startup for enabled plugins; `/reload-plugins
 
 - Output: warning at 10,000 tokens, hard truncation at 25,000 by default (`MAX_MCP_OUTPUT_TOKENS` raises it).
 - Idle timeout (no response or progress): 5 min for HTTP/SSE/WebSocket/connector servers, 30 min for stdio. Override with `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` (ms); `0` disables.
-- Auto-reconnect applies to HTTP/SSE only: up to 5 attempts, exponential backoff starting at 1s. Stdio servers are local processes and are never auto-reconnected.
+- Dropped remote servers auto-reconnect: up to 5 attempts, exponential backoff starting at 1s. Stdio servers are local processes and are not auto-reconnected; an interactive session restarts them only from `/mcp`, and `-p`/SDK runs restart one on its next tool call.
 - Automatic backgrounding (v2.1.212+): a main-conversation MCP call still running after 2 minutes moves to a background task and returns as a task notification. Threshold via `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`; `0` disables. Subagent calls, IDE-server calls, and non-interactive-mode calls never background unless `CLAUDE_AUTO_BACKGROUND_TASKS=1`.
 
 ## Organization controls on connector tools
@@ -174,10 +176,11 @@ Toggle it in the `/mcp` panel. The choice is recorded per project in `~/.claude.
 
 ## MCP tool search
 
-Tool search is enabled by default on Claude 4.5+ generation models and reduces upfront tool-schema context cost by searching for relevant tools on demand instead of loading every MCP tool description. It is disabled automatically with a custom `ANTHROPIC_BASE_URL`, with `ENABLE_TOOL_SEARCH=false`, and for pre-4.5-generation models on Google Cloud's Agent Platform. When disabled, Claude uses the `WaitForMcpServers` tool to block on server connection instead.
+Tool search is enabled by default on Claude Opus 4, Sonnet 4, Haiku 4.5 and later (4.5 generation and later on Google Cloud's Agent Platform), including behind an `ANTHROPIC_BASE_URL` gateway since v2.1.304, and reduces upfront tool-schema context cost by searching for relevant tools on demand instead of loading every MCP tool description. It is off with `ENABLE_TOOL_SEARCH=false`, with `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` set, and on earlier models. `alwaysLoad: true` on a server keeps its tools loaded upfront. When disabled, Claude uses the `WaitForMcpServers` tool to block on server connection instead.
 
 ## Sources
 
 - https://code.claude.com/docs/en/mcp.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/mcp.md

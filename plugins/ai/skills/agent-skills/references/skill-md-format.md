@@ -52,7 +52,7 @@ Upload requirements for the Skills API additionally demand `SKILL.md` at the upl
 
 > Source: https://code.claude.com/docs/en/skills
 
-Claude Code skills follow the Agent Skills open standard (agentskills.io) and extend it. All fields are optional; only `description` is recommended so Claude knows when to use the skill. Boolean fields accept `yes`/`no`/`on`/`off`/`1`/`0` in any case plus `true`/`false` (Claude Code v2.1.218+; earlier versions accept only `true`/`false`).
+Claude Code skills follow the Agent Skills open standard (agentskills.io) and extend it. All fields are optional (the 64-char, reserved-word and 1024-char rules above are upload rules that Claude Code does not require); only `description` is recommended so Claude knows when to use the skill. Boolean fields accept `yes`/`no`/`on`/`off`/`1`/`0` in any case plus `true`/`false` (Claude Code v2.1.218+; earlier versions accept only `true`/`false`).
 
 ```yaml
 ---
@@ -65,23 +65,23 @@ allowed-tools: Read Grep
 
 | Field | Required | Description |
 |---|---|---|
-| `name` | No | Display name in skill listings. Defaults to directory name. |
+| `name` | No | Command name shown in the `/` menu; defaults to the directory name (in personal and project skills the directory name also invokes it). In a plugin skill it replaces the last segment: `/plugin:name`. |
 | `description` | Recommended | What the skill does and when to use it. If omitted, uses the first markdown paragraph. Put the key use case first — combined `description` + `when_to_use` is truncated at **1,536 characters** in the skill listing. |
 | `when_to_use` | No | Additional trigger phrases/example requests, appended to `description`; counts toward the 1,536-char cap. |
 | `argument-hint` | No | Autocomplete hint for expected arguments, e.g. `[issue-number]`. |
 | `arguments` | No | Named positional arguments for `$name` substitution. Space-separated string or YAML list; names map to positions in order. |
 | `disable-model-invocation` | No | `true` prevents Claude from auto-loading the skill (manual `/name` only). Also blocks preloading into subagents and (v2.1.196+) scheduled-task firing. Default `false`. |
 | `user-invocable` | No | `false` hides the skill from the `/` menu (background knowledge only). Default `true`. |
-| `allowed-tools` | No | Tools Claude can use without asking during the invoking turn; grant clears on the next message. Space/comma-separated string or YAML list. |
-| `disallowed-tools` | No | Tools removed from Claude's pool while the skill is active; clears on the next message. Cannot remove `EndConversation` while other tools remain. |
-| `model` | No | Model override for the current turn only (not saved to settings). Accepts the same values as `/model`, or `inherit`. |
+| `allowed-tools` | No | Tools Claude can use without asking once the skill is invoked, for that turn; grant clears on the next message. Space/comma-separated string or YAML list. |
+| `disallowed-tools` | No | Tool calls denied while the skill is active: the rest of the turn, or the forked subagent's calls with `context: fork`. Cannot block `EndConversation` while other tools remain. |
+| `model` | No | Model for the turn when you run the skill with `/name` (when Claude invokes it, the session keeps its model). Accepts `/model` values or `inherit`; with `context: fork` it is the subagent's model. |
 | `effort` | No | Effort level override: `low`, `medium`, `high`, `xhigh`, `max` (model-dependent). Default: inherits session. |
 | `context` | No | `fork` runs the skill in a forked subagent context. |
 | `agent` | No | Subagent type used when `context: fork` is set (`Explore`, `Plan`, `general-purpose`, or custom). Default `general-purpose`. |
 | `background` | No | With `context: fork` only; `false` waits for the result in the invoking turn instead of running in background. Default `true`. Requires v2.1.218+. |
 | `hooks` | No | Hooks scoped to this skill's lifecycle. |
 | `paths` | No | Glob patterns limiting auto-activation to matching files. Comma-separated string or YAML list. |
-| `shell` | No | `bash` (default) or `powershell` for inline `!command` execution in this skill. |
+| `shell` | No | `bash` or `powershell` for inline `!command` execution. Default `bash`, or `powershell` on Windows without Git Bash. |
 | `metadata` | No | Free-form YAML map for custom tooling; Claude Code ignores it (drops non-map values). |
 | `license` | No | Agent Skills spec field; Claude Code accepts but does not act on it. |
 | `compatibility` | No | Agent Skills spec field (environment requirements), up to 500 chars; accepted but unused by Claude Code. |
@@ -116,7 +116,8 @@ Design consequence: if a skill must ship to both Claude Code and the API/claude.
 | `${CLAUDE_SESSION_ID}` | Current session ID. |
 | `${CLAUDE_EFFORT}` | Current effort level: `low`/`medium`/`high`/`xhigh`/`max`. |
 | `${CLAUDE_SKILL_DIR}` | Directory containing this skill's SKILL.md (for plugin skills, the skill's subdirectory, not the plugin root). Substituted in both skill markdown and `allowed-tools` Bash rules — the latter requires v2.1.129+. |
-| `${CLAUDE_PROJECT_DIR}` | Project root directory (same value hooks/MCP servers receive). Requires v2.1.196+. |
+| `${CLAUDE_PROJECT_DIR}` | Usually the directory the session started in. Requires v2.1.196+. |
+| `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` | Plugin skills only: the plugin's install directory and its persistent data directory. Substituted in skill content and `allowed-tools` Bash rules. |
 
 Indexed args use shell-style quoting: `/my-skill "hello world" second` → `$0` = `hello world`, `$1` = `second`. Unmatched indexed placeholders stay literal; unmatched named placeholders expand to an empty string. Escape a literal `$` before a digit / `ARGUMENTS` / an argument name with `\$`.
 
@@ -139,7 +140,7 @@ Run `${CLAUDE_SKILL_DIR}/scripts/render.sh <csv-file>` to render the chart.
 | Frontmatter | You can invoke | Claude can invoke | Context loading |
 |---|---|---|---|
 | (default) | Yes | Yes | Description always in context; full skill loads when invoked |
-| `disable-model-invocation: true` | Yes | No | Description not in context; full skill loads only when you invoke |
+| `disable-model-invocation: true` | Yes | Not on its own (writing `/name` after other text permits it for that message) | Description not in context; full skill loads only when you invoke |
 | `user-invocable: false` | No | Yes | Description always in context; full skill loads when invoked |
 
 Use `disable-model-invocation: true` for side-effecting workflows (`/deploy`, `/commit`) you want to trigger yourself. Use `user-invocable: false` for background knowledge that is not an actionable command.
@@ -183,3 +184,4 @@ Avoid: `Helps with documents`, `Processes data`, `Does stuff with files`.
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview.md, https://code.claude.com/docs/en/skills.md, https://agentskills.io/specification
+Re-verified 2026-12-25: https://code.claude.com/docs/en/skills.md

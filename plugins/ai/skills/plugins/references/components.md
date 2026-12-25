@@ -131,7 +131,7 @@ Location: `hooks/hooks.json` at the plugin root, or inline in `plugin.json`.
 }
 ```
 
-Plugin hooks respond to the same lifecycle events as user-defined hooks. The hooks page listed 35 events on 2026-12-14:
+Plugin hooks respond to the same lifecycle events as user-defined hooks. The hooks page listed 35 events on 2026-12-25:
 
 `SessionStart`, `Setup` (fires with `--init-only`, or `--init`/`--maintenance` in `-p` mode), `UserPromptSubmit`, `UserPromptExpansion`, `PreSkillShellCommand` (can block a skill's injected shell command), `PreToolUse`, `PermissionRequest`, `PermissionDenied` (return `hookSpecificOutput.retry: true` to let the model retry), `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Notification`, `MessageDisplay`, `SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted`, `Stop`, `StopFailure`, `Interrupt`, `TeammateIdle`, `InstructionsLoaded`, `ConfigChange`, `CwdChanged`, `DirectoryAdded`, `FileChanged` (matcher = filenames to watch), `WorktreeCreate`, `WorktreeRemove`, `PreCompact`, `PostCompact`, `PreModelSwitch` (can block the switch), `PostModelSwitch`, `Elicitation`, `ElicitationResult`, `SessionEnd`.
 
@@ -196,9 +196,12 @@ Official LSP plugins — install the language server binary separately:
 | Lua | `lua-lsp` | `lua-language-server` |
 | PHP | `php-lsp` | `intelephense` |
 | Python | `pyright-lsp` | `pyright-langserver` |
+| Ruby | `ruby-lsp` | `ruby-lsp` |
 | Rust | `rust-analyzer-lsp` | `rust-analyzer` |
 | Swift | `swift-lsp` | `sourcekit-lsp` |
 | TypeScript | `typescript-lsp` | `typescript-language-server` |
+
+The official marketplace also lists `liquid-lsp` (binary `shopify`), maintained by Shopify.
 
 Code intelligence plugins give Claude automatic diagnostics after every edit and code navigation (definition, references, hover, symbols, implementations, call hierarchies). Press **Ctrl+O** to read diagnostics after a "Found N new diagnostic issues" indicator.
 
@@ -293,3 +296,4 @@ Changes to a skill's `SKILL.md` take effect immediately; changes to other compon
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/components, https://code.claude.com/docs/en/plugins/manifest-reference, https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/plugins/loading
+Re-verified 2026-12-25: https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/plugins/code-intelligence

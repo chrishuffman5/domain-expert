@@ -21,7 +21,7 @@ Model classes use ActiveRecord scopes; never inline raw SQL.
 | Frontmatter field | Required | Notes |
 |---|---|---|
 | `applyTo` | yes | Glob or comma-separated globs in one string: `"**/*.ts,**/*.tsx"` |
-| `excludeAgent` | no | Excludes specific tools/agents, e.g. `excludeAgent: "code-review"` |
+| `excludeAgent` | no | `"code-review"` or `"cloud-agent"`; files excluding `cloud-agent` are also ignored by Copilot CLI |
 
 Glob semantics:
 
@@ -136,6 +136,7 @@ Tool aliases:
 | `search` | `search` | Find files/text |
 | `execute` | `bash`, `powershell` | Run shell commands |
 | `agent` | Custom agent tools | Invoke other agents |
+| `todo` | `TodoWrite` | Task lists (not in Copilot in the cloud on github.com) |
 | `web` | Web tools | URL fetching — **not available to the cloud agent** |
 
 Hard limits and precedence:
@@ -197,3 +198,4 @@ Files can be added from GitHub's code view via the **Add to space** icon at the 
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://docs.github.com/en/copilot/reference/custom-agents-configuration, https://docs.github.com/en/copilot/tutorials/customization-library/prompt-files/your-first-prompt-file (still "public preview"), https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions (applyTo, excludeAgent "code-review"|"cloud-agent", AGENTS.md/CLAUDE.md/GEMINI.md, precedence unchanged)
+Re-verified 2026-12-25 (docs source): custom agents reference, `applyTo`/`excludeAgent`.

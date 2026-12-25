@@ -8,12 +8,13 @@ Read when defining, scoping, or debugging a Claude Code subagent — frontmatter
 
 | Agent | Model | Tools | Purpose |
 |---|---|---|---|
-| `Explore` | Inherits main conversation; on a subscription, Console account, or LLM gateway a Fable session runs it on the `opus` alias target, while on Bedrock/Vertex/Foundry it stays on Fable (v2.1.198+; before that always Haiku) | Read-only (Write/Edit denied) | File discovery and code search — skips CLAUDE.md and git status |
-| `Plan` | Inherits | Read-only | Codebase research during plan mode — skips CLAUDE.md and git status |
-| `general-purpose` | Inherits | Every tool available to subagents | Multi-step tasks needing exploration plus action |
-| `claude` | Inherits | Every tool | Catch-all; default agent for background sessions |
+| `Explore` | Parent conversation's; a Fable parent runs it on the `opus` alias target on a subscription, Console account, or LLM gateway, and stays on Fable on Bedrock/Vertex/Foundry/Claude Platform on AWS/apps gateway | No Edit/Write/NotebookEdit (Bash and MCP included) | File discovery and code search — skips CLAUDE.md and git status |
+| `Plan` | Parent's | No Edit/Write/NotebookEdit | Codebase research during plan mode — skips CLAUDE.md and git status |
+| `general-purpose` | Parent's, following the model order below | Every tool available to subagents | Multi-step tasks needing exploration plus action |
+| `claude` | Follows the model order | Every tool available to subagents | Catch-all; default agent for background sessions |
 | `statusline-setup` | Sonnet | — | `/statusline` configuration |
 | `claude-code-guide` | Haiku | — | Questions about Claude Code features |
+| `web-fetch` | Haiku (or the parent's model) | — | Reading web pages, in sessions that use it |
 
 A user- or project-level subagent named `Explore` overrides the built-in and keeps its own `model` field.
 
@@ -78,14 +79,17 @@ Only `name` and `description` are required.
 | `description` | When Claude should delegate to this subagent |
 | `tools` | Allowlist. Omit to inherit everything available to subagents. Use the `skills` field (not `Skill`) to preload skills |
 | `disallowedTools` | Denylist, applied first; `tools` is then resolved against the remainder |
-| `model` | `sonnet` \| `opus` \| `haiku` \| `fable` \| full model ID (e.g. `claude-opus-5-5`) \| `inherit` (default) |
+| `model` | `sonnet` \| `opus` \| `haiku` \| `fable` \| full model ID (e.g. `claude-opus-5-6`) \| `inherit` |
 | `permissionMode` | `default` \| `acceptEdits` \| `auto` \| `dontAsk` \| `bypassPermissions` \| `plan` \| `manual` (alias for default). Ignored for plugin subagents |
 | `maxTurns` | Maximum agentic turns before stopping |
 | `skills` | Preload full skill content at startup, not just the description |
 | `mcpServers` | Server-name strings or inline server-config objects. Ignored for plugin subagents |
 | `hooks` | Lifecycle hooks scoped to this subagent. Ignored for plugin subagents |
 | `memory` | `user` \| `project` \| `local` — persistent memory scope |
-| `background` | `true` = always background; unset = Claude chooses (background by default since v2.1.198) |
+| `background` | `true` = stay in the background even when Claude asks to wait; custom subagents already start in the background by default |
+| `omitClaudeMd` | `true` = start without user/project/local CLAUDE.md files |
+| `autoCompactWindow` | Lower the auto-compact window (100000+ tokens, v2.1.296+) |
+| `experimental` | Map; `cacheTtl: 5m` or `1h` sets the prompt cache lifetime |
 | `effort` | `low` \| `medium` \| `high` \| `xhigh` \| `max` — overrides session effort |
 | `isolation` | `worktree` — runs in a temporary git worktree branched from the default branch |
 | `color` | `red` \| `blue` \| `green` \| `yellow` \| `purple` \| `orange` \| `pink` \| `cyan` |
@@ -93,18 +97,18 @@ Only `name` and `description` are required.
 
 ### Model resolution order
 
-1. `CLAUDE_CODE_SUBAGENT_MODEL` env var (an `inherit` value is the same as unset since v2.1.196)
-2. Per-invocation `model` parameter passed by Claude
-3. The subagent definition's `model` frontmatter
-4. The main conversation's model
+1. Per-invocation `model` parameter passed by Claude (alias only)
+2. The definition's `model` frontmatter, including `inherit`
+3. `CLAUDE_CODE_SUBAGENT_MODEL` env var
+4. The main conversation's model (or the spawning subagent's)
 
-Subagents inherit the main conversation's extended-thinking setting (v2.1.198+) — there is no per-subagent thinking toggle.
+To force one model onto every subagent, teammate and workflow agent, also set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` (v2.1.257+). Subagents inherit the main conversation's extended-thinking setting; there is no per-subagent thinking toggle.
 
 ## Tool filtering
 
-**First filter** removes from every subagent even if listed in `tools`: `Agent` (at the depth limit), `AskUserQuestion`, `EndConversation`, `EnterPlanMode`, `ExitPlanMode` (unless `permissionMode: plan`), `ScheduleWakeup`, `TaskOutput`, `WaitForMcpServers`, `Workflow`.
+**First filter** removes from every subagent even if listed in `tools`: `Agent` (at the depth limit), `AskUserQuestion`, `CodeHost`, `EndConversation`, `EnterPlanMode`, `ExitPlanMode` (unless `permissionMode: plan`), `propose_skills`, `ScheduleWakeup`, `WaitForMcpServers`, `Workflow`.
 
-**Second filter** applies to background subagents — the default execution mode since v2.1.198 — and keeps only: `Read`, `Grep`, `Glob`, `Bash`, `PowerShell`, `Edit`, `Write`, `NotebookEdit`, `WebFetch`, `WebSearch`, `TodoWrite`, `Skill`, `ToolSearch`, `EnterWorktree`, `ExitWorktree`, `Monitor`, `TaskStop`, `SendMessage`, `Artifact`, plus all MCP tools.
+**Second filter** applies to background subagents — the default execution mode — and keeps only: `Read`, `Grep`, `Glob`, `LSP`, `Bash`, `PowerShell`, `Edit`, `Write`, `NotebookEdit`, `WebFetch`, `WebSearch`, `TodoWrite`, `Skill`, `ToolSearch`, `EnterWorktree`, `ExitWorktree`, `Monitor`, `TaskStop`, `SendMessage`, `Artifact`, `SubagentHandback`, `ListPlugins`, `ListSkills`, `SearchPlugins`, `SearchSkills`, `REPL`, plus all MCP tools.
 
 Forks skip both filters and get the main conversation's exact tool pool.
 
@@ -160,7 +164,7 @@ mcpServers:
 | `bypassPermissions` | Skip prompts (ask rules and the root/home `rm` circuit breaker still prompt) |
 | `plan` | Read-only exploration |
 
-If the parent is in `bypassPermissions` or `acceptEdits`, the parent's mode takes precedence. If the parent is in `auto`, the subagent inherits auto mode and its own `permissionMode` frontmatter is ignored.
+If the parent is in `bypassPermissions`, `acceptEdits`, or `auto`, the subagent runs in that mode and its `permissionMode` is ignored. A parent in `plan` mode keeps the subagent in plan mode.
 
 ## Preloading skills
 
@@ -180,7 +184,7 @@ memory: user   # ~/.claude/agent-memory/<name>/
 # or: local    # .claude/agent-memory-local/<name>/  (not checked in)
 ```
 
-Requires `autoMemoryEnabled`. The system prompt gets memory-directory instructions plus the first 200 lines / 25KB of `MEMORY.md`; Read/Write/Edit are auto-enabled.
+Disabled when auto memory is off (`autoMemoryEnabled` / `CLAUDE_CODE_DISABLE_AUTO_MEMORY`). The system prompt gets memory-directory instructions plus the first 200 lines / 25KB of `MEMORY.md`; Read/Write/Edit are auto-enabled.
 
 ## Conditional rules via hooks
 
@@ -214,7 +218,7 @@ Or `claude --disallowedTools "Agent(Explore)"`.
 
 ## Foreground vs background
 
-Subagents run in the background by default (v2.1.198+). Background subagents surface permission prompts in the main session naming the subagent; approve, or press Esc to deny that call only. Results arrive as a completion notification in a later turn. `Ctrl+B` backgrounds a running task manually. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` disables all background task features; `CLAUDE_CODE_FORK_SUBAGENT=1` forces all subagents to background (the frontmatter `background` field then has no effect).
+Custom subagents spawned from the main conversation start in the background by default. Background subagents surface permission prompts in the main session naming the subagent; approve, or press Esc to deny that call only. Results arrive as a completion notification in a later turn. `Ctrl+B` backgrounds a running task manually. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` disables all background task features. Fork mode (on by default, v2.1.302+) lets Claude start forks that inherit the conversation (`/subtask` starts one yourself) and stops interactive sessions from waiting on subagents; set `CLAUDE_CODE_FORK_SUBAGENT=0` to turn it off.
 
 ## Output scanning (v2.1.210+)
 
@@ -222,7 +226,7 @@ Claude Code scans each subagent's final report before Claude reads it, looking f
 
 ## Nesting and worktree isolation
 
-Subagents can spawn subagents via `Agent` in `tools` up to a depth limit; beyond it, `Agent` is filtered from the tool list.
+Subagents can spawn their own subagents (via `Agent` in `tools`) up to three layers below the main conversation. By default at most 64 run at once (32 with 4 GB of memory or less, v2.1.349+); set `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` to change it.
 
 `isolation: worktree` gives the subagent a temporary git worktree branched from the repo's default branch (not the parent's HEAD) and auto-cleans it if the subagent makes no changes. Bash/PowerShell commands are checked to stay inside that worktree — a command whose resolved cwd is the main checkout fails with an error; v2.1.203+ extends that check to the whole repo rather than just the launch directory.
 
@@ -231,4 +235,4 @@ Subagents can spawn subagents via `Agent` in `tools` up to a depth limit; beyond
 - https://code.claude.com/docs/en/sub-agents.md
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/sub-agents.md, https://code.claude.com/docs/en/model-config.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/sub-agents.md

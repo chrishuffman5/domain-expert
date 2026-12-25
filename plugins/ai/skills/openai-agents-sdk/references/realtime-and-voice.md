@@ -14,7 +14,7 @@ Read this when the agent talks: a live low-latency voice session (realtime) or a
 
 Core components: `RealtimeAgent` and `RealtimeRunner`. Install is the same base package (`pip install openai-agents`). Recommended model: **`gpt-realtime-2.1`**.
 
-Configuration uses nested `audio.input` / `audio.output` settings; legacy flat aliases such as `input_audio_format` are still supported. Documented settings: audio input as PCM16 with `gpt-4o-mini-transcribe` for transcription plus semantic VAD; audio output as PCM16 with a selectable voice (for example `"ash"`); turn detection via semantic VAD with interrupt-response enabled.
+Configuration uses nested `audio.input` / `audio.output` settings; legacy flat aliases such as `input_audio_format` are still supported. Documented settings: audio input as PCM16 with `gpt-live-transcribe` for transcription (the default since 0.28; `gpt-4o-mini-transcribe` shuts down 2027-02-26) plus semantic VAD; audio output as PCM16 with a selectable voice (for example `"ash"`); turn detection via semantic VAD with interrupt-response enabled.
 
 Session workflow (async): create a runner, `await runner.run()` returns a `RealtimeSession`; inside an async context use `session.send_message()` for text or `session.send_audio()` for raw audio. The session streams events — audio chunks, history updates, agent-completion signals, errors.
 
@@ -78,6 +78,8 @@ Three stages: transcribe (speech-to-text) → run your agent(s) → text-to-spee
 
 Documented pattern: build agents (for example a main assistant plus a Spanish-language handoff agent with a weather tool), wrap them with `VoicePipeline` + `SingleAgentVoiceWorkflow`, pass audio as `AudioInput`, run the pipeline async, and stream output audio events through a player such as `sounddevice`. In production you feed real microphone data rather than a generated silence buffer; a fuller example lives in the project's `examples` directory.
 
+Defaults (0.28+): STT `gpt-transcribe`, TTS `gpt-realtime-2.1-mini` through the Realtime API, which can speak words that differ from the input text; pass a custom `TTSModel` if exact wording matters. `gpt-4o-mini-tts` shuts down 2027-01-06.
+
 Tracing note: audio spans include base64 PCM by default. Disable with `VoicePipelineConfig.trace_include_sensitive_audio_data` before recording anything sensitive.
 
 ## Gaps
@@ -93,3 +95,4 @@ Tracing note: audio spans include base64 PCM by default. Disable with `VoicePipe
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/realtime/quickstart/
+Re-verified 2026-12-25: https://github.com/openai/openai-agents-python (v0.30.0) (`docs/realtime/guide.md`, `docs/voice/pipeline.md`)

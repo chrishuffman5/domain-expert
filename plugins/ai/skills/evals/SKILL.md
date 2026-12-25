@@ -6,6 +6,8 @@ license: MIT
 
 # Evals for models, agents, and skills
 
+Current tools as of 2026-12-25: `claude plugin eval` (Claude Code 2.1.358 latest, 2.1.352 stable), Promptfoo 0.128.0, Codex CLI 0.180.0.
+
 An evaluation is a test for an AI system: give it an input, apply grading logic to its output, measure success. Everything below serves that one loop.
 
 ## Route the request first
@@ -16,9 +18,9 @@ An evaluation is a test for an AI system: give it an input, apply grading logic 
 | "How do I grade open-ended output?" | Pick grader type, design the judge prompt | `references/graders-and-llm-judge.md` |
 | "My agent works sometimes" | Trajectory evals, pass@k / pass^k, outcome grading | `references/agent-and-trajectory-evals.md` |
 | "Does my Skill trigger / help?" | Baseline-vs-Skill evals + trigger evals | `references/skill-evals.md` |
-| "Which eval platform/harness?" | OpenAI Evals API, Datasets, `openai/evals` OSS | `references/openai-evals.md` |
+| "Which eval platform/harness?" | `claude plugin eval`, Promptfoo, `openai/evals` OSS | `references/openai-evals.md` |
 | "Are my numbers real?" | Saturation, contamination, held-out refresh | `references/model-benchmarks-and-contamination.md` |
-| OpenAI hosted Evals (shut down 2026-11-30), migration to Promptfoo | Lifecycle facts and migration posture | `references/versions/openai-hosted-evals-2026.md` |
+| OpenAI hosted Evals (shut down 2026-11-30), migration to Promptfoo | Shutdown facts and migration steps | `references/versions/openai-hosted-evals-2026.md` |
 
 ## Non-negotiable directives
 
@@ -209,9 +211,9 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - `references/graders-and-llm-judge.md` — six Anthropic evaluation methods with code, metric/target table, grading-prompt template, judge best practices, OpenAI grader-type catalog.
 - `references/agent-and-trajectory-evals.md` — agent eval design strategies, three grader types, rubric task cards, pass@k/pass^k, tool-use metrics, pitfalls, collaborative iteration.
 - `references/skill-evals.md` — eval-driven Skill authoring, eval-case JSON, Claude A/B pattern, five production dimensions, enterprise lifecycle/governance, recall limits, OpenAI's `codex exec` skill-eval methodology with deterministic and rubric grading.
-- `references/openai-evals.md` — Evals API config and graders, Datasets workflow, `openai/evals` OSS framework (templates, registry YAML, `oaieval`, completion functions, custom evals).
+- `references/openai-evals.md` — migration off hosted Evals and the `openai/evals` OSS framework (templates, registry YAML, `oaieval`, completion functions, custom evals).
 - `references/model-benchmarks-and-contamination.md` — `anthropics/evals` collections, DeepMind FSF capability levels, contamination guidance and its documented limits.
-- `references/versions/openai-hosted-evals-2026.md` — hosted Evals read-only and shutdown dates, what replaces it, what is unaffected.
+- `references/versions/openai-hosted-evals-2026.md` — hosted Evals shutdown, what replaces it, what is unaffected.
 - `references/encryption.md` — storage and transport encryption, retention/CMEK, PQ status, actions and sources
 
 ## Scripts
@@ -239,4 +241,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://deepmind.google/blog/updating-the-frontier-safety-framework/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise.md, https://code.claude.com/docs/en/plugin-evals.md, https://developers.openai.com/api/docs/guides/evals, https://developers.openai.com/api/docs/deprecations.md
+
 Re-verified 2026-12-14: https://platform.claude.com/docs/en/test-and-evaluate/define-success.md, https://platform.claude.com/docs/en/test-and-evaluate/develop-tests.md, https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise.md, https://developers.openai.com/api/docs/guides/evals, https://developers.openai.com/api/docs/guides/evaluation-getting-started, https://developers.openai.com/api/docs/guides/evaluation-best-practices, https://developers.openai.com/api/docs/guides/agent-evals, https://developers.openai.com/api/docs/deprecations.md, https://developers.openai.com/blog/eval-skills, https://code.claude.com/docs/en/plugin-evals.md, https://code.claude.com/docs/en/plugins-reference.md, https://github.com/openai/evals, https://github.com/anthropics/evals, https://deepmind.google/blog/strengthening-our-frontier-safety-framework/

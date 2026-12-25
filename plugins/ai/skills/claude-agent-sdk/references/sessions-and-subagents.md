@@ -243,7 +243,7 @@ A tool left out of `tools` is not in the subagent's session at all — no permis
 
 ### Forks, depth, and concurrency
 
-From Claude Code v2.1.302 Claude can start fork subagents (`subagent_type: "fork"`, copy of the conversation) with no configuration; deny them with `disallowed_tools=["Agent(fork)"]`. `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` removes the default `general-purpose` agent. Caps (TS SDK 0.3.219+/Python 0.2.127+): `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` default 3 (`1` disables nesting), `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` default at least 20, plus `maxBudgetUsd`/`max_budget_usd` (spend cap includes subagents). In the TypeScript SDK a `createSdkMcpServer()` server inside `AgentDefinition.mcpServers` is ignored with a `CLAUDE_SDK_AGENT_IN_PROCESS_SERVER` warning (v0.3.327+); put it in top-level `mcpServers`. Claude Opus 5 delegates more readily, so set these limits on Opus 5 runs.
+From Claude Code v2.1.302 Claude can start fork subagents (`subagent_type: "fork"`, copy of the conversation) with no configuration; deny them with `disallowed_tools=["Agent(fork)"]`. `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` removes the default `general-purpose` agent. Caps (TS SDK 0.3.219+/Python 0.2.127+): `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` default 3 (`1` disables nesting), `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` default 64, or 32 on machines with 4 GB or less (Claude Code v2.1.349+; lower before), plus `maxBudgetUsd`/`max_budget_usd` (spend cap includes subagents). In the TypeScript SDK a `createSdkMcpServer()` server inside `AgentDefinition.mcpServers` is ignored with a `CLAUDE_SDK_AGENT_IN_PROCESS_SERVER` warning (v0.3.327+); put it in top-level `mcpServers`. Claude Opus 5 delegates more readily, so set these limits on Opus 5 runs.
 
 ### Scaling beyond a few subagents
 
@@ -261,4 +261,5 @@ For dozens-to-hundreds of coordinated agents, use the `Workflow` tool (TypeScrip
 - https://code.claude.com/docs/en/agent-sdk/subagents
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/env-vars (subagent caps).
 Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/sessions, https://code.claude.com/docs/en/agent-sdk/subagents, https://code.claude.com/docs/en/agent-sdk/typescript

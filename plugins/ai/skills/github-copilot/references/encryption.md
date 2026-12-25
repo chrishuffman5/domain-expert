@@ -6,11 +6,11 @@
 
 - **Model hosting decides where prompts go** (docs.github.com model-hosting reference):
   - OpenAI models: OpenAI and GitHub's Azure infrastructure, under a zero data retention agreement with OpenAI.
-  - Anthropic models: hosted via AWS (Amazon Bedrock "doesn't store or log your prompts and completions"), Anthropic PBC and Google Cloud. ZDR covers GA features only. **Claude Fable 5, 5.1 and 5.2 are not covered by default**: Anthropic retains prompts and outputs for safety classifiers. Some beta features (e.g. tool search) are excluded too.
+  - Anthropic models: hosted via AWS (Amazon Bedrock "doesn't store or log your prompts and completions"), Anthropic PBC and Google Cloud. ZDR covers GA features only. **Claude Fable 5.1, Fable 5.2 and Opus 5.6 are not covered by default**: Anthropic retains prompts and outputs for safety classifiers; eligible Business/Enterprise customers may be approved for zero data retention. Some beta features (e.g. tool search) are excluded too.
   - Google Gemini on GCP: GitHub uses Google durable caching; "Cached data is encrypted and held for up to 24 hours."
   - xAI: zero data retention API policy, in-memory only.
   - Microsoft MAI models: Azure, inside GitHub's tenant.
-  - Open-weight (Kimi K3): Fireworks AI under ZDR; prompts are not sent to Moonshot AI.
+  - Open-weight (Kimi K3.1 Pro): hosted by GitHub on Fireworks AI; prompts are not sent to the original model developer.
   - Inline suggestions: Azure for Business/Enterprise; Fireworks AI for Free and Student.
 - **Training:** GitHub does not train on Copilot Business/Enterprise customer data. Individual-plan data may be used unless the user opts out.
 - **Audit log:** 180-day retention; stream to a SIEM for longer. No client-session or local-prompt capture.
@@ -30,7 +30,7 @@
 
 ## Actions
 
-1. Block models outside ZDR (Claude Fable 5.x, excluded beta features) in Copilot policies if prompts must not be retained.
+1. Block models outside ZDR (Claude Fable 5.1/5.2, Opus 5.6, excluded beta features) in Copilot policies if prompts must not be retained.
 2. Confirm the org is on Business/Enterprise so the no-training commitment applies. Individual users should opt out.
 3. Stream the audit log to a SIEM before the 180-day window drops events.
 4. On self-hosted runners, use an OS image with OpenSSL 3.5+ and a controlled egress proxy, because the firewall is off there.
@@ -45,3 +45,4 @@
 - https://docs.github.com/en/copilot/reference/ai-models/model-hosting (fetched 2026-12-05)
 - https://github.com/customer-terms/github-copilot-product-specific-terms (fetched 2026-12-05; body not returned)
 - Audit-log and firewall statements: see `admin-and-governance.md` and `cloud-agent.md` sources (docs.github.com, fetched 2026-08-05).
+- Re-verified 2026-12-25 (model retention and open-weight hosting only): https://docs.github.com/en/copilot/reference/ai-models/model-hosting (docs source)

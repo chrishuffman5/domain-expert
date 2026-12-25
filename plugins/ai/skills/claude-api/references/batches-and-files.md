@@ -19,7 +19,7 @@ Submit many Messages requests together, poll, download results. **50% off input 
 
 ### Unsupported parameters inside a batch request
 
-Validation error if present: `stream: true`, `speed` (Fast mode), `store` / `previous_thread_event_id` (Threads), `cache_hint` / `context_hint`, `max_tokens: 0`, `research_preview_2026_02: "active"`.
+Validation error if present: `stream: true`, `speed` (Fast mode), `store` / `previous_thread_event_id` (Threads), `cache_hint` / `context_hint`, `max_tokens: 0`, `research_preview_2026_02: "active"`, `server_timeout_minutes`, and Resumable Messages (beta).
 
 ### Supported
 
@@ -32,8 +32,8 @@ Vision, tool use including **all** server tools (web search, web fetch, code exe
 ```json
 {
   "requests": [
-    {"custom_id": "my-first-request", "params": {"model": "claude-opus-5", "max_tokens": 1024, "messages": [{"role": "user", "content": "Hello, world"}]}},
-    {"custom_id": "my-second-request", "params": {"model": "claude-opus-5", "max_tokens": 1024, "messages": [{"role": "user", "content": "Hi again, friend"}]}}
+    {"custom_id": "my-first-request", "params": {"model": "claude-opus-5-6", "max_tokens": 1024, "messages": [{"role": "user", "content": "Hello, world"}]}},
+    {"custom_id": "my-second-request", "params": {"model": "claude-opus-5-6", "max_tokens": 1024, "messages": [{"role": "user", "content": "Hi again, friend"}]}}
   ]
 }
 ```
@@ -66,7 +66,7 @@ Initial response:
 **Results may arrive in a different order than submitted — always match on `custom_id`, never on position.**
 
 ```jsonl
-{"custom_id":"my-second-request","result":{"type":"succeeded","message":{"id":"msg_...","type":"message","role":"assistant","model":"claude-opus-5","content":[{"type":"text","text":"Hello again!..."}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":11,"output_tokens":36}}}}
+{"custom_id":"my-second-request","result":{"type":"succeeded","message":{"id":"msg_...","type":"message","role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"Hello again!..."}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":11,"output_tokens":36}}}}
 ```
 
 ### Caching inside batches
@@ -79,13 +79,13 @@ All server tools work and run the same server-side agentic loop as synchronous M
 
 ### Extended output (beta)
 
-Header `output-300k-2026-03-24` raises the `max_tokens` cap to **300,000** on Opus 5.5/5/4.8/4.7/4.6, Sonnet 5.5/5/4.6 and Haiku 5.5. **Batch-only** — not available on synchronous Messages. Available on the Claude API and Claude Platform on AWS; not on Bedrock, Google Cloud, or Microsoft Foundry. A single 300k generation can take over an hour, so plan against the 24-hour window.
+Header `output-300k-2026-03-24` raises the `max_tokens` cap to **300,000** on Opus 5.5/5/4.8/4.7/4.6, Sonnet 5.5/5/4.6 and Haiku 5.5. It has no effect on Opus 5.6 or Sonnet 5.6, where a request over 128,000 comes back `errored`. **Batch-only** — not available on synchronous Messages. Available on the Claude API and Claude Platform on AWS; not on Bedrock, Google Cloud, or Microsoft Foundry. A single 300k generation can take over an hour, so plan against the 24-hour window.
 
 ## Files API
 
 > Source: https://platform.claude.com/docs/en/build-with-claude/files
 
-**GA since 2026-08-19**: the `files-api-2025-04-14` header is no longer required (SDKs from 2026-08-27 stop sending it; `client.beta.files` returns GA shapes). Older SDKs and code may still send it harmlessly. Responses include `expires_at`; set `expires_in_seconds` on upload to control expiry; listing supports `page`, `next_page` and `ids[]`.
+**GA since 2026-08-19**: the `files-api-2025-04-14` header is no longer required (use `client.files`; in Python SDK 1.2.0+ and TypeScript 0.122.0+ `client.beta.files` is only for beta Files features). Requests that still send it keep the beta response shapes, which lack `expires_at`. Responses include `expires_at`; set `expires_in_seconds` (3,600 to 7,776,000) on upload to control expiry; listing supports `page`, `next_page` and `ids[]`.
 
 **Security**: uploaded files are **workspace-scoped, not user- or conversation-scoped**. Any API key in the workspace can read any file. Never accept a `file_id` from an end user; keep the user↔file mapping server-side and resolve it yourself.
 
@@ -103,7 +103,7 @@ Header `output-300k-2026-03-24` raises the `max_tokens` cap to **300,000** on Op
 
 ```json
 {
-  "model": "claude-opus-5", "max_tokens": 1024,
+  "model": "claude-opus-5-6", "max_tokens": 1024,
   "messages": [{"role": "user", "content": [
     {"type": "text", "text": "Please summarize this document for me."},
     {"type": "document", "source": {"type": "file", "file_id": "file_011CNha8iCJcU1wXNR6q4V8w"}}
@@ -131,12 +131,12 @@ For unsupported formats (.docx, .xlsx): convert to plain text and inline it, or 
 
 ### Limits and pricing
 
-- Max file size **500 MB**; total org storage **500 GB**.
+- Max file size **500 MB**; total org storage **1 TB**.
 - Filenames 1–255 chars; forbidden characters `< > : " | ? * \ /` and Unicode 0–31.
-- Files persist until explicitly deleted and **cannot be modified or renamed** — upload a new one and delete the old.
+- Files persist until deleted or expired and **cannot be modified or renamed** — upload a new one and delete the old.
 - Upload, download, list, metadata, and delete are **free**; file content used in a Messages request bills as normal input tokens.
-- Beta-period rate limit: ~100 requests/minute for file-related calls.
-- Images are supported on all current models. The Files API is available on the Claude API, Claude Platform on AWS, and Microsoft Foundry (Hosted-on-Anthropic). **Not** on Amazon Bedrock or Google Cloud.
+- Rate limit: about 500 requests/minute for file-related calls.
+- The Files API is available on every model, on the Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed) and Microsoft Foundry (Hosted-on-Anthropic). **Not** on Amazon Bedrock or Google Cloud (Google managed).
 
 ## Sources
 
@@ -144,4 +144,4 @@ For unsupported formats (.docx, .xlsx): convert to plain text and inline it, or 
 - https://platform.claude.com/docs/en/build-with-claude/files
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://platform.claude.com/docs/en/release-notes/overview.md, https://platform.claude.com/docs/en/about-claude/models/overview.md (Files API GA and 300k-output model list; batch pricing page not re-fetched beyond pricing.md)
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/build-with-claude/batch-processing.md (limits, unsupported parameters, extended output), https://platform.claude.com/docs/en/build-with-claude/files.md

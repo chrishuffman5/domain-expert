@@ -24,7 +24,7 @@ Nothing is deleted by navigating — the abandoned branch remains in the file an
 | Command / flag | Effect |
 |---|---|
 | `/resume` or `pi -r` | Browse and select previous sessions |
-| `/fork <path\|id>` | New session starting from an earlier user message |
+| `/fork` | New session starting from an earlier user message |
 | `/clone` | Duplicate the current active branch into a new session |
 | `/name <name>` | Set a human-readable display name |
 | `--session <path\|id>` | Use a specific session file or partial session ID |
@@ -75,7 +75,9 @@ Entry types:
 | `SessionMessageEntry` | Conversation messages wrapping `AgentMessage` objects with roles `user`, `assistant`, `toolResult`, `bashExecution`, `custom` |
 | `ModelChangeEntry` | `{"type":"model_change","provider":"...","modelId":"..."}` |
 | `ThinkingLevelChangeEntry` | `{"type":"thinking_level_change","thinkingLevel":"..."}` |
-| `CompactionEntry` | Summary of earlier context, optional `retainedTail` array, `tokensBefore` count |
+| `CompactionEntry` | `summary` of earlier context, required `firstKeptEntryId`, `tokensBefore` count |
+| `UsageEntry` | `{"type":"usage","kind":...}`: model usage outside the conversation, e.g. cache warming |
+| `ContextEditEntry` | Replaces or omits an earlier entry's content in model context |
 | `BranchSummaryEntry` | Created on branch switch, with `fromId` referencing the branched-from entry |
 | `CustomEntry` | Extension state, **not sent to the LLM**: `{"type":"custom","customType":"...","data":{}}` |
 | `CustomMessageEntry` | Extension-injected message **sent to the LLM**: `content`, `display` boolean, optional `details` |
@@ -135,4 +137,5 @@ Compaction events are also visible in JSON mode as `compaction_start` / `compact
 - https://pi.dev/docs/latest/environment-variables
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: docs/session-format.md, docs/sessions.md in github.com/earendil-works/pi
 Re-verified 2026-12-14: https://docs.pi.dev/latest/sessions (/tree, /fork, /clone, /name, --no-session, /share destination), /compaction (reserveTokens 16384, keepRecentTokens 20000, per-model overrides, summaries use the model output limit since 1.4.0), /settings

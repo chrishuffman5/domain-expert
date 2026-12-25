@@ -1,6 +1,6 @@
 # Claude Code 2.1.x — Sandbox Feature Version Gates
 
-Read before promising a sandbox capability to a fleet on a pinned Claude Code version. Gates through v2.1.221 were stated in the source docs on 2026-08-05; rows from v2.1.257 onward were added on 2026-12-14 from the restructured sandbox pages. Anything not listed here has no documented minimum version. The v2.1.2xx rows before v2.1.257 were not individually re-confirmed on the new pages (the pages no longer repeat them).
+Read before promising a sandbox capability to a fleet on a pinned Claude Code version. As of 2026-12-25 the latest release is 2.1.358 and the stable channel is 2.1.352, so gates above 2.1.352 are not yet on stable. Anything not listed has no documented minimum version.
 
 ## Version gate table
 
@@ -17,11 +17,18 @@ Read before promising a sandbox capability to a fleet on a pinned Claude Code ve
 | v2.1.218+ | Classifier routing in auto mode for `rm`/`rmdir` targeting `/`, home, or critical paths (superseded in behavior by the v2.1.345 auto-allow/auto-mode change below) |
 | v2.1.219+ | `sandbox.network.strictAllowlist` — deny rather than prompt for non-allowlisted hosts |
 | v2.1.221+ | `sandbox.credentials.files` with `mode: "mask"` (sentinel file contents; Linux/WSL2 only in effect — macOS degrades to deny) |
-| v2.1.257+ | `permissions.blockReadsOutsideWorkingDirectories` (added 2026-12-14; sandbox-reference page) |
+| v2.1.257+ | `permissions.blockReadsOutsideWorkingDirectories`  |
 | v2.1.285+ | Managed `sandbox.enabled: true` plus `allowManagedDomainsOnly: true` or `allowUnsandboxedCommands: false` makes Claude Code ignore loosening entries in repo `.claude` settings (sandbox-admin-config) |
 | v2.1.327+ | `/status` shows a `Sandbox not running` line with the reason |
+| v2.1.330+ | Sandboxed Bash commands follow the normal permission flow by default (`autoAllowBashIfSandboxed: true` restores prompt-free runs); `sandbox.allowNestedUserNamespaces` |
 | v2.1.341+ | Common credential locations (`~/.ssh`, `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.okta`, `~/.vault-token`, Terraform creds, `~/.gnupg`, Claude sign-in tokens) hidden from sandboxed commands by default; `sandbox.credentials.preset` (`"standard"`/`"none"`); symlinked-home warning |
 | v2.1.345+ | Auto-allow sandbox mode no longer approves commands in *auto* permission mode (earlier: could skip the classifier); some commands naming a `Read`/`Edit`-denied path still prompt under auto-allow |
+| v2.1.345+ | Managed `sandbox.allowManagedExcludedCommandsOnly` |
+| v2.1.346+ | `sandbox.allowNewRepositories` (macOS); Linux starts the system `bwrap`/`socat`, with managed `bwrapPath`/`socatPath` overrides; Claude Code's own program is read-only in the sandbox |
+| v2.1.349+ | An unlisted host fails the command at once and the prompt follows the turn (this session or always); shell startup files run in an empty folder, so project-only aliases and functions do not load |
+| v2.1.352+ | `sandbox.network.allowLocalPorts` (macOS) |
+| v2.1.353+ | `claude doctor` warns on Windows-style sandbox paths and on a managed `sandbox.enabled: false` that overrides yours |
+| v2.1.354+ | `sandbox.filesystem.ask` |
 
 ## Related non-Claude-Code version dependencies
 
@@ -47,4 +54,4 @@ Read before promising a sandbox capability to a fleet on a pinned Claude Code ve
 - https://code.claude.com/docs/en/sandbox-admin-config
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/sandbox-reference.md, https://code.claude.com/docs/en/sandbox-setup.md, https://code.claude.com/docs/en/sandbox-admin-config.md, https://code.claude.com/docs/en/sandbox-troubleshooting.md, https://code.claude.com/docs/en/network-config.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/sandbox-reference.md, https://code.claude.com/docs/en/sandbox-admin-config.md, https://code.claude.com/docs/en/settings-reference.md, https://code.claude.com/docs/en/network-config.md, https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md

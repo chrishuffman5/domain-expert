@@ -73,18 +73,18 @@ Response: `{"type":"noul","noul":0.99}`, P(yes). **No `confidence` field.** 0.5 
 
 Never write criteria where `true` describes a "no" (jaggedness item 7).
 
-## Box: where is it in the image (Jev 1.14, "dreamer-ready")
+## Box: where is it in the image (Jev 1.14 and 1.16, "dreamer-ready")
 
 > Source: https://docs.typesafe.ai/primitives/box.md
 > Source: https://docs.typesafe.ai/api/system-one.md
 
-- Request: `type: "box"` and `instructions` (what to find, and in which image). **No `criteria`.** Needs an image in the request and the Images header. Box requires `jev-1.14.0`; 1.13 rejects it.
+- Request: `type: "box"` and `instructions` (what to find, and in which image). **No `criteria`.** Needs an image in the request and the Images header. Box requires `jev-1.14.0` or `jev-1.16.0`; 1.13 rejects it.
 - Answer: `box` = `{top, bottom, left, right}`, each a 0–1 fraction of image height or width from the top-left (left < right, top < bottom), resolution-independent; plus `confidence`, which is **nullable** (`null` when the model does not provide it). The confidence page does not cover Box.
 - **No "not found" answer**: a box always comes back. Pair every Box with a Noul ("Is there a coffee mug in `photo`?") and ignore the box when the Noul is low.
 - One target per question. Small targets in large images can be missed: locate the region first, then Box on a tile and convert coordinates back.
 - Docs pattern: crop with PIL by multiplying edges by width and height; pad low-confidence boxes (example values `PAD = 0.05`, `MIN_CONFIDENCE = 0.6`; no recommended threshold).
 
-## Images (1.13 and 1.14, "dreamer-ready")
+## Images (1.13, 1.14 and 1.16, "dreamer-ready")
 
 > Source: https://docs.typesafe.ai/images.md
 

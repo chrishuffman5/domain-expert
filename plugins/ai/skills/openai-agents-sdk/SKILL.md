@@ -8,13 +8,13 @@ license: MIT
 
 Build agents with OpenAI's Agents SDK — the Python package `openai-agents` and the TypeScript/JavaScript package `@openai/agents`. Both ship the same primitives: **Agents**, **Tools**, **Handoffs**, **Guardrails**, **Runner**, **Sessions**, **Tracing**.
 
-Corpus fetched 2026-08-05 against `openai.github.io/openai-agents-python`, `openai.github.io/openai-agents-js`, the `github.com/openai` SDK repos, and two `developers.openai.com` platform guides. Python `pyproject.toml` on `main` pinned **0.19.4** that day and **0.27.0** on 2026-12-14 (stable release v0.27.0 dated Dec 9; JS stable 0.23.2, Dec 9); version-gated behavior lives in `references/versions/python-0.19.md` (now carrying the 0.27 baseline). GitHub also lists **v1.0.0-alpha.x pre-releases** of the Python SDK (Codex-based harness, `openai_agents` package, no default `max_turns`) — pre-release only; do not apply them to the stable `agents` API documented here.
+Latest releases as of 2026-12-25: Python `openai-agents` **0.30.0**, TypeScript `@openai/agents` **0.25.0**. Version-gated behavior lives in `references/versions/python-0.30.md` (changes since 0.19) and `references/versions/python-0.19.md` (older installs). Python **v1.0.0-alpha.x** tags (Codex-based harness) are pre-releases; do not apply them to the stable `agents` API documented here.
 
 ## Answering rules
 
 Always establish **Python or TypeScript** before writing code. The SDKs are conceptually identical and lexically different (`output_type` vs `outputType`, `as_tool()` vs `asTool()`, `Runner.run_sync()` has no JS equivalent), and they are **not at feature parity** — Python has the STT→agent→TTS `VoicePipeline` and server-only WebSocket realtime; JS has browser WebRTC realtime. Sandbox agents and tool guardrails are now documented in both SDKs.
 
-Always assume the **Responses API** (`OpenAIResponsesModel`) unless the user names a non-OpenAI provider. Hosted tools, deferred tool loading, `outputSchema` on JS function tools, `allowedCallers`, `conversationId`/`previousResponseId`, and stored prompts are Responses-only; Chat Completions is the compatibility fallback, not the default.
+Always assume the **Responses API** (`OpenAIResponsesModel`) unless the user names a non-OpenAI provider. Hosted tools, deferred tool loading, `outputSchema` on JS function tools, `allowedCallers`, `conversationId`/`previousResponseId` are Responses-only; Chat Completions is the compatibility fallback, not the default.
 
 Never let a run use both an SDK `Session` and a server-side `conversation_id` / `previous_response_id` — the SDK rejects the combination. Pick one persistence strategy per conversation.
 
@@ -33,7 +33,7 @@ pip install openai-agents
 export OPENAI_API_KEY=sk-...
 ```
 
-Python extras: `openai-agents[voice]` (STT/TTS pipeline), `[redis]` (RedisSession), `[mongodb]`, `[dapr]`, `[sqlalchemy]`, `[encrypt]`, `[litellm]` and `[any-llm]` (non-OpenAI models), plus sandbox-provider extras (`[docker]`, `[e2b]`, `[modal]`, `[daytona]`, `[blaxel]`, `[cloudflare]`, `[vercel]`, `[s3]`, `[temporal]`). Core now requires `openai>=3.0.0,<4`.
+Python extras: `openai-agents[voice]` (STT/TTS pipeline), `[redis]` (RedisSession), `[mongodb]`, `[dapr]`, `[sqlalchemy]`, `[encrypt]`, `[litellm]` and `[any-llm]` (non-OpenAI models), plus sandbox-provider extras (`[docker]`, `[e2b]`, `[modal]`, `[daytona]`, `[blaxel]`, `[cloudflare]`, `[vercel]`, `[s3]`, `[temporal]`). Core requires `openai>=3.48.0,<4`. `[a2a]` adds agent-to-agent client and server support.
 
 ```bash
 # TypeScript — Node.js 22+, Deno, Bun; Cloudflare Workers experimental (needs nodejs_compat)
@@ -68,7 +68,7 @@ Python `Agent` is a dataclass generic on context (`Agent[UserContext]`); TS `Age
 | `instructions` | `None` / required in TS | string **or** `(run_context, agent) -> str`, sync or async |
 | `handoff_description` / `handoffDescription` | `None` | shown to the LLM when this agent is a handoff target |
 | `handoffs` | `[]` | `Agent` or `Handoff` objects |
-| `model` | `None` | unset → `"gpt-5.6-luna"` with `reasoning.effort="none"`, `verbosity="low"` (docs 2026-12-14; was `gpt-5.4-mini`); override with `OPENAI_DEFAULT_MODEL` e.g. `gpt-6.2-sol` |
+| `model` | `None` | unset → `"gpt-5.6-luna"` with `reasoning.effort="none"`, `verbosity="low"` (Python 0.20+ and JS); override with `OPENAI_DEFAULT_MODEL` e.g. `gpt-6.2-sol` |
 | `model_settings` / `modelSettings` | – | temperature, `tool_choice`, `parallel_tool_calls`, … |
 | `tools` | `[]` | function, hosted, built-in, agents-as-tools |
 | `mcp_servers` / `mcpServers`, `mcp_config` / `mcpConfig` | `[]` | see MCP below |
@@ -76,7 +76,7 @@ Python `Agent` is a dataclass generic on context (`Agent[UserContext]`); TS `Age
 | `output_type` / `outputType` | `None` | Pydantic/dataclass (Py) or Zod v4 schema (TS) → structured outputs |
 | `tool_use_behavior` / `toolUseBehavior` | `"run_llm_again"` | `"stop_on_first_tool"`, `StopAtTools`/`{ stopAtToolNames }`, or a function |
 | `reset_tool_choice` / `resetToolChoice` | `True` | auto-resets `tool_choice` after a tool call to break loops |
-| `prompt` | `None` | Responses API stored prompt; static or dynamic |
+| `prompt` | `None` | saved prompt objects, unsupported by OpenAI since 2026-11-30; do not use |
 
 Methods: `clone(**kwargs)` / `clone({...})` returns a new agent with overrides; `as_tool()` / `asTool()` exposes the agent as a callable tool. In TS use `Agent.create(...)` instead of `new Agent(...)` when handoff targets have different output types, so `finalOutput` infers the union and the `handoffOutputTypeWarningEnabled` warning stays quiet.
 
@@ -86,7 +86,7 @@ Read `references/agents-and-models.md` for the full field list, `ModelSettings` 
 
 ## Tools
 
-**Python function tools** — the decorator shown across current Python docs (quickstart, tools, human-in-the-loop) is `@tool` from `agents.decorators`:
+**Python function tools** — use `@tool` from `agents.decorators` (the same object as `agents.function_tool`):
 
 ```python
 from agents.decorators import tool
@@ -98,8 +98,6 @@ def get_weather(city: str) -> str:
 ```
 
 Name defaults to the function name (`name_override`), description to the docstring (`use_docstring_info=False` to disable). Signature parsing builds a Pydantic model from type annotations; Google/Sphinx/NumPy docstrings auto-detect; `Field(...)` adds per-argument constraints. Sync or async; an optional first `RunContextWrapper` parameter injects context. Key options: `failure_error_function` (error text sent to the model; `None` re-raises), `timeout=` with `timeout_behavior`/`timeout_error_function`, `defer_loading=True`, `allowed_callers=["programmatic"]`, `needs_approval`.
-
-> The 2026-12-14 tools page says `@tool` (or `@function_tool`) behave the same, but every import shown is `from agents.decorators import tool`; a top-level `function_tool` import is not shown (unverified). If a user's code uses `@function_tool`, do not tell them it is removed — check their installed version.
 
 **TypeScript function tools** — `tool()` with a Zod v4 schema:
 
@@ -201,7 +199,7 @@ The loop: call the current agent's model → final output ends it; a handoff swa
 
 `RunConfig` / `Runner` config carries the cross-cutting knobs: `model`, `model_provider`, global `model_settings`, `handoff_input_filter`, run-level guardrails, `session_settings`, `tool_execution` (`maxFunctionToolConcurrency`), `tool_not_found_behavior`, `tool_error_formatter`, `call_model_input_filter`, `tracing_disabled`, `conversation_id`, `previous_response_id`.
 
-Errors worth handling explicitly: `MaxTurnsExceeded(Error)`, `ModelBehaviorError` (malformed JSON, unknown tool), `ModelRefusalError`, the four tripwire errors, `GuardrailExecutionError`, and JS-only `ToolTimeoutError`/`ToolCallError`. JS adds `errorHandlers` keyed `maxTurns`, `modelRefusal`, `invalidFinalOutput`, `default`, returning `{ finalOutput, includeInHistory? }` validated against the agent's `outputType`. All JS errors extend `AgentsError` and expose `state` — reuse it to rerun output guardrails without another model call, but note input guardrails will not re-trigger from a saved state.
+Errors worth handling explicitly: `MaxTurnsExceeded(Error)`, `ModelBehaviorError` (malformed JSON, unknown tool), `ModelRefusalError`, the four tripwire errors, JS-only `GuardrailExecutionError`, and `ToolTimeoutError`, Python's `ModelTimeoutError`, and JS-only `ToolCallError`. JS adds `errorHandlers` keyed `maxTurns`, `modelRefusal`, `invalidFinalOutput`, `default`, returning `{ finalOutput, includeInHistory? }` validated against the agent's `outputType`. All JS errors extend `AgentsError` and expose `state` — reuse it to rerun output guardrails without another model call, but note input guardrails will not re-trigger from a saved state.
 
 Read `references/running-and-streaming.md` for the complete run-options table, `callModelInputFilter` contract, `toolErrorFormatter` payload, `reasoningItemIdPolicy`, and recovery recipes.
 
@@ -214,7 +212,7 @@ async for event in result.stream_events():
         print(event.data.delta, end="", flush=True)
 ```
 
-Three event families: `RawResponsesStreamEvent` (token deltas and raw Responses events), `RunItemStreamEvent` (fires when an item completes), `AgentUpdatedStreamEvent` (active agent changed — i.e. a handoff). Python's `RunItemStreamEvent.name` set is fixed: `message_output_created`, `handoff_requested`, `handoff_occured` (misspelled deliberately for back-compat), `tool_called`, `tool_search_called`, `tool_search_output_created`, `tool_output`, `reasoning_item_created`, `mcp_approval_requested`, `mcp_approval_response`, `mcp_list_tools`. A handoff emits only `handoff_requested`, never a paired `tool_called`.
+Three event families: `RawResponsesStreamEvent` (token deltas and raw Responses events), `RunItemStreamEvent` (fires when an item completes), `AgentUpdatedStreamEvent` (active agent changed — i.e. a handoff). Python's `RunItemStreamEvent.name` set is fixed: `message_output_created`, `handoff_requested`, `handoff_occured` (misspelled deliberately for back-compat), `tool_called`, `tool_search_called`, `tool_search_output_created`, `tool_output`, `reasoning_item_created`, `mcp_approval_requested`, `mcp_approval_response`, `mcp_list_tools`, `provider_item_created`. A handoff emits only `handoff_requested`, never a paired `tool_called`.
 
 A streamed run is **not finished when the last token arrives** — session persistence, approval bookkeeping, and compaction run until `stream_events()` completes. Never tear down the request before then. `result.cancel()` stops immediately; `result.cancel(mode="after_turn")` finishes the current turn. Approvals surface after the stream ends, in `RunResultStreaming.interruptions`.
 
@@ -258,7 +256,7 @@ Disable three ways in Python: `OPENAI_AGENTS_DISABLE_TRACING=1`, `set_tracing_di
 
 ## Realtime and voice
 
-Two distinct products. **Realtime agents** (`RealtimeAgent` + `RealtimeSession`/`RealtimeRunner`, model `gpt-realtime-2.1`) hold a live session: WebRTC in the browser with automatic mic/playback in JS, WebSocket in Node and in Python (Python has **no** browser WebRTC path). Browser sessions must use an ephemeral `ek_...` client secret minted server-side from `/v1/realtime/client_secrets` — never ship an API key or hosted-MCP `authorization` headers to the browser. **Voice pipelines** (`pip install 'openai-agents[voice]'`, `VoicePipeline` + `SingleAgentVoiceWorkflow`) are Python-only and turn-based: STT → text agent → TTS. See `references/realtime-and-voice.md`.
+Two distinct products. **Realtime agents** (`RealtimeAgent` + `RealtimeSession`/`RealtimeRunner`, model `gpt-realtime-2.1`, input transcription `gpt-live-transcribe` by default in Python 0.28+) hold a live session: WebRTC in the browser with automatic mic/playback in JS, WebSocket in Node and in Python (Python has **no** browser WebRTC path). Browser sessions must use an ephemeral `ek_...` client secret minted server-side from `/v1/realtime/client_secrets` — never ship an API key or hosted-MCP `authorization` headers to the browser. **Voice pipelines** (`pip install 'openai-agents[voice]'`, `VoicePipeline` + `SingleAgentVoiceWorkflow`) are Python-only and turn-based: STT → text agent → TTS (Python 0.28+ defaults: `gpt-transcribe`, then `gpt-realtime-2.1-mini`, whose spoken words can differ from the input text). See `references/realtime-and-voice.md`.
 
 ## Deployment notes
 
@@ -295,7 +293,8 @@ Sources: https://openai.github.io/openai-agents-python/sessions/encrypted_sessio
 - `references/encryption.md` — session/RunState storage (`EncryptedSession`), tracing egress, transport, PQ status, actions and sources
 - `references/context-and-structured-outputs.md` — context objects, structured-output schema rules and limits
 - `references/realtime-and-voice.md` — realtime agents (Python/JS transports, ephemeral tokens) and the Python voice pipeline
-- `references/versions/python-0.19.md` — pinned dependency floors, model defaults, and feature gates (0.19.4 on 2026-08-05; re-verified at 0.27.0 on 2026-12-14)
+- `references/versions/python-0.30.md` — changes from 0.19 to 0.30.0: dependency floors, breaking changes, new features
+- `references/versions/python-0.19.md` — 0.19.x dependency floors, model defaults and feature gates
 
 ## Diagnostic scripts
 

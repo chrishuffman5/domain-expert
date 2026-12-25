@@ -1,4 +1,6 @@
-# The agent-harness landscape (2026-08-05; re-verified 2026-12-14, see per-section notes)
+# The agent-harness landscape (as of 2026-12-25)
+
+Releases: Claude Code 2.1.358 (stable 2.1.352), Codex CLI 0.180.0, Gemini CLI 0.74.1 (preview 0.75.0-preview.1).
 
 Read this when selecting, comparing, or migrating between coding-agent harnesses.
 
@@ -10,7 +12,7 @@ Read this when selecting, comparing, or migrating between coding-agent harnesses
 - Cursor (editor and its agents) → `cursor`
 - pi (pi.dev) → `pi`
 
-Google's Gemini CLI has no dedicated skill by maintainer decision — the Gemini CLI material in this file is its only coverage, so keep it here. **2026-12-14 status:** the Gemini CLI README now says it is "Designed for Gemini Code Assist Standard / Enterprise licenses", that free individual access and Google AI Pro/Ultra moved to the **Antigravity CLI (`agy`)** on 2026-06-18, that it is "Not optimized for Gemini 4+" and not for benchmarking, and lists the Gemini API CLI (`gemini-api`) as another successor tool. Antigravity CLI's own docs were not fetched (UNVERIFIED); do not describe its config or flags from memory. For the Gemini model catalog see `model-selection`.
+Google's Gemini CLI has no dedicated skill by maintainer decision — the Gemini CLI material in this file is its only coverage, so keep it here. **Status:** the Gemini CLI README now says it is "Designed for Gemini Code Assist Standard / Enterprise licenses", that free individual access and Google AI Pro/Ultra moved to the **Antigravity CLI (`agy`)** on 2026-06-18, that it is "Not optimized for Gemini 4+" and not for benchmarking, and lists the Gemini API CLI (`gemini-api`) as another successor tool. For Antigravity CLI config and flags use the `antigravity` skill. For the Gemini model catalog see `model-selection`.
 
 ## What "agent harness" means here
 
@@ -111,9 +113,9 @@ Other keys: `model_provider` + `[model_providers.<id>]` (proxy base URL, env key
 > Source: https://learn.chatgpt.com/docs/developer-commands?surface=cli
 > Source: https://learn.chatgpt.com/docs/non-interactive-mode
 
-Global flags: `--json` (newline-delimited JSON events), `--ignore-user-config`, `--ignore-rules`, `--sandbox <mode>`, `--ask-for-approval`/`-a <mode>`, and `--dangerously-bypass-approvals-and-sandbox` / `--yolo` (only inside an externally hardened environment).
+Global flags: `--json` (newline-delimited JSON events), `--ignore-user-config`, `--ignore-rules`, `--sandbox <mode>`, `--ask-for-approval`/`-a <mode>` (top-level `codex`; `codex exec` rejects it), and `--dangerously-bypass-approvals-and-sandbox` / `--yolo` (only inside an externally hardened environment).
 
-Core commands: `codex exec` (non-interactive execution; default sandbox read-only, `--full-auto` no longer supported), `codex sandbox` (run commands inside Codex-provided sandboxes; the 2026-12-14 page was truncated before its subcommands, so the older `seatbelt`/`landlock` aliases are UNVERIFIED), `codex debug prompt-input` (render the exact model-visible prompt input as JSON), `codex review` (non-interactive review of uncommitted changes, a base-branch diff, or a commit), `codex mcp-server` (the 2026-12-14 CLI page says this command has been removed in favor of `codex app-server`; the older text follows: run Codex itself as an MCP server over stdio).
+Core commands: `codex exec` (non-interactive execution; default sandbox read-only; `--full-auto` is rejected, use `--sandbox workspace-write`), `codex sandbox` (run a command inside the Codex sandbox), `codex debug prompt-input` (render the model-visible prompt input as JSON), `codex review` (non-interactive code review), `codex app-server` (experimental; the former `codex mcp-server` command is gone).
 
 ```bash
 codex exec "task prompt"
@@ -173,13 +175,15 @@ Keys: `command` (required), `args`, `env`, `env_vars`, `cwd`, `required` (if tru
 
 > Source: https://learn.chatgpt.com/docs/enterprise/managed-configuration
 
-Two admin layers. **Requirements** (`requirements.toml`) are non-overrideable constraints; on conflict the client falls back to a compatible value and notifies the user. Enforceable: approval policy, sandbox mode, permission profiles, web search, MCP servers, plugin marketplace sources, feature flags (browser use, computer use, plugins, hooks), network allow/deny domain lists, filesystem deny-read patterns, appshots/device-remote-control toggles, and `allow_managed_hooks_only = true` (supported only in `requirements.toml`). **Managed defaults** (`managed_config.toml`) are starting values applied at launch; users may change them mid-session and they reapply at next startup.
+Enforce policy with **requirements** (`requirements.toml`): non-overrideable constraints; on conflict the client falls back to a compatible value and notifies the user. Enforceable: approval policy, sandbox mode, permission profiles, web search, MCP servers, plugin marketplace sources, feature flags (browser use, computer use, plugins, hooks), network allow/deny domain lists, filesystem deny-read patterns, appshots/device-remote-control toggles, and `allow_managed_hooks_only = true`. Ordinary defaults go in `config.toml`.
 
-| Platform | Path |
+| Source | Location |
 |---|---|
-| Linux/macOS | `/etc/codex/managed_config.toml` |
-| Windows | `~/.codex/managed_config.toml` |
+| System requirements | `/etc/codex/requirements.toml` (Unix), `%ProgramData%\OpenAI\Codex\requirements.toml` (Windows) |
+| System defaults | `/etc/codex/config.toml` (Unix), `%ProgramData%\OpenAI\Codex\config.toml` (Windows) |
 | macOS MDM | Preference domain `com.openai.codex`, keys `config_toml_base64` / `requirements_toml_base64` |
+
+`managed_config.toml` is legacy: Unix still loads `/etc/codex/managed_config.toml` and treats it as requirements; the Windows `CODEX_HOME` copy is ignored.
 
 ```toml
 # requirements.toml
@@ -295,7 +299,6 @@ Admins can also deploy a wrapper script at `/usr/local/bin/gemini` that sets `GE
 | MCP config | `claude mcp add`, `.mcp.json` | `[mcp_servers.<name>]` in `config.toml` | `mcpServers` in `settings.json` |
 | Isolation | permission modes + hooks | `sandbox_mode` × `approval_policy`, OS-native enforcement | `GEMINI_SANDBOX` (docker/podman/seatbelt/gVisor/LXC) |
 | Headless | `claude -p --output-format json` | `codex exec --json` | `gemini -p` |
-| Self-as-MCP-server | — | `codex mcp-server` (removed per the 2026-12-14 CLI page; `codex app-server` instead) | — |
 | Enforced enterprise policy | managed settings | `requirements.toml` | system `settings.json` + policy engine |
 
 ## Sources
@@ -304,6 +307,7 @@ Admins can also deploy a wrapper script at `/usr/local/bin/gemini` that sets `GE
 - https://code.claude.com/docs/en/claude_code_docs_map.md
 - https://github.com/openai/codex/blob/main/README.md
 - https://github.com/openai/codex/blob/main/docs/config.md
+- https://github.com/openai/codex/blob/main/codex-rs/config/src/loader/mod.rs
 - https://learn.chatgpt.com/docs/config-file/config-basic
 - https://learn.chatgpt.com/docs/config-file/config-advanced
 - https://learn.chatgpt.com/docs/developer-commands?surface=cli
@@ -322,4 +326,6 @@ Admins can also deploy a wrapper script at `/usr/local/bin/gemini` that sets `GE
 - https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://github.com/openai/codex (config loader source) and `codex` 0.180.0 `--help`; https://github.com/google-gemini/gemini-cli (README, docs/cli/settings.md, sandbox.md); https://code.claude.com/docs/en/overview.md (install commands)
+
 Re-verified 2026-12-14: https://code.claude.com/docs/en/overview.md, https://learn.chatgpt.com/docs/config-file/config-basic, https://learn.chatgpt.com/docs/developer-commands?surface=cli, https://learn.chatgpt.com/docs/non-interactive-mode, https://learn.chatgpt.com/docs/agent-approvals-security, https://learn.chatgpt.com/docs/agent-configuration/agents-md, https://learn.chatgpt.com/docs/extend/mcp?surface=cli, https://github.com/google-gemini/gemini-cli, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/settings.md, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md. Not re-confirmed: Codex managed-configuration page (requirements.toml keys, managed_config.toml paths, MDM keys), Gemini authentication.mdx, gemini-md.md, mcp-server.md, Codex config-advanced, claude_code_docs_map.md. Confirmed unchanged: Codex AGENTS.md discovery, 32 KiB `project_doc_max_bytes`, MCP keys and timeouts (10 s / 60 s), `codex exec --json/--output-schema/-o/--ephemeral`, `CODEX_API_KEY` guidance, `openai/codex-action@v1`, Gemini approval modes, SEATBELT_PROFILE values, GEMINI_CLI_SYSTEM_SETTINGS_PATH paths.

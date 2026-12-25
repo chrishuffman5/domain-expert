@@ -14,7 +14,7 @@ Exit code 0 means success and non-zero means failure, so scripts can branch on i
 
 ### `--bare` mode
 
-Recommended for scripted and SDK calls; it is expected to become the `-p` default. It skips auto-discovery of hooks, skills, plugins, MCP servers, auto memory, and CLAUDE.md, giving the same result on every machine. It never reads OAuth credentials or the keychain — set `ANTHROPIC_API_KEY` explicitly, or use `apiKeyHelper` inside `--settings` JSON. Bedrock/Vertex/Foundry still read their own provider credentials. It has access to Bash plus file read/edit tools only, so context must be passed explicitly:
+Recommended for scripted and SDK calls; it is expected to become the `-p` default. It skips auto-discovery of hooks, skills, custom commands, subagents, MCP servers, auto memory, and CLAUDE.md (settings files and permission rules still load), giving the same result on every machine. It never reads OAuth credentials or the keychain — set `ANTHROPIC_API_KEY` explicitly, or use `apiKeyHelper` inside `--settings` JSON. Bedrock/Vertex/Foundry still read their own provider credentials. It has access to Bash plus file read/edit tools only, so context must be passed explicitly:
 
 | To load | Use |
 |---|---|
@@ -30,7 +30,7 @@ claude --bare -p "Summarize README.md" --allowedTools "Read"
 
 ### Process lifecycle
 
-A background Bash task started during `claude -p` (e.g. a dev server) is terminated about 5 seconds after the final result plus stdin close (v2.1.163+ fixed never-exiting processes). Background subagents and workflows are exempt from that grace period because their results are part of the final output, but they are capped at a 10-minute wait by default (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`, `0` = unlimited). SIGTERM aborts the in-progress turn, kills the Bash process tree, runs `SessionEnd` hooks, and exits 143.
+A background Bash task started during `claude -p` (e.g. a dev server) is terminated shortly after the final result plus stdin close (v2.1.163+). Background subagents and workflows are exempt from that grace period because their results are part of the final output, but they are capped at a 10-minute wait by default (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`, `0` = unlimited). SIGTERM aborts the in-progress turn, kills the Bash process tree, runs `SessionEnd` hooks, and exits 143.
 
 ### Flags and patterns
 
@@ -69,6 +69,7 @@ claude -p "Continue that review" --resume "$session_id"
 
 - `system/init` — first event; reports model, tools, MCP servers, and plugins loaded. `plugins` / `plugin_errors` arrays let CI fail when a plugin fails to load; `mcp_servers` / `mcp_server_errors` (v2.1.219+) let CI fail when an `--mcp-config` entry is invalid.
 - `system/api_retry` — a retryable API error before the retry, with `attempt`, `max_retries`, `retry_delay_ms`, `error_status`, `error`.
+- Exit status is 1 when a skill or custom command cannot build its prompt (v2.1.346+).
 - `system/plugin_install` — emitted when `CLAUDE_CODE_SYNC_PLUGIN_INSTALL` is set.
 
 ## GitHub Actions
@@ -108,14 +109,14 @@ jobs:
 
 ### Action parameters
 
-`prompt` (plain text, or a skill invocation like `/plugin-name:skill-name`), `claude_args` (raw CLI passthrough, e.g. `--max-turns 5 --model claude-sonnet-5 --mcp-config /path/to/config.json`), `plugin_marketplaces`, `plugins`, `anthropic_api_key` (required for the direct API), `github_token`, `trigger_phrase` (default `@claude`), `use_bedrock`, `use_vertex`.
+`prompt` (plain text, or a skill invocation like `/plugin-name:skill-name`), `claude_args` (raw CLI passthrough, e.g. `--max-turns 5 --model claude-sonnet-5-6 --mcp-config /path/to/config.json`), `plugin_marketplaces`, `plugins`, `anthropic_api_key` or `claude_code_oauth_token` (direct API; workload identity federation also works), `settings`, `github_token`, `trigger_phrase` (default `@claude`), `use_bedrock`, `use_vertex`, `use_foundry`.
 
 ```yaml
 - uses: anthropics/claude-code-action@v1
   with:
     anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-    plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
-    plugins: "code-review@claude-code-plugins"
+    plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
+    plugins: "code-review@claude-plugins-official"
     prompt: "/code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
 ```
 
@@ -130,7 +131,7 @@ permissions:
   issues: write
   id-token: write
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v6
   - uses: actions/create-github-app-token@v2
     id: app-token
     with: { app-id: ${{ secrets.APP_ID }}, private-key: ${{ secrets.APP_PRIVATE_KEY }} }
@@ -149,7 +150,7 @@ Requires Workload Identity Federation (no downloadable service-account keys): en
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v6
   - uses: actions/create-github-app-token@v2
     id: app-token
     with: { app-id: ${{ secrets.APP_ID }}, private-key: ${{ secrets.APP_PRIVATE_KEY }} }
@@ -160,11 +161,10 @@ steps:
     with:
       github_token: ${{ steps.app-token.outputs.token }}
       use_vertex: "true"
-      claude_args: '--model claude-sonnet-4-5@20250929 --max-turns 10'
+      claude_args: '--model claude-sonnet-5 --max-turns 10'
     env:
       ANTHROPIC_VERTEX_PROJECT_ID: ${{ steps.auth.outputs.project_id }}
       CLOUD_ML_REGION: us-east5
-      VERTEX_REGION_CLAUDE_4_5_SONNET: us-east5
 ```
 
 ## Amazon Bedrock
@@ -181,17 +181,19 @@ export ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION=us-west-2   # optional, small/fast 
 
 Credentials: `aws configure`, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN`, an SSO profile (`aws sso login --profile=X; export AWS_PROFILE=X`), `aws login`, or a Bedrock API key via `AWS_BEARER_TOKEN_BEDROCK`.
 
-`/logout` is unavailable on Bedrock (AWS-credential auth), and the WebSearch tool is unavailable.
+`/logout` (AWS-credential auth) and the WebSearch tool are unavailable on Bedrock.
 
 ### Pin model versions (required for multi-user deployments)
 
 ```bash
-export ANTHROPIC_DEFAULT_OPUS_MODEL='us.anthropic.claude-opus-4-8'
-export ANTHROPIC_DEFAULT_SONNET_MODEL='us.anthropic.claude-sonnet-4-6'
+export ANTHROPIC_DEFAULT_OPUS_MODEL='us.anthropic.claude-opus-5-6'
+export ANTHROPIC_DEFAULT_SONNET_MODEL='us.anthropic.claude-sonnet-5-6'
 export ANTHROPIC_DEFAULT_HAIKU_MODEL='us.anthropic.claude-haiku-4-5-20251001-v1:0'
 ```
 
-Cross-region inference profile IDs use the `us.` prefix (`us-gov.` in GovCloud). Without pinning, the `opus`/`sonnet` aliases resolve to Claude Code's built-in Bedrock defaults — as of 2026-12-14, primary Opus 5.5 (e.g. `us.anthropic.claude-opus-5-5`; Opus 5 before v2.1.280) and small/fast Sonnet 4.5 (`us.anthropic.claude-sonnet-4-5-20250929-v1:0`); the `sonnet` alias stays Sonnet 4.5 on Bedrock Invoke (Sonnet 5 on Mantle-only) and `haiku` stays Haiku 4.5 (`claude --model claude-haiku-5-5` gives Haiku 5.5 on v2.1.293+) — which may not be enabled in your account. Claude Code falls back automatically, but the choice is not persisted.
+Cross-region inference profile IDs use a region-group prefix (`us.`, `us-gov.` in GovCloud). Without pinning, v2.1.354+ defaults to primary Opus 5.6 and small/fast Sonnet 5.6 on the Invoke API, and `haiku` stays Haiku 4.5 (`claude --model claude-haiku-5-5` gives Haiku 5.5 on v2.1.293+). EU, Japan and Australia regions stay on Opus 5.5 / Sonnet 4.5 while no 5.6 regional profile is listed (`ANTHROPIC_BEDROCK_REGION_PREFIX=global` uses global profiles). Claude Code falls back when the default is not enabled, without persisting the choice.
+
+Opus 5.6 is a Covered Model: unless Anthropic or AWS confirmed your account for zero data retention, it runs only in a data retention mode that retains prompts and responses. If you need ZDR, pin `us.anthropic.claude-opus-5-5`.
 
 ### IAM policy
 
@@ -236,16 +238,16 @@ export ANTHROPIC_VERTEX_PROJECT_ID=YOUR-PROJECT-ID
 Credentials via standard GCP ADC (`gcloud auth application-default login`), a service account key (`GOOGLE_APPLICATION_CREDENTIALS`), or X.509-based Workload Identity Federation (v2.1.121+).
 
 ```bash
-export ANTHROPIC_DEFAULT_OPUS_MODEL='claude-opus-4-8'
-export ANTHROPIC_DEFAULT_SONNET_MODEL='claude-sonnet-5'
+export ANTHROPIC_DEFAULT_OPUS_MODEL='claude-opus-5-6'
+export ANTHROPIC_DEFAULT_SONNET_MODEL='claude-sonnet-5-6'
 export ANTHROPIC_DEFAULT_HAIKU_MODEL='claude-haiku-4-5@20251001'
 export VERTEX_REGION_CLAUDE_HAIKU_4_5=us-east5
 export VERTEX_REGION_CLAUDE_4_6_SONNET=europe-west1
 ```
 
-Built-in defaults as of 2026-12-14: primary `claude-opus-5-5`, small/fast `claude-sonnet-5-5` (the `sonnet` alias is Sonnet 5.5 from v2.1.332; `haiku` stays Haiku 4.5, `claude --model claude-haiku-5-5` on v2.1.293+ for Haiku 5.5). IAM: `roles/aiplatform.user` includes `aiplatform.endpoints.predict`, required for model invocation and token counting.
+Built-in defaults (v2.1.354+): primary `claude-opus-5-6`, small/fast `claude-sonnet-5-6`; `haiku` stays Haiku 4.5 (`claude --model claude-haiku-5-5` on v2.1.293+). The 5.6 models use the region set for 5.5 unless `VERTEX_REGION_CLAUDE_5_6_OPUS` / `_5_6_SONNET` is set; without quota, requests fail or hang, so pin an available model. Unless Anthropic or Google confirmed your project for zero data retention, Opus 5.6 requires sharing prompts and responses (retained at least 30 days); pin `claude-opus-5-5` if you need ZDR. IAM: `roles/aiplatform.user` includes `aiplatform.endpoints.predict`, required for model invocation and token counting.
 
-`/logout` is unavailable on Vertex. 1M-token context: Fable models, Sonnet 5+, Haiku 5.5, Opus 4.7+ by default (v2.1.287+); Opus 4.6/Sonnet 4.6 via the `[1m]` suffix. Tool search is enabled by default on Claude 4.5+ generations; older models load MCP tools upfront regardless of `ENABLE_TOOL_SEARCH`.
+`/logout` is unavailable on Vertex. 1M-token context: Fable models, Sonnet 5+, Haiku 5.5, Opus 4.7+ by default (v2.1.287+); Opus 4.6/Sonnet 4.6 via the `[1m]` suffix. Tool search is enabled by default on Claude 4.5 generation and later; older models load MCP tools upfront regardless of `ENABLE_TOOL_SEARCH`.
 
 ## Dev containers
 
@@ -303,21 +305,21 @@ Platform support: macOS uses built-in Seatbelt with nothing to install; Linux an
 
 `/sandbox` opens a panel with **Mode** (auto-allow vs regular permissions), **Overrides** (`allowUnsandboxedCommands`), **Config** (resolved settings), and a **Dependencies** tab when a package is missing. `sandbox.failIfUnavailable: true` turns missing dependencies or an unsupported platform into a hard failure instead of a silent unsandboxed fallback.
 
-Default filesystem: writes limited to cwd plus the session temp dir (`$TMPDIR` is redirected for sandboxed commands); reads cover the whole filesystem except denied directories — which still includes `~/.aws/credentials` and `~/.ssh/` unless blocked via `sandbox.credentials`. Network is proxy-enforced with no domains pre-allowed; the first use of a new domain prompts and the approval sticks for the session (v2.1.191+). `strictAllowlist: true` denies instead of prompting. `sandbox.filesystem.disabled` and `mask`-mode credentials are honored only from user/managed/`--settings` sources, never project scope.
+Default filesystem: writes limited to cwd plus the session temp dir (`$TMPDIR` is redirected for sandboxed commands); reads cover most of the computer. From v2.1.341 common credential locations such as `~/.ssh` and `~/.aws` are hidden from sandboxed commands by default; npm, GitHub CLI, Docker, Kubernetes credentials and environment variables are not. Network is proxy-enforced with no domains pre-allowed; for an unlisted host Manual and `acceptEdits` modes ask, `auto` uses the classifier, `dontAsk` blocks and `bypassPermissions` connects. `strictAllowlist: true` (user or managed settings) denies instead. `sandbox.filesystem.disabled` and `mask`-mode credentials are honored only from user/managed/`--settings` sources, never project scope.
 
 ## Built-in slash commands
 
 > Source: https://code.claude.com/docs/en/commands.md
 
-Commands are recognized only at the start of a message; up to 6 skills chain per message (v2.1.199+). `/status`, `/tasks`, and `/usage` run immediately without interrupting responses.
+A command runs only at the start of a message; after other text, `/name` only permits Claude to run that skill. Several skills can be chained. `/status`, `/tasks`, and `/usage` run immediately without interrupting responses.
 
 - **Project & session setup**: `/init`, `/memory`, `/cd <path>`, `/add-dir <path>`, `/mcp [reconnect <server>|enable|disable]`
 - **Model & performance**: `/model [model]`, `/effort [level|auto]`, `/advisor [model|off]`, `/fast [on|off]`, `/autocompact [auto|<tokens>]` (v2.1.221+)
 - **Context & conversation**: `/context [all]`, `/compact [instructions]`, `/clear [name]`, `/resume`, `/branch [name]`, `/fork [prompt]`, `/btw [question]`
-- **Code review & analysis**: `/code-review [level] [--fix] [--comment] [target]` (levels low/medium/high/xhigh/max/ultra), `/diff`, `/review`, `/security-review`
+- **Code review & analysis**: `/code-review [level] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings n] [target]` (levels low/medium/high/xhigh/max/ultra; `/review` is an alias), `/diff`, `/security-review`, `/simplify`
 - **Workflow & execution**: `/plan`, `/batch <instruction>`, `/tasks`, `/goal [condition|clear]`, `/loop [interval] [prompt]`
 - **Parallel/agents**: `/background [prompt]` (alias `/bg`), `/agents` (reminder only, v2.1.198+), `/subtask`
-- **Settings & config**: `/config [key=value ...]` (alias `/settings`), `/color`, `/keybindings`, `/permissions` (alias `/allowed-tools`)
+- **Settings & config**: `/config [key=value ...]` (alias `/settings`), `/color`, `/keybindings`, `/output-style` (v2.1.269+), `/permissions` (alias `/allowed-tools`)
 - **Debugging**: `/debug [description]`, `/doctor` (alias `/checkup`), `/rewind`, `/heapdump`
 - **Research**: `/deep-research <question>`, `/insights`
 - **Migration/audit**: `/claude-api [migrate|managed-agents-onboard|prompt-audit]`, `/fewer-permission-prompts`
@@ -328,7 +330,7 @@ Commands are recognized only at the start of a message; up to 6 skills chain per
 Notation: `<arg>` required, `[arg]` optional, `[a|b]` choose one.
 
 ```bash
-/model claude-opus-4-1
+/model claude-opus-5-6
 /effort high
 /code-review ultra
 /batch migrate src/ from Solid to React
@@ -347,4 +349,4 @@ Notation: `<arg>` required, `[arg]` optional, `[a|b]` choose one.
 - https://code.claude.com/docs/en/commands.md
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/amazon-bedrock.md, https://code.claude.com/docs/en/google-vertex-ai.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/headless.md, https://code.claude.com/docs/en/github-actions.md, https://code.claude.com/docs/en/github-actions-cloud-providers.md, https://code.claude.com/docs/en/amazon-bedrock.md, https://code.claude.com/docs/en/google-vertex-ai.md, https://code.claude.com/docs/en/model-config.md, https://code.claude.com/docs/en/commands.md

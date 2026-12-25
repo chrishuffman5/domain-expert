@@ -1,6 +1,6 @@
-# Jev 1.13 (superseded by 1.14)
+# Jev 1.13 (oldest callable version)
 
-**Superseded.** `jev-1.14.0` is the current release and both aliases point to it; see `jev-1.14.md`. Read this file only when you must keep calling `jev-1.13.0`, or when a route still serves only 1.13.
+**Superseded** by `jev-1.14.0` and `jev-1.16.0`; neither alias points to it. See `jev-1.16.md`. Read this file only when you must keep calling `jev-1.13.0`, or when a route still serves only 1.13.
 
 ## Model
 
@@ -8,7 +8,7 @@
 > Source: https://docs.typesafe.ai/changelog.md
 
 - Model id `jev-1.13.0`. Same price ($0.042 per 1M input, output free) and default limits (64k request / 32k per question) as 1.14.
-- Still callable as of 2026-11-13; no deprecation date is listed. The vendor blog promises 60 days' notice before deprecating it (https://typesafe.ai/blog/jev-1-14).
+- Still listed on the models page as of 2026-12-25; no retirement date. A deprecation notice is expected within a month of 2026-12-16 (https://typesafe.ai/blog/jev-1-16); an earlier post promised 60 days' notice (https://typesafe.ai/blog/jev-1-14).
 - **Works on 1.13**: images (with `TypeSafe-Danger-Zone-Images: true`) and the 262k long-context header ("Also works on Jev 1.13").
 - **Does not work on 1.13**: Box questions. OpenRouter rejects Box on `typesafe/jev-1.13` with a 400 (https://openrouter.ai/blog/insights/what-is-jev/).
 - 1.14's main stated gain over 1.13 is multilingual support (no measured numbers published).

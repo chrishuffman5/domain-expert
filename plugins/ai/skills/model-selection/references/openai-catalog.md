@@ -1,4 +1,4 @@
-# OpenAI: model catalog, pricing, and selection framework (as of 2026-12-14)
+# OpenAI: model catalog, pricing, and selection framework (as of 2026-12-25)
 
 Read when the question names OpenAI, GPT, Codex, o-series, Sora, gpt-oss, the Decisions API, or asks for an OpenAI model ID / price / limit. Re-verify against the source URLs before quoting. Rows and sections still carrying older dates say so.
 
@@ -6,9 +6,11 @@ Sourcing note: `platform.openai.com/docs/models` and `platform.openai.com/docs/p
 
 ## Current flagship family: GPT-6.3 / GPT-6.2 / GPT-6.1 / GPT-6
 
-> Source: https://developers.openai.com/api/docs/models, …/models/gpt-6.3-astra, …/gpt-6.2-astra, …/gpt-6.2-sol, …/guides/model-selection, https://developers.openai.com/api/docs/changelog (fetched 2026-12-14); 6.1 / 6 rows from the 2026-11-13 model pages
+The newest releases are `gpt-6.3-astra` (2026-12-11, newest flagship), `gpt-live-1.2` (2026-12-18, voice) and `gpt-6.2-cyber` (2026-12-21, restricted).
 
-All current flagship models share a 1,050,000-token context, 922,000 max input and 128,000 max output. The models index (2026-12-14) lists four flagships: `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`. Older Astra/Sol IDs still have pricing and model pages and are not in the deprecations tables.
+> Source: https://developers.openai.com/api/docs/models, …/models/gpt-6.3-astra, …/gpt-6.2-astra, …/gpt-6.2-sol, …/guides/model-selection, https://developers.openai.com/api/docs/changelog (fetched 2026-12-14; index and changelog 2026-12-25); 6.1 / 6 rows from the 2026-11-13 model pages
+
+All current flagship models share a 1,050,000-token context, 922,000 max input and 128,000 max output. The models index lists four flagships: `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`. Older Astra/Sol IDs still have pricing and model pages and are not in the deprecations tables.
 
 | Model | Model ID | Positioning (vendor wording) | Released | Cutoff | Input / cached / output $/MTok |
 |---|---|---|---|---|---|
@@ -48,7 +50,7 @@ Model-specific constraints:
 
 ### Long-context meter
 
-> Source: https://developers.openai.com/api/docs/pricing.md and the model pages (fetched 2026-12-14)
+> Source: https://developers.openai.com/api/docs/pricing.md and the model pages (fetched 2026-12-25)
 
 OpenAI charges a **higher rate for the whole request once input exceeds 272K tokens**, unlike Claude 4.6+ (flat across 1M, except Haiku 5.5's 100K step). Rule on the model pages: input and cache rates 2x, output 1.5x.
 
@@ -67,7 +69,7 @@ OpenAI charges a **higher rate for the whole request once input exceeds 272K tok
 
 ## Full current pricing table
 
-> Source: https://developers.openai.com/api/docs/pricing.md (fetched 2026-12-14)
+> Source: https://developers.openai.com/api/docs/pricing.md (fetched 2026-12-25)
 
 Per 1M tokens, Standard, prompts ≤272K, USD:
 
@@ -97,14 +99,15 @@ Per 1M tokens, Standard, prompts ≤272K, USD:
 
 `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3`, `o3-pro` are no longer priced: the deprecations page still lists their **2026-12-11 shutdown** under "Upcoming" (status Deprecated) with no post-shutdown confirmation; treat as retired. `gpt-oss-120b` / `gpt-oss-20b` have no OpenAI price (open weights).
 
-**Pricing modifiers** (2026-12-14): Batch **50%**; Flex near Batch (not on 6.3 Astra, 6.2 Astra, 6.2 Sol); Fast (renamed from Priority 2026-07-30) **2x**; **Ultrafast 6x Standard** (`gpt-6-astra`, `gpt-6.1-sol`) or **3x promo through 2027-02-28, 6x from 2027-03-01** (`gpt-6.2-astra`, `gpt-6.2-sol`; page: "Promotional Ultrafast pricing ... ends February 28, 2027 (Pacific time)"); **+10%** regional/FedRAMP uplift for models released on or after 2026-03-05 (6.3 Astra: 10% total when both apply); Private Inference (alpha) +40%. **12-hour prompt cache writes cost 2.5x input**, 30-minute 1.25x. Usage tiers: Build, Launch, Grow. Promo pricing for GPT-6 Astra / 6.2 Astra for Law, GPT-6 Rosalind and the Healthcare configurations runs at least through 2026-12-31.
+**Pricing modifiers:** Batch **50%**; Flex near Batch (not on 6.3 Astra, 6.2 Astra, 6.2 Sol); Fast (renamed from Priority 2026-07-30) **2x**; **Ultrafast 6x Standard** (`gpt-6-astra`, `gpt-6.1-sol`) or **3x promo through 2027-02-28, 6x from 2027-03-01** (`gpt-6.2-astra`, `gpt-6.2-sol`; page: "Promotional Ultrafast pricing ... ends February 28, 2027 (Pacific time)"); **+10%** regional/FedRAMP uplift for models released on or after 2026-03-05 (6.3 Astra: 10% total when both apply); Private Inference (alpha) +40%. **12-hour prompt cache writes cost 2.5x input**, 30-minute 1.25x. Usage tiers: Build, Launch, Grow. Promo pricing for GPT-6 Astra / 6.2 Astra for Law, GPT-6 Rosalind and the Healthcare configurations runs at least through 2026-12-31; GPT-6.3 Astra for Law promo pricing runs through 2027-03-31.
 
 ## Specialist and restricted-access models
 
-> Source: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/changelog, https://developers.openai.com/api/docs/deprecations (fetched 2026-12-14); gpt-6-cyber page 2026-11-13
+> Source: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/changelog, https://developers.openai.com/api/docs/deprecations (fetched 2026-12-25); https://developers.openai.com/api/docs/models/gpt-6.2-cyber (2026-12-25); gpt-6-cyber page 2026-11-13
 
 | Model ID | Access | Released | Price $/MTok in / cached / out | Notes |
 |---|---|---|---|---|
+| `gpt-6.2-cyber` | Daybreak Red access + approval for GPT-6.2 Cyber | 2026-12-21 | ≤272K $40 / $2 / $200 (cache write $50 at 30 min, $100 at 12 h); >272K $80 / $4 / $300 | 1.05M / 922K / 128K; Responses API only; set `access_programs.cyber` to `daybreak_red`; users of `gpt-6-cyber` should check access before switching |
 | `gpt-6-cyber` | Daybreak Red access + approval | 2026-11-05 | ≤272K $20 / $2 / $100 (cache write $25); >272K $40 / $4 / $150 | 1.05M / 922K / 128K; Chat Completions + Responses |
 | `gpt-5.6-cyber` | Restricted | 2026-08-07 | **$12.50 / $1.25 / $75** (cache write $15.625 / $31.25) | Page now lists it; red tier needs separate approval |
 | `gpt-5.5-cyber-preview` | — | — | $12.50 / $1.25 / $75 | **Deprecated, shutdown 2027-02-01** (notice 2026-11-05) |
@@ -117,9 +120,10 @@ The models index shows a single "GPT-Rosalind" entry with no ID. Treat all three
 
 ## Other families
 
-> Source: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/models/gpt-live-1.1, https://developers.openai.com/api/docs/deprecations (fetched 2026-12-14); image/transcribe model pages 2026-11-13
+> Source: https://developers.openai.com/api/docs/models/gpt-live-1.2, https://developers.openai.com/api/docs/changelog, https://developers.openai.com/api/docs/deprecations (fetched 2026-12-25); https://developers.openai.com/api/docs/pricing.md and the gpt-live-1.1 page (2026-12-14); image/transcribe model pages 2026-11-13
 
 - **Realtime / voice:** `gpt-realtime-2.1` and `gpt-realtime-2`: audio $32 / $0.40 cached / $64, text $4 / $0.40 / $24, image $5 / $0.50. `gpt-realtime-2.1-mini`: audio $10 / $0.30 / $20, text $0.60 / $0.06 / $2.40, image $0.80. `gpt-realtime-translate` now **$0.034/min**. **`gpt-realtime-2` is deprecated** (notice 2026-12-01, shutdown 2027-06-01 → `gpt-realtime-2.1`).
+- **`gpt-live-1.2`** (changelog 2026-12-18): adds live video input over WebRTC, ten more voices, and session settings for responses delegation and speech eagerness; `v1/live/sessions`; $0.05/min audio, **$0.07/min while sharing video**, $0.02/min standby; backend model and tools billed separately.
 - **`gpt-live-1.1`** (changelog 2026-11-19): "full-duplex voice model for multilingual conversations"; better multilingual pronunciation, accent consistency, transcription; $0.05/min active, **$0.02/min standby** (WebRTC, inference paused), billed per second; backend model and tools billed separately; cutoff and session limits not stated. **`gpt-live-1`** (GA 2026-09-10) same prices, concurrent sessions Build 50 / Launch 300 / Grow 500 (2026-11-13), **deprecated: shutdown 2027-06-01 → `gpt-live-1.1`**. Outbound SIP calling for all orgs since 2026-11-02.
 - **Transcription:** `gpt-transcribe` $0.0045/min; `gpt-live-transcribe` and `gpt-realtime-whisper` $0.017/min; `gpt-4o-transcribe` / `-diarize` ≈$0.006, `gpt-4o-mini-transcribe` ≈$0.003, `whisper-1` $0.006 (all deprecated, shutdown 2027-02-26 → `gpt-live-transcribe` or `gpt-transcribe`).
 - **Audio chat:** `gpt-audio-1.5` / `gpt-audio` audio $32 / $64, text $2.50 / $10; `gpt-audio-mini` audio $10 / $20. Older `gpt-audio` IDs shut down 2027-01-20 → `gpt-audio-1.5`.
@@ -128,7 +132,7 @@ The models index shows a single "GPT-Rosalind" entry with no ID. Treat all three
 - **Video:** the deprecations page lists the **Videos API, `sora-2` and `sora-2-pro` shut down 2026-09-24 with no one-to-one replacement**; the pricing page has no video-generation pricing. The 2026-08-05 Sora prices are dropped. `video_read` (video understanding in Responses, `gpt-6.3-astra`) bills frames/audio at model input rates.
 - **Embeddings / moderation:** `text-embedding-3-small` $0.02/MTok; `text-embedding-3-large` $0.13; `text-embedding-ada-002` $0.10. `omni-moderation-latest` free; `omni-moderation-csam-latest` (approved orgs, 2026-11-16) free.
 - **Built-in tools (pricing page):** web search $10 / 1k calls plus content tokens; file search $2.50 / 1k calls; containers from $0.03 per 20-min session (1 GB).
-- **Fine-tuning:** self-serve fine-tuning API and dashboard shut down **2026-12-15** (restricted access); the pricing page labels fine-tuning "closed to new users".
+- **Fine-tuning:** the self-serve fine-tuning API **shut down 2026-12-15**: no new jobs and no job history; existing fine-tuned models serve inference until their base models shut down.
 
 ## Open-weight: gpt-oss (no new release)
 
@@ -184,6 +188,8 @@ Two-phase optimization:
 - https://developers.openai.com/api/docs/models/gpt-6-luna (2026-11-13)
 - https://developers.openai.com/api/docs/models/gpt-5.6-sol
 - https://developers.openai.com/api/docs/models/gpt-6-cyber (2026-11-13)
+- https://developers.openai.com/api/docs/models/gpt-6.2-cyber
+- https://developers.openai.com/api/docs/models/gpt-live-1.2
 - https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst (2026-11-13)
 - https://developers.openai.com/api/docs/models/gpt-image-2.6-flare (2026-11-13)
 - https://developers.openai.com/api/docs/models/gpt-live-1 (2026-11-13)
@@ -198,4 +204,4 @@ Two-phase optimization:
 - https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure (gpt-6-astra date conflict; 6.2 versions)
 - https://developers.openai.com/api/docs/guides/amazon-bedrock.md
 
-Fetched: 2026-12-14 for sources without a date suffix; 2026-11-13 where marked (carried forward, not re-verified)
+Fetched: 2026-12-25 for models, changelog, pricing.md, deprecations, models/gpt-6.2-cyber, models/gpt-live-1.2 and guides/amazon-bedrock. 2026-11-13 where marked; 2026-12-14 for the rest.

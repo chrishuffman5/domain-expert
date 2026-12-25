@@ -49,7 +49,7 @@ Response headers:
 | `x-ratelimit-limit-project-tokens` | Project-level token ceiling |
 | `x-ratelimit-remaining-project-tokens` | Project-level tokens remaining |
 
-`Retry-After`, in seconds, may be present on 429 and 503 responses — honor it rather than applying your own backoff guess.
+`Retry-After` (seconds) or `retry-after-ms` may be present on 429 and 503 responses — honor it rather than applying your own backoff guess. An `x-should-retry: false` header means stop retrying even if a delay is given.
 
 Note the project-level headers are distinct from the organization-level ones. A 429 on a project ceiling looks identical to an org-level throttle unless you read both. Limits are viewable in account settings at both levels.
 
@@ -63,7 +63,7 @@ Batch requests draw from a **separate, substantially higher rate-limit pool**, s
 
 > Source: https://developers.openai.com/api/docs/guides/rate-limits
 
-`slow_down` (HTTP 429, `rate_limit_error`) fires on rapid traffic increases even within RPM/TPM; once at 1 million input TPM, grow by no more than 50% every 15 minutes. `server_is_overloaded` is 503. Billing errors also return 429 (`credit_balance_exhausted`, `project_spend_limit_exceeded`, `organization_spend_limit_exceeded`), so branch on `error.code`, not status. `Retry-After` may appear on 429 and 503.
+`rate_limit_exceeded` (429) means requests are too frequent or one request exceeds the whole limit. `slow_down` (HTTP 429, `rate_limit_error`) fires on rapid traffic increases even within RPM/TPM; once at 1 million input TPM, grow by no more than 50% every 15 minutes. `server_is_overloaded` is 503. Billing errors also return 429 (`credit_balance_exhausted`, `project_spend_limit_exceeded`, `organization_spend_limit_exceeded`), so branch on `error.code`, not status. `Retry-After` may appear on 429 and 503.
 
 ## Gaps — do not fill from memory
 
@@ -76,3 +76,4 @@ Per-model numbers outside the Astra/Sol/Terra/Luna table above (e.g. long-contex
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/rate-limits, https://developers.openai.com/api/docs/changelog
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/guides/rate-limits

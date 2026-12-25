@@ -8,11 +8,11 @@ license: MIT
 
 A plugin is a directory of components (skills, agents, hooks, MCP/LSP servers, monitors, themes, executables) that installs as one unit. A marketplace is a `marketplace.json` catalog that distributes plugins with version tracking and updates. This skill covers packaging, distributing, versioning, and operating them.
 
-Corpus fetched 2026-08-05 against `code.claude.com/docs`. Many behaviors are gated on a CLI version (`v2.1.x+`); check `claude --version` before debugging a "missing" feature.
+Current Claude Code release: **2.1.358** (stable channel 2.1.352), as of 2026-12-25. Corpus from `code.claude.com/docs`. Many behaviors are gated on a CLI version (`v2.1.x+`); check `claude --version` before debugging a "missing" feature.
 
 ## Answering rules
 
-Always run `claude plugin validate` before claiming a manifest is correct — it catches required-field, JSON-syntax, path, and `renames`-chain errors that only surface as silent load failures at runtime. Add `--strict` in CI to turn warnings into failures.
+Always run `claude plugin validate` before claiming a manifest is correct — it catches required-field, JSON-syntax, path, and `renames`-chain errors that only surface as silent load failures at runtime. Add `--strict` in CI to turn warnings into failures. It does not catch everything: on a local path it passes a relative `source` whose directory is missing and several reserved marketplace names (such as `claude-plugins-official`), so also run the bundled lint script.
 
 Always determine the **version resolution source** before diagnosing "users aren't getting my update". `plugin.json` `version` beats the marketplace entry beats the git SHA — a stale `plugin.json` version silently masks a bumped marketplace entry.
 
@@ -102,7 +102,6 @@ Required: `name`, `owner`, `plugins`. Put it at `.claude-plugin/marketplace.json
 {
   "name": "company-tools",
   "owner": { "name": "DevTools Team", "email": "devtools@example.com" },
-  "metadata": { "pluginRoot": "./plugins" },
   "plugins": [
     { "name": "code-formatter", "source": "./plugins/formatter", "version": "2.1.0" },
     { "name": "deployment-tools", "source": { "source": "github", "repo": "company/deploy-plugin" } }
@@ -118,7 +117,7 @@ A plugin entry accepts **any** `plugin.json` field plus `source`, `category`, `t
 | `github` | `{ "source": "github", "repo": "owner/repo", "ref?", "sha?" }` |
 | `url` | `{ "source": "url", "url": "https://…", "ref?", "sha?" }` |
 | `git-subdir` | `{ "source": "git-subdir", "url": …, "path": "tools/plugin", "ref?", "sha?" }` — sparse clone for monorepos |
-| `npm` | `{ "source": "npm", "package": "@acme/plugin", "version?", "registry?" }` — fetched with install scripts disabled |
+| `npm` | `{ "source": "npm", "package": "@acme/plugin", "version?", "registry?" }` — fetched with install scripts disabled; needs npm 7+ (v2.1.354+) |
 | `archive` | `{ "source": "archive", "url": "https://…zip", "sha256?" }` — HTTPS zip; pin with `sha256` |
 | `command` | `{ "source": "command", "command": "…", "timeout?", "mode?" }` — a tool on the user's machine prints the plugin directory; users accept the command on install; admins can block it with `disableCommandPluginSources` |
 
@@ -153,6 +152,8 @@ Never set `version` in both `plugin.json` and the marketplace entry: `plugin.jso
 **Release channels**: two marketplaces pointing at different `ref`s of the same repo, assigned by group via managed `extraKnownMarketplaces`. Each channel must resolve to a *different* version string, or updates are skipped as identical.
 
 **Renaming**: changing `name` breaks every install. Use `displayName` to relabel the UI. To really rename or remove, add a top-level `renames` entry (`"old": "new"` or `"old": null`, v2.1.193+); Claude Code rewrites `enabledPlugins`/`pluginConfigs` keys in writable scopes and shows a one-line notice. Treat `renames` as **append-only** — chains are followed hop by hop, and `claude plugin validate` rejects a chain that cycles or does not terminate at `null` or a listed plugin. Managed-settings entries are read-only, so the notice recurs each session until an admin updates them.
+
+**Listing edits**: for third-party marketplaces, most edits to a plugin's marketplace entry reach installed users only with a new version or a reinstall (v2.1.340+).
 
 **Dependency tags**: version constraints resolve against git tags named `{plugin-name}--v{version}` on the marketplace repo. Create with `claude plugin tag --push`.
 
@@ -206,6 +207,7 @@ Managed-settings-only controls:
 | `strictKnownMarketplaces` | Allowlist of addable marketplace sources. `[]` = total lockdown incl. the official marketplace. Exact matching; prefer `hostPattern`/`pathPattern` regex entries over literal URLs |
 | `blockedMarketplaces` | Denylist, checked before any download |
 | `disableSideloadFlags` | Rejects `--plugin-dir`, `--plugin-url`, `--agents`, the Agent SDK `plugins` option, `CLAUDE_CODE_PLUGIN_DIRS`, and `--mcp-config` (v2.1.193+) |
+| `pluginRedirects` | Moves users from a plugin to a vetted copy in a managed marketplace, keeping enabled state and non-secret options (v2.1.352+) |
 | `disableCommandPluginSources` | Blocks `command`-source plugins; defaults to the value of `allowManagedHooksOnly` when unset |
 | `syncClaudeAiPlugins` | `false` stops terminal sessions loading plugins synced from claude.ai (v2.1.273+); also user-settable |
 | `strictPluginOnlyCustomization` | `true` or an array of `skills`/`agents`/`hooks`/`mcp`; also stops `@skills-dir` plugins loading |
@@ -222,12 +224,13 @@ claude plugin init my-tool --with skills hooks   # scaffold into ~/.claude/skill
 claude --plugin-dir ./my-plugin                  # session-only; beats an installed plugin of the same name
 claude --plugin-url https://ci/artifact.zip      # session-only from a hosted .zip
 claude plugin validate ./my-plugin --strict      # CI gate
+claude plugin validate ./my-plugin --profile directory  # fail on what Anthropic's directory would refuse (v2.1.305+)
 claude plugin details my-plugin                  # component inventory + projected token cost
 claude plugin eval                               # run the plugin's eval cases (v2.1.269+); `eval init` scaffolds a suite
 claude plugin test ./my-mod                      # run a mod's *.test.ts files (no session or network)
 ```
 
-`/reload-plugins` picks up changes without a restart (skills reload immediately from `SKILL.md` edits; other components need the reload). Its skill count only counts `commands/` directories, so `0 skills` after reloading a `skills/`-based skill is a display artifact, not a failure.
+`/reload-plugins` picks up changes without a restart (skills reload immediately from `SKILL.md` edits; other components need the reload). Its summary counts both `commands/` entries and `SKILL.md` skills. It holds back a change that would add or remove plugin MCP servers and invalidate the prompt cache until you pass `--force`.
 
 Validate before publishing anywhere — the community-marketplace review pipeline runs the same check plus safety screening.
 
@@ -283,7 +286,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Diagnostic script
 
-- `scripts/lint-plugin-manifests.py` — read-only lint of a `plugin.json` and/or `.claude-plugin/marketplace.json` against documented rules (required fields, component-dir placement, path shapes, dual-version pinning, duplicate/reserved names, `renames` chain termination, cross-marketplace dependency allowlist). Complements `claude plugin validate`; it does not replace it.
+- `scripts/lint-plugin-manifests.py` — read-only lint of a `plugin.json` and/or `.claude-plugin/marketplace.json` against documented rules (required fields, component-dir placement, path shapes, dual-version pinning, duplicate/reserved names, agent file paths, `hooks.json` wrapper, `userConfig` keys, `renames` chain termination, cross-marketplace dependency allowlist). Complements `claude plugin validate`; it does not replace it.
 
 ## Sources
 
@@ -302,3 +305,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins-reference (now split into the plugins/* pages above), plugins/manifest-reference, plugins/marketplace-reference, plugins/cli-reference, plugins/components, plugins/loading, plugins/org, plugins/dependencies, plugins/host-marketplace, plugins/anthropic-marketplaces, hooks, llms.txt, claude-code CHANGELOG.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/plugins/cli-reference, https://code.claude.com/docs/en/plugins/marketplace-reference, claude-code CHANGELOG.md

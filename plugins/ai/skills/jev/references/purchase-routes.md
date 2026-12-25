@@ -1,6 +1,6 @@
 # Where to buy or route jev outside api.typesafe.ai
 
-Read this when a user wants jev through a cloud or gateway they already pay for, needs to know whether a provider carries 1.13 or 1.14, or asks "is jev on Bedrock / Azure / Vertex?". Snapshot as of **2026-11-13**; every row can change, so re-check the cited page before committing an id or price to config.
+Read this when a user wants jev through a cloud or gateway they already pay for, needs to know which Jev versions a provider carries, or asks "is jev on Bedrock / Azure / Vertex?". Snapshot as of **2026-11-13**; every row can change, so re-check the cited page before committing an id or price to config. **1.16 (released 2026-12-16)** was confirmed on 2026-12-25 for Vercel (`typesafe-ai/jev-1.16.0`), Netlify (`jev-1.16.0`) and Databricks (preview); see `versions/jev-1.16.md`. LiteLLM's price map also lists `typesafe/jev-1.16.0` (https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json). Other rows have not been checked for 1.16.
 
 Two kinds of route exist:
 - **Resale** (the provider bills you; no TypeSafe account): Cloudflare, Vercel, OpenRouter, DigitalOcean, Databricks, Netlify, Requesty, LLM Gateway, ZenMux, Lava (managed mode), probably Runware.
@@ -183,12 +183,10 @@ Not a sales route: Modal reportedly ran jev inference for TypeSafe but does not 
 
 ## Look-alikes to reject
 
-> Source: https://builder.aws.com/content/3K0rpiZCCJzqYrmxpWFuJtGotsx/jev-on-aws-building-fast-ai-decision-layers-with-aws (community)
-
 The AWS Marketplace look-alike listing is not linked; its details are [UNVERIFIED].
 
 - **AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive) is not TypeSafe's Jev.** It is a self-hosted AMI/CloudFormation stack on a g6e GPU in your own account (OpenAI-compatible API plus `/v1/decide`), described as an Apache-2.0 base with a decision LoRA head, priced at a 5-day free trial then $0.02/hour plus AWS infrastructure. The listing never mentions TypeSafe [UNVERIFIED]. Never present it as jev on AWS.
-- **Never use the `jevai[.]info` endpoint.** A community AWS Builder article POSTs to a `/v1/systemone` path on `jevai[.]info`, a non-TypeSafe domain. The official endpoint is `https://api.typesafe.ai`. Sending a key or data there would hand both to an unknown party.
+- **Never use the `jevai[.]info` endpoint.** A community article POSTs to a `/v1/systemone` path on `jevai[.]info`, a non-TypeSafe domain. The official endpoint is `https://api.typesafe.ai`. Sending a key or data there would hand both to an unknown party.
 - On AWS today, call jev as an external HTTPS dependency (for example from Lambda) to `api.typesafe.ai`; a community review notes there is no PrivateLink or VPC endpoint [UNVERIFIED].
 
 ## Sources
@@ -243,6 +241,6 @@ The AWS Marketplace look-alike listing is not linked; its details are [UNVERIFIE
 - https://docs.fireworks.ai/getting-started/models
 - https://www.baseten.co/library/
 - https://www.edenai.co/docs
-- https://builder.aws.com/content/3K0rpiZCCJzqYrmxpWFuJtGotsx/jev-on-aws-building-fast-ai-decision-layers-with-aws (community; endpoint NOT to be used)
 
 Fetched: 2026-11-13
+Re-verified 2026-12-25 for 1.16 availability only: https://vercel.com/changelog/typesafe-ais-jev-1-16-now-available-on-ai-gateway, https://www.netlify.com/changelog/typesafe-jev-1-16-0-ai-gateway/, https://docs.databricks.com/aws/en/release-notes/unity-gateway/

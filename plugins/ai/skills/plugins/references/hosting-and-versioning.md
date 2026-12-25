@@ -118,6 +118,8 @@ Resolution order, first that is set wins:
 
 If using explicit versions, follow semver (`MAJOR.MINOR.PATCH`): MAJOR = breaking, MINOR = features, PATCH = fixes. Document changes in `CHANGELOG.md`.
 
+For third-party marketplaces, most edits to a plugin's marketplace listing reach installed users only with a new version or a reinstall (claude-code changelog, v2.1.340).
+
 ## Release channels
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
 
@@ -222,3 +224,4 @@ When an administrator allowlists a marketplace via the `pluginSuggestionMarketpl
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/host-marketplace, https://code.claude.com/docs/en/plugins/loading
+Re-verified 2026-12-25: claude-code CHANGELOG.md

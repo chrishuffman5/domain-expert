@@ -29,7 +29,7 @@ Per-model IDs, quotas, and parity for **Gemini and other non-Claude models are n
 
 ## Publisher-model endpoint shape
 
-> Source: https://platform.claude.com/docs/en/api/claude-on-vertex-ai
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 > Source: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/partner-models/use-claude
 
 Partner models are **publisher models** under a publisher namespace, called with `rawPredict`:
@@ -78,7 +78,7 @@ message = client.messages.create(
 
 ## Endpoint types: global, multi-region, regional
 
-> Source: https://platform.claude.com/docs/en/api/claude-on-vertex-ai
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
 Applies to Claude Sonnet 4.5 and later; older models keep prior pricing and behavior.
 
@@ -92,12 +92,12 @@ Consequences:
 
 - **Global first.** Max availability, dynamic routing, no premium. Narrow only for a compliance requirement.
 - **Provisioned Throughput forces regional scoping**, which forces the 10% premium. A capacity plan that assumes a global endpoint is unbuildable.
-- Specific regional endpoints support **Claude Sonnet 4.6 and earlier**; newer models are global/multi-region only (re-confirmed 2026-12-14). That means the newest Claude models cannot be run on Vertex PT at all as of this snapshot.
+- Specific regional endpoints support **Claude Sonnet 4.6 and earlier**; newer models are global/multi-region only (re-confirmed 2026-12-25). That means the newest Claude models cannot be run on Vertex PT at all as of this snapshot.
 - Host/location mismatches produce 404s that look like a missing model. Check the host first.
 
 ## Claude model IDs on Agent Platform
 
-> Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed (re-fetched 2026-12-14; supersedes `.../api/claude-on-vertex-ai`)
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed (re-fetched 2026-12-25; supersedes `.../api/claude-on-vertex-ai`)
 
 Anthropic now documents **two** Google Cloud offerings: **"Claude Models on Google Cloud (Google managed)"** - the former Vertex AI page: Google operates it, SDK `AnthropicVertex`, `rawPredict`/`streamRawPredict` on `aiplatform.googleapis.com`, billed by Google; and an **Anthropic managed** offering (SDK class `AnthropicGoogleCloud`, endpoint `https://claude.googleapis.com/v1/projects/{project}/locations/global/workspaces/{workspace}/invoke/v1/messages`, `anthropic-version: 2026-10-21`; comparison at `.../claude-models-on-google-cloud/overview`, not fetched). The rest of this file covers Google managed.
 
@@ -109,12 +109,14 @@ Anthropic now documents **two** Google Cloud offerings: **"Claude Models on Goog
 | Claude Mythos 5.1 (limited) | `claude-mythos-5-1` |
 | Claude Fable 5 | `claude-fable-5` |
 | Claude Mythos 5 (limited) | `claude-mythos-5` |
+| Claude Opus 5.6 | `claude-opus-5-6` |
 | Claude Opus 5.5 | `claude-opus-5-5` |
 | Claude Opus 5 | `claude-opus-5` |
 | Claude Opus 4.8 / 4.7 / 4.6 | `claude-opus-4-8` / `claude-opus-4-7` / `claude-opus-4-6` |
 | Claude Opus 4.5 (deprecated) | `claude-opus-4-5@20251101` |
 | Claude Opus 4.1 (deprecated) | `claude-opus-4-1@20250805` |
 | Claude Opus 4 (deprecated) | `claude-opus-4@20250514` |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` |
 | Claude Sonnet 5.5 / 5 | `claude-sonnet-5-5` / `claude-sonnet-5` |
 | Claude Sonnet 4.6 | `claude-sonnet-4-6` |
 | Claude Sonnet 4 (deprecated) | `claude-sonnet-4@20250514` |
@@ -123,24 +125,24 @@ Anthropic now documents **two** Google Cloud offerings: **"Claude Models on Goog
 
 Claude Sonnet 4.5 and Haiku 3.5 no longer appear in the current Google-managed table (earlier snapshot listed `claude-sonnet-4-5@20250929`, `claude-3-5-haiku@20241022`); check Google's partner-model page for lifecycle dates. IDs with `@date` are pinned snapshots (models earlier than 4.6: replace the hyphen before the date with `@`); newer IDs are bare. **Vertex uses `@` where Bedrock uses ARN/inference-profile IDs and the first-party API uses `-`.** Region availability differs per model - search "Claude" in Model Garden. Google sets lifecycle dates independently of Anthropic.
 
-**Request body version (resolved 2026-12-14):** for raw cURL, `anthropic_version` goes in the body and may be `vertex-2023-10-16` **or** API version `2026-10-21`; the SDK sets the version for you and moves `model` into the URL. Auth: IAM role with `aiplatform.endpoints.predict` (e.g. `roles/aiplatform.user`) plus ADC (`gcloud auth application-default login`) for SDKs, or `gcloud auth print-access-token` for cURL (needs `gcloud auth login`). The `ant` CLI does not support this offering.
+**Request body version:** for raw cURL, `anthropic_version` goes in the body and may be `vertex-2023-10-16` **or** API version `2026-10-21`; the SDK sets the version for you and moves `model` into the URL. Auth: IAM role with `aiplatform.endpoints.predict` (e.g. `roles/aiplatform.user`) plus ADC (`gcloud auth application-default login`) for SDKs, or `gcloud auth print-access-token` for cURL (needs `gcloud auth login`). The `ant` CLI does not support this offering.
 
 ## Feature parity vs the first-party API
 
-> Source: https://platform.claude.com/docs/en/api/claude-on-vertex-ai
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
-**Supported**: Messages API, prompt caching, thinking, tool use (Bash, browser use, Computer use, Memory, Text editor), **web search tool**, citations, structured outputs, **fast mode** on supported models. Google's Claude page additionally lists batch predictions, token counting, and safety classifiers as available capabilities.
+**Supported**: Messages API, prompt caching, thinking, tool use (Bash, browser use, Computer use, Memory, Text editor), **web search tool**, citations, structured outputs, Resumable Messages (beta), **fast mode** on supported models (Fable 5.2, Mythos 5.2, Opus 5.6). Google's Claude page additionally lists batch predictions, token counting, and safety classifiers as available capabilities.
 
 **Not supported**: URL input sources and Files API, server-side code execution / web fetch / advisor tools, Agent Skills / MCP connector / programmatic tool calling, Message Batches / Models / Admin / Compliance / Usage-and-Cost API endpoints, Claude Managed Agents, server-side `fallbacks` (use client-side fallback).
 
 **The web search tool is the one place Vertex beats Bedrock** on Claude parity — Bedrock does not support it.
 
-**Context window** (Google managed, 2026-12-14): 1M tokens for Fable 5.2/5.1/5, Mythos 5.2/5.1/5, Opus 5.5/5/4.8/4.7/4.6, Sonnet 5.5/5/4.6, Haiku 5.5; other models 200k. **Request payload limit 30 MB**, versus Bedrock's 20 MB.
+**Context window** (Google managed): 1M tokens for Claude 4.6 and later models and Mythos Preview; other models 200k. **Request payload limit 30 MB**, versus Bedrock's 20 MB.
 
 ## Provisioned Throughput
 
 > Source: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput
-> Source: https://platform.claude.com/docs/en/api/claude-on-vertex-ai
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
 Provisioned Throughput is Vertex's reserved-capacity consumption option, parallel to Bedrock PT and Azure PTU, documented as a purchasable reservation alongside pay-as-you-go and batch inference.
 
@@ -150,9 +152,9 @@ Verified constraint: **Claude Provisioned Throughput on Agent Platform requires 
 
 ## Data retention and logging
 
-> Source: https://platform.claude.com/docs/en/api/claude-on-vertex-ai
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
-Data handling for Claude on Agent Platform is governed by **Google Cloud's** data-governance terms, not Anthropic's. Agent Platform provides request-response logging you can enable to capture prompts and completions; Anthropic recommends a 30-day rolling log. Enabling it does not give Google or Anthropic access to your content.
+Data handling for Claude on Agent Platform is governed by **Google Cloud's** data-governance terms, not Anthropic's. **Claude Opus 5.6 requires data sharing** (30-day retention): requests return 403 `requires data sharing` until it is turned on, unless the project is approved for zero data retention. Agent Platform provides request-response logging you can enable to capture prompts and completions; Anthropic recommends a 30-day rolling log. Enabling it does not give Google or Anthropic access to your content.
 
 ## IAM and quotas
 
@@ -160,13 +162,14 @@ Data handling for Claude on Agent Platform is governed by **Google Cloud's** dat
 
 Claude on Agent Platform supports API-key auth and Application Default Credentials (service accounts), with IAM-based access control, and has a dedicated "Quotas for Anthropic Claude models" page. Supported consumption modes: Provisioned Throughput, standard pay-as-you-go, and batch inference.
 
-**Unverified — do not quote**: the exact **IAM role names and permissions** required to call Claude publisher models, and the **numeric quota values**. Google's page did not surface them through fetch. Read the "Quotas for Anthropic Claude models" page and Google's IAM reference before writing a least-privilege policy.
+Calling Claude needs `aiplatform.endpoints.predict` (for example `roles/aiplatform.user`).
+
+**Unverified — do not quote**: numeric quota values. Read the "Quotas for Anthropic Claude models" page.
 
 **Unverified — do not quote**: **VPC Service Controls** support for Vertex/Agent Platform. Google's VPC-SC page returned no article body, so supported methods, perimeter setup, and partner-model limitations are unknown here. Verify directly; VPC-SC design generally is the `cloud-platforms` plugin's territory.
 
 ## Sources
 
-- https://platform.claude.com/docs/en/api/claude-on-vertex-ai
 - https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/partner-models/use-claude
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-garden/explore-models
@@ -174,4 +177,4 @@ Claude on Agent Platform supports API-key auth and Application Default Credentia
 - https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://platform.claude.com/docs/en/build-with-claude/claude-on-vertex-ai.md (redirected to .../claude-models-on-google-cloud/google-managed). Also https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude (lists Fable 5.2/5.1/5, Opus 5.5-4.5, Sonnet 5.5/5/4.6, Haiku 5.5/4.5; states Provisioned Throughput supported as a fixed-fee option without Claude-specific details; FedRAMP High statement; 30-day request-response logging). Google provisioned-throughput and Model Garden pages were NOT re-fetched.
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed (by targeted search). 2026-12-14: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude. Google provisioned-throughput and Model Garden pages date from 2026-08-05.

@@ -1,6 +1,6 @@
 # Models and pricing
 
-Read before any cost estimate, model pin, or capacity plan. **Re-verify against the live pricing page** — this was re-fetched 2026-12-14 (original snapshot 2026-08-05) and OpenAI's model naming and lifecycle changed substantially in between.
+Read before any cost estimate, model pin, or capacity plan. **Re-verify against the live pricing page** — this reflects the docs as of 2026-12-25 (original snapshot 2026-08-05).
 
 Prices are USD per 1M tokens unless noted. A `-` means the figure was not shown on the page, **not** that the feature is unavailable.
 
@@ -16,7 +16,9 @@ Prices are USD per 1M tokens unless noted. A `-` means the figure was not shown 
 | `gpt-6.1-terra` (2026-10-26) | 1.05M | 128K | 2026-06-01 | none, low, medium, high, xhigh, max |
 | `gpt-6-luna` (2026-09-22) | 1.05M | 128K | 2026-05-18 | none, low, medium, high, xhigh, max |
 
-The models page lists full specs only for these four. All latest models take text and image input, produce text, and are served through the Responses API. Specialized IDs listed there (specs not shown): `gpt-6-cyber`, `gpt-5.6-cyber`, `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`, `gpt-live-1.1`, `gpt-realtime-2.1`, `gpt-realtime-2.1-mini`, `gpt-realtime-translate`, `gpt-transcribe`, `gpt-live-transcribe`, `gpt-realtime-whisper`. GPT-Rosalind is trusted-access only. The fetch tool inferred the specialized IDs from page URLs; confirm against the model pages before pinning.
+The models page lists full specs only for these four. All latest models are served through the Responses API. Specialized IDs listed there (specs not shown): `gpt-6.2-cyber`, `gpt-6-cyber`, `gpt-5.6-cyber`, `gpt-rosalind-research`, `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`, `gpt-live-1.2`, `gpt-realtime-2.1`, `gpt-realtime-2.1-mini`, `gpt-realtime-translate`, `gpt-transcribe`, `gpt-live-transcribe`, `gpt-realtime-whisper`.
+
+Specialized standard prices (short context, input / output): `gpt-6.2-cyber` $40 / $200; `gpt-6-cyber` $20 / $100; `gpt-6-rosalind` $10 / $50; `gpt-6.3-astra-law` and `gpt-6.3-astra-healthcare` $8 / $40; `chat-latest` $5 / $30. Law pricing for GPT-6.3 Astra is promotional through 2027-03-31; other Law and Healthcare configurations and GPT-6 Rosalind are promotional at least through 2026-12-31. Cyber and healthcare models require approval or are restricted configurations.
 
 ### Standard prices (short context, up to 272K input tokens)
 
@@ -71,17 +73,43 @@ GPT-6 Astra notes (changelog 2026-09-03): no `none` reasoning effort, no custom 
 | `gpt-4o` | $2.50 | $1.25 | $10.00 |
 | `gpt-4o-mini` | $0.15 | $0.075 | $0.60 |
 
-The changelog says `gpt-5.6-sol` was cut to $4 input / $20 output on 2026-08-21 as a promotion through at least 2026-11-21; the pricing page now shows $5 / $30, so treat the cut as ended. `-pro` variants cost 6-12x their base and show no cached-input rate. GPT-4o's cached-input discount is only 2x versus 10x on GPT-5.x.
+The changelog says `gpt-5.6-sol` was cut to $4 input / $20 output on 2026-08-21 as a promotion through at least 2026-11-21; the pricing page showed $5 / $30 on 2026-12-14, so treat the cut as ended. The rows above were last confirmed 2026-12-14; the 2026-12-25 read of the pricing page returned only GPT-6.x and specialized rows. `-pro` variants cost 6-12x their base and show no cached-input rate. GPT-4o's cached-input discount is only 2x versus 10x on GPT-5.x.
 
 ## Shutdowns that affect model pins
 
 > Source: https://developers.openai.com/api/docs/deprecations
 
-Already shut down (as of 2026-12-14): `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3`, `o3-pro` (2026-12-11; replace with `gpt-6.2-sol`, `gpt-6.1-terra`, or `gpt-6-luna`); `gpt-4`, `o1`, `o3-mini`, `o4-mini` and other legacy models (2026-10-23; mostly `gpt-5.6-sol`/`gpt-5.6-terra` suggested); `gpt-5.2-chat-latest`, `gpt-5.3-chat-latest` (2026-08-10); `computer-use-preview`, several `gpt-5.1`/`gpt-5` variants, deep research models (2026-07-23); `dall-e-2`/`dall-e-3` (2026-05-12); Videos API / Sora (2026-09-24, no one-to-one replacement).
+Already shut down (as of 2026-12-25):
 
-Upcoming: self-serve fine-tuning API and dashboard (2026-12-15); `gpt-5.2`, `gpt-5.4`, `gpt-5.4-mini` with EU data residency and `service_tier` `fast`/`priority` (2027-01-11); `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` (2027-01-06, replace with `gpt-realtime-2.1-mini`); `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini` variants (2027-01-14, replace with `gpt-6-luna`); various realtime/audio models (2027-01-20); `gpt-image-2` variants (2027-02-10, replace with `gpt-image-2.6-sunburst` or `-flare`); `whisper-1` and `gpt-4o` transcription models (2027-02-26, replace with `gpt-live-transcribe` or `gpt-transcribe`); `/v1/audio/translations` (2027-02-26); `gpt-5.3-codex`, `gpt-5.4-nano`, `gpt-5.1` variants (2027-04-01); `gpt-realtime-2`, `gpt-live-1` (2027-06-01). The deprecations page marks its lists "selected" — check it for any other ID.
+| Date | Removed | Suggested replacement |
+|---|---|---|
+| 2026-12-15 | self-serve fine-tuning API and dashboard (existing tuned models still serve until their base model shuts down) | - |
+| 2026-12-11 | `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3`, `o3-pro` | `gpt-6.2-sol` for most; `gpt-6.1-terra` (5-mini), `gpt-6-luna` (5-nano) |
+| 2026-12-01 | `gpt-image-1-mini`, `gpt-image-1.5`, `chatgpt-image-latest` | `gpt-image-2.6-*` |
+| 2026-11-30 | Evals API/dashboard/Datasets/graders, `/v1/prompts` and reusable prompt objects, Agent Builder | prompts in code; Agents SDK |
+| 2026-10-23 | `gpt-3.5-turbo`, `gpt-4`, `gpt-4-turbo`, `gpt-4.1-nano`, `gpt-4o-2024-05-13`, `o1`, `o1-pro`, `o3-mini`, `o4-mini`, `gpt-image-1` | `gpt-5.6` family or `gpt-image-2.5` models |
+| 2026-10-01 | `gpt-5.4-cyber` | newest cyber model available to you |
+| 2026-09-28 | `gpt-3.5-turbo-instruct`, `babbage-002`, `davinci-002` | `gpt-5.6-terra` |
+| 2026-09-24 | Videos API / Sora | none |
+| 2026-08-26 | Assistants API | Responses + Conversations |
+| 2026-08-10 | `gpt-5.2-chat-latest`, `gpt-5.3-chat-latest` | `gpt-5.6-sol` |
+| 2026-07-23 | `computer-use-preview`, deep research models, several `gpt-5`/`gpt-5.1` variants | - |
 
-Also shut down: Assistants API (2026-08-26), Evals API/dashboard/Datasets/graders (2026-11-30), `/v1/prompts` and reusable prompt objects (2026-11-30), Agent Builder (2026-11-30).
+Upcoming:
+
+| Date | Removed | Suggested replacement |
+|---|---|---|
+| 2027-01-06 | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` | `gpt-realtime-2.1-mini` |
+| 2027-01-11 | `fast`/`priority` tier for `gpt-5.2`, `gpt-5.4`, `gpt-5.4-mini` with EU data residency | Standard processing or GPT-6.2 |
+| 2027-01-14 | `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini` | `gpt-6-luna` |
+| 2027-01-20 | `gpt-realtime`, `gpt-realtime-mini`, `gpt-audio*` and related | `gpt-realtime-2.1(-mini)`, `gpt-audio-1.5` |
+| 2027-02-01 | `gpt-5.5-cyber-preview` | newest cyber model available to you |
+| 2027-02-10 | `gpt-image-2` | `gpt-image-2.6-*` |
+| 2027-02-26 | `whisper-1`, `gpt-4o*-transcribe`, `/v1/audio/translations` | `gpt-live-transcribe`/`gpt-transcribe`; `/v1/realtime/translations` |
+| 2027-04-01 | `gpt-5.3-codex`, `gpt-5.1` variants, `gpt-5.4-nano` | `gpt-6.2-sol`; `gpt-6-luna` (nano) |
+| 2027-06-01 | `gpt-realtime-2`, `gpt-live-1` | `gpt-realtime-2.1`, `gpt-live-1.1` |
+
+The deprecations page lists selected entries; check it for any other ID.
 
 ## Embeddings and moderation
 
@@ -97,16 +125,16 @@ Also shut down: Assistants API (2026-08-26), Evals API/dashboard/Datasets/grader
 |---|---|---|---|---|
 | `gpt-realtime-2.1` / `gpt-realtime-2` | Audio | $32.00 | $0.40 | $64.00 |
 | `gpt-realtime-2.1` / `gpt-realtime-2` | Text | $4.00 | $0.40 | $24.00 |
-| `gpt-realtime-mini` | Audio | $10.00 | $0.30 | $20.00 |
+| `gpt-realtime-mini` (shuts down 2027-01-20) | Audio | $10.00 | $0.30 | $20.00 |
 | `gpt-realtime-mini` | Text | $0.60 | $0.06 | $2.40 |
 
-GPT-Live (`gpt-live-1.1`, `gpt-live-1`) bills $0.05/minute active and $0.02/minute standby. The pricing extraction did not show a separate `gpt-realtime-2.1-mini` row (unverified; confirm before quoting). Transcription per minute: `gpt-transcribe` $0.0045, `gpt-live-transcribe` and `gpt-realtime-whisper` $0.017, `gpt-realtime-translate` $0.034; `whisper-1` and `gpt-4o*-transcribe` shut down 2027-02-26. Budget realtime by audio minute, not text-token intuition.
+GPT-Live (`gpt-live-1.2`) bills $0.05/minute audio, $0.07/minute with video and $0.02/minute standby; delegated backend model and tool usage bills separately. The pricing extraction did not show a separate `gpt-realtime-2.1-mini` row (unverified; confirm before quoting). Transcription per minute: `gpt-transcribe` $0.0045, `gpt-live-transcribe` and `gpt-realtime-whisper` $0.017, `gpt-realtime-translate` $0.034; `whisper-1` and `gpt-4o*-transcribe` shut down 2027-02-26. Budget realtime by audio minute, not text-token intuition.
 
 ## Image generation
 
 > Source: https://developers.openai.com/api/docs/pricing
 
-`gpt-image-2` / `2.5` / `2.6` (all variants) image tokens: $8.00 input, $2.00 cached, $30.00 output; text tokens $5.00 input, $1.25 cached. Batch image rates are half. Billing is by output tokens driven by resolution and quality. Current models: `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`. Prices for `gpt-image-1.5` / `gpt-image-1-mini` from the 2026-08 snapshot were not re-verified.
+`gpt-image-2` / `2.5` / `2.6` (all variants) image tokens: $8.00 input, $2.00 cached, $30.00 output; text tokens $5.00 input, $1.25 cached. Batch image rates are half. Billing is by output tokens driven by resolution and quality. Current models: `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`.
 
 ## Built-in tool pricing
 
@@ -119,13 +147,13 @@ Web search $10.00 per 1k calls plus search content tokens at model rates (`web_s
 > Source: https://developers.openai.com/api/docs/pricing
 > Source: https://developers.openai.com/api/docs/deprecations
 
-The pricing page marks fine-tuning closed to new users, and the deprecations page schedules the self-serve fine-tuning API and dashboard to shut down 2026-12-15 (access restricted before then). Do not recommend starting new fine-tuning jobs on the OpenAI platform; depth on methods belongs to the `fine-tuning` skill.
+The self-serve fine-tuning API and dashboard shut down 2026-12-15. Do not recommend starting new fine-tuning jobs on the OpenAI platform; depth on methods belongs to the `fine-tuning` skill.
 
 ## Gaps — do not fill from memory
 
 - Context windows, max output, and cutoffs are confirmed only for the four flagship models above.
 - Blank cached-input cells mean "not shown", not "unavailable".
-- Prices for `gpt-3.5-turbo`, `gpt-4-turbo`, `davinci-002`/`babbage-002`, `gpt-image-1.5`/`gpt-image-1-mini`, and Sora did not appear in the 2026-12-14 extraction and were dropped; re-check the pricing page before quoting.
+- Embedding, moderation and realtime-mini prices were last confirmed 2026-12-14.
 - Per-model rate limits: see `rate-limits.md`.
 
 ## Sources
@@ -138,3 +166,4 @@ The pricing page marks fine-tuning closed to new users, and the deprecations pag
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/pricing, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/changelog
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/models, /pricing, /deprecations, /changelog (entries from 2026-11-01)

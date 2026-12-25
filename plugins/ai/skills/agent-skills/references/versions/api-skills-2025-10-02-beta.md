@@ -1,6 +1,6 @@
 # Skills API — GA status, and the legacy `skills-2025-10-02` beta
 
-State as of 2026-12-14. Read before writing API calls that use Skills.
+State as of 2026-12-25. Read before writing API calls that use Skills.
 
 ## Current state: GA, no beta headers
 
@@ -11,7 +11,7 @@ State as of 2026-12-14. Read before writing API calls that use Skills.
 The Skills API is out of beta and needs no beta header (the skills guide: "The Skills API is out of beta and needs no beta header"). Using Skills via the API requires:
 
 1. Authentication (API key, or CLI sign-in per the quickstart)
-2. The **code execution tool** enabled — Skills run inside its container. Any current code execution tool version satisfies this (`code_execution_20250825`, `code_execution_20260521`); use the `type` listed on the code execution tool page.
+2. The **code execution tool** enabled — Skills run inside its container. Any current code execution tool version satisfies this (`code_execution_20250825`, `code_execution_20260120`, `code_execution_20260521`); use the `type` listed on the code execution tool page.
 3. `anthropic-version` header (docs examples send `2026-10-21`)
 
 The Files API is also GA; downloading generated files needs no `files-api-2025-04-14` header. Per the platform release notes, GA landed 2026-08-19 (requests that still send the headers continue to work unchanged) and SDKs from 2026-08-27 stop sending the old headers on `client.beta.files`/`client.beta.skills`.

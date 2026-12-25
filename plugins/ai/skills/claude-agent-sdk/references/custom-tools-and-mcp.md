@@ -232,12 +232,14 @@ For streamable HTTP use `"type": "http"`. JSON config files accept `"streamable-
 
 ### Connection timing
 
-| Server type | Delays first turn? | First-turn wait timeout |
-|---|---|---|
-| stdio, or HTTP/SSE without a cached tool list, in `options.mcpServers` | Yes, until connected | `MCP_TIMEOUT` env var, default 30s; connection fails at the deadline |
-| Remote server with a cached tool list from a prior connection | No (cached tools available immediately) | None; connects on first tool call |
-| In-process SDK server in `options.mcpServers` | Yes, until it connects and lists its tools | `MCP_TIMEOUT` per connect attempt |
-| Server from a plugin or settings file (`.mcp.json`) | Up to 2s for a named server (listed in `allowedTools`, Claude Code v2.1.284+) or `alwaysLoad: true`; none for others | n/a |
+| Server | First-turn wait |
+|---|---|
+| HTTP/SSE with a cached tool list | None |
+| Other stdio/HTTP/SSE in `options.mcpServers`, and `permissionPromptToolName` servers | Until connected or failed; `MCP_TIMEOUT`, default 30s |
+| In-process SDK server | Until it connects and lists tools; `MCP_TIMEOUT` per attempt |
+| Other plugin or settings-file (`.mcp.json`) server, when `options.mcpServers` has a stdio/HTTP/SSE server | Up to `MCP_TIMEOUT` |
+| Other plugin or settings-file server, with tool search off or unavailable | Up to 2s |
+| Otherwise, plugin or settings-file server | Up to 2s if named (listed in `allowedTools`, v2.1.284+) or `alwaysLoad: true`; else none |
 
 Set `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` (Claude Code v2.1.274+) to lengthen/shorten the first-turn wait for stdio/HTTP/SSE servers still connecting; `0` skips it (SDK servers and `permissionPromptToolName` servers still wait).
 
@@ -250,7 +252,7 @@ The init message (`system`/`init`) reports server status as `"pending"|"connecte
 Env vars for stdio servers:
 
 ```typescript
-mcpServers: { "api-server": { command: "npx", args: ["-y", "@your-org/api-mcp-server"], env: { API_KEY: process.env.API_KEY } } }
+mcpServers: { "api-server": { command: "npx", args: ["-y", "@your-org/api-mcp-server"], env: { API_KEY: process.env.API_KEY! } } }
 ```
 
 Headers for remote servers:
@@ -288,4 +290,5 @@ Poll updated status mid-session with `query.mcpServerStatus()` (TypeScript) or `
 - https://code.claude.com/docs/en/agent-sdk/python
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/agent-sdk/mcp (connection timing).
 Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/custom-tools, https://code.claude.com/docs/en/agent-sdk/mcp

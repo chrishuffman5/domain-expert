@@ -1,6 +1,6 @@
 ---
 name: antigravity
-description: Google Antigravity CLI (`agy`) operations, plus the Antigravity App where config is shared - install/update, sign-in (OAuth, Cloud project/WIF, Pay As You Go, Gemini API key, ADC), plans/quotas, Gemini 4 models and Orchestrator, settings.json, permissions, modes, sandbox, headless `agy -p` and exit codes, MCP, skills/rules/hooks/plugins, Remote Control, ACP, Gemini CLI migration. WHEN: "Antigravity", "agy", "agy -p", "~/.gemini/antigravity-cli", ".agents/", "mcp_config.json", "AGY_ADC_AUTH", "modelProvider", "--dangerously-skip-permissions", "Gemini 4 Neon". Do NOT use for other harnesses (claude-code, codex, github-copilot, cursor, pi), choosing a harness (overview), Google ADK (google-adk), Gemini pricing/tiers (model-selection), MCP spec/servers (mcp), SKILL.md authoring (agent-skills), isolation/egress (sandboxing), threat modeling (ai-security), or Gemini API code (not covered).
+description: "Google Antigravity CLI (`agy`) operations, plus the Antigravity App where configuration is shared: install and update, sign-in, plans and quotas, models and Orchestrator, settings, permissions, modes and sandbox, headless runs, MCP, skills, rules, hooks, plugins, Remote Control, editor integration, Gemini CLI migration, encryption status. Use when a task involves Antigravity or agy. Do NOT use for other harnesses (claude-code, codex, github-copilot, cursor, pi), choosing a harness (overview), Google ADK (google-adk), Gemini pricing or tiers (model-selection), the MCP spec or writing servers (mcp), SKILL.md authoring (agent-skills), isolation and egress design (sandboxing), threat modeling (ai-security), or Gemini API code (not covered)."
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 
 Antigravity is Google's agent harness with three surfaces sharing one sign-in and one customization tree: the **Antigravity App** (desktop, "Antigravity 2.0"), the **Antigravity CLI** (`agy`, a Go binary) and IDE extensions. This skill centres on the CLI. It replaced Gemini CLI for free and Google AI Pro/Ultra users on 2026-06-18.
 
-Version gate: latest CLI is **1.5.30 (2026-12-12)** per GitHub releases and the installer manifest. The docs changelog page and `releases.json` still say 1.5.16 and are stale. Always ask for `agy --version` when behaviour matters; several defaults changed inside 1.5.x.
+Version gate: the latest CLI is **1.6.4**, as of 2026-12-25 (repo `CHANGELOG.md`). Always ask for `agy --version` when behaviour matters; several defaults changed inside 1.5.x and 1.6.x. Model IDs and plan tables change often: confirm with `agy models`.
 
 ## Routing
 
@@ -27,7 +27,8 @@ Version gate: latest CLI is **1.5.30 (2026-12-12)** per GitHub releases and the 
 | App vs CLI, Remote Control, Remote Agents, voice, `/browser` | `references/app-and-remote.md` |
 | Error strings, logs, proxy, platform quirks | `references/troubleshooting.md` |
 | Moving from Gemini CLI, Claude Code, Codex, Cursor | `references/gemini-cli-migration.md` |
-| Behaviour by version | `references/versions/1.5.md`, `references/versions/1.0-1.4.md` |
+| Behaviour by version | `references/versions/1.6.md`, `references/versions/1.5.md`, `references/versions/1.0-1.4.md` |
+| Storage and transport encryption, post-quantum status | `references/encryption.md` |
 
 Run `scripts/01-antigravity-inventory.sh [workspace]` first when diagnosing a machine: it reports the binary, version, config files present and env var names, without reading secrets or touching the network.
 
@@ -74,16 +75,16 @@ agy update
 
 ## Models and effort
 
-- Run `agy models` for the account's exact IDs. Core IDs: `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-pro-orchestrator`; Enterprise adds `gemini-4-argon`, `gemini-3.x-flash`, `gemini-3.1-pro-preview`; Claude is `claude-sonnet-5-5-<level>` / `claude-opus-5-5-<level>` (paid Pro non-trial, Ultra, Enterprise opt-in).
-- There is no single default model: Neon for new conversations on Pro/Ultra/Enterprise; Hydrogen on Free, Plus and standard Pro trials (and the SDK default).
-- Set effort per run with `--effort low|medium|high|xhigh|max` or an ID suffix (`gemini-4-neon-xhigh`); `/effort <level>` persists. `xhigh` exists only for Neon and Hydrogen.
-- Orchestrator pairs a planner (Neon default, Carbon, Opus 5.5) with an executor (Hydrogen default, Neon, Sonnet 5.5). Configure it in `/model` (Tab picks the executor, v1.5.14+); `--effort` does not apply. Enterprise/ADC runs only Carbon High + Hydrogen High.
+- Run `agy models` for the account's exact IDs. Core IDs: `gemini-4-neon`, `gemini-4-carbon`, `gemini-helium`, `gemini-4-hydrogen`, `gemini-pro-orchestrator`; Enterprise adds `gemini-4-argon`, Gemini 3.x Flash and 3.1 Pro; Claude Sonnet 5.5 and Opus 5.5 are offered on paid Pro (non-trial), Ultra and Enterprise.
+- There is no single default model: Neon for new conversations on Pro/Ultra/Enterprise; Helium on Free, Plus and Pro trials.
+- Set effort per run with `--effort low|medium|high|xhigh|max` or an ID suffix (`gemini-4-neon-xhigh`); `/effort <level>` persists. `xhigh` (shown as Extra) exists for Neon, Helium and Hydrogen.
+- Orchestrator pairs a planner (Neon by default) with an executor (Helium by default; Hydrogen as fallback, Neon or Claude Sonnet 5.5). Configure it in `/model` (Tab picks the executor, v1.5.14+); `--effort` does not apply.
 - Headless never falls back on an unknown model: exit 1. Pin `--model` in CI.
-- Only Neon's context window (512K) is documented. Per-model quota numbers are not published; read live quota with `/usage` or `agy usage --json` (v1.5.22+).
+- Context windows are documented only for Neon and Helium (up to 512K). Per-model quota numbers are not published; read live quota with `/usage` or `agy usage --json` (v1.5.22+).
 
 ## Permissions, modes, sandbox
 
-- Rules are `action(target)`: `command(git)` (word prefix), `command(regex:npm run (build|lint|test))`, `read_file(...)`, `write_file(...)`, `read_url(host)`, `execute_url(host)`, `mcp(server/tool)`. Priority Deny > Ask > Allow.
+- Rules are `action(target)`: `command(git)` (word prefix), `command(regex:npm run (build|lint|test))`, `read_file(...)`, `write_file(...)`, `read_url(host)`, `execute_url(host)`, `mcp(server/tool)`. Priority Deny > Ask > Allow (since 1.6.2 a saved `allow` never overrides an `ask` for the same target).
 - On Windows shells, and for commands that set hijack-prone env vars, rules must match exactly; use `regex:`.
 - Modes cycle with Shift+Tab: `default` > `accept-edits` > `auto` > `plan`. Since 1.5.7 an unset `agentMode` means `auto` where available, including headless. Always pin `--mode` or `agentMode` in automation.
 - `auto` needs a working sandbox and a personal account; it still asks before touching `.git`, `hooks.json` or `mcp_config.json`.
@@ -106,7 +107,7 @@ printf '%s' "$out" | jq -r .response
 - Soft-deny means a blocked tool does not fail the run: exit 0, notice on stderr. Always check `.status`, stderr, and `.structured_output` when using a schema.
 - `--json-schema`: always use an object root. Primitive roots are disputed (docs say accepted; changelog 1.2.14 says exit 1). External `$ref` is blocked since 1.5.29.
 - `--output-format stream-json` emits `init`, `step_update`, `result`; `--input-format stream-json` takes `{"event":"user","message":{"content":"..."}}` lines for multi-turn runs.
-- There is no official GitHub Action. `assets/ci-headless.sh` and `assets/settings.ci.json` are documented-flag-only starting points.
+- The docs describe no first-party GitHub Action. `assets/ci-headless.sh` and `assets/settings.ci.json` are documented-flag-only starting points.
 
 ## Customization essentials
 
@@ -117,13 +118,15 @@ printf '%s' "$out" | jq -r .response
 - Custom agents: Markdown in `.agents/agents/` or `~/.gemini/config/agents/`; `subagent: true` makes them invocable; use as main agent with `--agent`.
 - Hooks: `.agents/hooks.json` or `~/.gemini/config/hooks.json`, named groups with `PreToolUse`, `PostToolUse`, `SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`. JSON in on stdin, JSON out on stdout, 30 s default timeout.
 - MCP: `~/.gemini/config/mcp_config.json` or `.agents/mcp_config.json`; remote servers use `serverUrl` (Streamable HTTP only, no SSE). Tools load lazily through `call_mcp_tool` unless `eager`.
+- Subagents nest at most 5 levels in local sessions (1.6.4; was 10). Installing a plugin with hooks shows them for review first (1.6.2+).
 - Plugins: `agy plugin install|list|validate --strict`; `agy plugin import gemini|claude` converts other harnesses. Use `/agy-customizations <request>` to have the agent load the official customization guide before editing these files.
 
 ## App, Remote Control, Remote Agents
 
 - App and CLI share sign-in, `~/.gemini/config/`, plugins and Remote Control; UI settings do not sync. App-only: built-in browser, MCP Apps, BYOK key, automations/sidecars, SSH windows. CLI-only: headless, `/voice` + `agy mic-serve`, ACP, vim mode, status line scripts.
 - `/remote-control` or `agy --remote-control` exposes one session at `https://antigravity.google.com/r/<instance-id>`; `agy remote-control start` installs an always-on daemon. Neither works with ADC or an API key.
-- `agy --remote-agent` (Pro/Ultra) runs the conversation in the cloud: no print mode, no local MCP/plugins/skills, no `/fork`, `/rewind`, `/diff`; attachments up to 8 MiB.
+- `agy --remote-agent` (Pro/Ultra) runs the conversation in the cloud: no print mode, no local MCP/plugins/skills, no `/fork`; attachments up to 8 MiB. `/diff`, `/rewind` and `/btw` (consumer accounts) work there since 1.6.x.
+- 1.6.0 added Agent View (`agy agentview`, `Alt+[`), a shared local server (`agy server`, `/detach`, off by default) and a local Web UI (`--hub`, port 4400). Keep `--hub` on loopback.
 - Editors: `agy acp` is an Agent Client Protocol server (Zed: `{"type":"custom","command":"agy","args":["acp"]}`).
 
 ## Pitfalls
@@ -142,7 +145,7 @@ printf '%s' "$out" | jq -r .response
 12. `--sandbox` in a container without user namespaces is a silent no-op.
 13. The docs' PATH line `export PATH="~/.local/bin:$PATH"` quotes the tilde; bash does not expand it. Use `$HOME`.
 14. WIF users who click **Continue with Google Cloud** land in the wrong tenant.
-15. Do not cite `releases.json` or the docs changelog page for the current CLI version.
+15. Take the current CLI version from the GitHub repo `CHANGELOG.md` or `agy changelog`; the docs changelog page can lag.
 
 ## Open conflicts and unverified points
 
@@ -150,7 +153,7 @@ printf '%s' "$out" | jq -r .response
 - Third-party models: the models table lists only Claude; the `/usage` page mentions a "Claude and GPT" quota group and the terms page mentions "Anthropic Fable 5 and 5.1". Treat only Claude Sonnet/Opus 5.5 as selectable.
 - Sandbox mechanism wording: sandbox page (namespaces, `sandbox-exec`) vs enterprise page (`bubblewrap`, `seatbelt`).
 - Plugin skill slash names: unprefixed per the slash-commands page, `/plugin:skill` in the Claude Code migration walkthrough.
-- Needs verification: whether `--settings` can carry `modelProvider` for CI; the accepted format of `AGY_CLI_AUTO_COMPACT_OVERRIDE`; changelog entries 1.5.14 and 1.5.27 (summarized from truncated reads).
+- Needs verification: whether `--settings` can carry `modelProvider` for CI; the accepted format of `AGY_CLI_AUTO_COMPACT_OVERRIDE`; the Enterprise/ADC Orchestrator pairing; exact sign-in menu labels, which differ between CLI versions.
 - Docs do not state: managed-settings file path, CA-bundle/config-dir/log-level env vars, whether the CLI honours `GOOGLE_GENAI_USE_VERTEXAI` (SDK-only), quota-exhaustion error text, named release channels.
 
 ## Scripts
@@ -165,6 +168,21 @@ printf '%s' "$out" | jq -r .response
 ## References
 
 All under `references/`; see the routing table for when to load each. Version detail lives only in `references/versions/`.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Antigravity; anything else needs owner vetting.
+- Vendor: Google
+- Domains: `antigravity.google`, `docs.cloud.google.com`, `cloud.google.com`, `developers.googleblog.com`, `github.com/google-antigravity`, `github.com/google-gemini`
+- Key pages: https://antigravity.google/docs/models, https://antigravity.google/docs/cli/reference, https://antigravity.google/docs/enterprise, https://github.com/google-antigravity/antigravity-cli
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-25, the Antigravity pages checked document no post-quantum setting or statement [UNVERIFIED]. Google states that `google.com` and `*.googleapis.com` API endpoints offer hybrid ML-KEM key exchange; that statement does not name `antigravity.google`, the `run.app` update host, third-party MCP servers or your proxy, and the client's TLS stack must also negotiate it.
+
+- Never claim an `agy` session is post-quantum without observing the negotiated group on the wire.
+- Treat conversation stores, OAuth token files and logs under `~/.gemini/` as harvest-now-decrypt-later data when backing them up.
+
+Source: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-25). Last verified 2026-12-25. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Sources
 
@@ -203,8 +221,7 @@ All under `references/`; see the routing table for when to load each. Version de
 - https://antigravity.google/terms
 - https://antigravity.google/pricing
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
-- https://api.github.com/repos/google-antigravity/antigravity-cli/releases
 - https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/
 - https://raw.githubusercontent.com/google-gemini/gemini-cli/main/README.md
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25: models, plans, enterprise, business/authentication, CLI reference, MCP and CLI troubleshooting pages, and the repo CHANGELOG through 1.6.4; other pages were not re-read.

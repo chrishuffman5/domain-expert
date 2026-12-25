@@ -1,6 +1,6 @@
 # Codex `AGENTS.md` and Skills
 
-Read when instructions aren't reaching the model, when structuring guidance across a monorepo, or when packaging a repeatable workflow as a Codex Skill. For *authoring* high-quality SKILL.md content (progressive disclosure technique, description writing, evals), use the `agent-skills` sibling skill. All facts as of 2026-08-05.
+Read when instructions aren't reaching the model, when structuring guidance across a monorepo, or when packaging a repeatable workflow as a Codex Skill. For *authoring* high-quality SKILL.md content (progressive disclosure technique, description writing, evals), use the `agent-skills` sibling skill. Facts as of 2026-12-25.
 
 ## AGENTS.md discovery
 
@@ -26,7 +26,7 @@ Two file names:
 | `AGENTS.md` | Persistent guidance; the checked-in team standard |
 | `AGENTS.override.md` | Temporary replacement; takes precedence within its directory |
 
-`project_doc_max_bytes` defaults to **32 KiB**. Split large instruction sets across nested directories rather than growing one file past the cap. When a repo's root guidance stops taking effect after it grows, check this limit first.
+`project_doc_max_bytes` defaults to **32 KiB** and is a budget for the combined project instruction content, not a per-file cap. Keep the chain within it, or raise the key. When a repo's root guidance stops taking effect after it grows, check this limit first.
 
 Codex reads `AGENTS.md`, not `CLAUDE.md`. In a repo shared with Claude Code, maintain both — Claude Code can bridge with an `@AGENTS.md` import from its `CLAUDE.md` (see the `claude-code` sibling), so `AGENTS.md` can remain the single authored source.
 
@@ -74,8 +74,9 @@ Codex scans **upward through `.agents/skills` directories**:
 | User | `$HOME/.agents/skills` |
 | Admin | `/etc/codex/skills` |
 | System | Skills built into Codex |
+| User (deprecated) | `$CODEX_HOME/skills`, still read for backward compatibility |
 
-Note the directory name: `.agents/skills`, not `.codex/skills`. A skill placed in the wrong directory is simply never discovered, with no error.
+Put new skills in `.agents/skills`, not `.codex/skills`.
 
 ### Activation
 

@@ -12,7 +12,7 @@ Claude Code is developed according to Anthropic's security program. The SOC 2 Ty
 
 > Source: https://code.claude.com/docs/en/security
 
-- **Permission mode sets what runs without asking.** As of 2026-12-14 the page says **Auto mode is the built-in starting mode for interactive terminal and VS Code sessions** (a separate classifier model reviews actions and blocks those it judges unsafe; explicit ask/deny rules still apply; an organization can turn auto mode off). Which mode a session starts in on other surfaces/older versions: `https://code.claude.com/docs/en/permission-modes.md#which-mode-a-session-starts-in`. For enterprise reviews state which mode is in force — "read-only by default" is only true of **Manual mode**.
+- **Permission mode sets what runs without asking.** As of 2026-12-25 the page says **Auto mode is the built-in starting mode for interactive terminal and VS Code sessions** (a separate classifier model reviews actions and blocks those it judges unsafe; explicit ask/deny rules still apply; an organization can turn auto mode off). Which mode a session starts in on other surfaces/older versions: `https://code.claude.com/docs/en/permission-modes.md#which-mode-a-session-starts-in`. For enterprise reviews state which mode is in force — "read-only by default" is only true of **Manual mode**.
 - **Manual mode: strict read-only permissions.** Additional actions — editing files, running tests or commands — require explicit approval; users choose to approve once or allow automatically.
 - In Manual mode, Bash commands that can modify the system require approval. A built-in set of **read-only commands** (`ls`, `cat`, `git status`, and similar) runs without a prompt.
 - Permissions are configured directly by users or organizations.
@@ -119,4 +119,4 @@ Explicit caveat from the documentation: "While these protections significantly r
 - https://code.claude.com/docs/en/security
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/security
+Re-verified 2026-12-25: https://code.claude.com/docs/en/security

@@ -1,113 +1,10 @@
-# OpenAI eval surfaces: Evals API, Datasets, and the `openai/evals` framework
+# OpenAI evals: hosted shutdown and the `openai/evals` framework
 
-Read when choosing or operating an OpenAI-side eval harness. **Status 2026-12-14: the hosted Evals API, dashboard and Datasets shut down on 2026-11-30 (see `versions/openai-hosted-evals-2026.md`); the Evals API and Datasets sections below are historical (as of 2026-08-05). OpenAI's replacement is Promptfoo.** The `openai/evals` OSS section is separate.
+Read when migrating off OpenAI's hosted Evals, or when using the open-source `openai/evals` framework.
 
-## Evals API — creating and running an eval
+**Hosted Evals API, dashboard and Datasets shut down on 2026-11-30.** Do not write code against `/v1/evals`. See `versions/openai-hosted-evals-2026.md` for scope and Promptfoo migration steps.
 
-> Source: https://developers.openai.com/api/docs/guides/evals
-
-The Evals API enables programmatic testing of model outputs against specified style and content criteria — useful for building reliable LLM applications and for regression-testing model upgrades.
-
-Three-step core process:
-
-1. Describe the task as an eval configuration (`data_source_config` + `testing_criteria`).
-2. Run the eval against test inputs.
-3. Analyze results and iterate.
-
-### `data_source_config`
-
-Defines the schema for test data using JSON Schema:
-
-- `type` — `"custom"` for programmatic evals.
-- `item_schema` — JSON Schema describing each test item's structure.
-- `include_sample_schema` — set `true` to reference the model's output via `{{ sample.* }}` in graders.
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "ticket_text": { "type": "string" },
-    "correct_label": { "type": "string" }
-  },
-  "required": ["ticket_text", "correct_label"]
-}
-```
-
-### `testing_criteria` (graders)
-
-Template syntax: `{{ item.* }}` references test-data properties; `{{ sample.output_text }}` references the model-generated output. Grader type documented on this page: **`string_check`**, which compares output against a reference and supports the `eq` operation.
-
-```json
-{
-  "type": "string_check",
-  "name": "Match output to human label",
-  "input": "{{ sample.output_text }}",
-  "operation": "eq",
-  "reference": "{{ item.correct_label }}"
-}
-```
-
-### Full create-eval request
-
-```bash
-curl https://api.openai.com/v1/evals \
-  -H "Authorization: Bearer $OPENAI_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "IT Ticket Categorization",
-    "data_source_config": {
-      "type": "custom",
-      "item_schema": {
-        "type": "object",
-        "properties": {
-          "ticket_text": { "type": "string" },
-          "correct_label": { "type": "string" }
-        },
-        "required": ["ticket_text", "correct_label"]
-      },
-      "include_sample_schema": true
-    },
-    "testing_criteria": [{
-      "type": "string_check",
-      "name": "Match output to human label",
-      "input": "{{ sample.output_text }}",
-      "operation": "eq",
-      "reference": "{{ item.correct_label }}"
-    }]
-  }'
-```
-
-### Run configuration and test-data format
-
-A run executes a prompt against the test data. Configuration includes `model` (e.g. `"gpt-5.6"` in the 2026-08-05 text; current OpenAI IDs are in `model-selection`), `input_messages` (template-based developer/user messages referencing `{{ item.* }}`), and `source` (an uploaded test-data file `file_id`).
-
-Test data is JSONL, one item per line wrapped in an `item` key:
-
-```json
-{ "item": { "ticket_text": "My monitor won't turn on!", "correct_label": "Hardware" } }
-{ "item": { "ticket_text": "I'm in vim and I can't quit!", "correct_label": "Software" } }
-```
-
-### Run response fields
-
-- `status` — `"queued"`, `"completed"`, etc.
-- `result_counts` — total / errored / failed / passed.
-- `per_testing_criteria_results` — pass/fail broken out per grader.
-- `per_model_usage` — token consumption and invocation metrics.
-- `report_url` — dashboard link for visual result exploration.
-
-## Datasets — the recommended entry point
-
-> Source: https://developers.openai.com/api/docs/guides/evaluation-getting-started
-
-Datasets is positioned ahead of Evals in the recommended learning path given the Evals sunset timeline. It does not fully replace Evals; it is the recommended starting point, with Evals used to scale once a workflow is proven.
-
-1. **Create a Dataset** — evaluation page (`platform.openai.com/evaluation`) → Datasets tab → Create → name it → add data via the visual interface or CSV upload. Treat a Dataset as "a dynamic space, expanding your set of evaluation data over time."
-2. **Build a Prompt** — "Add prompt" to create or select a prompt; configure temperature/top_p; add variables (e.g. `company`) referencing dataset columns; attach tools (web search, MCP, etc.).
-3. **Generate and annotate outputs** — "Generate output" populates results; annotate via the output / rating / output_feedback columns to provide ground truth.
-4. **Add graders** — Grade → New grader → select a grader type; graders can reference dataset columns for validation.
-
-Data format is CSV with input and ground-truth columns, accessible to both prompts and graders. Grader types available here: string check, text similarity (embeddings), score model grader, label model grader, Python code execution.
+Mapping hosted graders to portable equivalents: string check → `equals` / `contains` assertion; text similarity → `similar`; score or label model grader → `llm-rubric`; Python grader → `python` assertion.
 
 ## `openai/evals` open-source framework
 
@@ -125,7 +22,7 @@ pip install -e .[formatters]   # optional formatting/linting
 pre-commit install
 ```
 
-- Python 3.9 minimum.
+- Python 3.9 minimum. PyPI latest is `evals` 3.0.1.post1; the repository's last commit is from April 2026, so treat it as low-activity.
 - `OPENAI_API_KEY` environment variable.
 - Git-LFS to pull registry data. Optional Snowflake credentials (`SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_USERNAME`, `SNOWFLAKE_PASSWORD`) for logging.
 
@@ -200,8 +97,10 @@ Pre-built configs referenced: `fact.yaml` (factual consistency), `closedqa.yaml`
 
 ```
 oaieval [model] [eval_name]
-oaieval gpt-3.5-turbo test-match
+oaieval <current-model-id> test-match
 ```
+
+The repository docs still show `gpt-3.5-turbo`, which is shut down; substitute a current model ID.
 
 - `--no-local-run` — log to a Snowflake database instead of local storage.
 - `--record_path` — custom log directory (default `tmp/evallogs`).
@@ -235,14 +134,14 @@ Subclass `evals.Eval` and override two methods:
 - **`run()`** — CLI entry point. Load datasets with `evals.get_jsonl()`, call `self.eval_all_samples(recorder, test_samples)`, then aggregate and return metrics, e.g. `{"accuracy": evals.metrics.get_accuracy(...)}`.
 - **`eval_sample()`** — processes one test case: build a prompt with the task statement, few-shot examples, and the test question; call `self.completion_fn(prompt=..., temperature=0.0, max_tokens=1)`; check correctness via `evals.record_and_check_match()`. Receives an `rng` for reproducibility. Do not pass the recorder manually — `eval_all_samples` sets it as the default.
 
-Register the custom eval the same way as a basic one (YAML `class:` path + `args:` matching the `__init__` signature), then `oaieval gpt-3.5-turbo arithmetic`.
+Register the custom eval the same way as a basic one (YAML `class:` path + `args:` matching the `__init__` signature), then `oaieval <current-model-id> arithmetic`.
 
 Key modules: `evals/api.py` (sampling utilities), `evals/record.py` (result logging), `evals/metrics.py` (aggregation, e.g. `get_accuracy`).
 
 ## Sources
 
 - https://developers.openai.com/api/docs/guides/evals
-- https://developers.openai.com/api/docs/guides/evaluation-getting-started
+- https://developers.openai.com/api/docs/deprecations.md
 - https://github.com/openai/evals
 - https://github.com/openai/evals/blob/main/README.md
 - https://github.com/openai/evals/blob/main/docs/build-eval.md
@@ -252,4 +151,4 @@ Key modules: `evals/api.py` (sampling utilities), `evals/record.py` (result logg
 - https://github.com/openai/evals/blob/main/docs/completion-fns.md
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/evals (now titled "Migrate from OpenAI Evals"), https://developers.openai.com/api/docs/guides/evaluation-getting-started, https://developers.openai.com/api/docs/deprecations.md, https://github.com/openai/evals (no archive banner; README says Python 3.9+, `pip install evals`, and that it is not accepting evals with custom code; README top note still says Evals can be configured in the OpenAI Dashboard, now stale). Not re-fetched: the openai/evals docs/*.md pages.
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/guides/evals, https://developers.openai.com/api/docs/deprecations.md, https://github.com/openai/evals (README, run-evals.md, pyproject.toml)

@@ -1,6 +1,6 @@
 # `codex exec`, headless runs, and CI
 
-Read when scripting Codex, wiring it into a pipeline, parsing its output, or handling credentials in automation. All facts as of 2026-08-05.
+Read when scripting Codex, wiring it into a pipeline, parsing its output, or handling credentials in automation. Facts as of 2026-12-25 (Codex CLI 0.180.0).
 
 ## Invocation forms
 
@@ -43,8 +43,13 @@ The first form is the one that matters in CI: pipe the failing tool's output in 
 | `-o` / `--output-last-message <path>` | Write the final message to a file |
 | `--skip-git-repo-check` | Run outside a Git repository |
 | `--approve-for-me` | Route approvals through automatic review with `workspace-write` |
-| `--trust` | Persist project trust so project config / MCP servers load (incompatible with `--ignore-user-config`) |
-| `--full-auto` | **No longer supported** — use `--sandbox workspace-write` |
+| `--trust` | Save project trust so project config / MCP servers load; persists even with `--ephemeral` and does not override an explicitly untrusted project; cannot be combined with `--ignore-user-config` |
+| `--full-auto` | **Removed** — use `--sandbox workspace-write` |
+| `--effort <level>` | Reasoning effort for the run |
+| `--web-search <mode>` | `disabled` \| `cached` \| `indexed` \| `live` |
+| `--approvals-reviewer <who>` | `user` or `auto-review` |
+| `--reasoning-summary`, `--verbosity`, `--service-tier` | Per-run output and tier controls |
+| `--cloud`, `--env <id>` | Run on Codex Cloud |
 | `-m` / `--model <id>` | Override the model for this run |
 | `--strict-config` | Unrecognized config keys become errors |
 
@@ -123,4 +128,5 @@ Set `required = true` on any `[mcp_servers.*]` entry a pipeline depends on. Othe
 - https://learn.chatgpt.com/docs/pricing
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: `codex exec --help` (0.180.0)
 Re-verified 2026-12-14: https://learn.chatgpt.com/docs/non-interactive-mode

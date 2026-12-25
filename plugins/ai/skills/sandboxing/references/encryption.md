@@ -6,7 +6,7 @@
 
 Sandboxes add no at-rest encryption; the question is which secrets the sandboxed process can read.
 
-- **Claude Code Bash sandbox:** commands inherit Claude Code's environment, "including any secrets in its environment", and by default can read the whole computer except denied directories, credential files included. There is no built-in credential deny list: only paths and variables you list in `sandbox.credentials` are restricted. `deny` unsets variables and blocks file reads.
+- **Claude Code Bash sandbox:** commands inherit Claude Code's environment, "including any secrets in its environment", and can read most of the computer. From v2.1.341 common credential locations (SSH, AWS, gcloud, Azure, Okta, Vault, Terraform, GnuPG, Claude tokens) are hidden by default; npm, GitHub CLI, Git, Docker and Kubernetes credentials and environment variables are not. `sandbox.credentials` restricts what you add; `deny` unsets variables and blocks file reads.
 - **Credential masking (`mask`):** the command sees a per-session sentinel and the proxy substitutes the real value only for allowed `injectHosts`. On Linux/WSL2 commands read a sentinel copy of the file; on macOS they can't read it at all. Masking falls back to `deny` for directories, globs, files over 8 MiB or non-UTF-8 files. `mask`, `tlsTerminate` and related keys are honored only from user, managed or `--settings` files, never from a repository's `.claude/settings*.json`.
 - **Scope:** `sandbox.credentials` covers sandboxed Bash only; set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` to strip credentials from all subprocesses.
 - **Containers/VMs:** keep credentials outside the boundary and inject them through a host-side proxy (Anthropic secure-deployment guidance; see `egress-and-secrets.md` for the mount exclusion list).
@@ -31,7 +31,7 @@ Sandboxes add no at-rest encryption; the question is which secrets the sandboxed
 ## Actions
 
 1. Keep TLS end-to-end (default CONNECT) unless you need `mask`; enable `tlsTerminate` only with `excludeDomains` for mTLS/pinned clients.
-2. List every credential file and variable in `sandbox.credentials` (`deny` or `mask`); there is no default deny list.
+2. List every credential file and variable the default hiding does not cover in `sandbox.credentials` (`deny` or `mask`); environment variables are never covered by default.
 3. Treat any interception CA as a high-value key: short lifetime, scoped trust, rotation plan; never commit it to the repo.
 4. Test from inside the sandbox: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`; success outside but failure inside means the proxy strips the hybrid group.
 5. For Codex cloud, put secrets in environment secrets (setup-only), not plain environment variables.
@@ -47,7 +47,9 @@ Sandboxes add no at-rest encryption; the question is which secrets the sandboxed
 - https://code.claude.com/docs/en/agent-sdk/secure-deployment (fetched 2026-08-05; see `egress-and-secrets.md`)
 - https://code.claude.com/docs/en/sandbox-environments (Claude Code on the web; fetched 2026-08-05; see `egress-and-secrets.md`)
 - https://code.claude.com/docs/en/network-config (CA/mTLS env vars; fetched 2026-08-05)
-- https://github.com/anthropic-experimental/sandbox-runtime (fetched 2026-08-05; see `sandbox-runtime.md`)
+- https://github.com/anthropics/sandbox-runtime (fetched 2026-08-05; see `sandbox-runtime.md`)
 - https://learn.chatgpt.com/docs/agent-approvals-security (OpenAI Codex; fetched 2026-12-05)
 - https://learn.chatgpt.com/docs/sandboxing (OpenAI Codex; fetched 2026-12-05)
 - https://go.dev/doc/godebug (Go runtime; fetched 2026-12-04 by an earlier agent)
+
+Re-verified 2026-12-25: https://code.claude.com/docs/en/sandbox-reference.md (default-hidden credentials)

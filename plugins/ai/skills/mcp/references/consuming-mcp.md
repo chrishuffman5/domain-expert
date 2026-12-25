@@ -31,7 +31,11 @@ Without `--transport http` the default transport is `stdio`. `claude mcp add` pr
 claude mcp list        # from the shell
 ```
 
-Inside a session, `/mcp` checks, manages, and authenticates servers. Status values: `✔ Connected`, `! Connected · tools fetch failed`, `! Needs authentication`, `✘ Failed to connect`, `✘ Connection error`, `⏸ Pending approval (run claude to approve)`. Legacy Windows consoles render `√` / `×` instead of the Unicode glyphs.
+Inside a session, `/mcp` checks, manages, and authenticates servers. Status values include: `✔ Connected`, `! Connected · tools fetch failed`, `! Needs authentication`, `✘ Failed to connect`, `✘ Connection error`, `⏸ Pending approval (run claude to approve)`. Legacy Windows consoles render `√` / `×` instead of the Unicode glyphs.
+
+Claude Code v2.1.323+ connects through a v2 client runtime that supports protocol revision `2026-07-28` and falls back to the earlier handshake for other servers. `MCP_PROTOCOL_NEGOTIATION=legacy` stops it asking; `MCP_SDK_GENERATION=v1` runs compatibility mode. That runtime also checks the OAuth issuer and refuses non-HTTPS, non-loopback token endpoints.
+
+`claude mcp login <name>` authenticates from the shell (`--no-browser` for SSH sessions). `claude mcp add --web <name> <https-url>` adds the server as a claude.ai connector instead of writing local config (paid claude.ai plan; v2.1.330+, Team/Enterprise v2.1.332+).
 
 ### Removing a server
 
@@ -99,12 +103,20 @@ Or set `env` in the `.mcp.json` entry directly. A server that connects but shows
 
 > Source: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
 
-(`docs.claude.com/en/docs/agents-and-tools/mcp-connector` 302-redirects to `platform.claude.com`, Anthropic's current API docs host; the content below was fetched from that redirected location on 2026-08-05.)
-
 Connects the Messages API directly to **remote** MCP servers with no separate MCP client.
 
-- **Current beta header:** `"anthropic-beta": "mcp-client-2025-11-20"`. The previous header `mcp-client-2025-04-04` is deprecated (migration below).
-- **Limitations:** only **tool calls** are supported of the full MCP feature set — no resources, prompts, or sampling through this connector. The server **must be publicly exposed over HTTP** (Streamable HTTP or SSE); local stdio servers cannot connect directly. Available on the Claude API, Claude Platform on AWS, and Microsoft Foundry (Hosted-on-Anthropic deployments only); **not** available on Amazon Bedrock or Google Cloud.
+- **Beta headers** (send exactly one `mcp-client` value):
+
+| Header | Pinned tool lists | Images from tools |
+|---|---|---|
+| `mcp-client-2026-11-21` (latest; rejects any other `mcp-client` header alongside it) | Yes | Yes, with exceptions |
+| `mcp-client-2026-09-15` | Yes | No |
+| `mcp-client-2025-11-20` | No | No |
+
+  `mcp-client-2025-04-04` is deprecated (migration below).
+- **Pinned tool lists:** with the two newer headers the response starts with an `mcp_tool_listing` block per server queried (check each block's `type`; do not read `content[0]`). Send the assistant turn back unchanged with the same header, or copy the block's `tools` (`name`, `description`, `input_schema`) into the toolset's `tools` field so the API stops asking the server.
+- **Images** (`mcp-client-2026-11-21`): `mcp_tool_result.content` can hold `image` blocks. The API may replace an image with a `text` block, for example with zero data retention, customer-managed keys, or pre-4.8 models. An image reaches Claude before your code sees it, so connect only trusted servers.
+- **Limitations:** only **tool calls** are supported of the full MCP feature set — no resources, prompts, or sampling through this connector. The server **must be publicly exposed over HTTP** (Streamable HTTP or SSE); local stdio servers cannot connect directly. Available (beta) on the Claude API, Claude Platform on AWS, Claude on Google Cloud (Anthropic managed) and Microsoft Foundry.
 - **Not covered by Zero Data Retention:** data exchanged with MCP servers (tool definitions and execution results) follows Anthropic's standard retention policy.
 - Supported in Batch requests too (`mcp_servers` in the Message Batches API), priced the same as regular Messages API MCP tool calls.
 
@@ -114,10 +126,10 @@ Connects the Messages API directly to **remote** MCP servers with no separate MC
 curl https://api.anthropic.com/v1/messages \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $ANTHROPIC_API_KEY" \
-  -H "anthropic-version: 2023-06-01" \
+  -H "anthropic-version: 2026-10-21" \
   -H "anthropic-beta: mcp-client-2025-11-20" \
   -d '{
-    "model": "claude-opus-5",
+    "model": "claude-opus-5-6",
     "max_tokens": 1000,
     "messages": [{"role": "user", "content": "What tools do you have available?"}],
     "mcp_servers": [
@@ -144,12 +156,13 @@ curl https://api.anthropic.com/v1/messages \
 | `default_config` | object | No | `{enabled, defer_loading}` applied to all tools unless overridden |
 | `configs` | object | No | Per-tool-name overrides, same shape as `default_config` |
 | `cache_control` | object | No | Prompt-caching breakpoint for this toolset |
+| `tools` | array | No | Pinned copy of the server's tool list (newer headers only) |
 
 Per-tool config fields: `enabled` (bool, default `true`) and `defer_loading` (bool, default `false` — used with the Tool search tool so descriptions are not sent up front).
 
 **Config merge precedence:** `configs[tool]` > `default_config` > system default.
 
-**Validation rules:** every `mcp_servers` entry must be referenced by exactly one `mcp_toolset`; each server can have only one toolset; unknown tool names in `configs` log a backend warning but do not error, since tool sets can be dynamic.
+**Validation rules:** every `mcp_servers` entry must be referenced by exactly one `mcp_toolset`; each server can have only one toolset; unknown tool names in `configs` are accepted, since tool sets can change. Claude Opus 5.6 and Sonnet 5.6 also validate server names (400 `mcp_server_name_invalid`): use short names of ASCII letters, digits, hyphens and underscores.
 
 ### Allowlist and denylist patterns
 
@@ -193,11 +206,11 @@ old tool_configuration.allowed_tools: [...]    -> new default_config.enabled=fal
 Use these instead of `mcp_servers` when you need **local stdio servers, MCP prompts, or MCP resources** — the raw `mcp_servers` parameter only supports remote-URL tool calls.
 
 ```bash
-pip install "anthropic[mcp]"                              # Python 3.10+
+pip install "anthropic[mcp]"                              # mcp 2.4+ needs Python 3.11+
 npm install @anthropic-ai/sdk @modelcontextprotocol/sdk    # TypeScript
 ```
 
-Helpers (TypeScript names): `mcpTools(tools, mcpClient)` converts MCP tools for `client.beta.messages.toolRunner()`; `mcpMessages(messages)` converts MCP prompt messages to Claude API message format; `mcpResourceToContent(resource)` converts an MCP resource to a content block; `mcpResourceToFile(resource)` converts an MCP resource to a file upload object. Conversion failures throw `UnsupportedMCPValueError` (Go: `UnsupportedValueError`; Java/C#: `AnthropicInvalidDataException`) for unsupported content types, MIME types, or resource links.
+Helpers (TypeScript names): `mcpTools(tools, mcpClient)` converts MCP tools for `client.beta.messages.toolRunner()`; `mcpMessages(messages)` converts MCP prompt messages to Claude API message format; `mcpResourceToContent(resource)` converts an MCP resource to a content block; `mcpResourceToFile(resource)` converts an MCP resource to a file upload object. Python names: `async_mcp_tool`, `mcp_message`, `mcp_resource_to_content`, `mcp_resource_to_file`. Conversion failures throw `UnsupportedMCPValueError` (Go: `UnsupportedValueError`; Java/C#: `AnthropicInvalidDataException`) for unsupported content types, MIME types, or resource links.
 
 ```python
 from anthropic.lib.tools.mcp import async_mcp_tool
@@ -210,7 +223,7 @@ async with stdio_client(server_params) as (read, write):
         await mcp_client.initialize()
         tools_result = await mcp_client.list_tools()
         runner = client.beta.messages.tool_runner(
-            model="claude-opus-5", max_tokens=1024,
+            model="claude-opus-5-6", max_tokens=1024,
             messages=[{"role": "user", "content": "What tools do you have available?"}],
             tools=[async_mcp_tool(tool, mcp_client) for tool in tools_result.tools],
         )
@@ -236,6 +249,11 @@ For remote MCP servers:
 | `require_approval` | Approval policy — `"always"`, `"never"`, or a filtered object |
 | `allowed_tools` | Array of tool names to expose |
 | `defer_loading` | Boolean — defer function/tool-definition loading |
+| `headers` | Optional HTTP headers sent to the server |
+| `allowed_callers` | `"direct"` and/or `"programmatic"` |
+| `tunnel_id` | Secure MCP Tunnel ID, used instead of `server_url` |
+
+Provide exactly one of `server_url`, `connector_id` or `tunnel_id`.
 
 For first-party connectors:
 
@@ -258,7 +276,7 @@ For first-party connectors:
 
 When approval is required the API returns an `mcp_approval_request` output item. The developer responds via `previous_response_id` with an `mcp_approval_response` input containing `approval_request_id` and `approve` (boolean). By default OpenAI requests approval before any data is shared with a connector or remote MCP server.
 
-### First-party connectors (8 available as of 2026-12-14)
+### First-party connectors (8 available as of 2026-12-25)
 
 > `connector_id` is **deprecated for models released after 2026-09-01** (existing models keep connector support); use `server_url` for remote servers or `tunnel_id` for private/on-prem servers via Secure MCP Tunnel. `defer_loading: true` can defer loading an MCP server's functions when using tool search.
 
@@ -292,4 +310,4 @@ Flagged risks: prompt injection via user-supplied content, data exposure to untr
 - https://modelcontextprotocol.io/docs/concepts/tools
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/tools-connectors-mcp, https://platform.claude.com/docs/en/agents-and-tools/mcp-connector.md (beta header `mcp-client-2025-11-20` and ZDR not-eligible unchanged), https://code.claude.com/docs/en/mcp.md (first ~100k chars)
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector, https://code.claude.com/docs/en/mcp, https://github.com/openai/openai-python (`types/responses/tool.py`, MCP tool fields and connector IDs only). The other OpenAI details were last checked 2026-12-14.

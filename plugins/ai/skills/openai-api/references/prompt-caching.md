@@ -77,3 +77,4 @@ For GPT-5.6+, place explicit `prompt_cache_breakpoint` markers after stable cont
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/prompt-caching, https://developers.openai.com/api/docs/guides/conversation-state
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/guides/prompt-caching

@@ -56,8 +56,8 @@ check_file memory   "${HOME}/.codex/AGENTS.md"
 check_file config   "${PROJECT_ROOT}/.codex/config.toml"
 check_file config   "${HOME}/.codex/config.toml"
 check_file config   "/etc/codex/config.toml"
-check_file managed  "/etc/codex/managed_config.toml"
 check_file managed  "/etc/codex/requirements.toml"
+check_file legacy   "/etc/codex/managed_config.toml"
 
 head2 "Google Gemini CLI"
 check_bin gemini --version
@@ -85,4 +85,5 @@ say "  Codex resolved config: run '/status' or '/debug-config' inside a session.
 #   https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
 #   https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md
 # Fetched: 2026-08-05
+# Re-verified 2026-12-25: https://github.com/openai/codex/blob/main/codex-rs/config/src/loader/mod.rs
 # Re-verified 2026-12-14: https://learn.chatgpt.com/docs/config-file/config-basic, https://learn.chatgpt.com/docs/agent-configuration/agents-md, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/settings.md, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md (paths unchanged; Gemini CLI is now Code Assist-scoped and free users moved to Antigravity CLI `agy`, which this script does not inventory; Codex cloud-managed config has no on-disk path)

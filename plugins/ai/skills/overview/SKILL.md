@@ -10,6 +10,8 @@ The routing skill for cross-cutting "how should we build this with AI agents?" q
 
 Always answer the layer and workflow-vs-agent questions first, then hand off to the specific sibling skill. Never re-derive a sibling's depth here — this skill is the map, not the territory. Comparison and selection are what this skill owns; the moment a question becomes "how do I configure/run *this* tool", route it to that tool's own skill.
 
+Harness releases as of 2026-12-25: Claude Code 2.1.358 (stable 2.1.352), Codex CLI 0.180.0, Gemini CLI 0.74.1.
+
 ## Routing map
 
 | The question is about… | Go to |
@@ -131,7 +133,7 @@ Read `references/context-engineering.md` for the full principles plus how a ship
 
 This section is the comparison grid only. Operational depth for each harness lives in its own skill — `claude-code`, `codex`, `github-copilot`, `cursor`, `pi`, `antigravity` — so answer "which one / how do they differ" here and route "how do I configure or run it" there. Gemini CLI has no dedicated skill; its coverage below and in `references/harness-landscape.md` is its only home. Google's Antigravity CLI (`agy`) is a separate product with its own skill, `antigravity`.
 
-Three major CLI coding-agent harnesses are compared below (grid written 2026-08-05; Codex rows re-checked 2026-12-14; Gemini CLI is now scoped to Gemini Code Assist Standard/Enterprise licenses, with free individual access moved to Google's Antigravity CLI `agy` on 2026-06-18 — see `references/harness-landscape.md`). They have converged on the same shape — a memory/instruction file, a layered config file, MCP for external tools, a sandbox plus approval policy, a headless mode, and admin-managed enterprise overrides — so evaluate on that grid rather than on feature lists.
+Three major CLI coding-agent harnesses are compared below (as of 2026-12-25; Gemini CLI is now scoped to Gemini Code Assist Standard/Enterprise licenses, with free individual access moved to Google's Antigravity CLI `agy` on 2026-06-18 — see `references/harness-landscape.md`). They have converged on the same shape — a memory/instruction file, a layered config file, MCP for external tools, a sandbox plus approval policy, a headless mode, and admin-managed enterprise overrides — so evaluate on that grid rather than on feature lists.
 
 | Axis | Claude Code | OpenAI Codex CLI | Google Gemini CLI |
 |---|---|---|---|
@@ -140,11 +142,11 @@ Three major CLI coding-agent harnesses are compared below (grid written 2026-08-
 | MCP config | `claude mcp add`, `.mcp.json`, scoped local/project/user | `[mcp_servers.<name>]` in `config.toml`, `codex mcp add` | `mcpServers` in `settings.json` |
 | Safety model | Permission modes + hooks | `sandbox_mode` × `approval_policy` (`on-request` / `never`; `untrusted` is retired) | `GEMINI_SANDBOX` mechanism + approval mode |
 | Headless | `claude -p` (JSON output) | `codex exec --json` | `gemini -p` |
-| Enterprise | Managed settings, managed MCP | `requirements.toml` (enforced) + `managed_config.toml` (defaults) | System `settings.json` + policy engine + wrapper script |
+| Enterprise | Managed settings, managed MCP | `requirements.toml` (enforced); `managed_config.toml` is legacy | System `settings.json` + policy engine + wrapper script |
 
 Directives:
 
-- Standardize on one harness per org, then encode team rules in the instruction file and enforce them through the managed/system config layer — not through onboarding docs. Only Codex's `requirements.toml` and Gemini's system settings are *enforced*; managed defaults are merely starting values a user can change.
+- Standardize on one harness per org, then encode team rules in the instruction file and enforce them through the managed/system config layer — not through onboarding docs. Put Codex constraints in `requirements.toml`: Codex still loads a Unix `/etc/codex/managed_config.toml` only as legacy requirements, and ignores the Windows one. Gemini system default files are starting values a user can override; system override settings are not.
 - Always keep required team guidance in the checked-in instruction file, not in per-user "memories" — memories are a recall layer, not the source of truth for rules that must always apply.
 - Never run any harness with sandboxing and approvals both disabled (`--yolo`, `danger-full-access`, YOLO mode) outside an already-hardened, disposable environment. Running arbitrary model-generated shell commands requires sandboxing, resource limits, command filtering, and logging before production use.
 - Nested instruction files beat root ones in both Codex and Gemini (later in the concatenation wins), so scope overrides by directory rather than growing one large file.
@@ -229,4 +231,6 @@ As of 2026-12, PQC in agentic AI systems is never decided by the model or harnes
 - https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/ (the claude.com URL now 308-redirects here)
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://github.com/openai/codex (config loader source; `codex` 0.180.0 `--help`), https://github.com/google-gemini/gemini-cli (README, docs)
+
 Re-verified 2026-12-14: https://code.claude.com/docs/en/overview.md, https://code.claude.com/docs/en/agent-sdk/overview.md, https://code.claude.com/docs/en/sub-agents.md, https://code.claude.com/docs/en/skills.md, https://www.anthropic.com/engineering/building-effective-agents, https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents, https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/, https://claude.com/blog/building-ai-agents-for-the-enterprise, https://developers.openai.com/api/docs/guides/agents, https://developers.openai.com/api/docs/guides/agents/orchestration, https://developers.openai.com/api/docs/guides/tools-local-shell, https://learn.chatgpt.com/docs/config-file/config-basic, https://learn.chatgpt.com/docs/developer-commands?surface=cli, https://learn.chatgpt.com/docs/non-interactive-mode, https://learn.chatgpt.com/docs/agent-approvals-security, https://learn.chatgpt.com/docs/agent-configuration/agents-md, https://learn.chatgpt.com/docs/extend/mcp?surface=cli, https://github.com/google-gemini/gemini-cli (+ docs/cli/settings.md, sandbox.md, enterprise.md)

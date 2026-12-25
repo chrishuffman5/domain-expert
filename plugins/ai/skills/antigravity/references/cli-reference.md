@@ -25,6 +25,8 @@ Load this for exact launch flags, defaults, and shell subcommands (`agy plugin`,
 | `--sandbox` | false | Force the terminal sandbox on; no effect where the sandbox is unavailable (1.4.4+) |
 | `--settings <json or file>` | `""` | Inline JSON starting with `{` or a file path; session-only overrides, schema-validated |
 | `--dangerously-skip-permissions` | false | Approve every tool call and turn the sandbox off (Deny rules still apply) |
+| `--hub`, `--hub-port <n>` | false, 0 | Serve the local Web UI instead of the TUI (default port 4400; 1.6.0+) |
+| `--server`, `--no-server` | false | Use or bypass the shared local server (1.6.0+) |
 | `--remote-control` | false | Open a Remote Control tunnel for this session |
 | `--remote-agent` | false | Run the conversation as a cloud Remote Agent (1.4.12+) |
 | `--project <id>` / `--new-project` | - / false | Project selection (used with `--remote-agent`) |
@@ -42,6 +44,8 @@ Load this for exact launch flags, defaults, and shell subcommands (`agy plugin`,
 
 | Command | Purpose |
 |---|---|
+| `agy agentview` | Agent View (1.6.0+) |
+| `agy server start\|status\|stop\|restart\|run` | Shared local CLI server (1.6.0+) |
 | `agy acp` | Agent Client Protocol stdio server for editors (Zed, JetBrains, custom); `agy acp --help` for its options |
 | `agy agents` (alias `agent`) | List custom agents |
 | `agy changelog` | Print release notes (also `agy -p "/changelog"`, no quota used) |
@@ -88,4 +92,4 @@ Load this for exact launch flags, defaults, and shell subcommands (`agy plugin`,
 - https://antigravity.google/docs/hooks
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25 against: CLI reference (other pages not re-read).

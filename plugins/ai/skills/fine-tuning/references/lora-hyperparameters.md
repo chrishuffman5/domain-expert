@@ -65,7 +65,7 @@ Read when choosing between LoRA/QLoRA/full fine-tuning, setting or debugging hyp
 
 > Source: https://platform.openai.com/docs/guides/fine-tuning-best-practices
 
-This page is scoped to optimizing a fine-tuning run already underway; it does not compare fine-tuning against prompt engineering or RAG.
+This guidance is about data quality for a tuning run; it does not compare fine-tuning against prompt engineering or RAG. OpenAI's own tuning service is shut down, but the checks apply to any trainer.
 
 - "A smaller amount of high-quality data is generally more effective than a larger amount of low-quality data." Quality before quantity.
 - To test whether more data will help: fine-tune on the full dataset versus half of it and compare. Expect a similar magnitude of improvement each time the training set doubles (roughly logarithmic returns).

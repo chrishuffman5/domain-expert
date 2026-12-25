@@ -7,7 +7,7 @@ Read this before you put jev anywhere a wrong answer costs something: gating age
 > Source: https://docs.typesafe.ai/model-jaggedness.md
 > Source: https://docs.typesafe.ai/model-jaggedness/jev-1.13.md
 
-CHANGED since 2026-09-23: the canonical page is now **unversioned** (`/model-jaggedness.md`), says "Many of these will be fixed in later versions", and publishes no numeric failure rates. **There is no jev-1.14 jaggedness page** (both candidate URLs return 404). The per-version 1.13 URL still resolves with the same content.
+CHANGED since 2026-09-23: the canonical page is now **unversioned** (`/model-jaggedness.md`), says "Many of these will be fixed in later versions", and publishes no numeric failure rates. **There is no jaggedness page specific to 1.14 or 1.16.** TypeSafe says 1.16 resists prompt injection better and verifies numbers, dates and unit conversions better (https://docs.typesafe.ai/changelog); the list below still applies and no benchmark is published. The per-version 1.13 URL still resolves with the same content.
 
 | # | Weakness | Design response |
 |---|---|---|
@@ -75,7 +75,7 @@ The page also advises against asking the model what code can compute, bundling s
 > Source: https://typesafe.ai/legal/data-processing
 
 - **No training on input**: "We will not train or fine tune any artificial intelligence or machine learning models on your prompts or other Input." Input covers `state`, question text and option labels (and image assets).
-- Retention: "as long as reasonably necessary"; no fixed period, no API-specific retention. US hosting. The policy says "no guarantees as to the security or privacy of your data."
+- Retention: "as long as reasonably necessary"; no fixed period, no API-specific retention. US hosting (the default host also processes in the EU and APAC from mid-January 2027; `api.us.typesafe.ai` stays US-only, https://typesafe.ai/blog/jev-1-16). The policy says "no guarantees as to the security or privacy of your data."
 - **Zero data retention** is enterprise-only, requested through the support form `https://support.typesafe.ai/forms/support-request`. CHANGED: the old `privacy@typesafe.ai` route no longer appears.
 - DPA: customer is controller, TypeSafe processor; breach notice within 72 hours; EU SCCs (Module 2, and 3), **UK Addendum** (CHANGED: not "UK IDTA"), Swiss terms; Irish law; 15 days to object to new subprocessors (list at `https://trust.typesafe.ai/subprocessors`); one audit per 12 months at your cost.
 - The 1.14 blog mentions an opt-in query-sharing programme for weakness review and says TypeSafe "still won't train on queries."
@@ -97,7 +97,7 @@ The page also advises against asking the model what code can compute, bundling s
 
 > Source: https://status.typesafe.ai
 
-- Informational only; no SLA or uptime commitment. Components now include regional hostnames `api.us.typesafe.ai`, `api.us-east-1.typesafe.ai`, `api.us-east-2.typesafe.ai`, `api.us-west-2.typesafe.ai`, whose use is not documented elsewhere. Do not hardcode them.
+- Informational only; no SLA or uptime commitment. Components now include regional hostnames `api.us.typesafe.ai`, `api.us-east-1.typesafe.ai`, `api.us-east-2.typesafe.ai`, `api.us-west-2.typesafe.ai`, `api.us.typesafe.ai` is the documented US-only endpoint; do not hardcode the single-region names.
 - Incidents since launch include API degradation on 2026-09-21, 09-23 and 09-28, a 45-minute us-east-1 latency incident on 2026-10-14 (1.14 release day) and a 1 h 15 min system overload on 2026-10-30. Uptime shown for api.typesafe.ai: 99.943% (30 d), 99.850% (60 d).
 - Code defensively: timeouts, back-off on 429/529 (SDK default), circuit-break on repeated 5xx, and a defined fallback (human queue or LLM) for when jev is down.
 

@@ -7,11 +7,7 @@
 An eval harness stores test sets, golden answers, model outputs, grader transcripts and API keys. Unless a hosted service is used, all of these are ordinary files you own.
 - **Local/CI harnesses:** open-source frameworks such as `openai/evals` and `anthropics/evals`, and repo trigger-eval JSON, add no encryption. Results and `.jsonl` logs land on disk or as CI artifacts. Encrypt the volume or bucket, and keep held-out sets out of public repos to avoid contamination.
 - **API keys:** read from environment or CI secrets. Never commit them in eval configs or notebooks.
-- **OpenAI hosted Evals:**
-  - `/v1/evals` application state is kept **until deleted**, plus abuse-monitoring logs for up to 30 days. Not ZDR-eligible.
-  - Uploaded datasets (`/v1/files`) follow the same rule, and can auto-delete via `expires_after`.
-  - EKM (keys in your AWS KMS, Google Cloud KMS or Azure Key Vault) encrypts application state.
-  - Hosted Evals is winding down (see `versions/openai-hosted-evals-2026.md`). Export and delete data before shutdown.
+- **OpenAI:** hosted Evals shut down on 2026-11-30. Files uploaded for past evals (`/v1/files`) are kept until deleted unless `expires_after` was set; delete the ones you no longer need. EKM (keys in your AWS KMS, Google Cloud KMS or Azure Key Vault) encrypts application state.
 - **Anthropic Console evaluation tool / Claude API:** retention and encryption were not re-fetched this round. Use the `claude-api` skill for Anthropic data-retention specifics.
 - **Bedrock model evaluation jobs** (AWS): pass a customer-managed KMS key in `customerEncryptionKeyId` on `CreateEvaluationJob`.
 
@@ -28,13 +24,13 @@ An eval harness stores test sets, golden answers, model outputs, grader transcri
 ## Actions
 
 1. Keep held-out sets and transcripts in encrypted, access-controlled storage, and never in public repos.
-2. Delete hosted eval runs and files when done. Set `expires_after` on OpenAI files.
+2. Delete uploaded eval files when done. Set `expires_after` on OpenAI files.
 3. Enable EKM (OpenAI) or KMS keys on evaluation jobs (Bedrock) when key custody matters.
 4. Pin harness runtimes to OpenSSL 3.5+ and record `ssl.OPENSSL_VERSION` in eval run metadata.
 
 ## Verification gaps
 
-- At-rest cipher for OpenAI Evals data and Anthropic Console eval data: not stated or not fetched as of 2026-12-05.
+- At-rest cipher for OpenAI files and Anthropic Console eval data: not stated or not fetched as of 2026-12-05.
 
 ## Sources
 

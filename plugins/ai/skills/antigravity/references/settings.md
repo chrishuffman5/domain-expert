@@ -29,7 +29,7 @@ Load this to edit `~/.gemini/antigravity-cli/settings.json`, to find which file 
 4. Built-in defaults.
 
 - Permission rules: Deny > Ask > Allow; `strict` and `always-proceed` presets beat auto mode. `/permissions` writes to Project, Shared or Global scope.
-- Managed (admin) settings file path: docs do not state it. Changelog-only admin keys: `pluginControls.pluginsDisabled`, `marketplaceDisabled`, `gateway.routeWebFetch`, `featureControls.remoteControlEnabled`, `models.list[]`, `proxy.address`. Treat them as enterprise-managed, not user-settable.
+- Organizations without Gemini Enterprise cloud admin controls can enforce `agentControls`, `browserControls`, `mcpControls` and `featureControls` with an MDM-deployed `admin_settings.json` (1.5.32+; cloud controls take precedence). Its path is not stated in the changelog. Other changelog-only admin keys: `pluginControls.pluginsDisabled`, `marketplaceDisabled`, `gateway.routeWebFetch`, `models.list[]`, `proxy.address`.
 
 ## File behaviour
 > Source: https://antigravity.google/docs/settings
@@ -74,6 +74,8 @@ Load this to edit `~/.gemini/antigravity-cli/settings.json`, to find which file 
 | `queuedMessages` | `queue` | `send-immediately` |
 | `clearScrollbackOnResize` | true | |
 | `useTerminalCursor` | false | |
+| `terminalTitle` | `off` | Tab title with status, session and project (1.6.4) |
+| `showHeadlessSessions` | `on` | Show headless runs in `/resume` and Agent View (1.6.4) |
 
 ## Object keys
 > Source: https://antigravity.google/docs/settings
@@ -117,4 +119,4 @@ A fuller CI-oriented version is in `assets/settings.ci.json`.
 - https://antigravity.google/docs/cli/headless
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25 against: repo CHANGELOG (other pages not re-read).

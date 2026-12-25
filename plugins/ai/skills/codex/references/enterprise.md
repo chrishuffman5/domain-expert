@@ -1,6 +1,6 @@
 # Codex enterprise controls
 
-Read when rolling Codex out across an organization, when enforcing policy that users cannot override, or when a user reports that a setting "reverted by itself". All facts as of 2026-08-05.
+Read when rolling Codex out across an organization, when enforcing policy that users cannot override, or when a user reports that a setting "reverted by itself". Facts as of 2026-12-25.
 
 ## Two independent layers
 
@@ -54,17 +54,20 @@ Pages linked from this guide but **not fetched into this corpus**: `/codex/enter
 | File | Force | Conflict behavior |
 |---|---|---|
 | `requirements.toml` | Non-overrideable constraints on security-sensitive settings | The local client falls back to a compatible value **and notifies the user** |
-| `managed_config.toml` | Starting values applied at client launch | Users may change them mid-session; defaults reapply on next startup. **Not enforced** |
+| `managed_config.toml` (legacy) | Starting values applied at client launch | Users may change them mid-session; defaults reapply on next startup. **Not enforced** |
 
 That reapply-on-restart behavior is exactly the "it reverted by itself" report — a managed default, not a bug.
 
 File locations:
 
-| Platform | Path |
+| File | Path |
 |---|---|
-| Linux / macOS | `/etc/codex/managed_config.toml` |
-| Windows | `~/.codex/managed_config.toml` |
+| `requirements.toml`, Linux / macOS | `/etc/codex/requirements.toml` |
+| `requirements.toml`, Windows | `%ProgramData%\OpenAI\Codex\requirements.toml` |
+| `managed_config.toml` (legacy), Unix | `/etc/codex/managed_config.toml` |
 | macOS MDM | Preference domain `com.openai.codex`, keys `config_toml_base64` and `requirements_toml_base64` |
+
+`CODEX_HOME/managed_config.toml` is no longer supported on Windows: the file is ignored with a warning. Use `requirements.toml` for enforced settings and `config.toml` for defaults.
 
 ## What `requirements.toml` can enforce
 
@@ -80,7 +83,8 @@ File locations:
 - Network access allow/deny domain lists
 - Filesystem deny-read patterns
 - Appshots and device remote-control toggles
-- `allow_managed_hooks_only = true` — claimed in the 2026-08 corpus (per `docs/config.md`); **not found on the 2026-12-14 managed-configuration page** (unverified). That page instead says to pin `[features].hooks = true` in `requirements.toml`. Other documented keys: `allowed_approvals_reviewers`, `allowed_web_search_modes`, `allowed_permission_profiles`, `[network_proxy]`, `[browser_use]`, `[computer_use]`. Windows requirements path: `%ProgramData%\OpenAI\Codex\requirements.toml`.
+- `allow_managed_hooks_only = true` (pin `[features].hooks = true` as well)
+- `allowed_approvals_reviewers`, `allowed_web_search_modes`, `allowed_permission_profiles`, `allowed_login_methods`, `allowed_model_providers`, `cli_auth_credentials_store`, `allow_remote_control`, `[network_proxy]`, `[browser_use]`, `[computer_use]`
 
 ```toml
 # requirements.toml
@@ -100,7 +104,7 @@ identity = { command = "codex-mcp" }
 ```
 
 ```toml
-# managed_config.toml
+# managed_config.toml (legacy)
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 
@@ -134,4 +138,4 @@ Note that a client-side policy file is not a hard security boundary on a machine
 - https://learn.chatgpt.com/docs/config-file/config-basic
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://learn.chatgpt.com/docs/enterprise/managed-configuration
+Re-verified 2026-12-25: https://learn.chatgpt.com/docs/enterprise/managed-configuration, https://github.com/openai/codex (requirements schema and loader)

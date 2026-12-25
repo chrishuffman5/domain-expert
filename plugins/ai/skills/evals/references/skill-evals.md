@@ -156,11 +156,11 @@ This is the same shape as this marketplace's per-plugin `evals/trigger-evals.jso
 ### Running the eval
 
 ```shell
-codex exec --json --full-auto "<prompt>"
+codex exec --json --sandbox workspace-write "<prompt>"
 ```
 
 - `--json` — emits a JSONL stream of structured events to stdout.
-- `--full-auto` — enables filesystem modifications; apply least privilege.
+- `--sandbox workspace-write` — allows filesystem writes in the workspace; apply least privilege. Codex CLI 0.180.0 rejects the older `--full-auto` flag, which the OpenAI blog post still shows.
 - `--output-schema` — constrains the response to a JSON Schema for consistent grading.
 
 ### Deterministic grading over the JSONL trace
@@ -171,7 +171,7 @@ const { writeFileSync, existsSync } = require("fs");
 const path = require("path");
 
 function runCodex(prompt, outJsonlPath) {
-  const res = spawnSync("codex", ["exec", "--json", "--full-auto", prompt], { encoding: "utf8" });
+  const res = spawnSync("codex", ["exec", "--json", "--sandbox", "workspace-write", prompt], { encoding: "utf8" });
   writeFileSync(outJsonlPath, res.stdout, "utf8");
   return { exitCode: res.status ?? 1, stderr: res.stderr };
 }
@@ -255,4 +255,6 @@ Core principle: "measure what matters" — establish checkable success definitio
 - https://code.claude.com/docs/en/plugin-evals.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/plugin-evals.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise.md, `codex exec --help` (codex-cli 0.180.0), `claude plugin eval --help`
+
 Re-verified 2026-12-14: https://code.claude.com/docs/en/plugin-evals.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise.md, https://developers.openai.com/blog/eval-skills (codex exec --json / --output-schema methodology, 10-20 prompt CSV start: confirmed)

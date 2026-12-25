@@ -8,7 +8,7 @@ Read this when you are estimating cost, sizing requests, handling failures, or w
 > Source: https://typesafe.ai
 > Source: https://typesafe.ai/blog/introducing-system-one-models-and-jev (vendor blog)
 
-- **$0.042 per million input tokens** ($42 per billion) for both `jev-1.14.0` and `jev-1.13.0`. **Output tokens are free** (`usage.output_tokens` is reported but not billed).
+- **$0.042 per million input tokens** ($42 per billion) standard for `jev-1.16.0`, `jev-1.14.0` and `jev-1.13.0`; `jev-1.16.0` is $0.021 through 2026-12-31 (UTC). The US-only endpoint `api.us.typesafe.ai` costs 1.1 times the model rate. **Output tokens are free** (`usage.output_tokens` is reported but not billed).
 - Long context costs the same per token. Image tokens bill as input at the normal price and count toward context; image-token estimation guidance is "forthcoming".
 - No free tier is documented by TypeSafe (press reported $5 free credit when the waitlist dropped [UNVERIFIED]).
 - The vendor says pricing may be subsidised and expects it to "go down, not up". Treat current rates as early-access, not a contract.
@@ -26,7 +26,7 @@ Read this when you are estimating cost, sizing requests, handling failures, or w
 |---|---|---|
 | Context per request | **64k tokens** | state + all questions |
 | Context per question | **32k tokens** | state + the longest single question; the limit long conversations hit first |
-| Long context (opt-in) | **262k** for both | header `TypeSafe-Danger-Zone-Long-Context: true`; 1.13 and 1.14; "slower and less accurate" |
+| Long context (opt-in) | **262k** for both | header `TypeSafe-Danger-Zone-Long-Context: true`; all three versions; "slower and less accurate" |
 | Over the context limit | 400 with `max_tokens_exceeded` | |
 | Request body | 32 MiB (headers excluded), compressed and decompressed | 413 above |
 | Body format | UTF-8 JSON without BOM, or `multipart/form-data` for images | |

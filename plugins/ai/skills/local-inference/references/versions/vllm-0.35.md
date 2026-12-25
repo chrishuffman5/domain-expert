@@ -1,4 +1,9 @@
-# vLLM Changes up to 0.35
+# vLLM Changes up to 0.36
+
+## 0.36.0
+> Source: https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/security.md
+
+Tagged `v0.36.0`; PyPI latest is still 0.35.0 (2026-12-25). RL control endpoints (`/pause` to `/get_world_size`, including `/update_weights`) register only with `VLLM_SERVER_DEV_MODE=1`, so RL trainers that drive a vLLM server must set it and keep the port private. The other 0.36.0 changes were not reviewed; read the release notes before upgrading.
 
 ## 0.35.0
 > Source: https://github.com/vllm-project/vllm/releases/tag/v0.35.0

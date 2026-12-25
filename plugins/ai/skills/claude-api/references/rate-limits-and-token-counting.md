@@ -43,21 +43,21 @@ Columns are RPM / ITPM / OTPM.
 |---|---|---|---|
 | Claude Fable 5.2 | 4,000 / 500k / 100k | 10,000 / 1.5M / 300k | 13,000 / 4M / 800k |
 | Claude Fable 5.1 and Fable 5 (combined)* | 4,000 / 500k / 100k | 10,000 / 1.5M / 300k | 13,000 / 4M / 800k |
-| Claude Opus 5.5 | 4,000 / 2M / 400k | 10,000 / 5M / 1M | 13,000 / 10M / 2M |
+| Claude Opus 5.6 and 5.5 (combined) | 4,000 / 2M / 400k | 10,000 / 5M / 1M | 13,000 / 10M / 2M |
 | Claude Opus 5 | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
 | Claude Opus 4.x** | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
-| Claude Sonnet 5.5 | 4,000 / 2M / 400k | 10,000 / 5M / 1M | 13,000 / 10M / 2M |
+| Claude Sonnet 5.6 and 5.5 (combined) | 4,000 / 2M / 400k | 10,000 / 5M / 1M | 13,000 / 10M / 2M |
 | Claude Sonnet 5 | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
 | Claude Sonnet 4.6 | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
 | Claude Haiku 5.5 | 4,000 / 2M / 400k | 10,000 / 5M / 1M | 13,000 / 10M / 2M |
 | Claude Haiku 4.5 | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
 
 \* Fable 5.1 and Fable 5 share one bucket; **Fable 5.2 has its own separate limit**. Mythos 5.2, 5.1 and 5 share a separate combined limit.
-\*\* Opus 4.x is a **combined** bucket across Opus 4.8/4.7/4.6/4.5 (Opus 4.5 is deprecated); Opus 5.5 and Opus 5 each have their own.
+\*\* Opus 4.x is a **combined** bucket across Opus 4.8/4.7/4.6/4.5 (Opus 4.5 is deprecated); Opus 5.6/5.5 share one bucket and Opus 5 has its own.
 
-Fable's ITPM/OTPM stay markedly lower than Opus/Sonnet at every tier — plan Fable throughput separately. Claude 5.5 models get 4,000 RPM at Start (vs 1,000 for their 5/4.x predecessors). The page no longer lists Haiku 3.5 (retired).
+Fable's ITPM/OTPM stay markedly lower than Opus/Sonnet at every tier — plan Fable throughput separately. Claude 5.5 and 5.6 models get 4,000 RPM at Start (vs 1,000 for their 5/4.x predecessors). The page no longer lists Haiku 3.5 (retired).
 
-**Ramp limits** (new): a separate cap on how fast per-model token usage can grow; a sharp burst can 429 even under ITPM/OTPM. `error.details.error_code` is `ramp_limit_exceeded` (vs `enforced_spend_limit_reached` for the monthly cap, which has no `retry-after`). Hold traffic steady and raise by at most one step per minute; batches are exempt. **Fast mode** has dedicated rate limits and ramp limits (Fable 5.2, Mythos 5.2, Opus 5.5, Opus 5), returning `anthropic-fast-*` headers.
+**Ramp limits** (new): a separate cap on how fast per-model token usage can grow; a sharp burst can 429 even under ITPM/OTPM. `error.details.error_code` is `ramp_limit_exceeded` (vs `enforced_spend_limit_reached` for the monthly cap, which has no `retry-after`). Hold traffic steady and raise by at most one step per minute; batches are exempt. **Fast mode** has dedicated rate limits and ramp limits (separate from standard speed; Opus 5.6 and 5.5 share one where both offer it), returning `anthropic-fast-*` headers.
 
 Custom tier limits above Scale are negotiated with sales.
 
@@ -99,12 +99,12 @@ Request increases via **Request tier increase** on the Rate limits page in the C
 
 > Source: https://platform.claude.com/docs/en/build-with-claude/token-counting
 
-`POST /v1/messages/count_tokens` accepts the same structured inputs as Messages (system, tools, images, PDFs, thinking blocks) and returns only the input estimate. It is **free** and does not consume Messages rate limit — it has its own RPM pool: Start 2,000/min, Build 4,000/min, Scale 8,000/min.
+`POST /v1/messages/count_tokens` accepts the same structured inputs as Messages (system, tools, images, PDFs, thinking blocks) and returns only the input estimate. It is **free** and does not consume Messages rate limit — it has its own RPM pool: Start 5,000/min, Build 10,000/min, Scale 20,000/min.
 
 ```bash
 curl https://api.anthropic.com/v1/messages/count_tokens \
   -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
-  -d '{"model":"claude-opus-5","system":"You are a scientist","messages":[{"role":"user","content":"Hello, Claude"}]}'
+  -d '{"model":"claude-opus-5-6","system":"You are a scientist","messages":[{"role":"user","content":"Hello, Claude"}]}'
 ```
 
 Response: `{"input_tokens": 14}`.
@@ -123,4 +123,4 @@ Caveats that make the number differ from your bill:
 - https://platform.claude.com/docs/en/build-with-claude/token-counting
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://platform.claude.com/docs/en/api/rate-limits.md
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/api/rate-limits.md, https://platform.claude.com/docs/en/build-with-claude/token-counting.md (rate limits)

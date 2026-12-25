@@ -8,9 +8,9 @@ license: MIT
 
 Configure, secure, and operate Cursor: the desktop IDE agent, its rule and context system, MCP and hook wiring, cloud agents, the CLI, and enterprise/privacy administration.
 
-Corpus fetched 2026-08-05 from `cursor.com/docs`, `cursor.com/pricing`, `cursor.com/security`, and `cursor.com/privacy`; re-verified 2026-12-14. Several documented sub-pages were not retrieved — see **Documentation gaps** before asserting anything not stated here.
+Corpus fetched 2026-08-05 from `cursor.com/docs`, `cursor.com/pricing`, `cursor.com/security`, and `cursor.com/privacy`; re-verified 2026-12-14, with releases, models, plans, and the `grok` CLI re-checked 2026-12-25. **Latest releases listed as of 2026-12-25: Desktop 3.35 (2026-12-16), CLI 2.0.13 (2026-12-05), iOS 1.19.0, Android 0.4.0 beta** (https://grok.com/product/build/changelog). Several documented sub-pages were not retrieved — see **Documentation gaps** before asserting anything not stated here.
 
-**Rebrand (2026-12-14):** Cursor was acquired by SpaceX (announced 2026-08-14). `cursor.com/docs/*` now redirects to `docs.grok.com/build/agents-window/*`, where the product is called **Grok Build** ("Agents Window" = the desktop editor; a separate `grok` Terminal UI is documented at `docs.grok.com/build/overview`), and `cursor.com/pricing` redirects to `grok.com/pricing`. cursor.com marketing, the changelog, and the installer still say "Cursor". Config paths are unchanged (`.cursor/rules`, `.cursor/mcp.json`, `.cursor/hooks.json`, `.cursor/permissions.json`, `.cursor/environment.json`, `~/.cursor/`). Treat "Cursor" and "Grok Build (Agents Window)" as the same editor and mirror the user's wording; the `grok` TUI is a different CLI from the `agent` CLI below.
+**Rebrand:** Cursor was acquired by SpaceX (announced 2026-08-14). `cursor.com/docs/*` now redirects to `docs.grok.com/build/agents-window/*`, where the product is called **Grok Build** ("Agents Window" = the desktop editor; the `grok` CLI is documented at `docs.grok.com/build/overview`), and `cursor.com/pricing` redirects to `grok.com/pricing`. cursor.com marketing, the changelog, and the installer still say "Cursor". Config paths are unchanged (`.cursor/rules`, `.cursor/mcp.json`, `.cursor/hooks.json`, `.cursor/permissions.json`, `.cursor/environment.json`, `~/.cursor/`). Treat "Cursor" and "Grok Build (Agents Window)" as the same editor and mirror the user's wording; CLI 2.0.5 (2026-11-30) unified Grok Build 2.0 with Cursor's agent harness, so confirm which binary and version the user has before quoting `agent` flags from the section below.
 
 ## Answering rules
 
@@ -24,7 +24,7 @@ Never present Run Mode "Run Everything" as acceptable outside an isolated VM or 
 
 Never claim Cursor has a Memories feature separate from Rules. No such documentation page was findable on 2026-08-05 (see gaps); say so and route the user to Rules + `AGENTS.md` for persistent instructions.
 
-Never state per-model context-window sizes beyond what the models-and-pricing page says (e.g. Grok 4.7 256k default / 500k variant, Opus 5.5 and Sonnet 5.5 up to 1M); other per-model sizes are unverified.
+Never state per-model context-window sizes beyond what the models-and-pricing page says (e.g. Grok 4.7 256k default / 500k variant, Opus 5.6 300k default, up to 1M); other per-model sizes are unverified.
 
 ## Install and platforms
 
@@ -252,7 +252,7 @@ In headless mode, `--force` (alias `--yolo`) lets the agent write files directly
 
 The CLI reads `.cursor/rules`, loads root `AGENTS.md` and `CLAUDE.md` as rules, and auto-detects `mcp.json`. Worktrees land in `~/.cursor/worktrees/<reponame>/<name>`.
 
-The `agent` CLI docs (`cursor.com/docs/cli/*`) now redirect to the Grok Build **Terminal UI** docs, which describe a different binary: `grok` (install `curl -fsSL https://x.ai/cli/unified/install.sh | bash`; `grok -p "..."`, `--output-format plain|json|streaming-json`, `--always-approve`, `grok agent stdio` for ACP; sign-in via browser, `grok login --device-auth`, or `XAI_API_KEY`; config in `~/.grok/config.toml`). The Agents Window docs call `cursor-agent` the "legacy CLI". Flags in this section were verified against the 2026-08-05 pages only and could not be re-confirmed; treat them as unverified.
+The `agent` CLI docs (`cursor.com/docs/cli/*`) redirect to Grok Build pages. The current CLI is `grok`: install `curl -fsSL https://x.ai/cli/unified/install.sh | bash` (Windows: `irm https://x.ai/cli/unified/install.ps1 | iex`); headless `grok -p "..."` with `--output-format plain|json|streaming-json` and `--always-approve` (alias `--yolo`); `--allow`/`--deny`, `--sandbox`, `--max-turns`; `grok agent stdio` for ACP; sign-in via browser, `grok login --device-auth`, or `XAI_API_KEY`; config in `~/.grok/config.toml`; `grok update`. Add `--no-auto-update` in CI. The `agent` commands and flags above date from 2026-08-05 pages and are unverified against the unified CLI, including whether `CURSOR_API_KEY` still applies.
 
 ## Agent Review and Bugbot
 
@@ -268,11 +268,13 @@ Bugbot is billed usage-based on Pro and above, and is the agentic code-review of
 
 Plans changed (docs.grok.com/build/agents-window/models-and-pricing, grok.com/pricing): Grok Build is sold through **The X Subscription** — Free, Plus ($8/mo), Premium ($30), Super ($100), Ultra ($200), plus Teams and Enterprise. Paid plans have **one weekly pool** of included usage (Plus 1x, Premium 4x, Super 15x, Ultra 50x) covering Grok 4.7, 4.6, 4.5 and Composer 2.5, shared across the editor, TUI, Cloud Agents, and Grok apps. Third-party models (Claude, GPT, Gemini, Muse) are available from Premium up at API list price from prepaid credit; Teams/Enterprise add the **Grok Build Token Rate** on eligible models. Cloud Agents/Automations/Bugbot start at Premium. The old Pro / Pro+ / Ultra / Start / Teams Standard-Premium plans are now "legacy plans" that keep their two monthly pools; Max Mode applies only to legacy request-based plans (+20%).
 
+**Newest third-party models listed (2026-12-25):** Claude Opus 5.6 ($4 / $20 per 1M), Claude Sonnet 5.6 ($2 / $10), Claude Fable 5.2, GPT-6.3 Astra, Gemini Helium ($1.50 / $7.50).
+
 **Auto modes:** Auto/Router optimizes for Cost, Balance, or Intelligence (Cursor Router announced 2026-07-22; now "Grok Build Router" on Teams/Enterprise, which picks among included and third-party models per request). Auto is not available on the Plus plan.
 
-**Max Mode** extends a model's context window beyond the default and applies **only to legacy request-based plans**, billed at API rate **+20%**. Several current models (Claude Fable 5.2, Opus 5.5, Sonnet 5.5, GPT-6.x) *require* Max Mode on those legacy plans. On Teams/Enterprise the surcharge is the **Grok Build Token Rate** on eligible third-party models (the $0.25/M figure from August was not re-confirmed). Regional data residency adds a 10% uplift.
+**Max Mode** extends a model's context window beyond the default and applies **only to legacy request-based plans**, billed at API rate **+20%**. Some current capabilities (for example Fast mode and 1M context on Claude Opus 5.6) require Max Mode on those legacy plans. On Teams/Enterprise the surcharge is the **Grok Build Token Rate** of $0.25 per million tokens on eligible third-party requests. Regional data residency adds a 10% uplift.
 
-For cross-vendor model capability comparison and tier choice, defer to `model-selection`. Plan tiers and per-model rates as of 2026-12-14 are in `references/models-and-pricing.md`.
+For cross-vendor model capability comparison and tier choice, defer to `model-selection`. Plan tiers and per-model rates as of 2026-12-25 are in `references/models-and-pricing.md`.
 
 ## Enterprise and privacy
 
@@ -303,7 +305,7 @@ State these as unknown rather than guessing:
 - **Memories** — no official page for a Memories feature distinct from Rules was findable on 2026-08-05 (direct URL attempts 404'd, `llms.txt` has zero "memor" hits, no changelog entry). Do not describe its storage, scope, or UI.
 - **`.cursorignore`** — referenced by the agent/sandbox docs but its file format and precedence were never documented on a fetched page.
 - **Per-model context windows** beyond those on the pricing page — per-model reference pages were not fetched.
-- **Exhaustive `agent` (legacy) CLI reference** — the cursor.com/docs/cli pages now redirect to the `grok` Terminal UI docs; `agent` flags are unconfirmed since August.
+- **Legacy `agent` CLI reference** — the cursor.com/docs/cli pages redirect to Grok Build pages; `agent` flags and their fate after the CLI 2.0 unification are unconfirmed since August.
 - **Debug Mode and Design Mode**, and the browser/search/canvas tool pages — listed but not fetched.
 - **Enterprise sub-pages** — admin-setup-guide, organizations, network-configuration, endpoint-security, llm-safety-and-controls, pooled-usage, compliance-and-monitoring, BAA, deployment-patterns, security-hardening. Admin API endpoints/schemas, service-account setup, and audit-log schema are unconfirmed.
 - **Whether Privacy Mode changes indexing behavior** (e.g. skipping embeddings) is not stated on the indexing page.
@@ -312,7 +314,7 @@ State these as unknown rather than guessing:
 ## Official Vendor Sources
 Cite and fetch only these domains for Cursor; anything else needs owner vetting.
 - Vendor: Anysphere (Cursor)
-- Domains: `cursor.com`, `trust.cursor.com`
+- Domains: `cursor.com`, `trust.cursor.com`, `docs.grok.com`, `grok.com`
 - Key pages: https://cursor.com/security, https://cursor.com/privacy, https://trust.cursor.com/faq
 
 ## Post-Quantum Cryptography (PQC)

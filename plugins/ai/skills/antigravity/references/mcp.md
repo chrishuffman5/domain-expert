@@ -60,6 +60,7 @@ Load this to add, debug or authenticate an MCP server for `agy` or the App. For 
 - PKCE flow. Client registration order: manual `oauth` credentials, then CIMD, then DCR.
 - Redirect URI `https://antigravity.google/oauth-callback`; Remote Agents use `https://antigravity.google.com/oauth/callback`.
 - Tokens are stored in `~/.gemini/antigravity/mcp_oauth_tokens.json`.
+- 1.6.4 rejects malformed server URLs and URLs with embedded credentials, and blocks `https://` to `http://` OAuth redirect downgrades.
 - Since 1.5.30 outbound Streamable HTTP and OAuth requests send `User-Agent: antigravity-client/<version>` (was `Go-http-client`); a per-server custom User-Agent is still honoured same-origin. Update any server-side allowlists keyed on the old agent.
 
 ## `/mcp` panel
@@ -83,4 +84,4 @@ Load this to add, debug or authenticate an MCP server for `agy` or the App. For 
 - https://antigravity.google/docs/migration/claude-code
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25 against: MCP page and repo CHANGELOG (other pages not re-read).

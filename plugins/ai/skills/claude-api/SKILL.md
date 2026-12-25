@@ -1,6 +1,6 @@
 ---
 name: claude-api
-description: "Claude Messages API expert: current model IDs and pricing (Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, earlier 5.x and legacy 4.x), API version 2026-10-21 (sampling params removed), context windows and max output, custom tool use and the tool_use/tool_result round trip, server tools (web search, web fetch, code execution, tool search, advisor, MCP connector) and client tools (bash, text editor, computer use, memory), SSE streaming and delta types, prompt caching breakpoints and TTLs, the Message Batches API, the Files API, token counting, rate limits and spend tiers, adaptive/extended thinking and the effort parameter, and structured JSON outputs plus strict tool use. WHEN: \"Messages API\", \"api.anthropic.com\", \"anthropic-version\", \"claude-opus-5-5\", \"claude-sonnet-5-5\", \"claude-fable-5-2\", \"claude-haiku-5-5\", \"2026-10-21\", \"computer_toolset_20260801\", \"model ID\", \"Claude pricing\", \"cost per token\", \"MTok\", \"cache_control\", \"prompt caching\", \"cache_creation_input_tokens\", \"tool_use block\", \"tool_result\", \"tool_choice\", \"strict tool use\", \"output_config\", \"effort parameter\", \"budget_tokens\", \"adaptive thinking\", \"stream: true\", \"input_json_delta\", \"message_delta\", \"count_tokens\", \"ITPM\", \"OTPM\", \"429 rate limit\", \"batch API\", \"msgbatch\", \"Files API\", \"file_id\", \"web_search_20250305\", \"code_execution\", \"computer_20251124\", \"mcp_toolset\", \"advisor tool\", \"tool search tool\", \"pause_turn\". Do NOT use for: choosing between Anthropic/OpenAI/Google frontier models on capability tiers — that's `model-selection`; building an agent loop, sessions, or subagents with the Claude Agent SDK — that's `claude-agent-sdk`; configuring the Claude Code harness (settings.json, permissions, hooks, plugins, headless CI) — that's `claude-code`; the MCP protocol itself, transports, OAuth, or writing/consuming MCP servers beyond the API's `mcp_toolset` wiring — that's `mcp`; authoring SKILL.md files — that's `agent-skills`; prompt-injection taxonomy, OWASP GenAI Top 10, and agent threat modeling — that's `ai-security`; VM/container isolation and egress control for agent execution — that's `sandboxing` (and the containers plugin for Kubernetes depth); training or tuning models — that's `fine-tuning`; grading model or agent output — that's `evals`; OpenAI's platform API (Responses API, Chat Completions) — that's `openai-api`; running Claude through Bedrock/Vertex or an aggregator (endpoints, auth, throughput) — that's `inference-providers`."
+description: "Claude Messages API expert: current model IDs and pricing (Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5, earlier 5.x and legacy 4.x), API version 2026-10-21 (sampling params removed), context windows and max output, custom tool use and the tool_use/tool_result round trip, server tools (web search, web fetch, code execution, tool search, advisor, MCP connector) and client tools (bash, text editor, computer use, memory), SSE streaming and delta types, prompt caching breakpoints and TTLs, the Message Batches API, the Files API, token counting, rate limits and spend tiers, adaptive/extended thinking and the effort parameter, and structured JSON outputs plus strict tool use. WHEN: \"Messages API\", \"api.anthropic.com\", \"anthropic-version\", \"claude-opus-5-6\", \"claude-sonnet-5-6\", \"claude-fable-5-2\", \"claude-haiku-5-5\", \"2026-10-21\", \"computer_toolset_20260801\", \"model ID\", \"Claude pricing\", \"cost per token\", \"MTok\", \"cache_control\", \"prompt caching\", \"cache_creation_input_tokens\", \"tool_use block\", \"tool_result\", \"tool_choice\", \"strict tool use\", \"output_config\", \"effort parameter\", \"budget_tokens\", \"adaptive thinking\", \"stream: true\", \"input_json_delta\", \"message_delta\", \"count_tokens\", \"ITPM\", \"OTPM\", \"429 rate limit\", \"batch API\", \"msgbatch\", \"Files API\", \"file_id\", \"web_search_20250305\", \"code_execution\", \"computer_20251124\", \"mcp_toolset\", \"advisor tool\", \"tool search tool\", \"pause_turn\". Do NOT use for: choosing between Anthropic/OpenAI/Google frontier models on capability tiers — that's `model-selection`; building an agent loop, sessions, or subagents with the Claude Agent SDK — that's `claude-agent-sdk`; configuring the Claude Code harness (settings.json, permissions, hooks, plugins, headless CI) — that's `claude-code`; the MCP protocol itself, transports, OAuth, or writing/consuming MCP servers beyond the API's `mcp_toolset` wiring — that's `mcp`; authoring SKILL.md files — that's `agent-skills`; prompt-injection taxonomy, OWASP GenAI Top 10, and agent threat modeling — that's `ai-security`; VM/container isolation and egress control for agent execution — that's `sandboxing` (and the containers plugin for Kubernetes depth); training or tuning models — that's `fine-tuning`; grading model or agent output — that's `evals`; OpenAI's platform API (Responses API, Chat Completions) — that's `openai-api`; running Claude through Bedrock/Vertex or an aggregator (endpoints, auth, throughput) — that's `inference-providers`."
 license: MIT
 ---
 
@@ -10,7 +10,7 @@ The raw HTTP API: `POST` a `messages` array, get a `Message` back with typed con
 
 ## Volatility rule — verify before you quote
 
-Model IDs, prices, rate-limit tiers, dated tool-version strings, and beta headers all move. Every fact in this skill is a snapshot of Anthropic's docs, first fetched **2026-08-05** and re-verified **2026-12-14**, with the exact source URL at the bottom of each file.
+Model IDs, prices, rate-limit tiers, dated tool-version strings, and beta headers all move. Every fact in this skill is a snapshot of Anthropic's docs, first fetched **2026-08-05** and re-verified **2026-12-25**, with the exact source URL at the bottom of each file.
 
 Always re-check the cited source URL before putting a price into a budget, a model ID into production config, or a beta header into a deploy. Never quote a number for a model this skill does not list — say it is unverified and point at the pricing/models pages.
 
@@ -31,7 +31,7 @@ Always re-check the cited source URL before putting a price into a budget, a mod
 | RPM/ITPM/OTPM tiers, response headers, `count_tokens` | `references/rate-limits-and-token-counting.md` |
 | `thinking`, `budget_tokens`, `output_config.effort` | `references/thinking-and-effort.md` |
 | `output_config.format`, JSON Schema support matrix, `strict` | `references/structured-outputs.md` |
-| "Does this work on the model generation I'm on?" / Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2, API version 2026-10-21 | `references/versions/claude-5-5.md`, `claude-4-5-and-earlier.md`, `claude-4-6.md`, `claude-4-7-plus.md` |
+| "Does this work on the model generation I'm on?" / Opus 5.6, Sonnet 5.6, Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2, API version 2026-10-21 | `references/versions/claude-5-6.md`, `claude-5-5.md`, `claude-4-5-and-earlier.md`, `claude-4-6.md`, `claude-4-7-plus.md` |
 
 ## Request essentials
 
@@ -59,17 +59,17 @@ A modern request is the classic body plus three optional config surfaces — `ou
 }
 ```
 
-Dated type strings (`code_execution_20250825`, `web_search_20260318`, `computer_toolset_20260801` (current; `computer_20251124` 400s on Opus 5.5/Sonnet 5.5/Haiku 5.5/Fable 5.2 outside Bedrock), `tool_search_tool_bm25_20251119`, `advisor_20260301`) are the tool's **spec version**, not a release date to ignore. Newer versions add capabilities and sometimes require a newer backing version of another tool — web search/fetch `_20260209`+ require `code_execution_20260120`+. Check the per-tool version tables in the references before copying a type string between projects.
+Dated type strings (`code_execution_20250825`, `web_search_20260318`, `computer_toolset_20260801` (current; `computer_20251124` 400s on Opus 5.6/Sonnet 5.6 everywhere, and on Opus 5.5/Sonnet 5.5/Haiku 5.5/Fable 5.2 outside Bedrock), `tool_search_tool_bm25_20251119`, `advisor_20260301`) are the tool's **spec version**, not a release date to ignore. Newer versions add capabilities and sometimes require a newer backing version of another tool — web search/fetch `_20260209`+ require `code_execution_20260120`+. Check the per-tool version tables in the references before copying a type string between projects.
 
 ## Model choice inside the Claude lineup
 
 Current lineup and full price tables live in `references/models-and-pricing.md`. Read it before any cost estimate. Cross-vendor comparison (Anthropic vs OpenAI vs Google) is not this skill — that is `model-selection`.
 
-Shape of the lineup as of 2026-12-14: the latest models are **Fable 5.2** (`claude-fable-5-2`, $8/$40, demanding long-horizon work), **Opus 5.5** (`claude-opus-5-5`, $4/$20, the docs' default starting point), **Sonnet 5.5** (`claude-sonnet-5-5`, $2/$10) and **Haiku 5.5** (`claude-haiku-5-5`, from $0.10/$0.50). All carry **1M-token context and 128k max output** with adaptive thinking. Haiku 4.5 (200k/64k) is now the only mainstream model on manual extended thinking. Sonnet 5 is permanently $2/$10 (the Sep 1 increase was cancelled); Sonnet 4.5 is retired and Opus 4.5 retires Jan 22, 2027.
+Shape of the lineup as of 2026-12-25: the latest models are **Opus 5.6** (`claude-opus-5-6`, $4/$20, the docs' starting point for most workloads), **Sonnet 5.6** (`claude-sonnet-5-6`, $2/$10), both released Dec 21, 2026, **Fable 5.2** (`claude-fable-5-2`, $8/$40, demanding long-horizon work) and **Haiku 5.5** (`claude-haiku-5-5`, from $0.10/$0.50). All carry **1M-token context and 128k max output** with adaptive thinking. Opus 5.6 requires 30-day data retention unless the organization is eligible for ZDR. Opus 5.5 and Sonnet 5.5 stay active. Haiku 4.5 (200k/64k) is the only mainstream model on manual extended thinking. Sonnet 5 is permanently $2/$10; Sonnet 4.5 is retired and Opus 4.5 retires Jan 22, 2027.
 
 Long context is not a premium tier on Claude 4.6+ (exception: **Haiku 5.5 is priced by prompt length**, higher above 100k tokens) — the **full 1M window bills at standard per-token rates**, so a 900k-token request costs the same per token as a 9k one. Do not architect chunking purely to dodge a long-context surcharge that no longer exists.
 
-Multipliers that change the math and are easy to forget: `inference_geo: "us"` applies **1.1x** to every token category on Claude 4.6+ (400 error on earlier models); Fast mode (`speed: "fast"`) reprices Opus 5.5 to $8/$40, Fable/Mythos 5.2 to $16/$80 and Opus 5 to $10/$50 (preview) — removed for Opus 4.8 on Nov 30, 2026 — and is unavailable in batches; cache reads are 0.05x on Opus/Sonnet 5.5 and 0.025x on Fable/Mythos 5.1/5.2.
+Multipliers that change the math and are easy to forget: `inference_geo: "us"` applies **1.1x** to every token category on Claude 4.6+ (400 error on earlier models); Fast mode (`speed: "fast"`) reprices Opus 5.5 to $8/$40, Fable/Mythos 5.2 to $16/$80 and Opus 5 to $10/$50 (preview), and is unavailable in batches; Opus 5.6 fast mode ($8/$40) is offered on Claude Models on Google Cloud, not on the Claude API. Cache reads are 0.05x on Opus/Sonnet 5.5 and 5.6 and 0.025x on Fable/Mythos 5.1/5.2.
 
 ## Tool use
 
@@ -80,10 +80,10 @@ Round-trip rules that break requests when violated:
 - Append the assistant's content array **unchanged**, then a `user` message carrying `tool_result` with the matching `tool_use_id`. Never hand-rebuild the assistant turn.
 - Server-tool results arrive already embedded in the response — never send a `tool_result` for a `srvtoolu_...` ID.
 - Round-trip opaque fields verbatim: `encrypted_content` / `encrypted_index` from web search, `advisor_redacted_result`, thinking `signature`. Mutating them 400s.
-- `tool_choice` is `auto` (default), `any`, `{"type":"tool","name":...}`, or `none` — but **`any`/`tool` return 400 on Opus 5.5, Sonnet 5.5 and Fable/Mythos 5.1/5.2**; use `auto` with `strict: true` or structured outputs there. Add `disable_parallel_tool_use: true` to cap at one call per turn.
+- `tool_choice` is `auto` (default), `any`, `{"type":"tool","name":...}`, or `none` — but **`any`/`tool` return 400 on Opus 5.5/5.6, Sonnet 5.5/5.6 and Fable/Mythos 5.1/5.2**; use `auto` with `strict: true` or structured outputs there. Add `disable_parallel_tool_use: true` to cap at one call per turn.
 - Set `"strict": true` on a tool definition when the call must validate against `input_schema` — cheaper than retry loops.
 
-Every tool you attach costs input tokens on every request, before Claude does anything. Budget the tool-use system-prompt overhead (286–804 tokens depending on model and `tool_choice`) plus per-tool costs — bash +244/+325, text editor +700, computer use 735 — from `references/models-and-pricing.md`.
+Every tool you attach costs input tokens on every request, before Claude does anything. Budget the tool-use system-prompt overhead (285–804 tokens depending on model and `tool_choice`) plus per-tool costs — bash +244/+325, text editor +745/+974, computer toolset ~4,500 — from `references/models-and-pricing.md`.
 
 When the catalog grows past ~10 tools or ~10k tokens of definitions, switch to the **tool search tool** with `defer_loading: true` rather than trimming descriptions; selection accuracy degrades past 30–50 loaded tools. See `references/tool-use.md`.
 
@@ -98,7 +98,7 @@ When the catalog grows past ~10 tools or ~10k tokens of definitions, switch to t
 | `advisor` | Cheap executor consults a stronger advisor mid-turn | `references/advisor-tool.md` |
 | MCP connector (`mcp_toolset`) | Call remote MCP servers without your own client | `references/mcp-connector.md` |
 
-Always check platform availability before promising a server tool. Several — web search (dynamic filtering), web fetch, code execution, MCP connector, advisor — are **not available on Amazon Bedrock or Google Cloud (Google managed)** (advisor is beta on Claude API, Claude Platform on AWS and Google Cloud Anthropic-managed; other tools not re-verified 2026-12-14), and Microsoft Foundry needs a Hosted-on-Anthropic deployment. "It works on the Claude API" is not a statement about Bedrock.
+Always check platform availability before promising a server tool. Web fetch, code execution, the MCP connector and the advisor are **not available on Amazon Bedrock or Google Cloud (Google managed)**, which offers only basic web search. Claude Platform on AWS and Google Cloud (Anthropic managed) carry them. Microsoft Foundry support differs between Hosted-on-Azure and Hosted-on-Anthropic deployments. "It works on the Claude API" is not a statement about Bedrock.
 
 Never enable `web_fetch` on a request that mixes untrusted input with sensitive data without constraints. The URL-validation rule (fetch only URLs already in context) blocks Claude-constructed exfiltration URLs, but `allowed_domains` and `max_uses` are the controls you actually configure. Never set `allowed_domains` and `blocked_domains` together — that is a 400.
 
@@ -106,13 +106,13 @@ Long server-tool turns can end `stop_reason: "pause_turn"`. Resume by resending 
 
 ## Thinking and effort
 
-Manual extended thinking is a legacy path. `thinking: {"type": "enabled"}` is deprecated on Opus 4.6 / Sonnet 4.6 and **returns 400 on Claude 4.7 and later** (Opus 4.7/4.8/5/5.5, Sonnet 5/5.5, Haiku 5.5, Fable/Mythos 5.x), which support adaptive thinking only. On Opus 5.5 and Fable/Mythos 5.x `thinking: {"type":"disabled"}` also 400s; Sonnet 5.5 uses `{"type":"between_tools"}` instead. Migrate to `{"type": "adaptive"}` plus `output_config.effort` — see `references/thinking-and-effort.md`.
+Manual extended thinking is a legacy path. `thinking: {"type": "enabled"}` is deprecated on Opus 4.6 / Sonnet 4.6 and **returns 400 on Claude 4.7 and later** (Opus 4.7 through 5.6, Sonnet 5 through 5.6, Haiku 5.5, Fable/Mythos 5.x), which support adaptive thinking only. On Opus 5.5/5.6, Sonnet 5.6 and Fable/Mythos 5.x `thinking: {"type":"disabled"}` also 400s. Only Sonnet 5.5 accepts `{"type":"between_tools"}`; every other model, including Sonnet 5.6, rejects it. Migrate to `{"type": "adaptive"}` plus `output_config.effort` — see `references/thinking-and-effort.md`.
 
-`effort` defaults to `high` on every model except **Opus 5.5 and Haiku 5.5 (`medium`)**, so omitting it runs one level lower there than on Opus 5. Step to `xhigh`/`max` for long-horizon agentic and coding work, `medium` for cost savings, `low` for subagents and latency-sensitive chat.
+`effort` defaults to `high` on every model except **Opus 5.6, Sonnet 5.6, Opus 5.5 and Haiku 5.5 (`medium`)**, so omitting it runs one level lower there than on Opus 5 or Sonnet 5.5. Step to `xhigh`/`max` for long-horizon agentic and coding work, `medium` for cost savings, `low` for subagents and latency-sensitive chat.
 
 Hold `effort` and `budget_tokens` **constant across a cached conversation** — both are rendered into the prompt, so changing either invalidates cache breakpoints. This is the single most common silent cache-cost regression.
 
-When running `xhigh`/`max` on Opus 4.7/4.8/5/5.5, set `max_tokens` to 64k+ so thinking and tool calls have room.
+When running `xhigh`/`max` on Opus 4.7 through 5.6, set `max_tokens` to 64k+ so thinking and tool calls have room.
 
 ## Prompt caching
 
@@ -120,7 +120,7 @@ Use automatic caching (one top-level `cache_control`) for multi-turn conversatio
 
 Place breakpoints on static prefixes — system prompt, tool definitions, large documents — and keep the last cached block byte-identical between requests. Any drift above the breakpoint is a full miss.
 
-Caching failures are silent: prompts below the model minimum (512 on Fable/Mythos 5.x, Opus 5.5/5, Sonnet 5.5, Haiku 5.5; up to 4,096 on Opus 4.6/4.5/Haiku 4.5) are simply not cached, with no error. Always verify via `cache_creation_input_tokens` / `cache_read_input_tokens` in `usage`.
+Caching failures are silent: prompts below the model minimum (512 on Fable/Mythos 5.x, Opus 5.6/5.5/5, Sonnet 5.6/5.5, Haiku 5.5; up to 4,096 on Opus 4.6/4.5/Haiku 4.5) are simply not cached, with no error. Always verify via `cache_creation_input_tokens` / `cache_read_input_tokens` in `usage`.
 
 Cache reads are the main throughput lever, not just a discount: for every current model except Haiku 3.5, `cache_read_input_tokens` do **not** count toward ITPM. An 80% hit rate against a 2M ITPM limit processes ~10M input tokens/minute.
 
@@ -140,7 +140,7 @@ Interruption recovery differs by model generation — resend partial text as an 
 
 Use the **Message Batches API** for anything latency-tolerant: 50% off input and output, most batches under an hour. Caps: 100,000 requests or 256 MB, 24-hour processing window, results downloadable for 29 days. Always match results by `custom_id` — order is not preserved.
 
-Never assume sync parameters carry over: `stream`, `speed`, `store`/`previous_thread_event_id`, `cache_hint`/`context_hint`, `max_tokens: 0`, and `research_preview_2026_02` are rejected inside a batch. Conversely, batches are the **only** path to 300k output tokens (beta header `output-300k-2026-03-24`).
+Never assume sync parameters carry over: `stream`, `speed`, `store`/`previous_thread_event_id`, `cache_hint`/`context_hint`, `max_tokens: 0`, and `research_preview_2026_02` are rejected inside a batch. Conversely, batches are the **only** path to 300k output tokens (beta header `output-300k-2026-03-24`; not on Opus 5.6 or Sonnet 5.6, which stay at 128k).
 
 Files API and Skills are GA (no beta header since 2026-08-19). Treat Files API uploads as **workspace-scoped, not user-scoped**. Any API key in the workspace can read any file, so never accept a `file_id` supplied by an end user — keep the user↔file mapping server-side.
 
@@ -150,9 +150,9 @@ Retry on `429` using the `retry-after` header, and read `anthropic-ratelimit-*` 
 
 ## Structured outputs
 
-Prefer `output_config.format` with a JSON Schema over prompt-and-parse; Claude returns schema-valid JSON in the text block with no retry loop. Use `strict: true` on tools for the same guarantee on tool inputs.
+Prefer `output_config.format` with a JSON Schema over prompt-and-parse; Claude returns schema-valid JSON in the text block; on Opus 5.6 and Sonnet 5.6 check `stop_reason` for `schema_enforcement_failed` before parsing. Use `strict: true` on tools for the same guarantee on tool inputs.
 
-Design schemas to the supported subset — no recursion, no numeric or string-length constraints, `additionalProperties` only `false`. Validate business rules in your code, not in the schema. Full matrix in `references/structured-outputs.md`.
+Design schemas to the supported subset — no recursion, no numeric constraints, string lengths accepted but not enforced, `additionalProperties` only `false`, and no nonstandard keywords such as `nullable` (400 on 5.6 models). Validate business rules in your code, not in the schema. Full matrix in `references/structured-outputs.md`.
 
 ## Cost estimation checklist
 
@@ -171,8 +171,8 @@ Never quote a per-request cost from base input/output rates alone. Sum:
 |---|---|---|
 | 400 on `thinking.type: "enabled"` | Model is 4.7+ | Switch to adaptive thinking + `effort` |
 | 400 on `temperature`/`top_p`/`top_k` | 4.7+ model, or API version `2026-10-21` | Remove all three |
-| 400 on `tool_choice` any/tool | Opus 5.5, Sonnet 5.5, Fable/Mythos 5.1/5.2 | `auto` + strict tools / structured outputs |
-| 400 on `computer_20251124` | Opus 5.5/Sonnet 5.5/Haiku 5.5/Fable 5.2 on the Claude API | `computer_toolset_20260801` |
+| 400 on `tool_choice` any/tool | Opus 5.5/5.6, Sonnet 5.5/5.6, Fable/Mythos 5.1/5.2 | `auto` + strict tools / structured outputs |
+| 400 on `computer_20251124` | Opus 5.6/Sonnet 5.6 anywhere; Opus 5.5/Sonnet 5.5/Haiku 5.5/Fable 5.2 on the Claude API | `computer_toolset_20260801` |
 | 400 on domain filters | `allowed_domains` and `blocked_domains` both set | Pick one |
 | 400 on a search follow-up | `encrypted_content`/`encrypted_index` altered or dropped | Round-trip verbatim |
 | 400 "all tools cannot be deferred" | Every tool has `defer_loading: true` | Leave the search tool non-deferred |
@@ -237,6 +237,8 @@ Last verified 2026-12-05. Read `references/encryption.md` for storage and transp
 - https://platform.claude.com/docs/en/api/migration-2026-10-21
 - https://platform.claude.com/docs/en/models/opus-5-5/migration-guide
 - https://platform.claude.com/docs/en/models/fable-5-2/migration-guide
+- https://platform.claude.com/docs/en/models/opus-5-6/migration-guide
+- https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://platform.claude.com/docs/en/release-notes/overview.md, https://platform.claude.com/docs/en/models/overview.md, https://platform.claude.com/docs/en/about-claude/pricing.md, https://platform.claude.com/docs/en/api/migration-2026-10-21.md, https://platform.claude.com/docs/en/build-with-claude/effort.md, https://platform.claude.com/docs/en/build-with-claude/thinking.md, https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools.md, https://platform.claude.com/docs/en/api/rate-limits.md
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/release-notes/overview.md, https://platform.claude.com/docs/en/models/overview.md, https://platform.claude.com/docs/en/about-claude/pricing.md, https://platform.claude.com/docs/en/api/migration-2026-10-21.md, https://platform.claude.com/docs/en/build-with-claude/effort.md, https://platform.claude.com/docs/en/build-with-claude/thinking.md, https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools.md, https://platform.claude.com/docs/en/models/opus-5-6/migration-guide.md, https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide.md, https://platform.claude.com/docs/en/api/rate-limits.md

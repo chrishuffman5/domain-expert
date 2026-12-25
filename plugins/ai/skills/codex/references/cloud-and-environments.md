@@ -1,6 +1,6 @@
 # Codex cloud, environments, and git worktrees
 
-Read when delegating work to Codex cloud, configuring a cloud environment's dependencies or secrets, deciding on agent internet access, or running parallel chats over one repo. All facts as of 2026-08-05.
+Read when delegating work to Codex cloud, configuring a cloud environment's dependencies or secrets, deciding on agent internet access, or running parallel chats over one repo. Facts as of 2026-12-25.
 
 ## Task delegation
 
@@ -13,13 +13,15 @@ Codex cloud runs coding tasks in parallel, isolated cloud environments so work c
 3. **Monitoring** — watch logs live, or let the task run fully in the background.
 4. **Review & action** — inspect the summary and diff, request a follow-up, or open a pull request.
 
-Delegation entry points: the ChatGPT web and desktop apps, a **GitHub pull request**, or **Slack**. The 2026-08 corpus also listed a `codex cloud-tasks` CLI command and a Linear issue entry point; neither appears on the 2026-12-14 CLI command list or cloud page (the environments page calls "Codex Cloud (Legacy)" the home of Code Review plus Linear/GitHub integrations) — unverified.
+Delegation entry points: the ChatGPT web, desktop, and mobile apps, the CLI (`codex --cloud`, `codex exec --cloud`, `--env <id>`), a **GitHub pull request**, or **Slack**. The `codex cloud` and `codex apply` commands were removed in Codex CLI 0.175.0.
 
 The Linear and Slack integration pages were **not fetched into this corpus**. Their setup, permissions, and behavior are unverified here — send the user to the live `/codex/third-party/linear` and `/codex/third-party/slack` docs rather than describing them.
 
 Best-fit cases named by the docs: background work that needs no live human loop, comparing multiple parallel attempts at one task, kicking off work from whatever platform you are already in, and using a remote machine for tasks too heavy for a laptop.
 
-## Environment configuration
+## Environment configuration (Codex Cloud Legacy)
+
+These settings belong to Codex Cloud (Legacy), which still serves Code Review and the Linear and GitHub integrations. The current web, desktop, and mobile experience has a separate Cloud environments guide that is not covered here.
 
 > Source: https://learn.chatgpt.com/docs/environments/cloud-environment
 
@@ -100,4 +102,5 @@ Key terms: **Local checkout** (your primary repo), **Worktree** (created from Lo
 - https://learn.chatgpt.com/docs/environments/git-worktrees
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://learn.chatgpt.com/docs/cloud, https://learn.chatgpt.com/docs/environments/cloud-environment
 Re-verified 2026-12-14: https://learn.chatgpt.com/docs/cloud, https://learn.chatgpt.com/docs/cloud/internet-access, https://learn.chatgpt.com/docs/environments/cloud-environment, https://learn.chatgpt.com/docs/environments/git-worktrees

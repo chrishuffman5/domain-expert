@@ -10,13 +10,13 @@ Computer use gives Claude screenshot capture, mouse control, and keyboard input.
 
 **Current tool: the `computer_toolset_20260801` client toolset (GA on the Claude API since 2026-08-19, no beta header).** Declare it as a single entry, `{"type": "computer_toolset_20260801"}`, with no `name` or display dimensions; it exposes 17 member tools. Calls arrive as `tool_use` blocks whose `name` is the member (e.g. `left_click`) with `"toolset_name": "computer"`; answer each with a `tool_result` carrying `"toolset_name": "computer"`. Claude may return several blocks per turn (batch actions) — run them in order, stop at the first failure, and answer skipped ones with `is_error: true` and the text "Not executed: an earlier computer action in this turn failed." `zoom` is on by default (disable with `configs`). Oversized screenshots are **rejected, not downscaled** — resize yourself. A companion `browser_toolset_20260801` also exists. The toolset is not available in Managed Agents.
 
-**`computer_20251124` returns 400 on Fable 5.2, Mythos 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 on the Claude API (Bedrock still accepts it with `computer-use-2025-11-24`).** Migrating: drop the beta header; delete `name`, `display_*`, `enable_zoom`; dispatch on `name`+`toolset_name`, not `input.action`; support `repeat` (1-100) on `key`; move `defer_loading` into `configs`; replace the `fine-grained-tool-streaming-2025-05-14` header with `eager_input_streaming: true` per tool. Opus 4.7/4.6, Sonnet 4.6, Opus 4.5 keep using `computer_20251124`. The older-tool sections below apply to those versions.
+**`computer_20251124` returns 400 on Opus 5.6 and Sonnet 5.6 on every platform, and on Fable 5.2, Mythos 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 on the Claude API (Bedrock accepts it for those five with `computer-use-2025-11-24`).** Migrating: drop the beta header; delete `name`, `display_*`, `enable_zoom`; dispatch on `name`+`toolset_name`, not `input.action`; support `repeat` (1-100) on `key`; move `defer_loading` into `configs`; replace the `fine-grained-tool-streaming-2025-05-14` header with `eager_input_streaming: true` per tool. Opus 4.7, Opus 4.6, Sonnet 4.6 and Opus 4.5 support computer use only through `computer_20251124`. The older-tool sections below apply to those versions.
 
 Beta header (required only for the computer use tool; other tools in the same request don't need it):
 
 | Header | Models |
 |---|---|
-| `computer-use-2025-11-24` | Opus 5, Sonnet 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 4.6, Opus 4.5 |
+| `computer-use-2025-11-24` | Fable/Mythos 5.1 and 5, Opus 5, Sonnet 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 4.6, Opus 4.5 |
 | `computer-use-2025-01-24` | Sonnet 4.5, Haiku 4.5, Opus 4.1, Sonnet 4, Opus 4 (the last three retired except on Bedrock/Google Cloud) |
 
 ```json
@@ -34,7 +34,7 @@ Beta header (required only for the computer use tool; other tools in the same re
 
 cURL adds `-H "anthropic-beta: computer-use-2025-11-24"`.
 
-Computer use is a **client-side** tool. Your application must run the sandboxed computing environment (virtual X11 display via Xvfb, window manager, pre-installed apps) and implement every action handler — Claude only issues calls. Anthropic's reference implementation (Docker container, web UI, agent loop) is at https://github.com/anthropics/anthropic-quickstarts/tree/main/computer-use-demo.
+Computer use is a **client-side** tool. Your application must run the sandboxed computing environment (virtual X11 display via Xvfb, window manager, pre-installed apps) and implement every action handler — Claude only issues calls. Anthropic's reference implementation (Docker container, web UI, agent loop) is at https://github.com/anthropics/claude-quickstarts/tree/main/computer-use-demo.
 
 ## Actions
 
@@ -44,7 +44,7 @@ Computer use is a **client-side** tool. Your application must run the sandboxed 
 
 **`computer_20250124` and `computer_20251124`**: `scroll`, `left_click_drag`, `right_click`, `middle_click`, `double_click`, `triple_click`, `left_mouse_down`, `left_mouse_up`, `hold_key`, `wait`.
 
-**`computer_20251124` only** (Opus 5, Sonnet 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 4.6, Opus 4.5): `zoom`, which views a screen region at full resolution. Requires `enable_zoom: true` in the tool definition.
+**`computer_20251124` only** (models in the table above): `zoom`, which views a screen region at full resolution. Requires `enable_zoom: true` in the tool definition.
 
 ```json
 {"action": "zoom", "region": [100, 200, 400, 350]}
@@ -145,3 +145,4 @@ Requesting an Anthropic-schema computer-use tool auto-generates a computer-use s
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md (first 100k chars), https://platform.claude.com/docs/en/about-claude/pricing.md, https://platform.claude.com/docs/en/release-notes/overview.md
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md (toolset, earlier tool versions, model support), https://platform.claude.com/docs/en/about-claude/pricing.md

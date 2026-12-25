@@ -25,6 +25,7 @@ Load this for an interactive-TUI question: which slash command does X, default k
 | `/copy [n\|btw]` | Copy a response |
 | `/credentials [list\|delete <id>]` (`/creds`) | Manage stored credentials |
 | `/credits` | AI credit balance |
+| `/detach` | Leave a shared-server session running (1.6.0+) |
 | `/diff` | Interactive diff viewer |
 | `/effort [level]` | Set and persist reasoning effort (v1.2.11+) |
 | `/exit` (`/quit`) | Quit |
@@ -58,6 +59,8 @@ Load this for an interactive-TUI question: which slash command does X, default k
 | `/teamwork <task>` | Long multi-milestone agent team (paid plans) |
 | `/thinking [on\|off]` | Show thinking (saves `showThinking`) |
 | `/title [on\|off]` | Custom terminal title on/off |
+| `/theme` | Pick, import, create or delete colour schemes (1.6.0+ custom themes) |
+| `/upgrade` | Upgrade plan (consumer accounts) |
 | `/usage` (`/quota`) | Models & Quota panel |
 | `/voice` | `live` or `dictate`; `/record` always dictates |
 
@@ -121,9 +124,9 @@ Load this for an interactive-TUI question: which slash command does X, default k
 - `statusLine` properties: `command`, `type` (`command`), `padding` (0), `enabled` (true), `stack_with_default` (false). `title`: `command`, `type`, `enabled`.
 - Always set these to objects, never `true`/`false` (a boolean is read as an object with no command, so nothing runs).
 - Throttle: at most once per 300 ms, killed after 5 s; after 30 consecutive failures it is disabled for the session (`/statusline enable` retries).
-- Payload fields include `cwd`, `conversation_id`, `model{id,display_name,effort}`, `context_window{...,used_percentage}`, `quota{<bucket>:{remaining_fraction,reset_in_seconds}}`, `agent_state`, `cycle_mode`, `sandbox.enabled`, `subagents[]`, `vim.mode`, `cost{total_usd,estimated}`, `email`, `plan_tier`.
+- Payload fields include `cwd`, `conversation_id`, `model{id,display_name,effort}`, `context_window{...,used_percentage}`, `quota{<bucket>:{remaining_fraction,reset_in_seconds}}`, `agent_state`, `cycle_mode`, `sandbox.enabled`, `subagents[]`, `vim.mode`, `cost{total_usd,estimated}`, `email`, `plan_tier`. Since 1.6.4 `model.id` is the model ID, not the display label.
 - Built-in indicators without a script: `"usageIndicators": ["context","quota","reset"]`.
-- OSC 9;4 progress bars (1.5.28) are automatic in Ghostty, iTerm2 3.6.6+, Windows Terminal, ConEmu; skipped in multiplexers. Override with `AGY_CLI_OSC94=on|off`.
+- OSC 9;4 progress bars (1.5.28) are automatic in Ghostty, iTerm2 3.6.6+, Windows Terminal, ConEmu, and by default inside tmux (1.5.31+). Override with `AGY_CLI_OSC94=on|off`.
 
 ## Sources
 - https://antigravity.google/docs/cli/reference
@@ -138,4 +141,4 @@ Load this for an interactive-TUI question: which slash command does X, default k
 - https://antigravity.google/docs/cli/title
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25 against: CLI reference and repo CHANGELOG (other pages not re-read).

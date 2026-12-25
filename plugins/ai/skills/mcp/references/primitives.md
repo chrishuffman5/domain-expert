@@ -186,7 +186,7 @@ A single AI application can connect multiple MCP servers (Travel, Weather, Calen
 
 Clients can offer capabilities back to servers, enabling richer server-authored interactions.
 
-| Feature | Explanation | Status as of 2026-12-14 |
+| Feature | Explanation | Status as of 2026-12-25 |
 |---|---|---|
 | **Elicitation** | Server requests specific info from the user mid-interaction. | Current (not deprecated) |
 | **Roots** | Client tells the server which directories/URIs to scope operations to. | **Deprecated** as of protocol `2026-07-28`, scheduled for removal |
@@ -283,7 +283,7 @@ Server -> Client: final result
 {
   messages: [ { role: "user", content: { type: "text", text: "Analyze these flight options and recommend the best choice:\n[47 flights...]\nUser preferences: morning departure, max 1 layover" } } ],
   modelPreferences: {
-    hints: [{ name: "claude-sonnet-4-20250514" }],
+    hints: [{ name: "claude-sonnet" }],
     costPriority: 0.3,
     speedPriority: 0.2,
     intelligencePriority: 0.9

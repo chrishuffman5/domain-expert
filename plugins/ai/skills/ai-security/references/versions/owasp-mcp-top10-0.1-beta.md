@@ -6,7 +6,7 @@ Read before reviewing any MCP server deployment, evaluating a third-party server
 
 > Source: https://owasp.org/www-project-mcp-top-10/
 
-As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1**. Re-checked 2026-12-14: the page still says Phase 3 "Beta Release and Pilot Testing" (Phase 4 Final Release and Phase 5 Continuous Improvement are listed as upcoming, undated); the page itself no longer shows a "0.1" version string, and entries are labelled `MCP0x:2025`. It is OWASP's first dedicated Top 10 for Model Context Protocol implementations. Identifiers, names, and ordering may change before a stable release — never present `MCP0x` numbering to an auditor as a settled standard the way you would the LLM Top 10. Re-check the live project page before publishing a report that depends on the exact list.
+As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1**. Re-checked 2026-12-14: the page still says Phase 3 "Beta Release and Pilot Testing" (Phase 4 Final Release and Phase 5 Continuous Improvement are listed as upcoming, undated); the project repository still labels the list `v0.1` and entries `MCP0x:2025` (read 2026-12-25). Its roadmap had named October 2026 for a next release; none is in the repository. It is OWASP's first dedicated Top 10 for Model Context Protocol implementations. Identifiers, names, and ordering may change before a stable release — never present `MCP0x` numbering to an auditor as a settled standard the way you would the LLM Top 10. Re-check the live project page before publishing a report that depends on the exact list.
 
 ## The ten categories
 
@@ -51,4 +51,6 @@ Community analysis referenced alongside the official project holds that **tool p
 - https://owasp.org/www-project-mcp-top-10/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://github.com/OWASP/www-project-mcp-top-10
+
 Re-verified 2026-12-14: https://owasp.org/www-project-mcp-top-10/

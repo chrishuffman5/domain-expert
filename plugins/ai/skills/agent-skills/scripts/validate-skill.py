@@ -10,6 +10,10 @@ limits and third-person phrasing, SKILL.md body length, Windows-style paths,
 reference-depth and orphaned bundled files, portable-frontmatter compliance for
 claude.ai / Skills API packaging, and the 30 MB upload ceiling.
 
+The name, reserved-word, description-length and portable-field rules are those of
+the Agent Skills spec, claude.ai and the Skills API. Claude Code itself does not
+enforce them.
+
 Never writes, never edits. Exit code 1 if any ERROR was reported, else 0.
 """
 
@@ -137,7 +141,10 @@ def check_skill(skill_path, rep):
             rep.error(f"name '{name}' must be lowercase letters, numbers and hyphens only")
         for word in RESERVED:
             if word in name.lower():
-                rep.error(f"name contains the reserved word '{word}'")
+                rep.error(f"name contains the reserved word '{word}' "
+                          "(rejected by claude.ai / Skills API; allowed in Claude Code)")
+        if name.startswith("-") or name.endswith("-") or "--" in name:
+            rep.error(f"name '{name}' has a leading, trailing or doubled hyphen")
         if XML_TAG_RE.search(name):
             rep.error("name contains an XML tag")
         if normalize(name) != normalize(folder):
@@ -150,7 +157,8 @@ def check_skill(skill_path, rep):
         rep.error("description is empty; it is the only text Claude sees before triggering")
     else:
         if len(desc) > DESC_MAX:
-            rep.error(f"description is {len(desc)} chars (max {DESC_MAX})")
+            rep.error(f"description is {len(desc)} chars (max {DESC_MAX} for claude.ai / "
+                      "Skills API; not enforced by Claude Code)")
         if XML_TAG_RE.search(desc):
             rep.error("description contains an XML tag")
         if FIRST_PERSON_RE.match(desc):

@@ -6,7 +6,9 @@ license: MIT
 
 # Claude Agent SDK
 
-The Claude Agent SDK is a library (Python and TypeScript only, as of 2026-08-05) that runs the same agent loop, tools, and context management that power Claude Code inside your own process. This skill covers building, permissioning, persisting, and hosting agents with it.
+The Claude Agent SDK is a library (Python and TypeScript only) that runs the same agent loop, tools, and context management that power Claude Code inside your own process. This skill covers building, permissioning, persisting, and hosting agents with it.
+
+Latest as of 2026-12-25: TypeScript `@anthropic-ai/claude-agent-sdk` **0.3.358** (bundles Claude Code 2.1.358), Python `claude-agent-sdk` **0.2.205** (bundles CLI 2.1.358). With no `model` set, 0.3.354+ uses the Claude 5.6 defaults on most plans and providers; see `references/versions/claude-code-2.1.md`.
 
 ## Pick the right product first
 
@@ -98,9 +100,9 @@ Field choices that change behavior most:
 
 Prefer `thinking` over the deprecated `max_thinking_tokens`/`maxThinkingTokens`.
 
-### Cross-language discrepancy: `PermissionMode` literals
+### `PermissionMode` literals
 
-Resolved as of 2026-12-14: both the Python and TypeScript references now declare the same six modes — `"default"`, `"acceptEdits"`, `"plan"`, `"dontAsk"`, `"bypassPermissions"`, `"auto"` (the earlier four-member TS union was a documentation lag). With Claude Code v2.1.302 or later an omitted `permissionMode` starts in `default` mode unless a settings file's `permissions.defaultMode` sets one; in `default` mode a call needing approval with no allow rule, hook, or `canUseTool` is denied. Always set the mode explicitly in headless services.
+Python and TypeScript declare the same six modes: `"default"`, `"acceptEdits"`, `"plan"`, `"dontAsk"`, `"bypassPermissions"`, `"auto"`. With Claude Code v2.1.302 or later an omitted `permissionMode` starts in `default` mode unless a settings file's `permissions.defaultMode` sets one; in `default` mode a call needing approval with no allow rule, hook, or `canUseTool` is denied. Always set the mode explicitly in headless services.
 
 ## Custom tools are in-process MCP servers
 
@@ -116,7 +118,7 @@ options = ClaudeAgentOptions(mcp_servers={"weather": weather_server},
 
 Always set `readOnlyHint: true` on tools that don't mutate anything — it is the only annotation with behavior (enables parallel batching); the rest are informational. Always catch exceptions in the handler and return `is_error: true` with your own message: an uncaught exception does not stop the agent loop, it just hands Claude the raw exception text.
 
-Every stdio/HTTP/SSE server in `mcpServers` and every in-process SDK server delays the first turn until it connects (or fails) — default 30s, `MCP_TIMEOUT` to raise; only HTTP/SSE servers with a cached tool list start without waiting. Set `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` (Claude Code v2.1.274+) to tune the wait.
+Every stdio/HTTP/SSE server in `mcpServers` and every in-process SDK server delays the first turn until it connects (or fails) — default 30s, `MCP_TIMEOUT` to raise; HTTP/SSE servers with a cached tool list start without waiting. Set `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` (Claude Code v2.1.274+) to tune the wait.
 
 Read `references/custom-tools-and-mcp.md` for schema forms and optional params, annotations, image/resource/audio block handling, the Python-only `structuredContent` limitation, external stdio/HTTP/SSE config, OAuth behavior (`needs-auth`), and MCP troubleshooting.
 
@@ -267,4 +269,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://code.claude.com/docs/en/agent-sdk/cost-tracking
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/overview, https://code.claude.com/docs/en/agent-sdk/quickstart, https://code.claude.com/docs/en/agent-sdk/typescript, https://code.claude.com/docs/en/agent-sdk/python, https://code.claude.com/docs/en/agent-sdk/custom-tools, https://code.claude.com/docs/en/agent-sdk/mcp, https://code.claude.com/docs/en/agent-sdk/permissions, https://code.claude.com/docs/en/agent-sdk/hooks, https://code.claude.com/docs/en/agent-sdk/sessions, https://code.claude.com/docs/en/agent-sdk/subagents, https://code.claude.com/docs/en/agent-sdk/structured-outputs, https://code.claude.com/docs/en/agent-sdk/hosting, https://code.claude.com/docs/en/agent-sdk/cost-tracking, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/CHANGELOG.md, npm registry and PyPI (latest: TS 0.3.346, Python 0.2.193)
+Re-verified 2026-12-25: https://code.claude.com/docs/en/agent-sdk/permissions, https://code.claude.com/docs/en/agent-sdk/mcp, the npm and PyPI registries, the published SDK type definitions, https://github.com/anthropics/claude-agent-sdk-typescript/blob/main/CHANGELOG.md
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/overview, https://code.claude.com/docs/en/agent-sdk/quickstart, https://code.claude.com/docs/en/agent-sdk/typescript, https://code.claude.com/docs/en/agent-sdk/python, https://code.claude.com/docs/en/agent-sdk/custom-tools, https://code.claude.com/docs/en/agent-sdk/mcp, https://code.claude.com/docs/en/agent-sdk/permissions, https://code.claude.com/docs/en/agent-sdk/hooks, https://code.claude.com/docs/en/agent-sdk/sessions, https://code.claude.com/docs/en/agent-sdk/subagents, https://code.claude.com/docs/en/agent-sdk/structured-outputs, https://code.claude.com/docs/en/agent-sdk/hosting, https://code.claude.com/docs/en/agent-sdk/cost-tracking, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/CHANGELOG.md, npm registry and PyPI

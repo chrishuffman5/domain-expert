@@ -62,7 +62,7 @@ def evaluate_likert(model_output, target_tone, client):
     5: Perfectly {target_tone}
     Output only the number."""
     response = client.messages.create(
-        model="claude-opus-5", max_tokens=50,
+        model="claude-opus-5-6", max_tokens=50,
         messages=[{"role": "user", "content": tone_prompt}],
     )
     return int(response.content[0].text.strip())
@@ -82,7 +82,7 @@ def evaluate_binary(model_output, query_contains_phi, client):
     <response>{model_output}</response>
     Output only 'yes' or 'no'."""
     response = client.messages.create(
-        model="claude-opus-5", max_tokens=50,
+        model="claude-opus-5-6", max_tokens=50,
         messages=[{"role": "user", "content": binary_prompt}],
     )
     return response.content[0].text.strip().lower() == "no"
@@ -102,7 +102,7 @@ def evaluate_ordinal(model_output, conversation, client):
     5: Perfectly utilizes context
     Output only the number."""
     response = client.messages.create(
-        model="claude-opus-5", max_tokens=50,
+        model="claude-opus-5-6", max_tokens=50,
         messages=[{"role": "user", "content": ordinal_prompt}],
     )
     return int(response.content[0].text.strip())
@@ -168,7 +168,7 @@ def run_evaluation(test_cases, eval_type, success_threshold):
     results = []
     for test_case in test_cases:
         output = client.messages.create(
-            model="claude-opus-5", max_tokens=1024,
+            model="claude-opus-5-6", max_tokens=1024,
             messages=[{"role": "user", "content": test_case["prompt"]}]
         ).content[0].text
 
@@ -210,9 +210,9 @@ Key recommendations:
 - Keep eval rubrics clear and detailed.
 - Validate automated-metric agreement against human labels **before** optimizing for cost or latency.
 
-## Hosted grader-type catalog
+## Grader-type catalog
 
-> Source: https://developers.openai.com/api/docs/guides/evaluation-getting-started
+The types OpenAI's hosted Datasets offered before its 2026-11-30 shutdown; they remain a useful checklist for any harness.
 
 | Type | Function |
 |---|---|
@@ -240,4 +240,6 @@ Key recommendations:
 - https://developers.openai.com/api/docs/guides/evaluation-getting-started
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests.md (the examples now use model `claude-opus-5-5`; the code blocks below say `claude-opus-5`, so treat the ID as a placeholder and look up the current ID in `claude-api` / `model-selection`; the five grading methods and test-set sizes are confirmed), https://developers.openai.com/api/docs/guides/evaluation-best-practices
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests.md
+
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/evaluation-best-practices

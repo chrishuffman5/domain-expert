@@ -1,69 +1,15 @@
-# Hosted Tuning: OpenAI and Vertex AI
+# Hosted Tuning: Vertex AI (and the OpenAI shutdown)
 
-Read when evaluating managed fine-tuning instead of self-hosted Unsloth, or when writing against the OpenAI fine-tuning API or Vertex AI Gemini supervised tuning. Facts as of 2026-08-05. Gaps are listed at the bottom and must not be filled from memory.
+Read when evaluating managed fine-tuning instead of self-hosted Unsloth, when writing against Vertex AI Gemini supervised tuning, or when migrating off OpenAI fine-tuning. Gaps are listed at the bottom and must not be filled from memory.
 
-## OpenAI fine-tuning API
+## OpenAI fine-tuning: shut down
 
-> Source: https://platform.openai.com/docs/guides/supervised-fine-tuning
+> Source: https://developers.openai.com/api/docs/deprecations (read 2026-12-25)
 
-**Platform status (re-verified 2026-12-14):** OpenAI's fine-tuning platform is being wound down. It is "no longer accessible to new users"; the guide now gives a date: eligible existing customers can create training jobs "until December 15, 2026, unless the base model shuts down earlier" (the pricing page still says "for the coming months"). Fine-tuned models remain available for inference until their base model shuts down: gpt-4.1-nano-2025-04-14 and its tuned versions on 2026-10-23 (past), gpt-4.1-2025-04-14 / gpt-4.1-mini-2025-04-14 on 2027-01-14. State this before recommending it for a new project. The guide lists gpt-4.1 and gpt-4.1-mini as the supported SFT models, describes only supervised fine-tuning, keeps only the last three epoch checkpoints, and evaluates completed models across 13 safety categories (failing models are blocked from deployment).
-
-`platform.openai.com/docs/guides/supervised-fine-tuning` and `platform.openai.com/docs/pricing` now 301-redirect to `developers.openai.com/api/docs/...` — same publisher and content, cited here under the original `platform.openai.com` paths.
-
-### JSONL training-data schema
-
-Upload a JSONL file where each line is one training example in chat format:
-
-```json
-{
-  "messages": [
-    { "role": "user", "content": "..." },
-    { "role": "assistant", "content": "..." }
-  ],
-  "tools": [ ],
-  "parallel_tool_calls": false
-}
-```
-
-- One complete JSON object per line.
-- Minimum 10 lines (the dashboard/API hard floor). Best-practices guidance separately recommends 50+ examples as a realistic starting point for meaningful results.
-- Supports the full chat-completions structure: optional `tools` definitions and function/tool calls embedded in the conversation, not just plain user/assistant text.
-
-### API workflow
-
-1. Upload the dataset file — `POST https://api.openai.com/v1/files` with `purpose="fine-tune"` and the JSONL attached.
-2. Create the job — `POST https://api.openai.com/v1/fine_tuning/jobs`. Required parameters:
-   - `training_file` — the file ID from step 1.
-   - `model` — base model ID to tune (e.g. `gpt-4.1-nano-2025-04-14`).
-   - `method` — defaults to supervised fine-tuning (SFT); other methods (e.g. reinforcement/preference-based) are configured through this same field.
-3. Poll status — `GET https://api.openai.com/v1/fine_tuning/jobs/{job_id}`.
-4. List checkpoints produced during training — `GET https://api.openai.com/v1/fine_tuning/jobs/{job_id}/checkpoints`.
-5. On completion, read `fine_tuned_model` off the job object and call it via Chat Completions or the Responses API like any other model ID.
-
-### Hyperparameters
-
-Illustrative standard configuration referenced in the guide:
-
-- `n_epochs`: 10
-- `batch_size`: 1
-- `learning_rate_multiplier`: 1.0
-
-These are illustrative walkthrough values, not universal minimums. OpenAI auto-selects hyperparameters per job unless overridden. Best-practices guidance: raise epochs if the model isn't matching the training data closely; lower epochs if output diversity collapses; raise the LR multiplier if the run isn't converging.
-
-### Pricing (per 1M tokens)
-
-> Source: https://platform.openai.com/docs/pricing
-
-| Model | Training | Input (standard) | Cached input | Output (standard) |
-|---|---|---|---|---|
-| gpt-4.1-2025-04-14 | $25.00 | $3.00 | $0.75 | $12.00 |
-| gpt-4.1-mini-2025-04-14 | $5.00 | $0.80 | $0.20 | $3.20 |
-| gpt-4.1-nano-2025-04-14 | $1.50 | $0.20 | $0.05 | $0.80 (row from 2026-08-05; not on the 2026-12-14 pricing page — base model shut down 2026-10-23) |
-| gpt-4o-2024-08-06 | $25.00 | $3.75 | $1.875 | $15.00 |
-| gpt-4o-mini-2024-07-18 | $3.00 | $0.30 | $0.15 | $1.20 |
-
-- The 2026-08-05 o4-mini rows ($100/hour training; data-sharing discount) are **gone** from the 2026-12-14 pricing page, which lists only gpt-4.1, gpt-4.1-mini, gpt-4o, gpt-4o-mini, all per-token (standard table above; the page also adds a Batch table: gpt-4.1 $25.00 train / $1.50 in / $0.50 cached / $6.00 out; gpt-4.1-mini $5.00 / $0.40 / $0.10 / $1.60; gpt-4o $25.00 / $2.225 / $0.90 / $12.50; gpt-4o-mini $3.00 / $0.15 / $0.075 / $0.60).
-- The RFT grading-token billing note from 2026-08-05 was not re-confirmed (the fine-tuning guide no longer mentions RFT/DPO) — UNVERIFIED.
+- The self-serve fine-tuning API and the dashboard Fine-tuning tab shut down on 2026-12-15. `/v1/fine_tuning` endpoints, including `/jobs`, `/model_limits` and grader run/validate, return HTTP 410. No new jobs.
+- Existing fine-tuned models serve inference until their base model shuts down; listing accessible models still works.
+- Base shutdowns: gpt-4.1-nano and gpt-4o-2024-05-13 on 2026-10-23 (past); gpt-4.1, gpt-4.1-mini, gpt-4o and gpt-4o-mini snapshots on 2027-01-14, with `gpt-6-luna` named as replacement.
+- Migration: move inference to a current model with prompting and retrieval, or tune an open-weight model with Unsloth or TRL. Keep your training JSONL; it converts directly to TRL conversational rows (see `training-datasets`).
 
 ## Vertex AI supervised tuning for Gemini
 
@@ -111,17 +57,19 @@ Tuning-job configuration (`supervisedTuningSpec.hyperParameters`, re-verified 20
 ## Gaps — unverified, check live before relying on these
 
 - **Vertex adapterSize default** and numeric epoch/LR defaults — still not stated (2026-12-14).
+- **Vertex facts on this page** — last read 2026-12-14 (role names and pricing earlier); not re-read 2026-12-25.
 - **Vertex JSONL role names/schema** — neither SFT page restates them on 2026-12-14 (they point to per-modality dataset pages); the `user`/`model` text above is from 2026-08-05 and unverified now.
 - **Vertex pricing** — the pricing page returned only its title on 2026-12-14; the $3.00 / $1.00 per-1M figures for Gemini 2.0 Flash/Flash-Lite above are 2026-08-05 data for models that are not in the current SFT supported list. UNVERIFIED for any current model. The "same price as base" tuned-endpoint statement was also not re-confirmed.
 
 ## Sources
 
-- https://platform.openai.com/docs/guides/supervised-fine-tuning
-- https://platform.openai.com/docs/pricing
+- https://developers.openai.com/api/docs/deprecations
 - https://cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-supervised-tuning
 - https://cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-use-supervised-tuning
 - https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/tuning
 - https://cloud.google.com/vertex-ai/generative-ai/pricing
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/supervised-fine-tuning, https://developers.openai.com/api/docs/pricing, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-supervised-tuning, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-use-supervised-tuning, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-reference/tuning, https://cloud.google.com/vertex-ai/generative-ai/pricing (title only)
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/deprecations
+
+Re-verified 2026-12-14: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-supervised-tuning, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-use-supervised-tuning, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-reference/tuning, https://cloud.google.com/vertex-ai/generative-ai/pricing (title only)

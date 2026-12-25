@@ -8,17 +8,19 @@ license: MIT
 
 One endpoint carries almost everything: `POST /v1/responses`. Tools, structured outputs, streaming, caching, state, and background execution are all parameters on that request. Chat Completions is the older, still-supported shape; Batch, Files, Vector Stores, and Realtime are the surrounding infrastructure.
 
+Latest official SDKs as of 2026-12-25: `openai` Python 3.76.1, `openai` Node 7.82.1, Go 4.16.1, Java 5.12.1, Ruby 1.20.1.
+
 ## Volatility rule — verify before you quote
 
-Model IDs, prices, context windows, tier thresholds, deprecation dates, and cache-pricing rules move faster than this skill. Every fact here is a snapshot of OpenAI's docs (corpus 2026-08-05, re-verified 2026-12-14), with the exact source URL at the bottom of each file.
+Model IDs, prices, context windows, tier thresholds, deprecation dates, and cache-pricing rules move faster than this skill. Every fact here is a snapshot of OpenAI's docs (corpus 2026-08-05, re-verified 2026-12-25), with the exact source URL at the bottom of each file.
 
 Re-check the cited URL before putting a price into a budget, a model ID into production config, or a deprecation date into a migration plan. Never quote a number for a model this skill does not list — say it is unverified and point at the pricing page.
 
 Lifecycle events that have already happened (verify live before relying on them):
 
 - **Assistants API shut down 2026-08-26** and is no longer available. Code calling Assistants/Threads/Runs must move to Responses + Conversations.
-- **Evals platform (`/v1/evals`, Datasets, graders), `/v1/prompts` reusable prompts, and Agent Builder shut down 2026-11-30.** Videos API (Sora) shut down 2026-09-24. Self-serve fine-tuning shuts down **2026-12-15**.
-- GPT-5, 5-mini, 5-nano, 5-pro, o3, o3-pro shut down 2026-12-11; GPT-4o / GPT-4.1 families shut down **2027-01-14**. See `references/models-and-pricing.md` for the dated list.
+- **Evals platform (`/v1/evals`, Datasets, graders), `/v1/prompts` reusable prompts, and Agent Builder shut down 2026-11-30.** Videos API (Sora) shut down 2026-09-24. Self-serve fine-tuning API and dashboard shut down 2026-12-15.
+- `gpt-3.5-turbo`, `gpt-4`, `gpt-4-turbo`, `o1`, `o3-mini`, `o4-mini` shut down 2026-10-23; GPT-5, 5-mini, 5-nano, 5-pro, o3, o3-pro shut down 2026-12-11; `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini` shut down **2027-01-14**. See `references/models-and-pricing.md` for the dated list.
 
 Chat Completions itself is **not** deprecated and has no announced sunset date. Do not tell a user otherwise.
 
@@ -57,7 +59,7 @@ print(response.output_text)
 
 Three input surfaces replace the single `messages` array: `instructions` for system/developer guidance, `input` for the turn (a plain string, or an array of items with `role` in `developer`/`user`/`assistant`), and `output` for typed result items. `output_text` is an SDK convenience accessor that concatenates text items — reach for the typed `output` array whenever tool calls or reasoning items are in play.
 
-Current models are addressed by explicit IDs (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`; all 1.05M context, 128K max output). Pin the exact string in config — never build on an assumed evergreen alias. GPT-6 Astra and GPT-6.1 Sol require the Responses API for tool calling, and GPT-6 Astra rejects custom `temperature`/`top_p`, logprobs, and reasoning effort `none`.
+Current models are addressed by explicit IDs (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`; all 1.05M context, 128K max output). Pin the exact string in config — never build on an assumed evergreen alias. GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Astra and GPT-6.2 Sol require the Responses API for tool calling, and GPT-6 Astra rejects custom `temperature`/`top_p`, logprobs, and reasoning effort `none`.
 
 ## Responses vs Chat Completions
 
@@ -121,7 +123,7 @@ Keep the active toolset under ~20 functions. Every definition consumes input tok
 | `file_search` | Retrieval over vector stores | Files must reach `completed` status before they are searchable |
 | `code_interpreter` | Sandboxed Python container | Container dies after **20 minutes idle**; data is unrecoverable |
 | `computer` | Screenshot → batched actions loop | Examples use `gpt-6.2-sol`; for GPT-6 Astra the docs recommend code execution instead; send screenshots at `detail: "original"` |
-| `image_generation` | In-conversation image generation/editing | Current models are `gpt-image-2.6-*` / `2.5-*` (`sunburst`/`flare`); `gpt-image-2` shuts down 2027-02-10; transparent-background support is unverified |
+| `image_generation` | In-conversation image generation/editing | Current models are `gpt-image-2.6-*` / `2.5-*` (`sunburst`/`flare`); `gpt-image-2` shuts down 2027-02-10; the SDK types accept `background: "transparent"`, per-model support is unverified |
 
 Prefer `web_search` over the legacy `web_search_preview` type — the old string still works but misses newer options (`filters`, `search_content_types`, `external_web_access`, `return_token_budget`).
 
@@ -137,7 +139,7 @@ Design to the supported subset. `allOf`, `not`, `dependentRequired`, and `if`/`t
 
 Handle three distinct terminal cases, not one: a schema-valid payload, a `refusal` item (safety), and `incomplete_details.reason` of `max_output_tokens` or `content_filter`. Code that assumes only the first will crash in production.
 
-Not available on `gpt-3.5-turbo` or `gpt-4-turbo` — those need legacy JSON mode.
+Supported on `gpt-4o-mini`, `gpt-4o-2024-08-06` and later models; legacy JSON mode carries no schema guarantee.
 
 ## Streaming
 
@@ -179,7 +181,7 @@ Vector store defaults: `auto` chunking at 800 max tokens with 400 overlap; `stat
 
 Three transports: WebRTC for browser/mobile clients capturing audio, WebSocket for server-side pipelines, SIP for telephony. Three session types on distinct paths — voice agents at `/v1/realtime` (full tool-calling), translation at `/v1/realtime/translations`, and transcription-only sessions.
 
-Models: `gpt-realtime-2.1` (voice agents), `gpt-realtime-translate`, `gpt-live-transcribe`; the separate full-duplex GPT-Live product (`gpt-live-1.1`) bills per minute ($0.05 active / $0.02 standby). Start sessions at reasoning effort `"low"` in production. Audio tokens are expensive — $32/MTok in, $64/MTok out on `gpt-realtime-2.1` — so budget realtime by audio minutes, not by text-token intuition.
+Models: `gpt-realtime-2.1` (voice agents), `gpt-realtime-translate`, `gpt-live-transcribe`; the separate full-duplex GPT-Live product (`gpt-live-1.2`, `/v1/live/sessions`, adds live video) bills per minute ($0.05 audio / $0.07 with video / $0.02 standby). Start sessions at reasoning effort `"low"` in production. Audio tokens are expensive — $32/MTok in, $64/MTok out on `gpt-realtime-2.1` — so budget realtime by audio minutes, not by text-token intuition.
 
 ## Cost estimation checklist
 
@@ -210,9 +212,9 @@ Never quote a per-request cost from the input/output columns alone. Sum:
 | Background stream dies mid-run | No resume cursor tracked | Record `sequence_number`, reconnect with `starting_after` |
 | Conversation cost grows superlinearly | Chained input re-billed every turn | Cache the static prefix, or replay a trimmed transcript |
 
-## New since the 2026-08 snapshot
+## Recent additions
 
-From the changelog (https://developers.openai.com/api/docs/changelog): Decisions API (beta 2026-10-06, GA 2026-10-22 with GPT-6 Luna; limit 400 questions per request) — no guide was fetched, so details are unverified; Agents API (public beta 2026-09-10); background `2h`/`8h` completion windows; 12-hour prompt cache TTL; Responses WebSocket mode, async tool calling and mid-conversation reasoning-effort changes (2026-09-03); `video_read` tool and persistent-reasoning beta (2026-12-11); error codes `slow_down` (429) and `server_is_overloaded` (503).
+From the changelog (https://developers.openai.com/api/docs/changelog): `gpt-6.2-cyber` for approved organizations (2026-12-21); `gpt-live-1.2` with live video (2026-12-18); Admin API webhook endpoints (2026-12-15); Agents API session outcomes (2026-12-14); `gpt-6.3-astra` with direct audio input, the `video_read` tool and a persistent-reasoning beta (2026-12-11); Decisions API (beta 2026-10-06, GA 2026-10-22; no guide fetched, details unverified); Agents API (public beta 2026-09-10); background `2h`/`8h` completion windows; 12-hour prompt cache TTL; error codes `slow_down` (429) and `server_is_overloaded` (503).
 
 ## Diagnostic scripts
 
@@ -273,3 +275,4 @@ Sources: https://developers.openai.com/api/docs/guides/your-data (fetched 2026-1
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/models, /pricing, /changelog, /deprecations, /libraries, /api-reference/files, /api-reference/responses (partial), /guides/prompt-caching, /guides/rate-limits, /guides/migrate-to-responses, /guides/conversation-state, /guides/background, /guides/tools-computer-use, /guides/batch, /guides/realtime, /guides/structured-outputs, /guides/function-calling, /guides/image-generation, /guides/tools-code-interpreter, /guides/tools-web-search, /guides/tools-file-search, /guides/streaming-responses (all under developers.openai.com/api/docs)
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/changelog (entries from 2026-11-01), /models, /pricing, /deprecations, /guides/prompt-caching, /guides/rate-limits, /guides/live, /guides/realtime, /guides/tools-web-search, /guides/image-generation, /guides/background (all under developers.openai.com/api/docs); https://github.com/openai/openai-python, /openai-go, /openai-java, /openai-ruby (tags)

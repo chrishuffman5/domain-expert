@@ -1,6 +1,6 @@
 ---
 name: inference-providers
-description: "Operating LLM inference through clouds and aggregators rather than a vendor's own API: Amazon Bedrock (Converse/ConverseStream vs InvokeModel vs the bedrock-mantle endpoint, Marketplace entitlement and the Anthropic first-time-use form, cross-region inference profiles, Provisioned Throughput, Guardrails, PrivateLink), Google Cloud Vertex AI / Gemini Enterprise Agent Platform (publisher-model rawPredict endpoints, global vs multi-region vs regional hosts, Provisioned Throughput), Microsoft Foundry / Azure AI Foundry (model catalog, Global/DataZone/Regional Standard and Provisioned deployment SKUs, PTU, Entra ID vs key auth), and OpenRouter (OpenAI-compatible unified endpoint, provider and model routing, fallbacks, BYOK). Covers the direct-vs-cloud-vs-aggregator decision, per-platform model-ID translation, data-residency premiums, reserved-capacity modes, and feature-parity gaps. WHEN: \"Bedrock\", \"bedrock-runtime\", \"bedrock-mantle\", \"Converse API\", \"InvokeModel\", \"inference profile\", \"cross-region inference\", \"CRIS\", \"us.anthropic.\", \"global.anthropic.\", \"Provisioned Throughput\", \"Model Units\", \"Bedrock Guardrails\", \"ApplyGuardrail\", \"model access\", \"AccessDeniedException Bedrock\", \"Vertex AI\", \"Model Garden\", \"publisher model\", \"rawPredict\", \"aiplatform.googleapis.com\", \"vertex-2023-10-16\", \"AnthropicVertex\", \"Agent Platform\", \"Azure AI Foundry\", \"Microsoft Foundry\", \"GlobalStandard\", \"DataZoneStandard\", \"ProvisionedManaged\", \"PTU\", \"AnthropicFoundry\", \"services.ai.azure.com/anthropic\", \"Claude Consumption Unit\", \"CCU\", \"OpenRouter\", \"openrouter.ai/api/v1\", \"provider routing\", \"allow_fallbacks\", \"BYOK\", \"auto router\", \":nitro\", \":floor\", \"which cloud should we run this model on\", \"data residency for LLM calls\". Do NOT use for: choosing which model or vendor to run in the first place — that's `model-selection`; first-party Anthropic Messages API mechanics (tools, caching, batches, thinking) — that's `claude-api`; first-party OpenAI platform mechanics (Responses API, Assistants, OpenAI-hosted tools) — that's `openai-api`; pointing the Claude Code harness at Bedrock/Vertex via env vars — that's `claude-code`; the MCP protocol — that's `mcp`; prompt-injection and agent threat modeling — that's `ai-security`; egress control and VM/container isolation for agent execution — that's `sandboxing`; training or tuning a model — that's `fine-tuning`; scoring model output — that's `evals`. Cloud IAM, VPC, and networking beyond model access belong to the `cloud-platforms` plugin; SIEM/EDR ingestion of inference logs belongs to the `security` plugin."
+description: "Operating LLM inference through clouds and aggregators rather than a vendor's own API: Amazon Bedrock (Converse/ConverseStream vs InvokeModel vs the bedrock-mantle endpoint, Marketplace entitlement and the Anthropic first-time-use form, cross-region inference profiles, Provisioned Throughput, Guardrails, PrivateLink), Google Cloud Vertex AI / Gemini Enterprise Agent Platform (publisher-model rawPredict endpoints, global vs multi-region vs regional hosts, Provisioned Throughput), Microsoft Foundry / Azure AI Foundry (model catalog, Global/DataZone/Regional Standard and Provisioned deployment SKUs, PTU, Entra ID vs key auth), and OpenRouter (OpenAI-compatible unified endpoint, provider and model routing, fallbacks, BYOK). Covers the direct-vs-cloud-vs-aggregator decision, per-platform model-ID translation, data-residency premiums, reserved-capacity modes, and feature-parity gaps. WHEN: \"Bedrock\", \"bedrock-runtime\", \"bedrock-mantle\", \"Converse API\", \"InvokeModel\", \"inference profile\", \"cross-region inference\", \"CRIS\", \"us.anthropic.\", \"global.anthropic.\", \"Provisioned Throughput\", \"Model Units\", \"Bedrock Guardrails\", \"ApplyGuardrail\", \"model access\", \"AccessDeniedException Bedrock\", \"Vertex AI\", \"Model Garden\", \"publisher model\", \"rawPredict\", \"aiplatform.googleapis.com\", \"vertex-2023-10-16\", \"AnthropicVertex\", \"Agent Platform\", \"Azure AI Foundry\", \"Microsoft Foundry\", \"GlobalStandard\", \"DataZoneStandard\", \"ProvisionedManaged\", \"PTU\", \"AnthropicFoundry\", \"services.ai.azure.com/anthropic\", \"Claude Consumption Unit\", \"CCU\", \"OpenRouter\", \"openrouter.ai/api/v1\", \"provider routing\", \"allow_fallbacks\", \"BYOK\", \"auto router\", \":nitro\", \":floor\", \"which cloud should we run this model on\", \"data residency for LLM calls\". Do NOT use for: choosing which model or vendor to run in the first place — that's `model-selection`; first-party Anthropic Messages API mechanics (tools, caching, batches, thinking) — that's `claude-api`; first-party OpenAI platform mechanics (Responses API, OpenAI-hosted tools) — that's `openai-api`; pointing the Claude Code harness at Bedrock/Vertex via env vars — that's `claude-code`; the MCP protocol — that's `mcp`; prompt-injection and agent threat modeling — that's `ai-security`; egress control and VM/container isolation for agent execution — that's `sandboxing`; training or tuning a model — that's `fine-tuning`; scoring model output — that's `evals`. Cloud IAM, VPC, and networking beyond model access belong to the `cloud-platforms` plugin; SIEM/EDR ingestion of inference logs belongs to the `security` plugin."
 license: MIT
 ---
 
@@ -10,7 +10,9 @@ Same weights, different control plane. A cloud or aggregator changes your auth, 
 
 ## Volatility rule — verify before you quote
 
-Model IDs, region availability, per-token rates, premium multipliers, deployment SKU names, and feature-parity lists all move. Every fact here is a snapshot of vendor docs on **2026-08-05** (Bedrock Claude model IDs/endpoints and the FTU rule re-verified **2026-12-14**; other platform sections not yet re-checked unless their file says "Re-verified"), with exact source URLs at the bottom of each file.
+Model IDs, region availability, per-token rates, premium multipliers, deployment SKU names, and feature-parity lists all move. Facts here are a snapshot as of **2026-12-25** for Claude on each cloud, OpenAI on Bedrock and OpenRouter routing and fees. Platform mechanics without a newer "Re-verified" line date from **2026-08-05**. Exact source URLs are at the bottom of each file.
+
+Newest model releases on these platforms: Claude Opus 5.6 and Sonnet 5.6 (2026-12-21) on every Claude cloud path except `bedrock-mantle`; GPT-6.3 Astra (2026-12-11) on Bedrock and Azure; Gemini Helium on Google Cloud (2026-12-18, verified enterprise customers).
 
 Re-check the cited URL before putting a model ID into production config, a price into a budget, or a "not supported on X" claim into a design doc. Never quote a figure for a platform or model this skill does not list — say it is unverified and point at the vendor's page.
 
@@ -26,11 +28,12 @@ Re-check the cited URL before putting a model ID into production config, a price
 
 ## Scope honesty
 
-The corpus behind this skill is deep on **platform mechanics** (which are model-agnostic) and on **Claude as the worked example** of a partner model on each cloud, because Anthropic publishes per-platform integration docs and the clouds mostly do not.
+The corpus behind this skill is deep on **platform mechanics** (which are model-agnostic) and on **Claude as the worked example** of a partner model on each cloud, because Anthropic publishes the most detailed per-platform integration docs.
 
 - Model-agnostic and safe to generalize: Bedrock's Converse/InvokeModel split and IAM model, Bedrock inference profiles and Provisioned Throughput, Bedrock Guardrails, Vertex Model Garden's three model categories, Foundry's deployment-type matrix and PTU model, all of OpenRouter.
 - Claude-specific and **not** transferable to Gemini/GPT/Llama on the same platform: the model-ID tables, the endpoint-premium rules, the feature-parity lists, and CCU billing.
-- Not in the corpus at all: per-model IDs, quotas, and parity for Gemini on Vertex, GPT models on Foundry, or Nova/Llama/Mistral on Bedrock. Treat those as unverified and read the vendor page.
+- Partial: OpenAI models on Bedrock (`references/bedrock.md`). Model IDs, prices and lifecycle for Gemini and OpenAI are in `model-selection`.
+- Not in the corpus: quotas and parity for Gemini on Vertex, GPT models on Foundry, or Nova/Llama/Mistral on Bedrock. Treat those as unverified and read the vendor page.
 
 ## Pick a path first
 
@@ -81,7 +84,7 @@ Always model reserved capacity as a floor cost, not a discount. Bedrock PT bills
 
 ## Amazon Bedrock in one page
 
-Endpoints: `bedrock-runtime` carries **Converse/ConverseStream** (model-agnostic, recommended for new work) and **InvokeModel/InvokeModelWithResponseStream** (provider-specific JSON bodies). The **`bedrock-mantle`** endpoint exposes an OpenAI-style Responses API, Chat Completions, and the Anthropic Messages API directly (`https://bedrock-mantle.{region}.api.aws/anthropic/v1/messages`, IDs like `anthropic.claude-opus-5-5`, no inference-profile prefix) and is where most 5.x Claude models live; **Fable 5.2 and Mythos 5.2 are bedrock-runtime only**. AWS now also serves the OpenAI Responses API on `bedrock-runtime` and recommends it for new OpenAI-shaped work.
+Endpoints: `bedrock-runtime` carries **Converse/ConverseStream** (model-agnostic, recommended for new work) and **InvokeModel/InvokeModelWithResponseStream** (provider-specific JSON bodies). The **`bedrock-mantle`** endpoint exposes an OpenAI-style Responses API, Chat Completions, and the Anthropic Messages API directly (`https://bedrock-mantle.{region}.api.aws/anthropic/v1/messages`, IDs like `anthropic.claude-opus-5-5`, no inference-profile prefix) and is where most 5.x Claude models live; **Fable 5.2, Mythos 5.2, Opus 5.6 and Sonnet 5.6 are bedrock-runtime only**. OpenAI models (e.g. `openai.gpt-6.3-astra`) run on both endpoints under `/openai/v1`. AWS now also serves the OpenAI Responses API on `bedrock-runtime` and recommends it for new OpenAI-shaped work.
 
 Directives:
 
@@ -106,28 +109,30 @@ POST https://{host}/v1/projects/${PROJECT_ID}/locations/${LOCATION}/publishers/a
 
 Directives:
 
-- The model goes **in the URL path, not the request body**, and `anthropic_version` moves **into the body** with the value `"vertex-2023-10-16"` (Anthropic's 2026-12-14 page also accepts API version `2026-10-21` for raw cURL; SDKs set it for you). Those two edits are the entire porting diff from the first-party Messages API for Claude.
+- The model goes **in the URL path, not the request body**, and `anthropic_version` moves **into the body** with the value `"vertex-2023-10-16"` (or API version `2026-10-21` for raw cURL; SDKs set it for you). Those two edits are the entire porting diff from the first-party Messages API for Claude.
 - **The host changes with the location type** — `aiplatform.googleapis.com` for `global`, `aiplatform.us.rep.googleapis.com` for multi-region, `us-east5-aiplatform.googleapis.com` for regional. Pointing the wrong host at the right location is the most common 404.
-- Vertex model IDs use `@date` snapshot suffixes for older Claude models (`claude-opus-4-5@20251101`, `claude-haiku-4-5@20251001`) and bare names for newer ones (`claude-opus-5-5`, `claude-sonnet-5-5`). They match neither Bedrock's ARN-versioned IDs nor always the first-party IDs.
+- Vertex model IDs use `@date` snapshot suffixes for older Claude models (`claude-opus-4-5@20251101`, `claude-haiku-4-5@20251001`) and bare names for newer ones (`claude-opus-5-6`, `claude-sonnet-5-6`). They match neither Bedrock's ARN-versioned IDs nor always the first-party IDs.
 - Payload cap is **30 MB** — larger than Bedrock's 20 MB, so a document pipeline that works on Vertex can fail on Bedrock.
-- Vertex supports the **web search server tool** for Claude; Bedrock does not. This is the one significant parity split between the two clouds.
+- Vertex supports the **web search server tool** for Claude; Bedrock does not.
+- Claude Opus 5.6 returns 403 on Vertex until data sharing is turned on for the project (projects approved for zero data retention are exempt).
 - Anthropic now documents two Google Cloud offerings ("Google managed" = this Vertex/Agent Platform path; "Anthropic managed" via `claude.googleapis.com` with `AnthropicGoogleCloud`; see `references/vertex-ai.md`). Google is renaming this surface to **Gemini Enterprise Agent Platform**; docs live under both `vertex-ai/` and `gemini-enterprise-agent-platform/` paths and `cloud.google.com` 301s to `docs.cloud.google.com`. Treat the names as the same product.
 
 Endpoint/host table, model IDs, auth, and parity detail in `references/vertex-ai.md`.
 
 ## Microsoft Foundry in one page
 
-Foundry (formerly Azure AI Foundry) splits its 10,000+ model catalog into **Foundry Models sold by Azure** (Microsoft-hosted, Microsoft-supported, Azure meters, enterprise SLA) and **Foundry Models from partners and community** (provider-supported, **billed through Azure Marketplace**). Claude, and most third-party frontier models, are in the second group.
+Foundry (formerly Azure AI Foundry) splits its 10,000+ model catalog into **Foundry Models sold by Azure** (Microsoft-hosted, Microsoft-supported, Azure meters, enterprise SLA) and **Foundry Models from partners and community** (provider-supported, **billed through Azure Marketplace**). Claude is billed through Azure Marketplace in Claude Consumption Units; OpenAI models are sold by Azure.
 
 Directives:
 
 - Deployment type is a **SKU string** you commit to: `GlobalStandard`, `DataZoneStandard`, `Standard`, `GlobalProvisionedManaged`, `DataZoneProvisionedManaged`, `ProvisionedManaged`, `GlobalBatch`, `DataZoneBatch`, `DeveloperTier`. Governance is real — Azure Policy can deny a SKU org-wide, so confirm the SKU is permitted before designing around it.
 - **The `model` parameter is your deployment name**, not the catalog model ID. This breaks copy-pasted vendor examples every time.
-- Partner models need **Azure Marketplace subscribe permission** plus **Contributor or Owner** on the resource group to deploy, and **Cognitive Services User** for Entra-authenticated inference. A 403 at inference time is usually the last one.
-- Claude on Foundry uses the **native Anthropic Messages API shape** at `https://<resource>.services.ai.azure.com/anthropic/v1/messages` with `x-api-key` and `anthropic-version` headers — not the Azure AI Model Inference API, and not `Authorization: Bearer` for key auth.
+- Partner models need **Azure Marketplace subscribe permission** plus **Contributor or Owner** on the resource group to deploy, and **Foundry User** or **Cognitive Services User** for Entra-authenticated inference. A 403 at inference time is usually the last one.
+- Claude on Foundry uses the **native Anthropic Messages API shape** at `https://<resource>.services.ai.azure.com/anthropic/v1/messages` with `x-api-key` (or `api-key`) and `anthropic-version` headers, not the Azure AI Model Inference API. Entra ID tokens also work and are required for Claude Mythos models.
 - Subscription eligibility is a hard gate for Claude: paid pay-as-you-go only. **CSP subscriptions, South Korea Enterprise Accounts, free/trial/startup-credit accounts, and credit-only sponsored subscriptions are unsupported.** Check this during procurement, not during the deploy.
 - `DeveloperTier` deployments **auto-delete after 24 hours**. Never build a pipeline on one.
-- Batch SKUs are **50% off with a 24-hour target turnaround** — the cheapest per-token path on Azure for anything latency-tolerant.
+- Batch SKUs are **50% off with a 24-hour target turnaround** — the cheapest per-token path on Azure for latency-tolerant work on models that offer them; Claude on Foundry has no Message Batches API.
+- `claude-opus-5-6` is Hosted on Anthropic only; `claude-sonnet-5-6` is offered on both hosting options.
 
 Deployment matrix, data-zone geography lists, Claude hosting versions, and CCU billing mechanics in `references/azure-foundry.md`.
 
@@ -155,7 +160,7 @@ When moving an existing integration onto a cloud or aggregator, change all six o
 2. **Host** — and on Vertex the host varies by location type.
 3. **Model ID** — never reuse a first-party ID; translate it per platform, and on Foundry substitute your deployment name.
 4. **Request shape deltas** — Vertex moves `model` out of the body and `anthropic_version` into it.
-5. **Feature set** — remove calls to anything the target does not support, and replace server-side fallback with a **client-side fallback pattern** (no cloud path offers the `fallbacks` parameter).
+5. **Feature set** — remove calls to anything the target does not support, and on Bedrock, Google-managed Vertex and Foundry, replace server-side fallback with a **client-side fallback pattern** (they reject the `fallbacks` parameter).
 6. **Payload ceiling** — 20 MB Bedrock, 30 MB Vertex.
 
 ## Cost accounting checklist
@@ -164,11 +169,11 @@ Never quote a per-request cost from a per-token rate alone. Sum:
 
 1. The **platform's own** per-token rate — AWS/Google set theirs independently of the model vendor's list price.
 2. Scope premium: ~10% for geography/regional endpoints on Bedrock and Vertex (Claude Sonnet 4.5+); 1.1x for Claude on Foundry US Data Zone.
-3. Prompt-cache multipliers where supported (5m write 1.25x, 1h write 2x, cache hit 0.1x of base input).
+3. Prompt-cache multipliers where supported (Claude: 5m write 1.25x, 1h write 2x; cache hit 0.1x of base input, 0.05x on Opus and Sonnet 5.5/5.6, 0.025x on Fable and Mythos 5.1/5.2).
 4. Batch discount where it applies — 50% on Bedrock batch inference and Foundry `GlobalBatch`/`DataZoneBatch`.
 5. Reserved capacity as a **fixed hourly floor**, not a discount — Bedrock PT bills until deleted.
 6. Platform add-ons metered separately: Bedrock Guardrails (~$0.15/1,000 text units), Bedrock-integrated web search (~$12/1,000 queries), Knowledge Bases storage and retrieval, Foundry Content Safety.
-7. Aggregator margin: OpenRouter BYOK adds 5% above the underlying provider's rate (free allowance now plan-based, $25,000/month list-price cost on pay-as-you-go). Its non-BYOK credit margin is **not documented in the corpus** — treat it as unverified.
+7. Aggregator margin: OpenRouter BYOK adds 5% above the underlying provider's rate (free allowance now plan-based, $25,000/month list-price cost on pay-as-you-go). Non-BYOK usage carries provider list prices with no markup; a separate fee applies when buying credits.
 
 ## Common failure modes
 
@@ -205,12 +210,12 @@ Read-only. They enumerate and describe; they never deploy, purchase, or invoke a
 Stated plainly rather than guessed:
 
 - Vertex AI **GSU sizing and Provisioned Throughput pricing**, and whether Claude is on Google's PT supported-model list, were not retrievable — only Anthropic's statement that PT requires a regional endpoint is verified.
-- **Vertex IAM role names** required to call Claude publisher models, and Claude-specific Vertex quota numbers, were not surfaced.
+- Claude-specific Vertex quota numbers were not surfaced.
 - **VPC Service Controls** coverage for Vertex/Agent Platform — supported methods, perimeter setup, partner-model limitations — could not be extracted.
 - Foundry **minimum PTU counts and $/PTU**, and the exact **regions where Claude is deployable**, were referenced by fetched pages but not themselves fetched.
 - **Current per-token Claude pricing on Bedrock and Vertex** was not confirmed from AWS's or Google's own pricing pages; the Bedrock figures in the corpus are legacy-model examples.
-- **OpenRouter's margin on standard (non-BYOK) credit usage** is not stated in any fetched page. Only the 5% BYOK fee is documented.
-- Non-Claude per-model detail on every platform (Gemini, GPT, Nova, Llama, Mistral IDs/quotas/parity) is absent.
+- OpenRouter's **credit-purchase fee percentage** was not retrievable. Its FAQ states provider prices carry no markup and that the fee applies when buying credits.
+- Per-model quotas and parity for non-Claude models are absent.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for inference providers; each provider only for its own product, anything else needs owner vetting.
@@ -245,11 +250,9 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html
 - https://docs.aws.amazon.com/bedrock/latest/userguide/usingVPC.html
 - https://aws.amazon.com/bedrock/pricing/
-- https://platform.claude.com/docs/en/api/claude-on-amazon-bedrock
-- https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock
 - https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy
+- https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock
 - https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-mantle.html
-- https://platform.claude.com/docs/en/api/claude-on-vertex-ai
 - https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 - https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
 - https://platform.claude.com/docs/en/about-claude/pricing
@@ -260,6 +263,10 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://learn.microsoft.com/en-us/azure/ai-foundry/how-to/model-catalog-overview
 - https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/concepts/deployment-types
 - https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/how-to/use-foundry-models-claude
+- https://developers.openai.com/api/docs/guides/amazon-bedrock.md
+- https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-6-3-astra.html
+- https://docs.cloud.google.com/gemini-enterprise-agent-platform/release-notes
+- https://openrouter.ai/docs/faq
 - https://openrouter.ai/docs/quickstart
 - https://openrouter.ai/docs/api-reference/overview
 - https://openrouter.ai/docs/features/provider-routing
@@ -268,4 +275,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://openrouter.ai/docs/api-reference/limits
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14 (this file edited for Bedrock, Vertex and Foundry Claude details and OpenRouter routing/BYOK/limits; Google Cloud pages not re-checked; OpenRouter pages: https://openrouter.ai/docs/api-reference/limits, .../features/provider-routing, .../features/model-routing, .../use-cases/byok; Claude/AWS/Microsoft pages: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock.md, https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy.md, https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html, .../bedrock-mantle.html, .../cross-region-inference.html
+Re-verified 2026-12-25: the Claude pages on platform.claude.com (Bedrock, Google Cloud, Foundry), https://developers.openai.com/api/docs/guides/amazon-bedrock.md, the Bedrock GPT-6.3 Astra and GPT-6.2 Sol model cards, the Google Cloud release notes, https://openrouter.ai/docs/faq and the OpenRouter provider-routing and BYOK pages. Other AWS, Google and Microsoft pages date from 2026-08-05 or 2026-12-14.

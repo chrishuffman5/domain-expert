@@ -10,7 +10,7 @@ Load this to write allow/ask/deny rules, choose a mode or preset, diagnose "sand
 - `command` matches by word prefix: `command(git)` allows `git status` and `git push`. Prefix `regex:` to make each token an anchored regex: `command(regex:npm run (build|lint|test))`.
 - Exact match is required (no prefix) for command substitution, commands that set hijack-prone env vars (PATH, LD_*, GIT_SSH_COMMAND, ...), and every Windows shell (CLI v1.5.8+). On Windows use regex, e.g. `command(regex:rm -rf( .*)?)`.
 - `write_file` implies read; denying read implies denying write. Windows paths are normalized.
-- Priority: Deny > Ask > Allow. Deny rules still apply under `--dangerously-skip-permissions`.
+- Priority: Deny > Ask > Allow. Since 1.6.2 a saved `allow` rule no longer overrides an `ask` rule for the same target unless you approve the action for the conversation. Deny rules still apply under `--dangerously-skip-permissions`.
 - Since 1.4.9 approving `execute_url` for `www.google.com` no longer covers `mail.google.com`, `docs.google.com`, `drive.google.com`, `accounts.google.com`, `console.cloud.google.com`.
 
 ```json
@@ -57,7 +57,7 @@ Load this to write allow/ask/deny rules, choose a mode or preset, diagnose "sand
 > Source: https://antigravity.google/docs/learn/permissions-and-unattended-runs
 > Source: https://antigravity.google/docs/cli/headless
 
-- CLI equivalent of the App's Turbo/Always proceed: approves every tool call and turns the sandbox OFF. Deny rules and sensitive browser prompts still apply.
+- CLI equivalent of the App's Turbo/Always proceed: approves every tool call and turns the sandbox OFF. Deny rules and sensitive browser prompts still apply. 1.6.3 fixed a startup race where the flag could override admin controls; be on 1.6.3 or later in managed environments.
 - Since 1.5.2 it blocks commands on the system denylist, and headless runs deny actions a Gemini Enterprise admin requires reviewed. Since 1.3.2 it no longer auto-approves `/plan` plans (set `artifactReviewPolicy`).
 - Never use it outside a disposable, isolated environment. Prefer scoped `permissions.allow` rules plus the sandbox.
 
@@ -65,7 +65,7 @@ Load this to write allow/ask/deny rules, choose a mode or preset, diagnose "sand
 > Source: https://antigravity.google/docs/hooks
 
 - User/workspace `PreToolUse` hooks fail open since 1.5.25. A gate must exit 0 and print `{"decision":"deny","reason":"..."}` on every path, including its own errors (wrap it).
-- Community issue #1053 reports `{"decision":"allow"}` not allowing a call; `allow` only delegates to normal checks. Use `auto_approve` to skip a prompt.
+- `allow` only delegates to normal checks. Use `auto_approve` to skip a prompt.
 
 ## Security fixes worth knowing
 > Source: https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
@@ -83,6 +83,5 @@ Load this to write allow/ask/deny rules, choose a mode or preset, diagnose "sand
 - https://antigravity.google/docs/hooks
 - https://antigravity.google/docs/enterprise
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
-- https://api.github.com/repos/google-antigravity/antigravity-cli/issues/1053 (community report)
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25 against: repo CHANGELOG (other pages not re-read).

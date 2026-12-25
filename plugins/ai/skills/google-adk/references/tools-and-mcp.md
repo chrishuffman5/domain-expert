@@ -108,6 +108,9 @@ ADK describes MCP as "an open standard designed to standardize how Large Languag
 **Stdio (local subprocess)**:
 
 ```python
+from google.adk.tools.mcp_tool import McpToolset, StdioConnectionParams, StreamableHTTPConnectionParams
+from mcp import StdioServerParameters
+
 McpToolset(
     connection_params=StdioConnectionParams(
         server_params=StdioServerParameters(
@@ -177,3 +180,4 @@ The `/grounding/` page covers three grounding approaches:
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://aistudio.google.com/docs/models
+Re-verified 2026-12-25: MCP and OpenAPI imports and constructor parameters against google-adk 2.17.1.

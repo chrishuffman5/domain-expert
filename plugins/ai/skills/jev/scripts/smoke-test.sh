@@ -2,13 +2,13 @@
 # smoke-test.sh: send one tiny three-primitive jev request and print the raw response.
 # Read-only diagnostic: it changes nothing, but it DOES spend tokens.
 #
-# REQUIRES AN API KEY AND SPENDS A FEW HUNDRED INPUT TOKENS (about $0.00002 at $0.042/M).
+# REQUIRES AN API KEY AND SPENDS A FEW HUNDRED INPUT TOKENS (at most about $0.00002 at $0.042/M).
 #
 #   direct:      TYPESAFE_API_KEY=...                                        ./smoke-test.sh direct
 #   cloudflare:  CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=...          ./smoke-test.sh cloudflare
 #   other model: JEV_MODEL=jev-latest ./smoke-test.sh direct   |   JEV_MODEL=typesafe/jev ./smoke-test.sh cloudflare
 #
-# Defaults (as of 2026-11-13): direct -> jev-1.14.0; cloudflare -> typesafe/jev-1.14.0
+# Defaults (as of 2026-12-25): direct -> jev-1.16.0; cloudflare -> typesafe/jev-1.14.0
 #   Direct mode also honors TYPESAFE_DEFAULT_MODEL (the SDKs' env var); JEV_MODEL wins over it.
 #   (Cloudflare's bare typesafe/jev id is still Jev 1.13).
 #
@@ -20,7 +20,7 @@
 #   400 max_tokens_exceeded = state too large; 422 = payload shape; 429/529 = rate limit / overload.
 #   Check the "model" field in the response: it names the version that actually answered.
 #   Cloudflare needs a token with Workers AI Read + Edit.
-# Sources: https://docs.typesafe.ai/api/system-one.md ; https://docs.typesafe.ai/api/errors.md ;
+# Sources: https://docs.typesafe.ai/api/system-one.md ; https://docs.typesafe.ai/api/errors.md ; https://docs.typesafe.ai/models ;
 #          https://developers.cloudflare.com/ai/models/typesafe/jev-1.14.0/
 set -euo pipefail
 
@@ -39,7 +39,7 @@ payload='{
 case "$mode" in
   direct)
     : "${TYPESAFE_API_KEY:?set TYPESAFE_API_KEY (create at https://console.typesafe.ai/keys)}"
-    model="${JEV_MODEL:-${TYPESAFE_DEFAULT_MODEL:-jev-1.14.0}}"
+    model="${JEV_MODEL:-${TYPESAFE_DEFAULT_MODEL:-jev-1.16.0}}"
     # Merge "model" into the flat body without requiring jq.
     body="{\"model\": \"${model}\", ${payload#\{}"
     curl -sS -w '\nHTTP %{http_code}\n' -X POST https://api.typesafe.ai/v1/systemone \

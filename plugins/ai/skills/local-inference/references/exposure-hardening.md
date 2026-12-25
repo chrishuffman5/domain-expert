@@ -31,7 +31,7 @@
 
 > Source: https://github.com/vllm-project/vllm/blob/v0.35.0/docs/usage/security.md
 
-- Release 0.35.0 also leaves control endpoints open: `/pause`, `/resume`, `/is_paused`, `/abort_requests`, `/scale_elastic_ep`, `/update_weights`, `/init_weight_transfer_engine`, `/get_world_size`, `/checkpoint/*`. On `main`, several move behind development mode.
+- Release 0.35.0 also leaves control endpoints open: `/pause`, `/resume`, `/is_paused`, `/abort_requests`, `/scale_elastic_ep`, `/update_weights`, `/init_weight_transfer_engine`, `/get_world_size`, `/checkpoint/*`. In 0.36.0, `/pause`, `/resume`, `/update_weights` and the other weight-transfer endpoints exist only with `VLLM_SERVER_DEV_MODE=1`; `/scale_elastic_ep`, `/checkpoint/*`, `/fault_tolerance/*` and, with `--tokens-only`, `/abort_requests` stay open without a key. See https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/security.md.
 
 > Source: https://github.com/vllm-project/vllm/blob/main/docs/usage/security.md
 

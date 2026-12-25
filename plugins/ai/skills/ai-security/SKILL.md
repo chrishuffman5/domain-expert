@@ -6,6 +6,8 @@ license: MIT
 
 # AI Security
 
+Current list editions as of 2026-12-25: OWASP LLM Top 10 2026 (the OWASP list page still presents 2025), OWASP Agentic Applications Top 10 2026, OWASP MCP Top 10 v0.1 Beta, NIST AI RMF 1.0.
+
 Threat modeling and defense for LLM applications, agents, and MCP deployments. Covers what can go wrong, which control actually stops it, and which framework the auditor will ask about.
 
 ## Operating rules
@@ -136,7 +138,7 @@ Isolation implementation details — gVisor, Seatbelt, bubblewrap, egress proxie
 
 Answer "can we allow this" with these facts, then hand configuration syntax to `claude-code`:
 
-- **Check the permission mode first.** As of 2026-12-14 **Auto mode** (a separate classifier reviews actions) is the starting mode for interactive terminal/VS Code sessions; **Manual mode** is the read-only-by-default one (edits and system-modifying commands need approval; a fixed read-only command set runs unprompted).
+- **Check the permission mode first.** As of 2026-12-25 **Auto mode** (a separate classifier reviews actions) is the starting mode for interactive terminal/VS Code sessions; **Manual mode** is the read-only-by-default one (edits and system-modifying commands need approval; a fixed read-only command set runs unprompted).
 - **Working-directory boundary is a permission prompt, not OS enforcement.** File tools ask before reading or writing outside the startup directory, but an approved Bash command can still write anywhere the user can; enable sandboxing for OS-level restriction.
 - **Trust verification** gates first-time codebases and first-time `.mcp.json` servers — and **a `-p` session shows neither prompt**, which is the detail that matters for CI review. Started directly in the home directory, trust acceptance is session-only.
 - **Network-fetching commands prompt by default in Manual mode.** `curl`/`wget` need approval or an allow rule; block via `permissions.deny` (matches command text as written) or use sandbox network isolation for text-independent enforcement.
@@ -165,7 +167,7 @@ Categories, schemas, code, and limitations: `references/guardrail-apis.md`.
 
 - **NIST AI RMF 1.0** (Jan 2023, voluntary, sector-agnostic; NIST's page announced a draft 2.0 update on 2026-12-09, comments due 2027-02-08 -- see `references/governance-frameworks.md`) organizes work into four functions — **Govern, Map, Measure, Manage** — used cyclically. The **Generative AI Profile, NIST AI 600-1** (July 2024) is the GenAI companion. Use RMF as the reporting spine for executives and auditors; use OWASP as the engineering checklist underneath it.
 - **Google SAIF** externalizes Google's internal AI security framework: a lifecycle **SAIF Map**, **15 risks** (data poisoning through rogue actions), and a dedicated agent-security track with an Agent Risk Self Assessment. Each risk is examined by where it is *introduced*, *exposed*, and *mitigated* — useful when you need to assign a control to a team rather than a document.
-- **OWASP Top 10 for LLM Applications 2025** is the practitioner list used by the `LLM0x` ids in this skill: Prompt Injection at #1 for the second consecutive edition, Sensitive Information Disclosure risen from 6th to 2nd. A **2026 edition** (published 2026-10-27) renumbers it (e.g. Excessive Agency becomes LLM03:2026) and the **OWASP Top 10 for Agentic Applications 2026** (ASI01-ASI10) targets agents; cite the edition with every id (mapping in `references/versions/owasp-llm-top10-2025.md`).
+- **OWASP Top 10 for LLM Applications 2025** is the practitioner list used by the `LLM0x` ids in this skill: Prompt Injection at #1 for the second consecutive edition, Sensitive Information Disclosure risen from 6th to 2nd. A **2026 edition** (announced 2026-09-01) renumbers it (e.g. Excessive Agency becomes LLM03:2026) and the **OWASP Top 10 for Agentic Applications 2026** (ASI01-ASI10) targets agents; cite the edition with every id (mapping in `references/versions/owasp-llm-top10-2025.md`).
 
 Framework detail and known documentation gaps: `references/governance-frameworks.md`.
 
@@ -245,4 +247,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://genai.owasp.org/llm-top-10/, https://www.nist.gov/itl/ai-risk-management-framework, https://code.claude.com/docs/en/security, https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks, https://github.com/OWASP/www-project-mcp-top-10
+
 Re-verified 2026-12-14: https://genai.owasp.org/llm-top-10/, https://genai.owasp.org/top-10-for-llm-applications-2026/, https://genai.owasp.org/top-10-for-agentic-applications-2026/, https://owasp.org/www-project-mcp-top-10/, https://code.claude.com/docs/en/security, https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks, https://www.anthropic.com/research/prompt-injection-defenses, https://www.anthropic.com/engineering/how-we-contain-claude, https://developers.openai.com/api/docs/guides/moderation, https://developers.openai.com/api/docs/guides/agent-builder-safety, https://saif.google/secure-ai-framework/saif-map, https://www.nist.gov/itl/ai-risk-management-framework

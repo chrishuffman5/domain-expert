@@ -11,7 +11,7 @@ Read when composing a `responses.create` call, deciding how to carry conversatio
 
 | Parameter | Type | Notes |
 |---|---|---|
-| `model` | string | e.g. `"gpt-6.2-sol"`; GPT-6 Astra and GPT-6.1 Sol require Responses for tool calling |
+| `model` | string | e.g. `"gpt-6.2-sol"`; GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Astra and GPT-6.2 Sol require Responses for tool calling |
 | `input` | string \| array | Plain string, or array of message items with `role` (`developer`, `user`, `assistant`) and `content` |
 | `instructions` | string | System/developer-level instructions, e.g. `"Talk like a pirate."` |
 | `reasoning` | object | e.g. `{ "effort": "low" }` — reasoning-model effort control |
@@ -25,7 +25,7 @@ Read when composing a `responses.create` call, deciding how to carry conversatio
 | `parallel_tool_calls` | boolean | `false` restricts to zero or one tool call per turn |
 | `metadata` | object | Custom key/value pairs |
 
-**Unverified — do not present as confirmed.** The live reference page returned only a partial/paginated schema when fetched on 2026-08-05. `temperature`, `max_output_tokens`, `text.format`, `text.verbosity`, `truncation`, `include`, and `prompt_cache_key` appear in other guide pages in this skill's corpus and are individually sourced there, but no single canonical create-parameter table was obtainable. The reference page states 32+ additional properties exist beyond what was captured. Check the live reference before asserting a parameter's name, type, or default.
+The Python SDK (`openai` 3.76.1) also accepts `max_output_tokens`, `max_tool_calls`, `temperature`, `top_p`, `top_logprobs`, `text` (holding `format` and `verbosity`), `truncation`, `include`, `service_tier`, `prompt_cache_key`, `prompt_cache_options`, `context_management`, `background_options`, `stream_options` and `safety_identifier`. `prompt` still exists in the SDK signature, but reusable prompt objects shut down 2026-11-30. Support for a parameter varies by model; check the live reference for defaults.
 
 ## Response object (confirmed fields)
 
@@ -126,7 +126,7 @@ result = client.responses.retrieve(resp.id)
 
 Terminal states end polling: completed, failed, incomplete, canceled (the page does not list the exact status strings; `queued` and `in_progress` are the non-terminal ones). A `response.completed` webhook can replace polling.
 
-**Completion windows (public beta on GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna):** `soonest` (default, no discount), `2h` (30% below Standard), `8h` (40% below Standard). Discounted windows need `service_tier` Standard (`default`), do not stream (omit `stream` or set false), share the Batch/Background queued-token rate limit, and cannot reuse or share prompt-cache entries with Standard requests.
+**Completion windows** (`background_options.completion_window`, public beta on GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna): `soonest` (default, no discount), `2h` (30% below Standard), `8h` (40% below Standard). Discounted windows need `service_tier` Standard (`default`), do not stream (omit `stream` or set false), share the Batch/Background queued-token rate limit, and cannot reuse or share prompt-cache entries with Standard requests.
 
 ### Streaming a background response
 
@@ -134,7 +134,7 @@ Set both `background: true` and `stream: true` to receive events immediately whi
 
 ### Zero Data Retention
 
-Background mode temporarily stores response data even with `store: false` or ZDR (encrypted at rest). The 2026-08 corpus said ~10 minutes and forced `store=false`; the 2026-12-14 page does not state a duration (unverified). Design ZDR background flows to consume results immediately.
+Background mode temporarily stores response data even with `store: false` or ZDR (encrypted at rest). The background guide states no retention duration; see the data controls page (https://developers.openai.com/api/docs/guides/your-data). Design ZDR background flows to consume results immediately.
 
 ## SDK setup
 
@@ -166,7 +166,7 @@ const client = new OpenAI();
 
 Both clients read `OPENAI_API_KEY` from the environment automatically.
 
-Other official SDKs (libraries page, 2026-12-14): .NET `OpenAI`, Java `com.openai:openai-java` (v5, separate migration guide from v4), Go `github.com/openai/openai-go/v3`, Ruby `openai` gem (Ruby 3.3.0+). Per the changelog, Go SDK 4.0 / Java SDK 5.0 / Ruby SDK 1.0 removed retired APIs (December/November 2026); version numbers beyond that are unverified.
+Other official SDKs (libraries page, 2026-12-14): .NET `OpenAI`, Java `com.openai:openai-java` (v5, separate migration guide from v4), Go `github.com/openai/openai-go/v4`, Ruby `openai` gem. Latest tags as of 2026-12-25: Python 3.76.1, Node 7.82.1, Go 4.16.1, Java 5.12.1, Ruby 1.20.1. Go SDK 4.0, Java SDK 5.0 and Ruby SDK 1.0 (November-December 2026) are major releases; read their migration notes before upgrading.
 
 ## State and context additions
 
@@ -184,3 +184,4 @@ Server-side compaction uses `context_management` with `compact_threshold` on `/r
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/background, https://developers.openai.com/api/docs/guides/conversation-state, https://developers.openai.com/api/docs/libraries, https://developers.openai.com/api/docs/changelog
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/guides/background, https://developers.openai.com/api/docs/changelog, https://github.com/openai/openai-python, https://github.com/openai/openai-go

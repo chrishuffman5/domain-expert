@@ -1,6 +1,6 @@
 # Decision-model alternatives: wire compatibility, porting and local serving
 
-Read this when you need to know which APIs accept jev-shaped requests, how much code changes when porting jev code to or from Gemini/OpenAI Decisions or a System One-compatible host, or how to run a local `/v1/systemone` server (Ollama ≥ 0.35). Snapshot as of **2026-11-13**. Every benchmark and calibration figure below is **self-reported by the vendor or author** unless labelled otherwise.
+Read this when you need to know which APIs accept jev-shaped requests, how much code changes when porting jev code to or from Gemini/OpenAI Decisions or a System One-compatible host, or how to run a local `/v1/systemone` server (Ollama ≥ 0.35). Snapshot as of **2026-11-13** (Jev's own current version updated 2026-12-25). Every benchmark and calibration figure below is **self-reported by the vendor or author** unless labelled otherwise.
 
 **Selection guidance lives elsewhere.** Whether Jev or another decision or chat model fits a workload, and source-traced model comparisons, belong to `ai-models-specialist` when the `ai-models` plugin is installed. This file is the fallback fact base for that question, not a recommendation engine. For general LLM choice, use `model-selection`.
 
@@ -35,7 +35,7 @@ Naming note: TypeSafe deliberately calls jev a "System One model", not a "decisi
 
 | Product | Model id | Status (as sourced) | $ / 1M input | Max questions | Input | Tier of sourcing |
 |---|---|---|---|---|---|---|
-| **jev** (reference) | `jev-1.14.0` | early access; GA label not used | $0.042 | no documented cap (context-bound) | text; PNG/JPEG behind a "dreamer" header | official |
+| **jev** (reference) | `jev-1.16.0` | early access; GA label not used | $0.042 | no documented cap (context-bound) | text; PNG/JPEG behind a "dreamer" header | official |
 | Google Gemini Decisions API | `gemini-decision-1` | announced 2026-11-11; no official status label (Vercel AI SDK says "EAP") | $0.10; free tier | 1,000 | text, image, audio, video, PDF; 262,144 ctx | official |
 | OpenAI Decisions API | `gpt-6-luna` | GA 2026-10-22 (changelog only) | $0.10; caching | 400 | text, images, `input_json`, tool outputs | official |
 | Microsoft-Decision-1 | deployment of `Microsoft-Decision-1` | public preview (2026-10-09) | $0.042 (US/EU Datazone) | not stated | text | vendor blog |

@@ -34,7 +34,7 @@
 
 ## Verification gaps
 
-- `auth.json` file mode and encryption; telemetry contents (`PI_TELEMETRY`); gist retention: not stated as of 2026-12-05.
+- `auth.json` file mode and encryption; gist retention: not stated as of 2026-12-05.
 
 ## Sources
 

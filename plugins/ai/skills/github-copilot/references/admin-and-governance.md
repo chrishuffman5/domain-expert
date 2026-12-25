@@ -21,10 +21,10 @@ Credits: 1 AI credit = $0.01; usage beyond allowances is billed per credit; inli
 
 Feature gating that matters most often:
 
-- **Cloud (coding) agent / new cloud experience**: paid plans (the older docs said Student and above; the 2026-10-28 changelog says the new cloud experience is paid-only, Free keeps Chat on github.com/Mobile).
+- **Cloud agent / Copilot in the cloud**: the plans table includes agent work from Student upward, not Free, while a note on the same page says Copilot in the cloud is on all plans. Confirm in the product for Free.
 - **Code review**: Free is limited to "Review selection" in VS Code; full code review starts at Student.
 - **Model selection**: Free and Student get auto selection only; Pro through Enterprise get manual selection.
-- **Premium models**: availability per plan is a per-model table on the plans page (e.g. Claude Sonnet 5.5 is included on Pro/Pro+/Max; Claude Opus 5.5 is not included on Pro).
+- **Premium models**: availability per plan is a per-model table on the plans page (e.g. Sonnet 5.6 is on Pro/Pro+/Max; Opus 5.6 is not on Pro).
 - **Management**: Business and Enterprise provide centralized administration and policy controls. Enterprise can assign Copilot Enterprise or Business to specific organizations or teams.
 
 Signups: the April 2026 pause on new Copilot Business signups no longer appears on the plans page; GitHub reopened Business and Enterprise signups for card/PayPal customers from 2026-09-01 (gradually over a few weeks), with each new seat requiring upfront payment before access, and existing card/PayPal customers moving to upfront per-seat charging from 2026-10-01; prices and prorating unchanged (changelog 2026-08-28, 2026-09-03). From 2026-08-31 a user with seats in several orgs gets model access only from the org paying for their usage. Aug-28 changelog also announced a single "Copilot in the cloud" policy replacing separate cloud-agent and Chat policies (no earlier than 2026-09-28) and a Copilot code review default effort of Balanced.
@@ -158,3 +158,4 @@ Available on Copilot Business and Enterprise. Repository admins, org owners, and
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://docs.github.com/en/copilot/get-started/plans, .../manage-for-enterprise/review-audit-logs (180 days, action:copilot, actor:Copilot, no client-session data: confirmed), .../manage-for-enterprise/manage-enterprise-policies (AI controls path and MCP-policy note: confirmed); org policies, access-request, Spaces pages not re-fetched
+Re-verified 2026-12-25 (docs source): plans page, model table, audit-log retention.

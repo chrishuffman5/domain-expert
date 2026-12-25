@@ -55,7 +55,7 @@ Returning a `Promise` from the factory is the documented pattern for async start
 
 **Agent**
 
-`before_agent_start` (inject a message or modify the system prompt), `agent_start`, `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`, `message_update`, `message_end`.
+`before_agent_start` (inject a message or modify the system prompt), `agent_start`, `agent_end`, `agent_before_settle`, `agent_settled`, `turn_start`, `turn_end`, `message_start`, `message_update`, `message_end`.
 
 **Tool**
 
@@ -69,7 +69,9 @@ Returning a `Promise` from the factory is the documented pattern for async start
 
 **Input and model**
 
-`input` (intercept user text), `model_select`, `thinking_level_select`.
+`input` (intercept user text), `user_bash` (user `!` commands), `model_select`, `thinking_level_select`.
+
+**Further families** — `session_before_switch` / `_fork` / `_compact` / `_tree`, `session_compact`, `session_tree`, `mcp_servers_change`, `context`, `context_with_system`, `before_provider_headers` / `_request`, `after_provider_response`, `provider_stream_event`, `cache_warming_decision`, `ui_prompt_start` / `_end`. Check `docs/extensions.md` for payloads.
 
 ## Core API
 
@@ -84,6 +86,8 @@ pi.registerFlag(name, options)           // CLI flag
 pi.sendMessage(message, options?)        // Inject a custom message
 pi.sendUserMessage(content, options?)    // Send a user message
 pi.appendEntry(customType, data?)        // Store non-LLM data in the session
+pi.appendUsage(record)                   // Record usage that messages do not carry
+pi.registerPendingNamespace(ns, ready)   // Tool namespace whose tools are still arriving
 pi.registerMessageRenderer(type, fn)     // Custom message rendering
 pi.registerEntryRenderer(type, fn)       // Custom entry rendering
 pi.setActiveTools(names)                 // Enable/disable tools
@@ -218,3 +222,4 @@ Seven reusable patterns are documented: selection dialogs (SelectList), async op
 - https://pi.dev/docs/latest/session-format
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: docs/extensions.md and the 1.11.0 extension type declarations

@@ -8,7 +8,9 @@ license: MIT
 
 Configure, secure, and operate OpenAI Codex across all four of its surfaces: the CLI, the IDE extension, the desktop/web app, and Codex cloud. This skill owns the harness — config layering, approvals and sandboxing, `AGENTS.md`, Skills, MCP wiring, headless/CI, cloud environments, code review, and enterprise policy.
 
-Corpus fetched 2026-08-05 (model/CLI/approval facts re-verified 2026-12-14) against `learn.chatgpt.com/docs` and the `openai/codex` GitHub repo. Note that `developers.openai.com/codex/*` pages 308-redirect to the equivalent `learn.chatgpt.com/docs/*` paths — same OpenAI-owned site; cite the resolved host.
+Latest stable Codex CLI: **0.180.0** (released 2026-12-23), as of 2026-12-25. Check with `codex --version`; update with `codex update`.
+
+Re-verified 2026-12-25 against the 0.180.0 CLI, the `openai/codex` GitHub repo, and the `learn.chatgpt.com/docs` models, pricing and changelog pages (other pages carry their own dates in the reference files). Note that `developers.openai.com/codex/*` pages 308-redirect to the equivalent `learn.chatgpt.com/docs/*` paths — same OpenAI-owned site; cite the resolved host.
 
 ## Answering rules
 
@@ -51,7 +53,7 @@ The desktop app and web require no CLI. First run asks which surface you want (C
 
 Locations: `~/.codex/config.toml` (user), `.codex/config.toml` (project — loaded only when the project is trusted), `/etc/codex/config.toml` (system, Unix only). `CODEX_HOME` relocates the user directory.
 
-**Precedence, highest first:** CLI flags and `--config` overrides → project config (closest to cwd wins) → profile file (`~/.codex/<name>.config.toml`, activated with `--profile <name>`; `[profiles.<name>]` tables are no longer read since 0.134.0) → user config → cloud-managed `config.toml` defaults (when delivered for the workspace) → system config → built-in defaults.
+**Precedence, highest first:** CLI flags (and `-c`/`--config` overrides, deprecated since 0.175.0 and limited to legacy keys) → project config (closest to cwd wins) → profile file (`~/.codex/<name>.config.toml`, activated with `--profile <name>`; `[profiles.<name>]` tables are no longer read since 0.134.0) → user config → cloud-managed `config.toml` defaults (when delivered for the workspace) → system config → built-in defaults.
 
 ```toml
 model = "gpt-6.2-sol"
@@ -59,7 +61,7 @@ approval_policy = "on-request"    # on-request | never (untrusted is retired) | 
 sandbox_mode = "workspace-write"  # read-only | workspace-write | danger-full-access
 web_search = "cached"             # cached | indexed | live | disabled
 model_reasoning_effort = "high"
-review_model = "gpt-6.2-sol"      # separate model for /review (key absent from config-basic page 2026-12-14; unverified)
+review_model = "gpt-6.2-sol"      # separate model for /review
 personality = "none"              # "none" removes the Personality section; friendly/pragmatic no longer select a style
 
 [sandbox_workspace_write]
@@ -73,8 +75,7 @@ set = { MY_FLAG = "1" }
 "AWS_*" = "exclude"
 
 [features]
-memories = true
-multi_agent = true
+memories = true    # off by default
 shell_tool = true
 ```
 
@@ -109,25 +110,26 @@ A granular form exists for per-channel control (keeps selected prompt categories
 approval_policy = { granular = { sandbox_approval = true, rules = true, mcp_elicitations = true } }
 ```
 
-`approvals_reviewer = "auto_review"` (default `"user"`) routes eligible approval requests to a reviewer agent first (CLI: `--approve-for-me` / `--not-so-yolo` = `workspace-write` + `on-request` + auto review). It does not change the sandbox, costs extra model calls, fails closed, and admins can limit it with `allowed_approvals_reviewers`.
+`approvals_reviewer = "auto_review"` routes eligible approval requests to a reviewer agent first. When the key is unset, eligible sessions on the OpenAI provider (`on-request` with `workspace-write`) default to `auto_review`; set `"user"` to review requests yourself. The CLI preset `--approve-for-me` = `workspace-write` + `on-request` + auto review. Auto review does not change the sandbox, costs extra model calls, fails closed, and admins can limit it with `allowed_approvals_reviewers`.
 
-Enforcement is OS-native: **macOS** Seatbelt (`sandbox-exec`), **Linux/WSL2** bubblewrap (first `bwrap` on `PATH`, else a bundled helper needing unprivileged user namespaces; seccomp filtering also used), **Windows** a native sandbox implementation. `codex sandbox -- <command>` (platform-specific flags such as `--permission-profile/-P`, `--profile/-p`, `-C`) runs an arbitrary command inside a profile — use it to test a policy before wiring it into a job.
+Enforcement is OS-native: **macOS** Seatbelt (`sandbox-exec`), **Linux/WSL2** bubblewrap (first `bwrap` on `PATH`, else a bundled helper needing unprivileged user namespaces; seccomp filtering also used), **Windows** a native sandbox (`[windows].sandbox` = `mxc` | `elevated` | `unelevated`; the docs describe `elevated`/`unelevated` as legacy fallbacks to MXC). `codex sandbox -- <command>` (platform-specific flags such as `--permission-profile/-P`, `--profile/-p`, `-C`) runs an arbitrary command inside a profile — use it to test a policy before wiring it into a job.
 
 Read `references/approvals-and-sandbox.md` for mode-combination recipes and the network-access interaction. For isolation architecture at fleet scale — egress proxies, credential injection, gVisor/Firecracker, cross-vendor comparison — use the `sandboxing` sibling skill; it carries `references/codex-sandbox.md` specifically.
 
 ## CLI surface
 
-Global flags worth knowing: `--sandbox/-s <mode>`, `-a` / `--ask-for-approval <on-request|never>`, `--approve-for-me`, `--profile/-p <name>`, `--model/-m`, `--search` (live web search), `--add-dir`, `--worktree`, `--enable/--disable <feature>`, `--strict-config`, `--dangerously-bypass-approvals-and-sandbox` (`--yolo`). On `codex exec`: `--json`, `--ignore-user-config` (skip `$CODEX_HOME/config.toml`; auth preserved), `--ignore-rules` (skip user/project execpolicy `.rules`). `--full-auto` is no longer supported.
+Global flags worth knowing: `--sandbox/-s <mode>`, `-a` / `--ask-for-approval <on-request|never>`, `--approve-for-me`, `--profile/-p <name>`, `--model/-m`, `--search` (live web search), `--cloud` / `--env <id>` (run on Codex Cloud), `--add-dir`, `--worktree`, `--enable/--disable <feature>`, `--strict-config`, `--dangerously-bypass-approvals-and-sandbox` (`--yolo`). On `codex exec`: `--json`, `--effort <level>`, `--web-search <mode>`, `--approvals-reviewer <user|auto-review>`, `--ignore-user-config` (skip `$CODEX_HOME/config.toml`; auth preserved), `--ignore-rules` (skip user/project execpolicy `.rules`). `--full-auto` is no longer accepted. The `codex cloud` and `codex apply` commands were removed in 0.175.0; use `--cloud`.
 
 | Command | Purpose |
 |---|---|
 | `codex exec` (alias `codex e`) | Non-interactive task execution — the CI entry point |
 | `codex review` | Non-interactive review of uncommitted changes, a base-branch diff, a commit, or custom instructions |
-| `codex sandbox` / `codex debug` | Run a command inside a Codex sandbox profile |
+| `codex sandbox` | Run a command inside a Codex sandbox profile |
 | `codex debug prompt-input` | Dump the exact model-visible prompt input list as JSON — the tool for "why didn't it read my AGENTS.md?" |
 | `codex mcp add/list/login` | MCP server management |
 | `codex login` / `logout` / `login status` | Browser OAuth by default; `--device-auth`, `--with-api-key` (key on stdin), `--with-access-token` |
 | `codex resume` / `fork` / `archive` / `delete` | Session management |
+| `codex agents` / `codex queue` | Switch between sessions on a shared server; queue a message for an existing session |
 | `codex plugin` / `codex plugin marketplace` | Install/list/remove plugins and manage marketplaces |
 | `codex update` / `codex doctor` / `codex features` | Self-update, diagnostic report, feature flags |
 | `codex app-server` (experimental) | Programmatic surface; **replaces the removed `codex mcp-server`** |
@@ -143,7 +145,7 @@ Discovery order:
 1. **Global** (Codex home, default `~/.codex`): `AGENTS.override.md` first, else `AGENTS.md`. Only the first non-empty file at this level is used.
 2. **Project**: walk from the Git root down to the cwd; in each directory check `AGENTS.override.md`, then `AGENTS.md`, then any `project_doc_fallback_filenames`. At most one file per directory.
 
-`AGENTS.override.md` is the temporary-replacement form and takes precedence over `AGENTS.md` in the same directory. `project_doc_max_bytes` defaults to 32 KiB — split large instructions across nested directories rather than growing one file past the cap, or the tail is silently lost.
+`AGENTS.override.md` is the temporary-replacement form and takes precedence over `AGENTS.md` in the same directory. `project_doc_max_bytes` defaults to 32 KiB and caps the combined project instruction content, not each file. Keep instructions within the budget; Codex warns when it is exhausted.
 
 Codex reads `AGENTS.md`, not `CLAUDE.md`. A repo shared with Claude Code needs both files (Claude Code can bridge with an `@AGENTS.md` import — see the `claude-code` sibling).
 
@@ -155,7 +157,7 @@ Read `references/agents-md-and-skills.md` for the full discovery/merge semantics
 
 Codex Skills are the open agent-skills standard: a folder with a required `SKILL.md` (frontmatter `name` + `description`, then instructions) plus optional `scripts/`, `references/`, `assets/`, and `agents/openai.yaml`.
 
-Discovery scans upward through `.agents/skills` directories — repository scope (cwd, parents, repo root), user scope `$HOME/.agents/skills`, admin scope `/etc/codex/skills`, then skills built into Codex.
+Discovery scans upward through `.agents/skills` directories — repository scope (cwd, parents, repo root), user scope `$HOME/.agents/skills`, admin scope `/etc/codex/skills`, then skills built into Codex. `$CODEX_HOME/skills` is still read as a deprecated user location.
 
 Activation is explicit (`$skill` in Codex, `@skill` in ChatGPT) or implicit (selected from the description). Progressive disclosure caps the always-loaded skills list at **2% of the model context window** (8,000 characters when the window is unknown; `skills.max_context_tokens` raises it, max 10,000 tokens) — if a skill stops being selected after a team adds more skills, that budget is the first thing to check. In the CLI/IDE use `/skills` or `$`. `$skill-creator` scaffolds a new one; `$skill-installer` installs curated skills.
 
@@ -171,8 +173,8 @@ command = "npx"
 args = ["-y", "@upstash/context7-mcp"]
 env_vars = ["LOCAL_TOKEN"]
 required = true            # codex exec exits with an error if this server fails to init
-startup_timeout_sec = 10   # default
-tool_timeout_sec = 60      # default
+startup_timeout_sec = 30   # set explicitly (see below)
+tool_timeout_sec = 120     # set explicitly (see below)
 
 [mcp_servers.context7.env]
 MY_ENV_VAR = "MY_ENV_VALUE"
@@ -180,7 +182,9 @@ MY_ENV_VAR = "MY_ENV_VALUE"
 
 Other keys: `cwd`, `enabled` (disable without deleting config), `enabled_tools` / `disabled_tools`, `default_tools_approval_mode` (`auto|prompt|writes|approve`), `startup_readiness`; Streamable HTTP servers use `url`, `auth` (`oauth` default, or `chatgpt`), `bearer_token_env_var`, `http_headers`. Set `required = true` for any server whose absence would make a CI run produce a wrong-but-successful result — otherwise `codex exec` continues without it.
 
-CLI: `codex mcp add <name> -- <stdio-command>`, `codex mcp list`, `codex mcp login <name>` (OAuth; `--scopes`, `--no-browser`). Local Codex clients (desktop app, CLI, IDE extension) connect to MCP servers directly and can share configuration for the same Codex host.
+Set both timeouts explicitly when they matter: the MCP docs page gives defaults of 10 s and 60 s, while the 0.180.0 source uses 30 s and 300 s.
+
+CLI: `codex mcp add <name> -- <stdio-command>` (or `--url <url>` for Streamable HTTP), `codex mcp list`, `codex mcp login <name>` (OAuth; `--scopes`, `--no-browser`). Local Codex clients (desktop app, CLI, IDE extension) connect to MCP servers directly and can share configuration for the same Codex host.
 
 Read `references/mcp-integration.md` for the full key table. `codex mcp-server` was removed; use `codex app-server` to drive Codex from another agent.
 
@@ -190,14 +194,14 @@ Read `references/mcp-integration.md` for the full key table. `codex mcp-server` 
 codex exec "task prompt"
 codex exec --json "task prompt"                                  # JSONL events on stdout
 codex exec --ephemeral "task prompt"                             # don't persist session files
-codex exec --trust "task prompt"                                 # persist project trust so project config/MCP load (not with --ignore-user-config)
+codex exec --trust "task prompt"                                 # save project trust so project config/MCP load (persists even with --ephemeral; not with --ignore-user-config)
 codex exec --sandbox workspace-write --ignore-user-config "task" # reproducible across machines
 codex exec --output-schema ./schema.json -o ./out.json "task"    # structured result
 npm test 2>&1 | codex exec "summarize failures and propose a fix"
 cat prompt.txt | codex exec -                                    # stdin is the whole prompt
 ```
 
-`--full-auto` is no longer supported: use `--sandbox workspace-write` (or `--approve-for-me`). Pair `--ignore-user-config` with `--ignore-rules` when you need a run to behave identically on every machine — otherwise a developer's `~/.codex/config.toml` changes CI behavior invisibly.
+`--full-auto` is no longer accepted: use `--sandbox workspace-write` (or `--approve-for-me`). Pair `--ignore-user-config` with `--ignore-rules` when you need a run to behave identically on every machine — otherwise a developer's `~/.codex/config.toml` changes CI behavior invisibly.
 
 `--json` emits one event object per line; documented types include `thread.started` (carries `thread_id`), `turn.started` / `turn.completed` (token usage; fields `input_tokens`, `cached_input_tokens`, `output_tokens` as observed 2026-08), `turn.failed`, `error`, and `item.*` for commands, file changes, MCP calls, and messages. Parse `turn.completed` for cost telemetry.
 
@@ -209,7 +213,9 @@ Read `references/exec-and-ci.md` for the complete flag list, event stream detail
 
 ## Codex cloud
 
-Cloud runs tasks in parallel, isolated environments so work continues unattended. Delegate from the ChatGPT web/desktop app ("Work in > Cloud"), a **GitHub pull request**, or **Slack**. The 2026-08 corpus also named a `codex cloud-tasks` CLI command and a Linear integration; the 2026-12-14 CLI command list has no such command and the cloud page does not mention Linear (the environments page says "Codex Cloud (Legacy)" still supports Code Review and the Linear and GitHub integrations) — treat both as unverified. Environments now also expose HTTP secrets, OIDC, and publishable/shareable environments.
+Cloud runs tasks in parallel, isolated environments so work continues unattended. Delegate from the ChatGPT web, desktop, or mobile app ("Work in > Cloud"), from the CLI with `codex --cloud` / `codex exec --cloud` (`--env <id>` picks a saved environment), a **GitHub pull request**, or **Slack**.
+
+The environment settings below describe **Codex Cloud (Legacy)**, which still serves Code Review and the Linear and GitHub integrations; the current web, desktop, and mobile experience has its own Cloud environments guide, not covered here.
 
 An **environment** defines what gets installed and run:
 
@@ -262,9 +268,9 @@ Read `references/ide-and-review.md` for the settings layering and review-pane Gi
 | GPT-6 Luna | `gpt-6-luna` | Most efficient; focused high-volume tasks |
 | GPT-6 Astra / GPT-6.1 Sol / GPT-6 Sol | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol` | Earlier models, still listed |
 
-Retirements (per the models page, 2026-12-14): `gpt-5.6-sol`/`gpt-5.6-terra` removed from the picker 2026-12-02, threads auto-switched from 2026-12-23 (to `gpt-6.2-sol` / `gpt-6.1-terra`); `gpt-5.5` retired for ChatGPT sign-in 2026-10-14 (API-key sessions unaffected); `gpt-5.4`/`gpt-5.4-mini` retired 2026-08-31; `gpt-5.3-codex-spark` retired 2026-09-14. Flag any pinned retired ID. Release 0.177.3 (2026-12-11) made GPT-6.3 Astra the default model in the bundled catalog.
+Retirements (per the models page, 2026-12-14): `gpt-5.6-sol`/`gpt-5.6-terra` removed from the picker 2026-12-02, threads auto-switched from 2026-12-23 (to `gpt-6.2-sol` / `gpt-6.1-terra`); `gpt-5.5` retired for ChatGPT sign-in 2026-10-14 (API-key sessions unaffected); `gpt-5.4`/`gpt-5.4-mini` retired 2026-08-31; `gpt-5.3-codex-spark` retired 2026-09-14. Flag any pinned retired ID. GPT-6.3 Astra is the default in the bundled catalog (0.177.3) and for new chats on eligible accounts (0.178.0).
 
-`model_reasoning_effort`: low (shown as "Light" in the app), medium, high, extra high, max, plus **ultra**, which uses subagents in parallel (not supported by `gpt-6-luna`; enable "Ultra in model picker slider" in Settings). Raise effort only when the task needs it; it is the main cost/latency lever after model choice. `model_context_window` goes up to 872,000 tokens for `gpt-6.3-astra` / `gpt-6.2-sol`.
+`model_reasoning_effort`: low (shown as "Light" in the app), medium, high, extra high, max, plus **ultra**, which uses subagents in parallel (not supported by `gpt-6-luna`; enable "Ultra in model picker slider" in Settings). The CLI catalog also offers a `persistent` level on `gpt-6.3-astra`. Raise effort only when the task needs it; it is the main cost/latency lever after model choice. `model_context_window` goes up to 872,000 tokens for `gpt-6.3-astra` / `gpt-6.2-sol`.
 
 Switch with `/model` in session, `codex -m gpt-6.2-sol` / `codex exec -m gpt-6.2-sol`, `model = "..."` in config, or the GUI selector.
 
@@ -281,11 +287,11 @@ Two independent layers, and users hit both:
 | File | Force | Behavior |
 |---|---|---|
 | `requirements.toml` | Non-overrideable | On conflict the client falls back to a compatible value and notifies the user |
-| `managed_config.toml` | Defaults only | Applied at launch; users may change mid-session, defaults reapply next startup |
+| `managed_config.toml` | Legacy managed defaults | Applied at launch; users may change mid-session, defaults reapply next startup. Do not use it for new deployments |
 
-Paths: `/etc/codex/requirements.toml` and `/etc/codex/managed_config.toml` (Linux/macOS); `%ProgramData%\OpenAI\Codex\requirements.toml` and `~/.codex/managed_config.toml` (Windows); or macOS MDM preference domain `com.openai.codex` with keys `config_toml_base64` / `requirements_toml_base64`.
+Paths: `/etc/codex/requirements.toml` (Linux/macOS) or `%ProgramData%\OpenAI\Codex\requirements.toml` (Windows); legacy `/etc/codex/managed_config.toml` (Unix only, `CODEX_HOME/managed_config.toml` is ignored on Windows); or macOS MDM preference domain `com.openai.codex` with keys `config_toml_base64` / `requirements_toml_base64`.
 
-`requirements.toml` can constrain approval policy, sandbox mode, permission profiles, web search, MCP servers, plugin marketplace sources, feature flags (browser use, computer use, plugins, hooks), network allow/deny domain lists, filesystem deny-read patterns, appshot and device-remote-control toggles, `allowed_approvals_reviewers`, `allowed_web_search_modes`, `[network_proxy]`, `[browser_use]` / `[computer_use]` policies, and managed-hook enforcement (pin `[features].hooks = true`; the earlier-claimed `allow_managed_hooks_only` key was not found on the 2026-12-14 page — unverified).
+`requirements.toml` can constrain approval policy, sandbox mode, permission profiles, web search, MCP servers, plugin marketplace sources, feature flags (browser use, computer use, plugins, hooks), network allow/deny domain lists, filesystem deny-read patterns, appshot and device-remote-control toggles, `allowed_approvals_reviewers`, `allowed_web_search_modes`, `[network_proxy]`, `[browser_use]` / `[computer_use]` policies, and managed-hook enforcement (`allow_managed_hooks_only`; pin `[features].hooks = true`).
 
 ```toml
 # requirements.toml
@@ -313,7 +319,7 @@ As of 2026-12, OpenAI documents no PQC setting for Codex; PQC on the CLI's conne
 
 - Never assume a corporate TLS-inspecting proxy preserves hybrid key exchange; verify the negotiated group on both legs (see `sandboxing`).
 - Always verify an endpoint before claiming PQ: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+).
-- Keep credentials and session logs under `~/.codex` out of long-lived backups that are not AES-256 encrypted; they are harvest-now-decrypt-later data. `auth.json` is plaintext; prefer `cli_auth_credentials_store = "keyring"`.
+- Keep credentials and session logs under `~/.codex` out of long-lived backups that are not AES-256 encrypted; they are harvest-now-decrypt-later data. `auth.json` is plaintext; the default store is `file`, so set `cli_auth_credentials_store = "keyring"`.
 
 Sources: https://github.com/openai/codex/blob/main/codex-rs/Cargo.toml (fetched 2026-12-05); https://learn.chatgpt.com/docs/auth (fetched 2026-12-05). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 

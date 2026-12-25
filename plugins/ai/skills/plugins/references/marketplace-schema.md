@@ -75,7 +75,7 @@ Owner fields: `name` (required), `email` (optional), `url` (optional).
 | `$schema` | string | JSON Schema URL for editor autocomplete; ignored at load time |
 | `description` | string | Brief marketplace description |
 | `version` | string | Marketplace manifest version |
-| `metadata.pluginRoot` | string | Base directory prepended to relative plugin source paths — `"./plugins"` lets you write `"source": "formatter"` |
+| `metadata.pluginRoot` | string | Directory that bare plugin source names (no `/`) resolve under — `"./plugins"` lets you write `"source": "formatter"`; `./` paths still resolve from the marketplace root |
 | `forceRemoveDeletedPlugins` | boolean | `true`: a plugin removed from `plugins` (and not in `renames`) is uninstalled from users' user/project/local scopes at next session start; listed under **Needs attention** in `/plugin`. |
 | `allowCrossMarketplaceDependenciesOn` | array | Other marketplaces whose plugins this marketplace's plugins may depend on; deps from an unlisted marketplace are blocked at install |
 | `renames` | object | Map from a former plugin `name` to its current name, or `null` if removed. Requires v2.1.193+ |
@@ -85,7 +85,7 @@ Owner fields: `name` (required), `email` (optional), `url` (optional).
 ## Reserved marketplace names
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
 
-Reserved for Anthropic and unusable by third parties (unless added from a `github`/`git` source under `github.com/anthropics/`): `claude-code-marketplace`, `claude-code-plugins`, `claude-plugins-official`, `claude-plugins-community`, `claude-community`, `anthropic-marketplace`, `anthropic-plugins`, `agent-skills`, `anthropic-agent-skills`, `knowledge-work-plugins`, `life-sciences`, `claude-for-legal`, `claude-for-financial-services`, `financial-services-plugins`, `first-party-plugins`, `healthcare`, `claude-tag-plugins`, `anthropic-plugin-directory`, `claude-plugin-directory`. Also reserved: `inline`, `builtin`, `skills-dir`, `synced`, `claude-plugin-test`; names starting `claudeai-`; JS object member names (`constructor`, `toString`, ...; v2.1.296+); another spelling of a reserved name (trailing dot, or a symbol other than `_` for a hyphen, e.g. `claude.code.plugins`; v2.1.280+); names impersonating official marketplaces (`official-claude-plugins`, `claude-plugins-v2`) or containing a non-ASCII character. `claude-code-plugins` is deprecated in favor of `claude-plugins-official`.
+Reserved for Anthropic and unusable by third parties (unless added from a `github`/`git` source under `github.com/anthropics/`): `claude-code-marketplace`, `claude-code-plugins`, `claude-plugins-official`, `claude-plugins-community`, `claude-community`, `anthropic-marketplace`, `anthropic-plugins`, `agent-skills`, `anthropic-agent-skills`, `knowledge-work-plugins`, `life-sciences`, `claude-for-legal`, `claude-for-financial-services`, `financial-services-plugins`, `first-party-plugins`, `healthcare`, `claude-tag-plugins`, `anthropic-plugin-directory`, `claude-plugin-directory`. Also reserved: `inline`, `builtin`, `skills-dir`, `synced`, `claude-plugin-test`; names starting `claudeai-`; JS object member names (`constructor`, `toString`, ...; v2.1.296+); another spelling of a reserved name (trailing dot, or a symbol other than `_` for a hyphen, e.g. `claude.code.plugins`; v2.1.280+); names impersonating official marketplaces (`official-claude-plugins`, `claude-plugins-v2`) or containing a non-ASCII character. A `github`-source marketplace's download folder name `<owner>-<repo>` is also off limits to a different marketplace (v2.1.290+). `claude plugin validate` on a local path does not reject all of these (checked on 2.1.358: `claude-plugins-official`, `agent-skills` and `claudeai-*` pass). `claude-code-plugins` is deprecated in favor of `claude-plugins-official`.
 
 Reserved names are re-checked on **every load**, not only on add. A marketplace registered under a name that later became reserved stops loading and `claude plugin list`/`/plugin` report `Claude Code refuses the marketplace name "<name>"` (v2.1.282+; removing it also uninstalls its plugins and deletes their data) — remove and re-add from the official source, or re-add third-party marketplaces under a different name. Before v2.1.205, `first-party-plugins` and `healthcare` were not reserved.
 
@@ -164,7 +164,7 @@ Set in each entry's `source`. After clone or download, Claude Code copies the pl
 | `github` | object | `repo`, `ref?`, `sha?` | `repo` is `owner/repo` |
 | `url` | object | `url`, `ref?`, `sha?` | Full git URL, `https://` or `git@`; `.git` suffix optional |
 | `git-subdir` | object | `url`, `path`, `ref?`, `sha?` | Subdirectory in a repo; sparse clone minimizes bandwidth for monorepos. `url` also accepts `owner/repo` shorthand or SSH URLs |
-| `npm` | object | `package`, `version?`, `registry?` | Fetched with your npm client; install scripts never run; git/folder/`npm:` alias values and some tarball hosts are refused |
+| `npm` | object | `package`, `version?`, `registry?` | Fetched with your npm client (npm 7+ required, v2.1.354+); install scripts never run; git/folder/`npm:` alias values and some tarball hosts are refused |
 | `archive` | object | `url`, `sha256?` | HTTPS zip (256 MiB, 120 s limits); entry `headers`/`headersHelper` apply only here |
 | `command` | object | `command`, `timeout?` (1-600 s, default 60), `mode?` (`copy` default, or `link`; link refused on Windows) | Runs on the user's machine at install/update and once per session; user must accept the command; blocked by `disableCommandPluginSources` |
 
@@ -211,3 +211,4 @@ When distributing via **Organization settings > Plugins** (`claude.ai/admin-sett
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/marketplace-reference, https://code.claude.com/docs/en/plugins/host-marketplace
+Re-verified 2026-12-25: https://code.claude.com/docs/en/plugins/marketplace-reference

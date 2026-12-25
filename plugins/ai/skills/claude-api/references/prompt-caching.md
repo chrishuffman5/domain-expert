@@ -8,7 +8,7 @@ Read when cutting cost or latency on repeated prefixes, or when a cache hit rate
 
 The API checks for a cached prefix match, uses it if found, and otherwise processes the full prompt and caches the prefix once the response begins. Default lifetime is **5 minutes**; a **1-hour** TTL costs 2x base input on the write.
 
-Supported on all active models: Fable/Mythos 5.2, 5.1 and 5, Opus 5.5/5/4.8/4.7/4.6/4.5, Sonnet 5.5/5/4.6, Haiku 5.5/4.5 (Mythos Preview too). Cache-read price is 0.1x base input on most models, but 0.05x on Opus 5.5 / Sonnet 5.5 and 0.025x on Fable/Mythos 5.2 and 5.1 (see `models-and-pricing.md`). Cache diagnostics (the `diagnostics` request object) went GA 2026-09-23: no beta header needed, include `diagnostics` on every turn (with `"previous_message_id": null` on the first) and responses always carry a `diagnostics` field (null if not requested).
+Supported on all active models: Fable/Mythos 5.2, 5.1 and 5, Opus 5.6/5.5/5/4.8/4.7/4.6/4.5, Sonnet 5.6/5.5/5/4.6, Haiku 5.5/4.5 (Mythos Preview too). Cache-read price is 0.1x base input on most models, but 0.05x on Opus 5.6/5.5 and Sonnet 5.6/5.5 and 0.025x on Fable/Mythos 5.2 and 5.1 (see `models-and-pricing.md`). Cache diagnostics (the `diagnostics` request object) went GA 2026-09-23: no beta header needed, include `diagnostics` on every turn (with `"previous_message_id": null` on the first) and responses always carry a `diagnostics` field (null if not requested).
 
 A cache entry only becomes usable once the response that created it begins — it can never be hit within the same request that writes it.
 
@@ -20,7 +20,7 @@ Prompts below the minimum are **silently not cached** — no error, no warning.
 
 | Model | Minimum tokens |
 |---|---|
-| Fable/Mythos 5.2, 5.1, 5; Opus 5.5, Opus 5; Sonnet 5.5; Haiku 5.5 | 512 |
+| Fable/Mythos 5.2, 5.1, 5; Opus 5.6, 5.5, 5; Sonnet 5.6, 5.5; Haiku 5.5 | 512 |
 | Opus 4.8, Sonnet 5, Sonnet 4.6 | 1,024 |
 | Opus 4.7 (and Mythos Preview) | 2,048 |
 | Opus 4.6, Opus 4.5, Haiku 4.5 | 4,096 |
@@ -45,11 +45,11 @@ Up to **4 cache breakpoints** per request, allowing independently cached section
 
 > Source: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
-**Automatic** — one top-level `cache_control`; the system places the breakpoint on the last cacheable block. Recommended for multi-turn conversations:
+**Automatic** (every platform except Amazon Bedrock `bedrock-runtime`, which returns 400 for a top-level `cache_control`) — one top-level `cache_control`; the system places the breakpoint on the last cacheable block. Recommended for multi-turn conversations:
 
 ```json
 {
-  "model": "claude-opus-5",
+  "model": "claude-opus-5-6",
   "max_tokens": 1024,
   "cache_control": {"type": "ephemeral"},
   "system": "You are a helpful assistant.",
@@ -61,7 +61,7 @@ Up to **4 cache breakpoints** per request, allowing independently cached section
 
 ```json
 {
-  "model": "claude-opus-5",
+  "model": "claude-opus-5-6",
   "max_tokens": 1024,
   "system": [
     {"type": "text", "text": "You are an AI assistant analyzing literary works.", "cache_control": {"type": "ephemeral"}}
@@ -104,4 +104,4 @@ Example: `{"input_tokens":50,"cache_read_input_tokens":100000,"cache_creation_in
 - https://platform.claude.com/docs/en/api/rate-limits
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md (first 100k chars), https://platform.claude.com/docs/en/release-notes/overview.md
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md (first 100k chars), https://platform.claude.com/docs/en/release-notes/overview.md

@@ -93,7 +93,7 @@ These three are the documented paths to reach a private origin from a cloud agen
 
 > Source: https://cursor.com/docs/cli/overview (now redirects to the Grok Build Terminal UI docs, https://docs.grok.com/build/overview)
 
-The installer at `cursor.com/install` (checked 2026-12-14, build 2026.12.10) still installs `agent` as the primary command and `cursor-agent` as the legacy name. The Grok Build docs describe a separate Terminal UI binary, `grok`: install `curl -fsSL https://x.ai/cli/unified/install.sh | bash`; sign in via browser, `grok login --device-auth`, or `XAI_API_KEY`; headless `grok -p "..."` with `--output-format plain|json|streaming-json`, `-m`, `-r/--resume`, `-c/--continue`, `--always-approve`; ACP via `grok agent stdio`; config `~/.grok/config.toml`; modes cycle Agent → Plan → Ask → Auto → Always-approve with Shift+Tab. The `agent` flag tables below were last verified 2026-08-05 and could not be re-checked because the docs moved.
+The installer at `cursor.com/install` (checked 2026-12-14, build 2026.12.10) installed `agent` as the primary command and `cursor-agent` as the legacy name. CLI 2.0.5 (2026-11-30) unified Grok Build 2.0 with Cursor's agent harness (third-party models, JavaScript workflows, agent messaging, Remote Control, cloud send); CLI 2.0.13 (2026-12-05) is the latest listed as of 2026-12-25 and loads `.cursor/rules`. The current docs describe the `grok` binary: install `curl -fsSL https://x.ai/cli/unified/install.sh | bash`; sign in via browser, `grok login --device-auth`, or `XAI_API_KEY`; headless `grok -p "..."` with `--output-format plain|json|streaming-json`, `-m`, `-r/--resume`, `-c/--continue`, `--always-approve`; ACP via `grok agent stdio`; config `~/.grok/config.toml`. Other documented subcommands: `inspect`, `models`, `mcp`, `plugin`, `sessions`, `export`, `import`, `worktree`, `update`. Common flags: `--effort`, `--sandbox`, `--allow`, `--deny`, `--tools`, `--disallowed-tools`, `--max-turns`. The `agent` flag tables below were last verified 2026-08-05; confirm them with `--help` on the installed version.
 
 Installation:
 
@@ -190,3 +190,7 @@ Also unconfirmed: the exact GitHub PR-comment agent syntax beyond an `@cursor` m
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: the six URLs above plus cursor.com/changelog (2026-12-07 multiplayer post). Secrets (AWS IAM role, TOTP) and Tailscale/Cloudflare/Docker networking text not re-confirmed line by line (setup page confirms fuse-overlayfs + iptables-legacy and Tailscale/Cloudflare Tunnel pointers)
+- https://docs.grok.com/build/cli/reference
+- https://grok.com/product/build/changelog
+
+Re-verified 2026-12-25: https://docs.grok.com/build/overview, https://docs.grok.com/build/cli/reference, https://docs.grok.com/build/cli/headless-scripting, https://grok.com/product/build/changelog

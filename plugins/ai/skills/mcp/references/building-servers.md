@@ -6,7 +6,7 @@ Read this when writing a server, choosing an SDK, wiring a server into a host's 
 
 > Source: https://modelcontextprotocol.io/quickstart/server
 
-MCP servers can provide three capability types: **Resources** (file-like readable data), **Tools** (callable functions, subject to user approval), and **Prompts** (pre-written task templates). Official SDKs exist for Python, TypeScript, Java (Spring AI), Kotlin, C#, and Ruby, among others listed on modelcontextprotocol.io. The official quickstart builds a weather server exposing `get_alerts` and `get_forecast` tools and connects it to Claude Desktop.
+MCP servers can provide three capability types: **Resources** (file-like readable data), **Tools** (callable functions, subject to user approval), and **Prompts** (pre-written task templates). Official SDKs as of 2026-12-25, by support tier — Tier 1: TypeScript, Python, C#, Go, Rust, Ruby, Swift; Tier 2: Java; Tier 3: PHP, Kotlin (https://modelcontextprotocol.io/docs/2026-07-28/sdk). SDKs adopt revisions on their own schedule: the official quickstart notes that the latest stable Java and Kotlin SDKs speak `2025-11-25`, so clients that support only `2026-07-28` cannot connect to servers built with them. The official quickstart builds a weather server exposing `get_alerts` and `get_forecast` tools and connects it to Claude Desktop.
 
 ## CRITICAL: stdout is reserved for protocol messages
 
@@ -29,7 +29,7 @@ MCP servers can provide three capability types: **Resources** (file-like readabl
 
 > Source: https://modelcontextprotocol.io/quickstart/server
 
-**Requirements:** Python 3.10+, MCP Python SDK **2.0.0+**.
+**Requirements:** Python 3.11+, MCP Python SDK **2.4.0+** (the official quickstart's floor).
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh   # macOS/Linux
@@ -42,7 +42,11 @@ uv add "mcp[cli]"
 touch weather.py
 ```
 
-SDK status (GitHub releases, checked 2026-12-14): Python `mcp` 2.x is the current line (v2.0.0 on 28 Jul added 2026-07-28 support and also serves earlier revisions; v2.3.0 latest seen) - `FastMCP` was renamed `MCPServer`, importing `mcp.server.fastmcp` fails with a pointer to the migration guide; 1.x is security-fix-only (pin `mcp>=1.28,<2` to stay). TypeScript is the split v2 packages (`@modelcontextprotocol/server`, `client`, `core`; 2.5.0 latest seen): `registerTool` results with `structuredContent` and no `content` now get an auto text block, and `x-mcp-header` on `number` params is rejected (use `z.int()`).
+SDK status (PyPI and npm, 2026-12-25):
+
+- Python `mcp` 2.4.1 is current; 2.4.0 raised the floor to Python 3.11 (on 3.10, resolvers stop at 2.3.x). `FastMCP` is `MCPServer`; importing `mcp.server.fastmcp` fails with a pointer to the migration guide. The `v1.x` line (1.30.0) gets critical and security fixes only: pin `mcp>=1.28,<2` to stay on it.
+- TypeScript v2 is the split packages (`@modelcontextprotocol/server`, `client`, `core`, all 2.6.0, Node 20+). 2.6.0 adds the Tasks extension (server and client), the Events extension and the Skills extension for servers. v1 is `@modelcontextprotocol/sdk` 1.32.3.
+- `mcp.Client` negotiates `2026-07-28` with a current server; the low-level `ClientSession.initialize()` uses the earlier handshake (`2025-11-25`).
 
 ```python
 from typing import Any
@@ -165,30 +169,37 @@ You may need the full path to the `uv` executable — get it with `which uv` / `
 
 - **Java** — via Spring AI MCP auto-configuration and boot starters (`spring-ai-starter-mcp-server`); tools are defined with `@Tool` / `@ToolParam` annotations on a `@Service` class, wired via `MethodToolCallbackProvider`. For HTTP transport set `spring.ai.mcp.server.protocol=STREAMABLE`. Manual, non-Spring server/client construction is documented at https://java.sdk.modelcontextprotocol.io/
 - **Kotlin** — `io.modelcontextprotocol:kotlin-sdk` Gradle dependency; server built with `Server(Implementation(...), ServerOptions(capabilities=...))`, tools registered via `server.addTool(name, description, inputSchema) { request -> ... }`, run over `StdioServerTransport`.
-- **C#** — NuGet packages `ModelContextProtocol` (prerelease) plus `Microsoft.Extensions.Hosting`; `builder.Services.AddMcpServer().WithStdioServerTransport().WithToolsFromAssembly()`; tools are static methods annotated `[McpServerTool]` inside an `[McpServerToolType]` class, with `[Description(...)]` on parameters. **Use `Host.CreateEmptyApplicationBuilder`, not `CreateDefaultBuilder`**, so the host does not print console output that would corrupt stdio.
-- **Ruby** — Ruby 2.7+; log via `Logger.new($stderr)`, never `puts` / `print`.
+- **C#** — .NET 10+; NuGet packages `ModelContextProtocol` plus `Microsoft.Extensions.Hosting`; `builder.Services.AddMcpServer().WithStdioServerTransport().WithToolsFromAssembly()`; tools are static methods annotated `[McpServerTool]` inside an `[McpServerToolType]` class, with `[Description(...)]` on parameters. **Use `Host.CreateEmptyApplicationBuilder`, not `CreateDefaultBuilder`**, so the host does not print console output that would corrupt stdio.
+- **Ruby** — Ruby 2.7+, `mcp` gem; log via `Logger.new($stderr)`, never `puts` / `print`.
+- **Go** — `go get github.com/modelcontextprotocol/go-sdk/mcp`. **Rust** — https://github.com/modelcontextprotocol/rust-sdk.
 
 Full example repositories linked from the quickstart: `modelcontextprotocol/quickstart-resources` (Python, TypeScript, Ruby weather servers), `spring-projects/spring-ai-examples` (Java stdio plus WebFlux/Streamable-HTTP servers), `modelcontextprotocol/kotlin-sdk` samples, `modelcontextprotocol/csharp-sdk` samples.
 
 ## Development tooling — MCP Inspector
 
-> Source: https://modelcontextprotocol.io/specification/2025-11-25
+> Source: https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector
 
-Use the MCP Inspector to develop and debug servers interactively, and to obtain OAuth access tokens for testing remote/authenticated servers:
+One package, three clients. Version 2.20.0 as of 2026-12-25; requires Node `^22.23.4`, `^24.22.1` or `>=26.12.1`. The v1 line is `@modelcontextprotocol/inspector@v1-latest` (security fixes only).
 
 ```bash
-npx @modelcontextprotocol/inspector
+npx @modelcontextprotocol/inspector                                   # web UI (prints a URL with a per-launch token)
+npx @modelcontextprotocol/inspector --cli node build/index.js --method tools/list --protocol-era modern
+npx @modelcontextprotocol/inspector --tui node build/index.js
+npx @modelcontextprotocol/inspector --server-url https://api.example.com/mcp --transport http
 ```
 
-In the Inspector UI: pick the transport type ("SSE" or "Streamable HTTP"), enter the server URL, then use **Open Auth Settings → Quick OAuth Flow** to complete an OAuth login and retrieve an `access_token` for manual testing (for example to paste into a Claude API `authorization_token` field — see `consuming-mcp.md`).
+- `--protocol-era` takes `legacy` (the default: plain `initialize`), `auto` (try `server/discover`, fall back) or `modern` (pin `2026-07-28`). Test a `2026-07-28` server with `modern`; a successful default run proves only the legacy path.
+- A URL whose path ends in neither `/mcp` nor `/sse` needs `--transport http` or `--transport sse`.
+- OAuth settings (client ID and secret, scopes, redirect URI) are per server in the web client. Web callback: `<inspector origin>/oauth/callback`; CLI and TUI: `http://127.0.0.1:6276/oauth/callback`. Register the matching one on an authorization server that requires pre-registration.
+- Secrets go to the OS keychain, or to `~/.mcp-inspector/secrets.json` (unencrypted unless a key is supplied) on machines without one. `--oauth-debug` traces a failing CLI flow.
 
-Inspector repository: https://github.com/modelcontextprotocol/inspector
 Reference server implementations: https://github.com/modelcontextprotocol/servers
 
 ## Sources
 
 - https://modelcontextprotocol.io/quickstart/server
-- https://modelcontextprotocol.io/specification/2025-11-25
+- https://modelcontextprotocol.io/docs/2026-07-28/sdk
+- https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector
 - https://modelcontextprotocol.io/docs/learn/architecture
 - https://github.com/modelcontextprotocol/inspector
 - https://github.com/modelcontextprotocol/servers
@@ -197,4 +208,4 @@ Reference server implementations: https://github.com/modelcontextprotocol/server
 - https://github.com/modelcontextprotocol/typescript-sdk/releases
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://github.com/modelcontextprotocol/python-sdk/releases, https://github.com/modelcontextprotocol/typescript-sdk/releases
+Re-verified 2026-12-25: https://pypi.org/pypi/mcp/json, https://registry.npmjs.org/@modelcontextprotocol/server, https://github.com/modelcontextprotocol/python-sdk, https://github.com/modelcontextprotocol/typescript-sdk, https://github.com/modelcontextprotocol/inspector, and (from the modelcontextprotocol GitHub repository) the SDK, build-server and Inspector pages

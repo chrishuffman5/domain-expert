@@ -15,7 +15,7 @@ function query({ prompt, options }: {
 interface Query extends AsyncGenerator<SDKMessage, void> {
   interrupt(): Promise<SDKControlInterruptResponse | undefined>;
   rewindFiles(userMessageId: string, options?: { dryRun?: boolean }): Promise<RewindFilesResult>;
-  setPermissionMode(mode: PermissionMode): Promise<void>; // TS changelog 0.3.332: now resolves { mode } | undefined
+  setPermissionMode(mode: PermissionMode): Promise<SDKControlSetPermissionModeResponse | undefined>; // { mode } | undefined (0.3.332+)
   updateSettings(source: 'localSettings' | 'userSettings', settings): Promise<void>;
   setModel(model?: string): Promise<void>;
   setMaxThinkingTokens(maxThinkingTokens: number | null): Promise<void>;
@@ -55,7 +55,6 @@ interface WarmQuery extends AsyncDisposable {
 
 | Property | Type | Default | Description |
 |---|---|---|---|
-| `prompt` | `string \| AsyncIterable<SDKUserMessage>` | required | Input prompt or streaming messages |
 | `abortController` | `AbortController` | `new AbortController()` | Cancel operations |
 | `additionalDirectories` | `string[]` | `[]` | Additional directories Claude can access |
 | `agent` | `string` | `undefined` | Agent name for main thread |
@@ -96,6 +95,11 @@ interface WarmQuery extends AsyncDisposable {
 | `permissionPrompts` | `'host' \| 'none'` | `'host'` | `'none'` stops `canUseTool` being called (Claude Code v2.1.259+) |
 | `askWhenAutoModeCannotCheck` | `boolean` | `false` | Route actions auto mode cannot check to `canUseTool` (v0.3.339+) |
 | `settingsDelivery` | `'argv' \| 'initialize'` | `'argv'` | How inline `settings`/`sandbox` reach Claude Code (v0.3.345+); the default is deprecated and a future release defaults to `'initialize'` (needs Claude Code 2.1.327+) |
+| `mcpServersDelivery` | `'initialize' \| 'argv'` | `'initialize'` | How `mcpServers` configs reach Claude Code (v0.3.333+; a CLI you supply must be 2.1.326+ or set `'argv'`) |
+| `pluginDelivery` | `'argv' \| 'initialize'` | `'argv'` | How the `plugins` list is sent; `'initialize'` uses stdin (Claude Code v2.1.261+) |
+| `onUserDialog` | `OnUserDialog` | `undefined` | Renders blocking dialogs the CLI asks the host to show |
+| `supportedDialogKinds` | `string[]` | `undefined` | Dialog kinds `onUserDialog` can render; requires `onUserDialog` |
+| `perTaskStopAffordance` | `boolean` | `false` | Declare a per-task stop control so `interrupt()` leaves background subagents running |
 | `projectConfigRoot` | `string` | `undefined` | Requires Claude Code v2.1.275+ |
 | `resumeDropsTurn` | `string` | `undefined` | See the TypeScript reference |
 | `verbatimPrompts` | `boolean` | `false` | v0.3.280+ |
@@ -116,7 +120,7 @@ interface WarmQuery extends AsyncDisposable {
 | `spawnClaudeCodeProcess` | `(options: SpawnOptions) => SpawnedProcess` | `undefined` | Custom spawn function |
 | `stderr` | `(data: string) => void` | `undefined` | Stderr callback |
 | `strictMcpConfig` | `boolean` | `false` | Use only specified MCP servers |
-| `systemPrompt` | `string \| { type:'preset', preset:'claude_code', append?, excludeDynamicSections? }` | `undefined` | System prompt config |
+| `systemPrompt` | `string \| string[] \| { type:'custom', prompt, snapshot? } \| { type:'preset', preset:'claude_code', append?, excludeDynamicSections?, snapshot? }` | `undefined` | System prompt config |
 | `taskBudget` | `{ total: number }` | `undefined` | *Alpha:* API-side task budget |
 | `thinking` | `ThinkingConfig` | `{ type: 'adaptive' }` | Thinking/reasoning behavior |
 | `title` | `string` | `undefined` | Display title for session |
@@ -129,14 +133,23 @@ interface WarmQuery extends AsyncDisposable {
 ```typescript
 type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan' | 'dontAsk' | 'auto';
 
-type CanUseTool = (request: PermissionRequest, options: { signal: AbortSignal }) => Promise<PermissionResponse>;
+type CanUseTool = (
+  toolName: string,
+  input: Record<string, unknown>,
+  options: { signal: AbortSignal; toolUseID: string; requestId: string;
+             suggestions?: PermissionUpdate[]; blockedPath?: string; agentID?: string; /* plus display fields */ },
+) => Promise<PermissionResult | null>;
+
+type PermissionResult =
+  | { behavior: 'allow'; updatedInput?: Record<string, unknown>; updatedPermissions?: PermissionUpdate[] }
+  | { behavior: 'deny'; message: string; interrupt?: boolean };
 
 type ThinkingConfig =
-  | { type: 'adaptive' }
-  | { type: 'enabled'; maxTokens?: number }
+  | { type: 'adaptive'; display?: 'summarized' | 'omitted' }
+  | { type: 'enabled'; budgetTokens?: number; display?: 'summarized' | 'omitted' }
   | { type: 'disabled' };
 
-interface OutputFormatConfig { type: 'json_schema'; schema: JSONSchema; }
+type OutputFormat = { type: 'json_schema'; schema: Record<string, unknown> };
 
 type SDKControlInitializeResponse = {
   commands: SlashCommand[];
@@ -247,6 +260,9 @@ class ClaudeAgentOptions:
     session_store_flush: SessionStoreFlushMode = "batched"
     load_timeout_ms: int = 60_000
     task_budget: TaskBudget | None = None
+    wait_for_background_agents: bool = False          # 0.2.194+
+    ask_when_auto_mode_cannot_check: bool = False     # 0.2.194+
+    client_app: str | None = None
 ```
 
 Field notes:
@@ -254,7 +270,7 @@ Field notes:
 - `session_id` cannot be combined with `continue_conversation` or `resume` unless `fork_session=True`.
 - `disallowed_tools`: bare names (`"Bash"`) remove the tool from context entirely; scoped rules (`"Bash(rm *)"`) deny only matching calls.
 - `strict_mcp_config`: use only servers passed in `mcp_servers`, ignoring project/user settings and plugins.
-- `setting_sources`: omitted/`None` loads `user`, `project`, and `local` (CLI default). `"user"` = `~/.claude/settings.json`; `"project"` = `.claude/settings.json` (VCS-shared); `"local"` = `.claude/settings.json` (gitignored).
+- `setting_sources`: omitted/`None` loads `user`, `project`, and `local` (CLI default). `"user"` = `~/.claude/settings.json`; `"project"` = `.claude/settings.json` (VCS-shared); `"local"` = `.claude/settings.local.json` (gitignored).
 - `output_format`: `{"type": "json_schema", "schema": {...}}`.
 
 ## Python `ClaudeSDKClient`
@@ -291,7 +307,7 @@ Supports `async with ClaudeSDKClient() as client: ...`.
 PermissionMode = Literal["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions", "auto"]
 ```
 
-As of 2026-12-14 the TypeScript reference declares the same six members (the earlier four-member union was a documentation lag). In TypeScript, switching a session that starts in `plan` to `bypassPermissions` later needs `allowDangerouslySkipPermissions` set from the start.
+The TypeScript type has the same six members. In TypeScript, switching a session that starts in `plan` to `bypassPermissions` later needs `allowDangerouslySkipPermissions` set from the start.
 
 ## Thinking and effort (Python)
 
@@ -312,7 +328,7 @@ ThinkingConfig = ThinkingConfigAdaptive | ThinkingConfigEnabled | ThinkingConfig
 options = ClaudeAgentOptions(thinking={"type": "enabled", "budget_tokens": 10000, "display": "summarized"})
 ```
 
-Note the field-name difference: TypeScript's `ThinkingConfig` enabled variant uses `maxTokens`; Python uses `budget_tokens`. On Claude Opus 4.7 and later the API default for `display` is `"omitted"`; set `"summarized"` to receive thinking content. `setMaxThinkingTokens()` is deprecated in favor of the `thinking` option.
+Note the field-name difference: TypeScript's `ThinkingConfig` enabled variant uses `budgetTokens`; Python uses `budget_tokens` (required there). On Claude Opus 4.7 and later the API default for `display` is `"omitted"`; set `"summarized"` to receive thinking content. `setMaxThinkingTokens()` is deprecated in favor of the `thinking` option.
 
 ## System prompt configuration (Python)
 
@@ -324,6 +340,12 @@ class SystemPromptPreset(TypedDict):
     preset: Literal["claude_code"]
     append: NotRequired[str]
     exclude_dynamic_sections: NotRequired[bool]  # moves cwd/git-repo/auto-memory into the first user msg, for cache reuse
+    snapshot: NotRequired[bool]                  # False rebuilds the prompt each request (0.2.153+)
+
+class SystemPromptCustom(TypedDict):
+    type: Literal["custom"]
+    prompt: str
+    snapshot: NotRequired[bool]
 
 class SystemPromptFile(TypedDict):
     type: Literal["file"]
@@ -348,11 +370,13 @@ function tagSession(sessionId: string, tag: string | null, options?: { dir?: str
 interface SDKSessionInfo {
   sessionId: string; summary: string; lastModified: number; fileSize?: number;
   customTitle?: string; firstPrompt?: string; gitBranch?: string; cwd?: string;
-  tag?: string; createdAt?: number;
+  tag?: string; createdAt?: number; archived?: boolean;
 }
 ```
 
-Python (synchronous):
+TypeScript also exports `deleteSession`, `forkSession`, `archiveSession`/`unarchiveSession` and `importSessionToStore`.
+
+Python (synchronous; `delete_session`, `fork_session` and `*_via_store` variants also exist):
 
 ```python
 def list_sessions(directory=None, limit=None, offset=0, include_worktrees=True) -> list[SDKSessionInfo]
@@ -422,4 +446,4 @@ class Transport(ABC):
 - https://code.claude.com/docs/en/agent-sdk/permissions
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/typescript (first ~200k chars), https://code.claude.com/docs/en/agent-sdk/python (first 100k chars), https://code.claude.com/docs/en/agent-sdk/permissions, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md
+Re-verified 2026-12-25: type and field names against the published packages `@anthropic-ai/claude-agent-sdk` 0.3.358 (`sdk.d.ts`) and `claude-agent-sdk` 0.2.205, plus https://github.com/anthropics/claude-agent-sdk-typescript/blob/main/CHANGELOG.md

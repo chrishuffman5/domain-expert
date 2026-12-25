@@ -124,12 +124,17 @@ BYOK is the answer to "we want vendor pricing and our own commitments, but we st
 - **Insufficient balance is HTTP 402**, not 429. Handle them separately. 402 `error.metadata.limit_source` (2026-12-14): `openrouter_in_flight_budget` (prepaid/newer accounts under an in-flight spending budget - wait for `Retry-After` and retry), `openrouter_key_limit` (key credit cap exhausted), `openrouter_credits` (balance cannot cover the request). A negative balance can 402 even free models. Guardrail/workspace budget limits return **403** (`openrouter_guardrail_budget`, `openrouter_workspace_budget`). Mid-stream 429s arrive as SSE events with `finish_reason: "error"`.
 - Usage is tracked all-time and in daily/weekly/monthly windows, with **separate tracking for BYOK usage vs OpenRouter-credit usage**.
 
-## Known gap
+## Fees and credits
 
-**OpenRouter's own margin on standard (non-BYOK) credit-based usage is not documented in any fetched page.** Only the 5% BYOK fee is stated. Standard credit pricing appears to pass through provider list prices per the model listing, but no fetched statement confirms this. Treat any non-BYOK margin figure as unverified and check current model pages and pricing docs.
+> Source: https://openrouter.ai/docs/faq (fetched 2026-12-25)
+
+- Provider prices are passed through with **no markup**. OpenRouter charges a fee when you **buy credits** (crypto payments have a separate fee). The percentages were not retrievable from the page text: read the live FAQ or pricing page before quoting one.
+- BYOK: pay-as-you-go includes $25,000/month of list-price inference with no BYOK fee; above that, 5%.
+- Unused credits may be expired one year after purchase. Refunds are available within 24 hours of purchase; platform fees and crypto payments are not refunded.
 
 ## Sources
 
+- https://openrouter.ai/docs/faq
 - https://openrouter.ai/docs/quickstart
 - https://openrouter.ai/docs/api-reference/overview
 - https://openrouter.ai/docs/features/provider-routing
@@ -139,3 +144,4 @@ BYOK is the answer to "we want vendor pricing and our own commitments, but we st
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://openrouter.ai/docs/api-reference/limits, .../features/provider-routing, .../features/model-routing, .../use-cases/byok (quickstart/api-reference overview not re-fetched)
+Re-verified 2026-12-25: https://openrouter.ai/docs/faq, .../features/provider-routing, .../use-cases/byok

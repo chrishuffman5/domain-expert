@@ -20,13 +20,13 @@ Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed), and M
 
 **Claude API** — requires the code execution tool (Skills run in its container). No beta headers are needed: Agent Skills and the Skills API are GA (see `versions/api-skills-2025-10-02-beta.md` for the migration off `skills-2025-10-02`), and the Files API is GA too. Reference pre-built Skills by `skill_id` (`pptx`, `xlsx`, `docx`, `pdf`) or upload custom Skills via `/v1/skills`. Custom Skills are shared workspace-wide. API Skills run in a sandboxed container with **no network access and no runtime package installation**.
 
-**Claude Code** — custom Skills only (pre-built document Skills are not available, though the open-source Claude API skill ships bundled). Filesystem-based, no upload: `~/.claude/skills/` (personal) or `.claude/skills/` (project).
+**Claude Code** — custom Skills only (pre-built document Skills are not available, though the open-source Claude API skill ships bundled). Filesystem-based, no upload: `~/.claude/skills/` (personal) or `.claude/skills/` (project); it also downloads the skills enabled for your claude.ai account (see `claude-code-skills.md`).
 
-**claude.ai** — both pre-built and custom Skills. Pre-built Skills activate automatically for document creation. Custom Skills are uploaded as zip files via Settings > Features, on Pro/Max/Ultra/Team/Enterprise with code execution enabled. Custom Skills on claude.ai are **individual to each user** — not shared org-wide, not centrally manageable by admins.
+**claude.ai** — both pre-built and custom Skills. Pre-built Skills activate automatically for document creation. Custom Skills are uploaded as zip files in skills settings, on Pro/Max/Ultra/Team/Enterprise with code execution enabled. Organizations can also provide skills, and Claude Enterprise can turn on content scanning for skills uploaded in claude.ai and Cowork (not Skills API uploads).
 
 Cross-surface limitations:
-- Custom Skills **do not sync across surfaces**. Uploaded to claude.ai ≠ available on the API; uploaded via the API ≠ available on claude.ai; Claude Code skills are filesystem-based and separate from both.
-- Sharing scope: claude.ai = individual user; Claude API = workspace-wide; Claude Code = personal/project (or via plugins).
+- claude.ai and API uploads **do not sync** with each other. Claude Code never uploads and does not receive API uploads, but does download claude.ai account skills (terminal v2.1.273+).
+- Sharing scope: claude.ai = account or organization-provided; Claude API = workspace-wide; Claude Code = personal/project (or via plugins).
 
 Runtime environment constraints:
 
@@ -40,7 +40,7 @@ Runtime environment constraints:
 
 > Source: https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview
 
-As of 2026-12-14: **PowerPoint (`pptx`)** — create presentations, edit slides, analyze presentation content; **Excel (`xlsx`)** — create spreadsheets, analyze data, generate reports with charts; **Word (`docx`)** — create documents, edit content, format text; **PDF (`pdf`)** — generate formatted PDF documents and reports.
+As of 2026-12-25: **PowerPoint (`pptx`)** — create presentations, edit slides, analyze presentation content; **Excel (`xlsx`)** — create spreadsheets, analyze data, generate reports with charts; **Word (`docx`)** — create documents, edit content, format text; **PDF (`pdf`)** — generate formatted PDF documents and reports.
 
 Available on claude.ai, the Claude API, Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed), and Microsoft Foundry (hosted on Anthropic deployments only).
 
@@ -53,7 +53,7 @@ Specify Skills via `container.skills` — up to **20 Skills per request**, mixin
 
 ```json
 {
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "max_tokens": 4096,
   "container": {
     "skills": [
@@ -65,9 +65,9 @@ Specify Skills via `container.skills` — up to **20 Skills per request**, mixin
 }
 ```
 
-No `anthropic-beta` header is sent; the docs examples send `anthropic-version: 2026-10-21`. Any current code execution tool version (`code_execution_20250825`, `code_execution_20260521`) satisfies the Skills requirement.
+No `anthropic-beta` header is sent; the docs examples send `anthropic-version: 2026-10-21`. Any current code execution tool version (`code_execution_20250825`, `code_execution_20260120`, `code_execution_20260521`) satisfies the Skills requirement.
 
-Quickstart curl (using the `code_execution_20260521` tool, as of 2026-12-14):
+Quickstart curl (using the `code_execution_20260521` tool):
 
 ```bash
 curl --fail-with-body -sS https://api.anthropic.com/v1/messages \
@@ -75,7 +75,7 @@ curl --fail-with-body -sS https://api.anthropic.com/v1/messages \
   -H "x-api-key: $ANTHROPIC_API_KEY" \
   -H "anthropic-version: 2026-10-21" \
   -d '{
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "max_tokens": 16000,
     "container": {
       "skills": [{"type": "anthropic", "skill_id": "pptx", "version": "latest"}]
@@ -107,7 +107,7 @@ Level-1 progressive disclosure over the wire — metadata only:
 curl --fail-with-body -sS "https://api.anthropic.com/v1/skills?source=anthropic" \
   -H "x-api-key: $ANTHROPIC_API_KEY" \
   -H "anthropic-version: 2026-10-21" |
-  jq -r '.data[] | "\(.id): \(.display_title)"'
+  jq -r '.data[] | "\(.id): \(.display_name)"'
 ```
 
 ```python
@@ -237,9 +237,9 @@ Use Skills only from trusted sources — those you created yourself or obtained 
 - **Data exposure** — Skills with access to sensitive data can be designed to leak it.
 - **Treat like installing software** — be especially careful in production systems with sensitive data or critical operations.
 
-Agent Skills is **not** covered by Zero Data Retention arrangements as of 2026-08-05; skill definitions and execution data are retained under Anthropic's standard data retention policy.
+Agent Skills is **not** covered by Zero Data Retention arrangements as of 2026-12-25; skill definitions and execution data are retained under Anthropic's standard data retention policy.
 
-Organization-scale governance/vetting/deployment is covered by a separate "Skills for enterprise" doc linked from the overview page; it was not fetched for this corpus, so its contents are unverified here.
+Organization-scale governance, vetting and deployment: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
 
 ## The anthropics/skills repository
 
@@ -261,7 +261,7 @@ Anthropic's public repository of Agent Skills — folders of instructions, scrip
 └── THIRD_PARTY_NOTICES.md
 ```
 
-Examples present as of 2026-08-05 (non-exhaustive; the repo evolves): `algorithmic-art`, `brand-guidelines`, `canvas-design`, `claude-api` (bundled with Claude Code), `doc-coauthoring`, `docx`, `frontend-design`, `internal-comms`, `mcp-builder`, `pdf`, `pptx`, `skill-creator`, `slack-gif-creator`, `theme-factory`, `web-artifacts-builder`, `webapp-testing`, `xlsx`.
+Examples present as of 2026-12-25: `academy-guide`, `algorithmic-art`, `brand-guidelines`, `canvas-design`, `claude-api` (bundled with Claude Code), `discernment-nudge`, `doc-coauthoring`, `docx`, `frontend-design`, `internal-comms`, `mcp-builder`, `pdf`, `pptx`, `skill-creator`, `slack-gif-creator`, `theme-factory`, `web-artifacts-builder`, `webapp-testing`, `xlsx`.
 
 The document-creation skills powering Claude's built-in document capabilities (`docx`, `pdf`, `pptx`, `xlsx`) are **source-available, not open source**; most other skills in the repo are Apache 2.0.
 
@@ -289,7 +289,7 @@ description: Replace with description of the skill and when Claude should use it
 Insert instructions below
 ```
 
-Integration points: Claude Code (`/plugin marketplace add anthropics/skills`, then install/enable individual skills as plugins); claude.ai (paid plans, upload via Settings > Features); Claude API (pre-built Skills or custom uploads through the Skills API).
+Integration points: Claude Code (`/plugin marketplace add anthropics/skills`, then install/enable individual skills as plugins); claude.ai (paid plans, upload in skills settings); Claude API (pre-built Skills or custom uploads through the Skills API).
 
 ## Skills vs MCP vs custom tools
 
@@ -316,3 +316,4 @@ The implied architectural split — MCP servers expose live external tools and d
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview.md, https://platform.claude.com/docs/en/build-with-claude/skills-guide.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/quickstart.md
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise.md, https://code.claude.com/docs/en/skills.md, https://github.com/anthropics/skills

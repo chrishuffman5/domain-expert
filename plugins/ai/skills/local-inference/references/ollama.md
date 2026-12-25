@@ -1,6 +1,6 @@
 # Ollama Operation
 
-Checked against documentation on `main` and release 0.40.25.
+Checked against documentation on `main` and release 0.40.25; the newest tag is 0.40.26.
 
 ## Modelfile and CLI
 > Source: https://github.com/ollama/ollama/blob/main/docs/modelfile.mdx

@@ -4,7 +4,7 @@
 # Why: model IDs, context limits, and capability flags in any written catalog go stale.
 # The Models API (GET /v1/models) is the authoritative live source and returns
 # max_input_tokens, max_tokens, and a capabilities object per model
-# (per https://platform.claude.com/docs/en/about-claude/models/overview).
+# (per https://platform.claude.com/docs/en/models/overview).
 #
 # Read-only: performs GET requests only. No writes, no inference, no billing beyond
 # a metadata request.
@@ -19,8 +19,8 @@
 #   ANTHROPIC_VERSION    default 2023-06-01
 #
 # Sources:
-#   https://platform.claude.com/docs/en/about-claude/models/overview
-# Fetched: 2026-08-05
+#   https://platform.claude.com/docs/en/api/models/list
+# Re-verified: 2026-12-25
 
 set -euo pipefail
 

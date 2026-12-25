@@ -54,7 +54,7 @@ if have agy; then
   printf '  agy on PATH: %s\n' "$(command -v agy)"
   ver=$(AGY_CLI_DISABLE_AUTO_UPDATE=true agy --version 2>/dev/null | head -n 1)
   printf '  version: %s\n' "${ver:-unknown}"
-  printf '  latest known to this skill: 1.5.30 (2026-12-12)\n'
+  printf '  latest known to this skill: 1.6.4 (as of 2026-12-25)\n'
 else
   printf '  agy NOT on PATH\n'
 fi

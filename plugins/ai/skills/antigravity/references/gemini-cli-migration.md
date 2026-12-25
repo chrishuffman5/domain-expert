@@ -5,7 +5,6 @@ Load this when someone moves from `gemini` to `agy`, asks why their Gemini CLI s
 ## Timeline and who must move
 > Source: https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/
 > Source: https://raw.githubusercontent.com/google-gemini/gemini-cli/main/README.md
-> Source: https://geminicli.com/plans/
 
 - 2026-05-19: Antigravity CLI announced as available to everyone.
 - 2026-06-18: Gemini CLI and Gemini Code Assist IDE extensions stopped serving free (Code Assist for individuals) and Google AI Pro/Ultra users; those users moved to Antigravity CLI.
@@ -37,7 +36,7 @@ Load this when someone moves from `gemini` to `agy`, asks why their Gemini CLI s
 | Settings in `~/.gemini/settings.json` | `~/.gemini/antigravity-cli/settings.json` |
 
 - Both tools use `~/.gemini/` as the parent directory. Whether running `gemini` and `agy` side by side is supported: docs do not state it.
-- OpenTelemetry/OTLP token export like Gemini CLI's: docs do not state an equivalent (open feature request #366).
+- OpenTelemetry/OTLP token export like Gemini CLI's: docs do not state an equivalent.
 
 ## Importing other harnesses
 > Source: https://antigravity.google/docs/migration/claude-code
@@ -53,12 +52,10 @@ Load this when someone moves from `gemini` to `agy`, asks why their Gemini CLI s
 ## Sources
 - https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/ (vendor blog)
 - https://raw.githubusercontent.com/google-gemini/gemini-cli/main/README.md
-- https://geminicli.com/plans/
 - https://antigravity.google/docs/cli/gcli-migration
 - https://antigravity.google/docs/install
 - https://antigravity.google/docs/migration/claude-code
 - https://antigravity.google/docs/learn/extending-antigravity
 - https://antigravity.google/docs/plugins
-- https://api.github.com/repos/google-antigravity/antigravity-cli/issues/366 (feature request)
 
 Fetched: 2026-12-14

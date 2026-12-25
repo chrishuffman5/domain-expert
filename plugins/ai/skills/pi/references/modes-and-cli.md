@@ -1,12 +1,12 @@
 # pi: Modes and CLI Reference
 
-Read this when scripting pi, embedding it, or when a flag/mode behaves unexpectedly. All four modes are documented as of 2026-08-05.
+Read this when scripting pi, embedding it, or when a flag/mode behaves unexpectedly. Facts as of 2026-12-25 (pi 1.11.0).
 
 ## Interactive TUI (default)
 
 > Source: https://pi.dev/docs/latest/usage
 
-Run `pi` in a project directory. Provides multi-line editing, file references, external editor support, and slash commands. Built-in tools: `read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`.
+Run `pi` in a project directory. Provides multi-line editing, file references, external editor support, and slash commands. Built-in tools: `read`, `bash`, `edit`, `write` (on by default), `powershell` (Windows), and `grep`, `find`, `ls` (off by default; enable with `--tools` or `defaultTools`). Built-in extensions add `codemode` and `tool_search`.
 
 Slash commands:
 
@@ -14,12 +14,15 @@ Slash commands:
 |---|---|
 | `/login`, `/logout` | Manage credentials (`~/.pi/agent/auth.json`) |
 | `/model` | Switch provider/model mid-session |
-| `/settings` | Thinking level, theme, delivery |
+| `/settings` | Open settings |
+| `/thinking [level]`, `/scoped-models` | Thinking level; model cycle set |
+| `/new`, `/import <path>`, `/copy`, `/reload`, `/mcp` | New session, import JSONL, copy last reply, reload resources, manage MCP |
+| `/bug [description]` | Private bug report to the pi developers (can include the transcript) |
 | `/session` | Show session details |
 | `/tree` | Navigate tree-structured history |
 | `/fork` | New session from an earlier message |
 | `/compact [prompt]` | Summarize older messages, optional focus instructions |
-| `/export [file]` | Export to HTML/JSONL |
+| `/export [path]` | Export to HTML/JSONL |
 | `/share` | Upload (Radius artifact if signed in, else private GitHub gist) |
 | `/trust` | Save the project trust decision |
 
@@ -45,7 +48,7 @@ First line is a session header, then a stream of events:
 {"type":"session","version":3,"id":"uuid","timestamp":"...","cwd":"/path"}
 ```
 
-Event types: `agent_start` / `agent_end`, `turn_start` / `turn_end`, `message_start` / `message_update` / `message_end`, `tool_execution_start` / `tool_execution_update` / `tool_execution_end`, `queue_update`, `compaction_start`, `compaction_end`.
+Event types: `agent_start` / `agent_end`, `turn_start` / `turn_end`, `message_start` / `message_update` / `message_end`, `tool_execution_start` / `tool_execution_update` / `tool_execution_end`, `queue_update`, `compaction_start`, `compaction_end`, `agent_settled`, `auto_retry_start`, `auto_retry_end`, `summarization_retry_*`. RPC adds `bash_execution_update` and `extension_error`.
 
 `message_update` records are **delta-only** — they omit both the cumulative message field and `assistantMessageEvent.partial` so stream size stays linear in output length. Consumers must accumulate:
 
@@ -53,7 +56,7 @@ Event types: `agent_start` / `agent_end`, `turn_start` / `turn_end`, `message_st
 {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"Hello"}}
 ```
 
-The docs describe no distinct non-JSON "print mode" page beyond the `-p, --print` flag; treat `-p` as "print the final response and exit" and `--mode json` as the structured-stream variant.
+Treat `-p` as "print the final response and exit" and `--mode json` as the structured-stream variant.
 
 ## RPC mode
 
@@ -140,7 +143,7 @@ API surface:
 - `createAgentSession()` — factory for a single `AgentSession`.
 - `createAgentSessionRuntime()` — for session-replacement operations.
 - Session methods: `prompt(text)`, `steer()`, `followUp()`, `subscribe(listener)`, `setModel()`, `cycleModel()`, and `.agent` for core LLM state.
-- Configuration: model selection with thinking levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); tool selection among `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`; custom tools via `defineTool()`; extensions, skills, and context files.
+- Configuration: model selection with thinking levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); tool selection among the built-in tools; custom tools via `defineTool()`; extensions, skills, and context files.
 - Persistence: `SessionManager.inMemory()` (none), `SessionManager.create(cwd)` (file-based), `SessionManager.continueRecent()` (resume last).
 
 Choose the SDK over RPC when the host app is TypeScript and wants in-process control; choose RPC when the host is another language or must keep pi in a separate process.
@@ -164,6 +167,8 @@ Choose the SDK over RPC when the host app is TypeScript and wants in-process con
 -c, --continue           Resume most recent session
 -r, --resume             Browse sessions
 --session <path|id>      Use specific session file or UUID
+--session-id <id>        Use this ID in the current directory, creating it if missing
+--session-dir <dir>      Session storage and lookup directory
 --fork <path|id>         Fork session into new file
 --no-session             Ephemeral mode (unsaved)
 --name <name>, -n <name> Set session display name
@@ -172,7 +177,7 @@ Choose the SDK over RPC when the host app is TypeScript and wants in-process con
 **Tools**
 
 ```
---tools <list>, -t <list>            Allowlist specific tools
+--tools <list>, -t <list>            Allowlist (accepts *); +name/-name edit the defaults; keeps MCP tools unless an entry starts with mcp__
 --exclude-tools <list>, -xt <list>   Disable specific tools
 --no-builtin-tools, -nbt             Disable built-in tools
 --no-tools, -nt                      Disable all tools
@@ -184,6 +189,7 @@ Choose the SDK over RPC when the host app is TypeScript and wants in-process con
 -e, --extension <source>  Load extension (repeatable)
 --skill <path>            Load skill (repeatable)
 --no-context-files, -nc   Disable AGENTS.md/CLAUDE.md
+--no-mcp                  Disable built-in MCP support
 --no-extensions, --no-skills, --no-prompt-templates, --no-themes
 ```
 
@@ -204,7 +210,19 @@ Also documented on their own pages: `--prompt-template <path>` (prompt templates
 -na, --no-approve   Ignore project-local files
 ```
 
-For unattended runs, combine `-na` (ignore project-local extensions/settings) with an explicit `-t` allowlist — that is the strongest documented tool-surface reduction available without a container.
+**Other**
+
+```
+--agent-dir <dir>         Config directory (overrides PI_CODING_AGENT_DIR)
+--api-key <key>           API key for this run
+--offline                 Skip startup network operations
+--tui-mode <mode>         fullscreen (default) or regular
+--use-theme <name>        Initial theme for this run
+--list-models [search]    List available models
+--export <file> [output]  Export a session file to HTML
+```
+
+For unattended runs, combine `-na` (ignore project-local files), an explicit `-t` allowlist, and `--no-mcp`. This narrows the tool surface; it is not isolation.
 
 ## Sources
 
@@ -219,4 +237,5 @@ For unattended runs, combine `-na` (ignore project-local extensions/settings) wi
 - https://docs.pi.dev/latest/rpc
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: `pi --help`, `pi mcp --help`, `pi auth --help` (1.11.0); docs/cli.md, docs/slash-commands.md, docs/json.md in github.com/earendil-works/pi
 Re-verified 2026-12-14: https://docs.pi.dev/latest/cli (flags -p/--print, --mode text|json|rpc, -nc, -a/-na, --tools/-xt/-nbt/-nt, --no-extensions/skills/prompt-templates/themes, --models, --thinking, --fork, --session-dir, --no-session: confirmed present; new: --no-mcp, --tui-mode, pi auth/pi mcp commands, --tools +name/-name), /json, /rpc. RPC command set and the SDK API surface were not re-diffed

@@ -2,6 +2,12 @@
 
 Read when a documented column, kwarg, or dataset shape fails on an installed library version, or when pinning versions for a data-prep environment. Every entry below is a behavior that changes with the library or platform revision — nothing here is a general format rule.
 
+## Unsloth version caps
+
+> Source: https://github.com/unslothai/unsloth
+
+`unsloth` 2026.12.16 declares `datasets<5.0.0`, `trl<=1.20.0` and `transformers<=5.18.0`.
+
 ## `datasets` >= 4.7.0 — mixed-type tool arguments
 
 > Source: https://huggingface.co/docs/trl/en/dataset_formats
@@ -36,11 +42,11 @@ With a vision dataset, `assistant_only_loss` requires `transformers>=5.18.0` and
 
 `assistant_only_loss=True` requires the model's chat template to contain `{% generation %}` / `{% endgeneration %}` keywords. TRL auto-patches known model families (Qwen3 named in the docs); custom or older templates must add the keywords manually or the option has no valid effect.
 
-## Tokenizer/EOS mismatch on specific base models
+## Tokenizer/EOS mismatch on base models
 
 > Source: https://huggingface.co/docs/trl/en/sft_trainer
 
-Some base models ship a tokenizer chat template whose end token differs from the tokenizer's default EOS. Documented example: for `Qwen/Qwen2.5-1.5B`, set `eos_token="<|im_end|>"`. Symptom is a tuned model that never stops generating.
+A base model can ship a chat template whose end-of-turn token differs from the tokenizer's EOS. In `trl` 1.20.0, `SFTTrainer` adds the template's end-of-turn token to the generation config's stop tokens (documented for Qwen), and `eos_token` overrides the end token if needed. A tuned model that never stops generating points here.
 
 ## Gemini API / AI Studio fine-tuning removed (May 2025; still true 2026-12-14)
 
@@ -53,7 +59,7 @@ With the deprecation of Gemini 1.5 Flash-001 in May 2025, no model supporting fi
 > Source: https://developers.openai.com/api/docs/guides/supervised-fine-tuning
 > Source: https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide
 
-- OpenAI fine-tuning job creation ends 2026-12-15 (see `../formats-openai.md`).
+- OpenAI self-serve fine-tuning shut down on 2026-12-15 (see `../formats-openai.md`).
 - `platform.openai.com/docs/guides/*` 301-redirects to `developers.openai.com/api/docs/guides/*`.
 - `docs.unsloth.ai/*` 301-redirects to the equivalent path under `unsloth.ai/docs/*`.
 
@@ -71,4 +77,6 @@ Both redirect targets are the vendors' own current canonical locations; cite eit
 - https://docs.unsloth.ai/basics/datasets-guide
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/deprecations, https://github.com/huggingface/trl/tree/main/docs/source, https://github.com/unslothai/unsloth (package metadata)
+
 Re-verified 2026-12-14: https://huggingface.co/docs/trl/en/dataset_formats, https://huggingface.co/docs/trl/en/sft_trainer, https://huggingface.co/docs/trl/en/dpo_trainer, https://aistudio.google.com/docs/model-tuning, https://developers.openai.com/api/docs/guides/supervised-fine-tuning, https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide

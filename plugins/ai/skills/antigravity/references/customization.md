@@ -57,7 +57,7 @@ globs: "*.proto, **/*.pb.go"                  # required for glob; quote leading
 
 - Frontmatter: `description` required; `name` optional (defaults to folder name, lowercase-hyphen); `disable-slash-command: true` hides it from the `/` menu but keeps auto-use.
 - Every skill becomes `/<skill-name>` in the CLI.
-- Budgets: each on-demand file read returns at most 800 lines or 46,080 bytes; preloaded bodies truncate at 24,000 bytes; user skills, custom subagents, workflows and MCP tools share a 20,000-token customization budget (name, path, description per skill); the largest are evicted to name-only first. Keep descriptions short.
+- Budgets: each on-demand file read returns at most 800 lines or 46,080 bytes; preloaded bodies truncate at 24,000 bytes; user skills, custom subagents, workflows and MCP tools share a 20,000-token customization budget (name, path, description per skill); within the same scope, skill, workflow and subagent summaries are evicted before MCP tools (1.6.4). Keep descriptions short.
 - Gemini CLI workspace skills in `.gemini/skills/` are NOT recognized; move them to `.agents/skills/`.
 
 ## Custom agents (subagents)
@@ -65,7 +65,7 @@ globs: "*.proto, **/*.pb.go"                  # required for glob; quote leading
 
 - Markdown with YAML frontmatter at `.agents/agents/<name>.md`, `.agents/agents/<name>/agent.md`, or `~/.gemini/config/agents/`.
 - Fields: `name`, `description`, `mainAgent`, `subagent` (true lets the main agent call it via `invoke_subagent`), `model` (`inherit`, `flash`, `pro`), `tools`, `commandExecutionPolicy` (sandbox default; `off`, `auto`, `eager`), `skills`, `inheritMcp`, `inheritCustomizations`, plus `excludeDefaultComponents`, `mcpServers`, `plugins`, `rules`, `agents`, `hooks`.
-- Custom agents inherit ambient skills, rules and subagents by default (1.1.25). Nesting depth is capped at 10.
+- Custom agents inherit ambient skills, rules and subagents by default (1.1.25). Local nesting depth is capped at 5 (1.6.4; previously 10); `--remote-agent` keeps its own limits.
 - Run as the main agent with `--agent <name>` or `/agents`. Built-in agent names include `self`, `browser`, `research`, `deepagent`, `review-agent`.
 
 ## Hooks
@@ -99,6 +99,9 @@ globs: "*.proto, **/*.pb.go"                  # required for glob; quote leading
 - Components: `skills/<n>/SKILL.md` (name must match folder; description up to 1,024 chars), `agents/<n>.md`, `rules/AGENTS.md` or `rules/<n>.md` with `trigger`, `hooks.json`, `mcp_config.json` (servers namespaced `<plugin>_<server>`). Path variables `${PLUGIN_ROOT}`, `${PLUGIN_DATA}`.
 - A plugin whose MCP config declares `variables` installs disabled until values are filled in.
 - Plugins installed in the App appear in the CLI. Agent Plugins spec 1.0.0 needs CLI v1.5.9+.
+- `/plugin` shows a plugin's hooks for review before install or enable; confirm with `y` (1.6.2, 1.6.4).
+- Agent Plugins 1.1.0 plugins with portable `hooks.json` load in local sessions (1.6.x); `/hooks` lists them read-only since 1.6.2.
+- `agy plugin validate` also checks `auth.json` and `themes/*.json` (1.6.4).
 - Always run `agy plugin validate --strict <path>` before publishing a plugin.
 
 ## Workflows, schedules, sidecars
@@ -125,4 +128,4 @@ globs: "*.proto, **/*.pb.go"                  # required for glob; quote leading
 - https://antigravity.google/docs/learn/permissions-and-unattended-runs
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25 against: repo CHANGELOG (other pages not re-read).

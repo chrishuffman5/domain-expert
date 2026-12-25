@@ -6,6 +6,7 @@ Load this for sign-in failures, choosing an auth mode (OAuth, Google Cloud proje
 > Source: https://antigravity.google/docs/install
 > Source: https://antigravity.google/docs/enterprise
 > Source: https://antigravity.google/docs/pay-as-you-go
+> Source: https://antigravity.google/docs/business/authentication
 
 | Mode | How to enable | Quota / billing | Notes |
 |---|---|---|---|
@@ -17,6 +18,7 @@ Load this for sign-in failures, choosing an auth mode (OAuth, Google Cloud proje
 | ADC | `gcloud auth application-default login --project {GCP_PROJECT}` then `export AGY_ADC_AUTH=true` | Cloud project | Headless/enterprise; see below |
 
 - Unified auth: one auth layer across App, CLI and IDE. The CLI stores tokens in the OS keyring (Keychain, Secret Service/D-Bus, Windows Credential Manager); a file-backed fallback is used when the keyring is unavailable, over SSH, or for `agy remote-control` daemons.
+- Menu labels change between versions; the current business authentication page also shows **Use a Google Cloud project ID** and **Use Advanced SSO** (`SSO Endpoint`). Follow what the installed CLI shows.
 - After a prior sign-in, choose **Other sign-in options** first to reach the Cloud-project path. Switch accounts with `/logout`, then sign in again.
 
 ## Shell-level sign-in commands
@@ -89,14 +91,15 @@ export GOOGLE_CLOUD_LOCATION=us     # optional; global (default), us, eu
 
 | Plan | Refresh | Models |
 |---|---|---|
-| Free, Google AI Plus | Weekly baseline quota | Gemini 4 Hydrogen only |
-| Google AI Pro trial | Lower quota, limited models | Hydrogen default; Neon/Carbon only on eligible-device trials; no Claude |
-| Google AI Pro (paid) | 5-hour refresh up to a weekly limit | Neon, Carbon, Hydrogen, Orchestrator, Claude Sonnet/Opus 5.5 |
+| Free, Google AI Plus | Weekly baseline quota | Gemini Helium and Hydrogen |
+| Google AI Pro trial | Lower quota, limited models | Helium default, Hydrogen; Neon/Carbon only on eligible-device trials; no Claude |
+| Google AI Pro (paid) | 5-hour refresh up to a weekly limit | Neon, Carbon, Helium, Hydrogen, Orchestrator, Claude Sonnet/Opus 5.5 |
 | Google AI Ultra | Highest 5-hour and weekly limits | All consumer models |
 | Gemini Enterprise / PAYG | Seat credits or per token | Adds Argon, 3.x Flash, 3.1 Pro |
 
 - Limits track the amount of agent work, not prompt count, and are "subject to modification". Per-model numeric quotas: docs do not state them.
-- Pricing page: individual plan $0; Pro/Ultra prices are not shown on the page; business Standard/Plus "from $30/seat/month"; PAYG has a $0 seat fee.
+- Pricing page: individual plan $0; Pro/Ultra prices are not shown on the page; business Standard/Plus "from $30/seat/month"; PAYG has a $0 seat fee. AI credits are consumed at Gemini Enterprise consumption pricing.
+- `/upgrade` and a `PLAN` section in `/usage` exist for consumer accounts (1.6.0+).
 - Observe quota: `/usage` (alias `/quota`) opens the Models & Quota panel; `agy usage` (v1.5.22+) prints one row per limit, `--json` or `--output-format text|json|stream-json`, same as `agy -p "/usage"`. Status line: `usageIndicators: ["quota","reset"]`.
 - AI credits (Pro/Ultra): `"useG1Credits": true` or `/config` > **Use AI Credits**; `/credits` opens the panel. Not for business accounts.
 - Quota-exhaustion error text: docs do not state it.
@@ -133,4 +136,4 @@ export GOOGLE_CLOUD_LOCATION=us     # optional; global (default), us, eu
 - https://antigravity.google/terms
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
 
-Fetched: 2026-12-14
+Fetched: 2026-12-14. Re-verified 2026-12-25 against: plans and business/authentication pages (other pages not re-read).

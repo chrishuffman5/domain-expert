@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # preflight-unsloth.sh — read-only check of this machine against Unsloth's documented
-# requirements (2026-08-05). Installs nothing, writes nothing, changes no state.
+# requirements (2026-12-25). Installs nothing, writes nothing, changes no state.
 #
 # Usage: bash preflight-unsloth.sh
 # Exit code is always 0; read the PASS/WARN/FAIL lines.
@@ -18,7 +18,7 @@ uname_s="$(uname -s 2>/dev/null || echo unknown)"
 printf '  detected: %s\n' "$uname_s"
 case "$uname_s" in
   Linux*)  pass "Linux/WSL is a supported platform (Ubuntu 20.04+ documented)" ;;
-  Darwin*) warn "macOS 12+ is supported for install, but Apple Silicon/MLX training was in development, not GA" ;;
+  Darwin*) warn "macOS 12+: Unsloth Studio trains on MLX; Unsloth Core support for Apple Silicon is described as in progress" ;;
   MINGW*|MSYS*|CYGWIN*) pass "Windows 10/11 64-bit is a supported platform" ;;
   *)       warn "unrecognized OS — confirm against the requirements page" ;;
 esac
@@ -108,4 +108,4 @@ printf '\nDone. Nothing was modified.\n'
 # Sources:
 #   https://docs.unsloth.ai/get-started/beginner-start-here/unsloth-requirements
 #   https://docs.unsloth.ai/get-started/install-and-update
-# Fetched: 2026-08-05
+# Fetched: 2026-12-25

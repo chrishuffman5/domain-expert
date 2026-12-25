@@ -109,9 +109,9 @@ Trace grading is presented (2026-08-05; the 2026-12-14 agent-evals page no longe
 
 Questions it targets: Did the agent pick the right tool? Did a handoff happen when it should have? Did the workflow violate an instruction or safety policy? What was the impact of a prompt or routing change?
 
-Documented workflow: access traces via the dashboard, inspect representative workflows, create and run graders against selected traces, then refine based on results.
+Workflow: inspect representative traces (the Agents SDK records them), turn failures into test cases, run graders against them in your own harness, then refine. OpenAI's hosted graders for eval workflows shut down on 2026-11-30.
 
-**Gap**: this page contains no JSON or config examples for trace graders, tool-call evaluation, or handoff evaluation — it defers to the Evals and Datasets guides. No agent-specific grader config schema was captured on 2026-08-05; treat any such schema as unverified.
+**Gap**: this page contains no JSON or config examples for trace graders, tool-call evaluation, or handoff evaluation — it defers to the Evals and Datasets guides, whose hosted products are shut down. No agent-specific grader config schema was captured on 2026-08-05; treat any such schema as unverified.
 
 ## Sources
 

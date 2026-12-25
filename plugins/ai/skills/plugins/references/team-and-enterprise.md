@@ -153,6 +153,7 @@ Allowlists which marketplaces' plugins may appear as contextual install suggesti
 ## Other plugin policy keys
 > Source: https://code.claude.com/docs/en/plugins/org
 
+- `pluginRedirects` (managed, v2.1.352+) — moves users from a plugin to a vetted copy in a marketplace the organization manages, keeping its enabled state and non-secret options (from the claude-code changelog; value shape not verified, check the settings reference).
 - `disableCommandPluginSources` — blocks `command`-source plugins; defaults to `allowManagedHooksOnly` when unset.
 - `syncClaudeAiPlugins` — `false` stops terminal sessions loading claude.ai-synced plugins (v2.1.273+); user-settable too. An empty `strictKnownMarketplaces` does not cover synced plugins.
 - `strictPluginOnlyCustomization` — `true` or an array of `skills`/`agents`/`hooks`/`mcp`; blocks those customizations from user/project sources and stops `@skills-dir` plugins loading.
@@ -180,3 +181,4 @@ As of 2026-12-14 the object-map shapes of `enabledPlugins` and `extraKnownMarket
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/org, https://code.claude.com/docs/en/plugins/marketplace-reference, https://code.claude.com/docs/en/plugins/loading
+Re-verified 2026-12-25: claude-code CHANGELOG.md

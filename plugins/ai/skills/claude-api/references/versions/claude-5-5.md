@@ -1,5 +1,7 @@
 # Model Generation: Claude 5.x Point Releases (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2) and API Version 2026-10-21
 
+The newer Opus 5.6 and Sonnet 5.6 (Dec 21, 2026) are in `claude-5-6.md`.
+
 Covers `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-1`/`-5-2`, and `claude-mythos-5-1`/`-5-2` (verified orgs only). Read before targeting any of them — requests that were valid on Opus 5 / Sonnet 5 / Haiku 4.5 now hard-fail. Launch dates: Fable 5.1 / Mythos 5.1 Sep 1, 2026; Opus 5.5 Sep 22; Sonnet 5.5 Sep 28; Haiku 5.5 Oct 7; Fable 5.2 / Mythos 5.2 Nov 9.
 
 ## Request rules (400 when violated)
@@ -13,7 +15,7 @@ Covers `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable
 - **Forced tool use**: `tool_choice` `any` / `tool` return 400 on Opus 5.5, Sonnet 5.5, Fable 5.1/5.2, Mythos 5.1/5.2. Use `auto` + strict tool use, or structured outputs.
 - **Computer use**: `computer_20251124` is rejected on the Claude API (Bedrock still accepts it); Haiku 5.5 also replaces `computer_20250124`. Use `computer_toolset_20260801` (see `../computer-use.md`).
 - **Advisor**: advisor must be at least as capable as the executor; Fable/Mythos 5.2 executors accept only Fable/Mythos 5.2; Sonnet 5.5 rejects Opus 4.8/4.7/Sonnet 5 advisors (see `../advisor-tool.md`).
-- **Thinking blocks are model- and account-bound**: blocks are kept only for the producing model or a newer one; blocks from another account are dropped silently. On Fable 5.1 (accounts created on/after Aug 31, 2026) and Fable 5.2, a failed **prefix check** (you edited `system`, `tools` or earlier messages, then sent thinking blocks back) returns 400 unless `thinking.block_binding.prefix_mismatch_behavior` is `"drop_block"` (beta header `thinking-binding-controls-2026-08-01`; `input_transformations` lists dropped blocks). Leave the default `"error"` in production.
+- **Preserved thinking**: blocks are kept only by the producing model or listed successors. Blocks from Fable/Mythos 5.2, Sonnet 5.5, Haiku 5.5 (and the 5.6 models) work only in the producing account and are dropped silently elsewhere. A failed **prefix check** (you edited `system`, `tools` or earlier messages, then sent thinking blocks back) returns 400 on Fable 5.2 and Mythos 5.2/5.1, and can return 400 on Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 (on Bedrock and Google-managed Cloud, for accounts first using Claude on or after Aug 31, 2026), unless `thinking.block_binding.prefix_mismatch_behavior` is `"drop_block"` (beta header `thinking-binding-controls-2026-08-01`; `input_transformations` lists dropped blocks). Keep the default in production and keep conversations append-only.
 - **Retention**: Fable/Mythos 5.1 and 5.2 require 30-day retention and are not available under ZDR unless authorized. Outputs carry a text watermark (non-default sampling params can remove it on older models).
 - **Haiku 5.5** changes: tokenizer yields more tokens; adaptive thinking on by default; thinking text omitted unless `thinking.display` is `"summarized"`; 1M context but **priced by prompt length** (see `../models-and-pricing.md`).
 
@@ -21,7 +23,7 @@ Covers `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable
 
 > Source: https://platform.claude.com/docs/en/about-claude/pricing
 
-Fable 5.2 / Mythos 5.2 $8/$40; Opus 5.5 $4/$20; Sonnet 5.5 and Sonnet 5 $2/$10; Haiku 5.5 $0.10/$0.50 (up to 100k prompt) or $0.50/$2.50 (over); cache reads 0.05x on Opus/Sonnet 5.5 and 0.025x on Fable/Mythos 5.1/5.2. Fast mode: Fable/Mythos 5.2 $16/$80, Opus 5.5 $8/$40. Fast mode for Opus 4.8 was removed Nov 30, 2026.
+Fable 5.2 / Mythos 5.2 $8/$40; Opus 5.5 $4/$20; Sonnet 5.5 and Sonnet 5 $2/$10; Haiku 5.5 $0.10/$0.50 (up to 100k prompt) or $0.50/$2.50 (over); cache reads 0.05x on Opus/Sonnet 5.5 and 0.025x on Fable/Mythos 5.1/5.2. Fast mode: Fable/Mythos 5.2 $16/$80, Opus 5.5 $8/$40. Fast mode is not offered on Opus 4.8.
 
 ## API version 2026-10-21
 
@@ -49,3 +51,4 @@ Set `anthropic-version: 2026-10-21` (or upgrade to the SDK majors that send it b
 - https://platform.claude.com/docs/en/release-notes/overview
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking (and its prefix-checks page), https://platform.claude.com/docs/en/release-notes/overview.md

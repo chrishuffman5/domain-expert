@@ -79,7 +79,7 @@ description: Greet the user with a personalized message
 Greet the user named "$ARGUMENTS" warmly and ask how you can help them today.
 ```
 
-`/reload-plugins` picks up the change. Note: the reload summary's skills count covers only `commands/` directories, so it can report `0 skills` even though a `skills/`-based skill reloaded correctly.
+`/reload-plugins` picks up the change.
 
 ## Develop in your skills directory instead
 > Source: https://code.claude.com/docs/en/plugins
@@ -181,3 +181,4 @@ If Claude reports that `/plugin` is not available (some non-terminal environment
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/anthropic-marketplaces
+Re-verified 2026-12-25: https://code.claude.com/docs/en/plugins/cli-reference

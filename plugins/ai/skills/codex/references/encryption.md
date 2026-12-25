@@ -4,7 +4,7 @@
 
 ## Storage encryption
 
-- **Credentials:** Codex caches login details "in a plaintext file at `~/.codex/auth.json` or in your OS-specific credential store". `cli_auth_credentials_store` selects `file` (auth.json under `CODEX_HOME`), `keyring` (OS store, fails if unavailable), `auto` (OS store, falls back to file) or `ephemeral` (memory only). The default value is not stated on the auth page. Admins can enforce it via managed requirements.
+- **Credentials:** Codex caches login details "in a plaintext file at `~/.codex/auth.json` or in your OS-specific credential store". `cli_auth_credentials_store` selects `file` (auth.json under `CODEX_HOME`), `keyring` (OS store, fails if unavailable), `auto` (OS store, falls back to file) or `ephemeral` (memory only). The default is `file` (config schema in openai/codex, checked 2026-12-25). Admins can enforce it via managed requirements.
 - OpenAI says to treat `~/.codex/auth.json` like a password: it contains access tokens.
 - **Local state:** config, history (cap with `history.max_bytes`), logs (`log_dir`) and session files live under `CODEX_HOME` (default `~/.codex`) unencrypted by Codex; `codex exec --ephemeral` avoids persisting session files on shared runners.
 - **Codex cloud:** environment secrets are stored encrypted and exposed only to the setup script (see `references/cloud-and-environments.md`).
@@ -32,7 +32,7 @@
 
 ## Verification gaps
 
-- Default `cli_auth_credentials_store`; reqwest TLS backend in release builds; exact session-file path; Codex-specific retention.
+- reqwest TLS backend in release builds; exact session-file path; Codex-specific retention.
 
 ## Sources
 

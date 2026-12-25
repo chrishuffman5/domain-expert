@@ -62,11 +62,6 @@ Load this when the user pastes an error string or describes a broken install, si
 - Terminal graphics: `AGY_CLI_GRAPHICS=kitty|iterm2|off` (renamed from `CLI_GRAPHICS` in 1.5.25, which is no longer read); in tmux 3.3+ add `set -g allow-passthrough on`.
 - Linux remote-control daemon: systemd user service; 1.5.30 fixed unescaped `%`, `$`, `;` in its arguments.
 
-## Community-reported, unconfirmed (do not present as documented)
-> Source: https://github.com/google-antigravity/antigravity-cli/issues
-
-- Eligibility `PERMISSION_DENIED (code 403)` after OAuth, location `UNSUPPORTED_LOCATION` despite a supported country, SIGILL on very old x86 CPUs, linux_arm64 aborts on 39-bit VA kernels, quota drain when a safety pre-check hits HTTP 429, background task output rewritten continuously. These are open user reports (issues #785, #219, #378, #64, #1886, #1641 and others); mention them only as "reported" and prefer the documented fixes above.
-
 ## Sources
 - https://antigravity.google/docs/cli/troubleshooting
 - https://antigravity.google/docs/pay-as-you-go
@@ -76,6 +71,5 @@ Load this when the user pastes an error string or describes a broken install, si
 - https://antigravity.google/docs/settings
 - https://antigravity.google/docs/remote-control
 - https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md
-- https://github.com/google-antigravity/antigravity-cli/issues (community reports)
 
 Fetched: 2026-12-14

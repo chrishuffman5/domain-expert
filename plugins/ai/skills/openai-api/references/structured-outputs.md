@@ -99,7 +99,7 @@ Safety refusals surface as a `refusal` field/item **instead of** a schema-confor
 
 Supported: `gpt-4o-mini`, `gpt-4o-2024-08-06`, and later models; the guide recommends `gpt-6.3-astra` for new projects (`gpt-4o`/`gpt-4.1` families shut down 2027-01-14).
 
-Not supported: `gpt-3.5-turbo`, `gpt-4-turbo` — those must use legacy JSON mode, which has no guarantee.
+`gpt-3.5-turbo` and `gpt-4-turbo`, which never supported it, shut down 2026-10-23. Legacy JSON mode has no schema guarantee.
 
 ## Best practices
 
@@ -122,3 +122,4 @@ Structured Outputs works with streaming through SDK helpers that support increme
 
 Fetched: 2026-08-05
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/structured-outputs
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/deprecations

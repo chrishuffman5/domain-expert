@@ -14,30 +14,19 @@ There is no documented permission-rule syntax, no allow/deny policy file, and no
 
 Tool-surface controls (see `modes-and-cli.md`): `--tools`/`-t` allowlist, `--exclude-tools`/`-xt`, `--no-builtin-tools`/`-nbt`, `--no-tools`/`-nt`. An extension may also call `pi.setActiveTools()` at runtime.
 
-## No built-in sandbox
+## No built-in sandbox or approval prompts
 
-> Source: https://pi.dev/docs/latest/security
+> Source: https://docs.pi.dev/latest/security
 
-pi deliberately excludes in-process sandboxing. The rationale, quoted: "A partial in-process sandbox would be easy to misunderstand as a security boundary while still depending on the host shell, filesystem, package managers, credentials, and extension code."
+The security doc: pi "can read, change, and execute files with the permissions of the account that started it, and it does not ask for approval before every tool call." Extensions, package installers, language servers, and child processes run with the same permissions unless an operating-system or virtualization boundary restricts them. Files, comments, command output, and model responses can steer the model through prompt injection.
 
-pi is built to integrate with existing project toolchains and the developer's environment — goals the docs describe as fundamentally incompatible with restrictive in-process isolation.
-
-## No permission popups
-
-> Source: https://pi.dev/docs/latest/security
-> Source: https://github.com/earendil-works/pi/tree/main/packages/coding-agent
-
-pi has no permission-confirmation dialogs. The documented reasoning: pi assumes the OS already governs file and process access through normal user permissions, and pop-up dialogs "would create a false sense of security without actual isolation."
-
-The README lists the same item as **"No permission popups"**, with two alternatives: run pi in containers, or build a custom confirmation flow integrated with your own environment via an extension — `pi.registerTool`'s `execute` callback plus `ctx.ui.confirm`, or a blocking `tool_call` handler (see `extensions.md`).
-
-An extension-built gate is real but is your code, in-process, and inert in `print`/`json`/`rpc` modes where no human can answer. Design it to fail closed if it is meant to be a control.
+To add an approval gate, use a blocking `tool_call` handler with `ctx.ui.confirm` (see `extensions.md`; example `examples/extensions/permission-gate.ts`). A gate is your code, in-process, and has no human to ask in `print`/`json` modes. Design it to fail closed if it is meant to be a control.
 
 ## Project trust is an input guard, not a boundary
 
-> Source: https://pi.dev/docs/latest/security
+> Source: https://docs.pi.dev/latest/security
 
-Project trust controls whether pi loads local configuration and extensions from a repository. It prevents a repo from silently modifying settings before the user has approved it. Quoted directly: "It does not make untrusted code, untrusted prompts, or untrusted model output safe."
+Project trust controls whether pi loads most settings and resources from a working folder, so a folder cannot silently load executable extensions. It "does not limit what tool calls can access or affect."
 
 Mechanics (see also the context-files section of the main SKILL.md): decisions are saved in `~/.pi/agent/trust.json`; `/trust` saves interactively; `-a`/`--approve` trusts project-local files for one invocation; `-na`/`--no-approve` ignores them.
 
@@ -45,7 +34,7 @@ Trust gates `.pi/settings.json`, `.pi/mcp.json`, project-local skills (including
 
 ## Recommended containment for untrusted code
 
-> Source: https://pi.dev/docs/latest/security
+> Source: https://docs.pi.dev/latest/security
 
 Use OS-level isolation:
 
@@ -71,7 +60,7 @@ cd /path/to/project
 pi -e ~/.pi/agent/extensions/gondolin
 ```
 
-Key behavior: "The extension mounts the host cwd at `/workspace` in the VM and overrides `read`, `write`, `edit`, `bash`, `grep`, `find`, and `ls`." Requirements: Node.js ≥ 23.6.0 and QEMU.
+Key behavior: pi and file-based provider credentials stay on the host; the extension mounts the host cwd at `/workspace` and routes the built-in tools and user `!` commands into the VM. Requirements: Node.js 23.6 or newer and QEMU.
 
 Because Gondolin works by overriding the built-in tools, a custom tool registered by another extension is **not** automatically routed into the VM. Audit the loaded extension set when relying on it.
 
@@ -101,6 +90,10 @@ docker run --rm -it \
 
 The named `pi-agent-home` volume persists `~/.pi/agent` — settings, `auth.json`, sessions, and installed packages — across container runs. Note that this also persists credentials inside the container image's data volume; scope the API key accordingly.
 
+### Docker Sandboxes
+
+Runs the whole pi process in a managed sandbox whose proxy can keep the real provider credential on the host. Configure credentials before creating the sandbox and do not run `/login` inside it (that writes a real credential into the sandbox). See the containerization doc for the commands.
+
 ### OpenShell (policy-controlled)
 
 ```bash
@@ -109,27 +102,16 @@ openshell gateway select <name>
 openshell sandbox create --name pi-sandbox --from pi -- pi
 ```
 
-## Deliberate design exclusions
+## What pi leaves out
 
 > Source: https://github.com/earendil-works/pi/tree/main/packages/coding-agent
 
-pi's philosophy per the README: aggressive extensibility over baked-in features, so the harness does not dictate a workflow. Six documented exclusions and their offered alternatives:
+The README: "Pi ships with powerful defaults but skips features like sub-agents and plan mode. Ask Pi to build what you want, or install a package that does it your way." Example extensions cover both (`examples/extensions/subagent/`, `plan-mode/`), plus `todo.ts` and `permission-gate.ts`. MCP is built in since 0.99.0.
 
-| Excluded | Documented alternatives |
-|---|---|
-| ~~**MCP**~~ | **No longer excluded**: pi.dev now says "MCP is built in, and Codemode lets agents compose tool calls in a JavaScript sandbox" (0.99.0, 2026-09-29). August 2026 text said "Build CLI tools with READMEs, or build an extension that adds MCP support". |
-| **Sub-agents** | Spawn separate pi instances via tmux; build sub-agent orchestration in an extension; or install a community package that already does this |
-| **Plan mode** | Write plans to files (e.g. a PLAN.md); build a custom plan mode via an extension; or install an existing community package |
-| **Permission popups** | Run in containers; or build a custom confirmation flow via an extension |
-| **Built-in to-dos** | Use a `TODO.md` file, or build a custom solution via an extension. Rationale: avoids confusing the model with a redundant built-in mechanism |
-| **No background bash** | Use tmux instead, for full observability and direct interaction with long-running processes, rather than pi managing detached background shells |
+How to present this to an evaluator:
 
-How to present this to an evaluator, without editorializing beyond the sources:
-
-- The exclusions are principled and stated up front, not oversights.
-- Every alternative shifts work and risk to the operator. "Build an extension" means shipping in-process code with full user privileges; "install a community package" means executing third-party code that the docs explicitly say is unsandboxed.
-- The controls an enterprise usually asks for — centrally enforced policy, an audited denylist, a review gate that cannot be turned off locally — have no documented equivalent in pi. The containment story is external: containers, VMs, restricted credentials, network policy.
-- Conversely, the small surface is itself a security property: fewer built-in integrations (an MCP client now exists, trust-gated at project level), no background processes, an explicit `--ignore-scripts` install, and a plain JSONL session file that is trivially auditable.
+- Every alternative shifts work and risk to the operator. An extension is in-process code with full user privileges; a package is third-party code with the same reach.
+- Centrally enforced policy, an audited denylist, and a review gate that cannot be turned off locally have no documented equivalent in pi. The containment story is external: containers, VMs, restricted credentials, network policy.
 
 ## Package execution risk
 
@@ -139,9 +121,7 @@ How to present this to an evaluator, without editorializing beyond the sources:
 
 ## Documented gaps
 
-- No dedicated long-form design-philosophy page exists under `/docs/latest/` (a `/docs/latest/design`-style URL returned 404). The exclusions list above comes from the GitHub README rendering, the most detailed documented source found as of 2026-08-05.
-- The README was retrieved via markdown conversion rather than a raw file read, so exact literal wording beyond the quoted phrases is not independently verified.
-- No audit-logging or centrally-managed-policy documentation was found; install telemetry (`PI_TELEMETRY`) was removed in 1.7.0.
+- No audit-logging or centrally managed policy documentation was found.
 
 ## Sources
 
@@ -155,4 +135,5 @@ How to present this to an evaluator, without editorializing beyond the sources:
 - https://pi.dev
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: docs/security.md, docs/containerization.md, README in github.com/earendil-works/pi
 Re-verified 2026-12-14: https://docs.pi.dev/latest/security, /containerization (Gondolin Node >= 23.6 + QEMU, node:24-bookworm-slim Dockerfile, OpenShell gateway commands: confirmed), /how-pi-works, https://pi.dev (exclusion list), github packages/coding-agent README

@@ -8,7 +8,7 @@ license: MIT
 
 Configure, secure, and operate the Claude Code CLI. This skill covers the harness surface — settings, permissions, hooks, subagents, skills, plugins, MCP wiring, headless/CI, enterprise deployment, memory, and telemetry.
 
-Corpus fetched 2026-08-05 against `code.claude.com/docs`. Many behaviors below are gated on a CLI version (`v2.1.x+`); when a user reports a feature "not working", check their `claude --version` against `references/versions/2.1.md` before debugging further.
+Latest release as of 2026-12-25: `2.1.358` (`stable` channel: `2.1.352`), checked against `code.claude.com/docs` and the changelog. Many behaviors below are gated on a CLI version (`v2.1.x+`); when a user reports a feature "not working", check their `claude --version` against `references/versions/2.1.md` before debugging further.
 
 ## Answering rules
 
@@ -29,7 +29,7 @@ curl -fsSL https://claude.ai/install.sh | bash        # macOS/Linux/WSL, auto-up
 irm https://claude.ai/install.ps1 | iex               # Windows PowerShell
 ```
 
-Homebrew (`brew install --cask claude-code`) and WinGet (`winget install Anthropic.ClaudeCode`) do **not** auto-update — the user must run the package manager's upgrade. apt/dnf/apk packages exist for Debian/Fedora/RHEL/Alpine. Verify with `claude --version`.
+Homebrew (`brew install --cask claude-code` tracks stable, `claude-code@latest` tracks latest) and WinGet (`winget install Anthropic.ClaudeCode`) do **not** auto-update by default — upgrade through the package manager (or set `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1` for Homebrew/WinGet). apt/dnf/apk packages exist for Debian/Fedora/RHEL/Alpine. Verify with `claude --version`.
 
 On native Windows, install Git for Windows so the Bash tool works; without it Claude Code falls back to PowerShell as the shell tool. WSL setups need nothing extra.
 
@@ -37,22 +37,23 @@ Entry points: `claude` (interactive), `claude "task"` (one task then interactive
 
 ## Authentication
 
-Login paths: Claude Pro/Max subscription, Claude for Teams/Enterprise, Claude Console API billing (admin grants the **Claude Code** role for Claude-Code-only keys or **Developer** for any key), cloud providers (Bedrock / Google Cloud's Agent Platform / Microsoft Foundry), or a self-hosted Claude apps gateway via corporate SSO.
+Login paths: Claude Pro/Max/Ultra subscription, Claude for Teams/Enterprise, Claude Console API billing (admin grants the **Claude Code** role for Claude-Code-only keys or **Developer** for any key), cloud providers (Bedrock / Google Cloud's Agent Platform / Microsoft Foundry), or a self-hosted Claude apps gateway via corporate SSO.
 
 **Precedence, highest first** — quote this when a user's credentials "aren't being used":
 
 1. Cloud provider (`CLAUDE_CODE_USE_BEDROCK` / `_USE_VERTEX` / `_USE_FOUNDRY` set)
 2. `ANTHROPIC_AUTH_TOKEN` (`Authorization: Bearer`, gateway/proxy use)
 3. `ANTHROPIC_API_KEY` (`X-Api-Key`; always used in `-p` mode)
-4. `apiKeyHelper` script output (rotating credentials)
+4. `apiKeyHelper` script output (rotating credentials; sent as both `X-Api-Key` and `Authorization: Bearer`)
 5. `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`)
-6. Subscription OAuth from `/login`
+6. Anthropic profile / Workload Identity Federation credentials (a `user_oauth` profile ranks below `/login` unless named in `ANTHROPIC_PROFILE`)
+7. Subscription OAuth from `/login`
 
 A signed-in Claude apps gateway session sits outside this list and outranks Bedrock/Vertex/Foundry selection.
 
 Credentials live in the macOS Keychain, or `~/.claude/.credentials.json` (mode 0600) on Linux, or `%USERPROFILE%\.claude\.credentials.json` on Windows; `CLAUDE_CONFIG_DIR` relocates them on Linux/Windows.
 
-For CI, mint a one-year token with `claude setup-token` and export `CLAUDE_CODE_OAUTH_TOKEN`. It requires a Pro/Max/Team/Enterprise plan, can only make model requests, and is **not** read by `--bare` mode — use `ANTHROPIC_API_KEY` or `apiKeyHelper` there.
+For CI, mint a one-year token with `claude setup-token` and export `CLAUDE_CODE_OAUTH_TOKEN`. It requires a Pro/Max/Ultra/Team/Enterprise plan, can only make model requests, and is **not** read by `--bare` mode — use `ANTHROPIC_API_KEY` or `apiKeyHelper` there.
 
 Lock login to one org from managed settings with `forceLoginMethod` + `forceLoginOrgUUID`; note it cannot verify env-credential sessions (so it blocks them) and does not block cloud-provider sessions — restrict those with cloud IAM. Full nuances in `references/settings-and-auth.md`.
 
@@ -64,11 +65,11 @@ Scalar keys are last-scope-wins, but **permission rules merge across scopes** an
 
 Endpoint-managed file locations: `/etc/claude-code/managed-settings.json` (Linux/WSL), `/Library/Application Support/ClaudeCode/managed-settings.json` (macOS), `C:\Program Files\ClaudeCode\managed-settings.json` (Windows); a `managed-settings.d/*.json` drop-in directory supports modular policy.
 
-Most keys live-reload (`permissions`, `hooks`, `env`, `apiKeyHelper`); `model` and `outputStyle` need a restart — use `/model` mid-session instead.
+Most keys live-reload (`permissions`, `hooks`, `env`, `apiKeyHelper`); `model`, `effortLevel` and `modelSettings` are read at session start — use `/model` and `/effort` mid-session.
 
 Read `references/settings-and-auth.md` for the full settings key catalog by area, managed-only keys, environment-variable overrides, and the complete server-managed settings behavior (fetch/caching, withheld `env` categories, `forceRemoteSettingsRefresh`, platform availability).
 
-**Server-managed settings** (Teams/Enterprise) are configured at `claude.ai/admin-settings/claude-code` by an Owner and delivered from Anthropic's servers at auth time — no MDM required. Within the managed tier they are checked **first** and do not merge with endpoint-managed settings: if the server delivers any keys at all, endpoint-managed is ignored entirely. They are unavailable on Bedrock/Vertex/Foundry/custom `ANTHROPIC_BASE_URL`.
+**Server-managed settings** (Teams/Enterprise) are configured at `claude.ai/admin-settings/claude-code` by an Owner (Enterprise can target groups) and delivered from Anthropic's servers at auth time — no MDM required. Within the managed tier they are checked **first** and do not merge with endpoint-managed settings: if the server delivers any keys at all, endpoint-managed is ignored entirely. They are unavailable on Bedrock/Vertex/Foundry/Claude Platform on AWS/custom `ANTHROPIC_BASE_URL`.
 
 ## Permissions
 
@@ -95,11 +96,11 @@ The space before `*` matters: `Bash(git diff *)` is a prefix match on `git diff 
 | `dontAsk` | Only pre-approved tools; auto-denies the rest | CI/locked-down scripts |
 | `bypassPermissions` | Everything (explicit `ask` rules and the root/home `rm -rf` circuit breaker still prompt) | Isolated containers only |
 
-Set with `--permission-mode <mode>` or `permissions.defaultMode`; `Shift+Tab` cycles `default → acceptEdits → plan` in-session (`dontAsk` never appears in the cycle).
+Set with `--permission-mode <mode>` or `permissions.defaultMode`; `Shift+Tab` cycles `default → acceptEdits → plan` plus `auto`/`bypassPermissions` when available (`dontAsk` never appears). Interactive terminal and VS Code sessions start in `auto` (v2.1.283+); `claude -p` and SDK runs with no mode set start in `default` (v2.1.302+).
 
 Writes to **protected paths** (`.git`, `.claude`, `.vscode`, `.devcontainer`, `.mcp.json`, `.claude.json`, shell rc files, `.npmrc`, …) are never auto-approved except in `bypassPermissions` — the safety check runs *before* rule evaluation, so a matching `allow` rule does not help.
 
-`defaultMode: "auto"` is ignored in project/local settings so a repo cannot grant itself auto mode; it must be set in user scope.
+`defaultMode: "auto"` or `"bypassPermissions"` is ignored in project/local settings so a repo cannot grant itself either; set it in user, `--settings`, or managed scope.
 
 Read `references/permissions.md` for the full mode semantics, the auto-mode classifier's default blocked/allowed action lists, its fallback thresholds, subagent interaction, and the complete protected-path table.
 
@@ -120,9 +121,9 @@ Hooks are the only way to make something happen deterministically every time. Co
 
 Handler types: `command`, `http`, `mcp_tool`, `prompt`, `agent`. Exit code 0 = success (stdout parsed as JSON output), **2 = blocking error** (stderr shown to Claude), anything else = non-blocking.
 
-Only some events are blockable — `PreToolUse`, `PermissionRequest`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`/`SubagentStop`, `PreCompact`, `ConfigChange` (except `policy_settings`), `TaskCreated`/`TaskCompleted`, `TeammateIdle`, `PostToolBatch`, `Elicitation*`, `WorktreeCreate`, `PreSkillShellCommand`, `PreModelSwitch`. `PostToolUse` and friends are informational: the tool already ran.
+Only some events are blockable — `PreToolUse`, `PermissionRequest`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`/`SubagentStop`, `PreCompact`, `ConfigChange` (except `policy_settings`), `WorktreeRemove`, `TaskCreated`/`TaskCompleted`, `TeammateIdle`, `PostToolBatch`, `Elicitation*`, `WorktreeCreate`, `PreSkillShellCommand`, `PreModelSwitch`. `PostToolUse` and friends are informational: the tool already ran.
 
-Debug with `/hooks` (read-only browser showing matcher, handler, and source) and `CLAUDE_CODE_DEBUG=1`.
+Debug with `/hooks` (read-only browser showing matcher, handler, and source) and `claude --debug` (or `--debug-file <path>`).
 
 Read `references/hooks.md` before writing any hook — it carries every event, its matcher values, per-event input fields, the JSON output schema, path placeholders, and the common failure modes.
 
@@ -140,9 +141,9 @@ model: sonnet
 You are a code reviewer. Give specific, actionable feedback.
 ```
 
-Only `name` and `description` are required. Built-ins: `Explore` and `Plan` (read-only, skip CLAUDE.md and git status), `general-purpose`, `claude`, `statusline-setup`, `claude-code-guide`.
+Only `name` and `description` are required. Built-ins: `Explore` and `Plan` (no Edit/Write, skip CLAUDE.md and git status), `general-purpose`, `claude`, `statusline-setup`, `claude-code-guide`, `web-fetch`.
 
-Subagents run in **background by default** (v2.1.198+), which also narrows their tool pool — if a custom subagent is missing a tool it should have, that filter is usually why. Plugin subagents silently ignore `hooks`, `mcpServers`, and `permissionMode` for security.
+Custom subagents spawned from the main conversation run in **background by default**, which also narrows their tool pool — if a custom subagent is missing a tool it should have, that filter is usually why. Plugin subagents silently ignore `hooks`, `mcpServers`, and `permissionMode` for security.
 
 Invoke by name in prose, by `@agent-<name>`, or run one as the whole session with `claude --agent <name>`.
 
@@ -182,7 +183,7 @@ This section is the *client* side only. For the protocol itself — spec, primit
 ```bash
 claude mcp add --transport http notion https://mcp.notion.com/mcp
 claude mcp add --env KEY=VAL --transport stdio airtable -- npx -y airtable-mcp-server
-claude mcp list && claude mcp get notion
+claude mcp list && claude mcp get notion      # get/list redact secret values
 claude mcp login sentry [--no-browser]
 ```
 
@@ -190,7 +191,7 @@ Scopes: `local` (default, private to you in this project, stored in `~/.claude.j
 
 `.mcp.json` expands `${VAR}` and `${VAR:-default}` in `command`, `args`, `env`, `url`, `headers`. A `url` entry with no `type` is a hard error — add `"type": "http"`.
 
-Operational limits worth knowing: output warns at 10,000 tokens and truncates at 25,000 (`MAX_MCP_OUTPUT_TOKENS`); idle timeout 5 min HTTP / 30 min stdio; HTTP/SSE auto-reconnect up to 5 attempts, stdio never reconnects; a main-conversation call still running after 2 minutes auto-backgrounds (v2.1.212+).
+Operational limits worth knowing: output warns at 10,000 tokens and truncates at 25,000 (`MAX_MCP_OUTPUT_TOKENS`); idle timeout 5 min HTTP / 30 min stdio; dropped remote servers auto-reconnect up to 5 attempts (stdio does not reconnect); a main-conversation call still running after 2 minutes auto-backgrounds (v2.1.212+).
 
 Read `references/mcp-config.md` for OAuth pre-registration, `headersHelper` dynamic auth, plugin-provided servers and their tool-name form, org connector controls, and tool search.
 
@@ -204,7 +205,7 @@ claude -p "Extract function names" --output-format json --json-schema '{"type":"
 
 Prefer `--bare` for anything scripted. It skips auto-discovery of hooks, skills, plugins, MCP servers, auto memory, and CLAUDE.md so every machine behaves identically — then pass context explicitly via `--append-system-prompt(-file)`, `--settings`, `--mcp-config`, `--agents`, `--plugin-dir`/`--plugin-url`. `--bare` never reads OAuth credentials or the keychain.
 
-Use `--permission-mode dontAsk` (or a tight `--allowedTools`) in CI so a run can never block waiting for input. Exit code 0 means success; branch on it.
+Use `--permission-mode dontAsk` (or a tight `--allowedTools`) in CI so a run can never block waiting for input. Exit code 0 means success; branch on it (a skill or command that cannot build its prompt exits 1).
 
 Fail CI on harness misconfiguration by inspecting the `system/init` stream event: `plugin_errors` and (v2.1.219+) `mcp_server_errors` are non-empty when a plugin or `--mcp-config` entry failed to load.
 
@@ -214,7 +215,7 @@ Read `references/headless-ci-enterprise.md` for the full flag/pattern set, strea
 
 ## Model aliases
 
-On the Anthropic API as of 2026-12-14: `opus` = Opus 5.5 (`claude-opus-5-5`), `sonnet` = Sonnet 5.5, `haiku` = Haiku 5.5, `fable` = Fable 5.2 (`claude-fable-5-2`), `best` = `opus`, `opusplan` = opus in plan mode then sonnet. Fable, Sonnet 5+, Haiku 5.5 and Opus 4.7+ use a 1M window by default. On Bedrock/Vertex/Foundry the `sonnet`/`haiku` aliases lag (see below), so pin them. Aliases move over time; pin a full ID or `ANTHROPIC_DEFAULT_*_MODEL` for reproducibility. Provider-specific defaults are in `references/headless-ci-enterprise.md`.
+As of 2026-12-25 (v2.1.354+): `opus` = Opus 5.6 (`claude-opus-5-6`) and `sonnet` = Sonnet 5.6 (`claude-sonnet-5-6`) on the Anthropic API, Claude Platform on AWS, Bedrock, Google Cloud and Foundry; `haiku` = Haiku 5.5 on the Anthropic API and Haiku 4.5 elsewhere; `fable` = Fable 5.2 (`claude-fable-5-2`); `best` = `opus`; `opusplan` = opus in plan mode then sonnet. Exceptions: Bedrock regions without a 5.6 profile and Mantle can serve older versions; a Claude apps gateway sets its own; organization restrictions (Enterprise has 5.6 off until an admin allows it) and fast mode can keep 5.5. Opus 5.6 requires data retention unless your organization is confirmed for ZDR; pin `claude-opus-5-5` otherwise. Aliases move; pin a full ID or `ANTHROPIC_DEFAULT_*_MODEL` for reproducibility.
 
 ## Enterprise deployment
 
@@ -226,7 +227,7 @@ On the Anthropic API as of 2026-12-14: `opus` = Opus 5.5 (`claude-opus-5-5`), `s
 
 **Restricted networks**: `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` and `DISABLE_AUTOUPDATER=1`; proxy/CA config travels in settings `env` (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, `CLAUDE_CODE_CLIENT_CERT`/`_KEY`) — note these are among the cached `env` values server-managed settings deliberately withhold until confirmed.
 
-**Sandboxing** (summary only — architecture and enterprise egress control belong to the `sandboxing` sibling skill): `{"sandbox": {"enabled": true}}` uses macOS Seatbelt natively, needs `bubblewrap` + `socat` on Linux/WSL2, and is unsupported on native Windows. Default writes are cwd + session temp; network is proxy-enforced with no domains pre-allowed. Add `sandbox.failIfUnavailable: true` in managed settings so a missing dependency fails loudly instead of silently running unsandboxed. `/sandbox` shows the resolved config.
+**Sandboxing** (summary only — architecture and enterprise egress control belong to the `sandboxing` sibling skill): `{"sandbox": {"enabled": true}}` uses macOS Seatbelt natively, needs `bubblewrap` + `socat` on Linux/WSL2, and is unsupported on native Windows. Default writes are cwd + session temp; network is proxy-enforced with no domains pre-allowed (the permission mode decides what happens to an unlisted host). Add `sandbox.failIfUnavailable: true` in managed settings so a missing dependency fails loudly instead of silently running unsandboxed. `/sandbox` shows the resolved config.
 
 ## CLAUDE.md and memory
 
@@ -242,7 +243,7 @@ CLAUDE.md is advisory context, never enforcement. "Before every commit, run X" b
 
 ## Slash commands and monitoring
 
-Commands are recognized only at the start of a message; up to 6 skills chain per message. The ones that matter for harness debugging: `/status` (active settings sources), `/doctor`, `/context`, `/hooks`, `/permissions`, `/mcp`, `/config key=value`, `/usage`, `/rewind`, `/export`. The full grouped list is in `references/headless-ci-enterprise.md`.
+A command runs only at the start of a message (after other text, `/name` only permits Claude to run that skill); several skills can be chained. The ones that matter for harness debugging: `/status` (active settings sources), `/doctor`, `/context`, `/hooks`, `/permissions`, `/mcp`, `/config key=value`, `/usage`, `/rewind`, `/export`. The full grouped list is in `references/headless-ci-enterprise.md`.
 
 OpenTelemetry, for fleet monitoring:
 
@@ -318,4 +319,4 @@ Last verified 2026-12-05. Read `references/encryption.md` for storage and transp
 - https://code.claude.com/docs/en/monitoring-usage.md
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/hooks.md, https://code.claude.com/docs/en/permission-modes.md, https://code.claude.com/docs/en/model-config.md, https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/setup.md, https://code.claude.com/docs/en/authentication.md, https://code.claude.com/docs/en/settings.md, https://code.claude.com/docs/en/permission-modes.md, https://code.claude.com/docs/en/hooks.md, https://code.claude.com/docs/en/sub-agents.md, https://code.claude.com/docs/en/skills.md, https://code.claude.com/docs/en/mcp.md, https://code.claude.com/docs/en/headless.md, https://code.claude.com/docs/en/model-config.md, https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md

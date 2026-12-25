@@ -8,7 +8,9 @@ license: MIT
 
 Isolation mechanics for coding agents: what boundary to pick, how to configure it, and how to keep credentials and egress inside it. Everything here is OS/infrastructure enforcement — it holds regardless of what the model decided to do.
 
-**Honest framing (Anthropic's docs, 2026-12-14):** the built-in Bash sandbox "isn't a security boundary" — anyone who controls the commands Claude runs (e.g. a malicious repo) can get around it, such as by having Claude rerun a command outside it. It is a mistake-catcher and prompt-reducer. For a hard boundary around Claude Code itself use a container, VM or sandbox-runtime.
+**Current releases, as of 2026-12-25:** Claude Code 2.1.358 (stable channel 2.1.352), `@anthropic-ai/sandbox-runtime` 0.0.84 (beta research preview), Codex CLI 0.180.0.
+
+**Honest framing (Anthropic's docs):** the built-in Bash sandbox "isn't a security boundary" — anyone who controls the commands Claude runs (e.g. a malicious repo) can get around it, such as by having Claude rerun a command outside it. It is a mistake-catcher and prompt-reducer. For a hard boundary around Claude Code itself use a container, VM or sandbox-runtime.
 
 **The governing rule (Anthropic's own):** effective sandboxing requires **both** filesystem and network isolation. Without network isolation a compromised agent exfiltrates SSH keys; without filesystem isolation it backdoors system resources to regain network access. Never ship one without the other.
 
@@ -54,7 +56,8 @@ Defaults worth knowing before you write config:
 
 - **Writes**: working directory + subdirectories + session `$TMPDIR`. Everything else denied, including `~/.bashrc` and `/bin`.
 - **Reads**: most of the computer. **Since Claude Code v2.1.341** the common credential locations (`~/.ssh` bar `known_hosts`/`*.pub`, `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.okta`, `~/.vault-token`, Terraform creds, `~/.gnupg`, Claude sign-in tokens) are hidden from sandboxed commands by default (`sandbox.credentials.preset`); npm/gh/git-HTTPS/docker/kube credentials and exported env vars are still readable, and the Read tool is unaffected — so still add your own `credentials` entries and `Read(...)` deny rules. On older versions there is no default list.
-- **Network**: nothing pre-allowed; first use of a domain prompts. `sandbox.network.allowedDomains` pre-allows; `WebFetch` allow rules also pre-allow.
+- **Network**: nothing pre-allowed. What happens to an unlisted host depends on the permission mode: Manual and `acceptEdits` ask; `auto` sends hosts Claude names to the classifier; `dontAsk` blocks; `bypassPermissions` connects with no prompt. From v2.1.349 the command fails at once and the prompt follows the turn. `sandbox.network.allowedDomains` and `WebFetch` allow rules pre-allow; `strictAllowlist` refuses everything else.
+- **Approval**: sandboxed commands follow the normal permission flow unless `autoAllowBashIfSandboxed` is `true`.
 
 Minimum hardened baseline:
 
@@ -81,23 +84,23 @@ Prefer `mode: "deny"` over `mode: "mask"` unless the agent genuinely needs the c
 
 Escape hatch: when a command fails on a sandbox restriction, Claude may retry it with `dangerouslyDisableSandbox`, which runs unsandboxed through the normal permission flow. Close it with `"allowUnsandboxedCommands": false` (Strict sandbox mode), or at minimum force a prompt with an ask rule on `Bash(dangerouslyDisableSandbox:true)`.
 
-Version gates matter here — `credentials`, `strictAllowlist`, `tlsTerminate`, and masked files each landed in different Claude Code 2.1.x releases. Read `references/versions/claude-code-2.1.md` before promising a feature to a fleet on a pinned version.
+Version gates matter here — `credentials`, `strictAllowlist`, `tlsTerminate`, masked files, and `filesystem.ask` each landed in different Claude Code 2.1.x releases. Read `references/versions/claude-code-2.1.md` before promising a feature to a fleet on a pinned version.
 
 ## Layer 2 — sandbox-runtime (`srt`)
 
-`@anthropic-ai/sandbox-runtime` (Apache-2.0, **beta research preview**, re-confirmed 2026-12-14 — config format may still change; repo is now `github.com/anthropics/sandbox-runtime`) applies the same Seatbelt/bubblewrap primitives to an *entire process*, containerless. This is the smallest step from "Bash-only isolation" to "whole agent isolated," and it is what closes the MCP-server and hooks gap.
+`@anthropic-ai/sandbox-runtime` (Apache-2.0, **beta research preview**, config format may still change; `github.com/anthropics/sandbox-runtime`; Node 22.12+) applies the same Seatbelt/bubblewrap primitives to an *entire process*, containerless. This is the smallest step from "Bash-only isolation" to "whole agent isolated," and it is what closes the MCP-server and hooks gap.
 
 ```bash
 npm install -g @anthropic-ai/sandbox-runtime
-npx @anthropic-ai/sandbox-runtime claude     # wrap the whole Claude Code process (docs also show: srt claude)
+npx @anthropic-ai/sandbox-runtime claude     # wrap the whole Claude Code process (or: srt claude)
 ```
 
 Configure **before** first launch: the runtime denies all network by default and confines writes to a few built-in runtime paths. Minimum grants for wrapping Claude Code — `allowWrite` on the project dir, `~/.claude`, `~/.claude.json`, `/tmp`; `allowedDomains` for `api.anthropic.com` plus `claude.ai` and `platform.claude.com` if using OAuth sign-in rather than an API key. On Linux/WSL2 write grants only apply to paths that already exist, so `mkdir -p ~/.claude && echo '{}' > ~/.claude.json` first.
 
 Two traps that silently produce a false sense of safety:
 
-- Without a valid `~/.srt-settings.json` the runtime still *starts* (all network blocked, writes confined) — **a clean start is not proof your settings loaded**. Pass `--settings <path>` explicitly, which fails closed on a load error.
-- On Linux/WSL2 the mandatory-deny list (`.git/hooks`, `.git/config`, `.mcp.json`, `.claude/commands`, shell startup files) is built **once at launch**. Repos created mid-session via `git init`/`git clone` are not covered. macOS checks per-write and does cover them.
+- With no settings file at all the runtime still *starts* on built-in defaults (no network, writes only to default paths, **unrestricted reads**), so a clean start is not proof your settings loaded. A file that exists but is invalid, or a missing `--settings` path, stops `srt`. Pass `--settings <path>` explicitly.
+- On Linux/WSL2 the mandatory-deny list (`.git/hooks`, `.git/config`, `.mcp.json`, `.claude/commands`, shell startup files) is built **once at launch** when `srt` wraps the whole session. Repos created mid-session via `git init`/`git clone` are not covered. macOS checks per-write and does cover them.
 
 Full config schema, per-platform mechanism (including the Windows WFP/`srt-sandbox` account model), proxy architecture, and documented limitations: `references/sandbox-runtime.md`.
 
@@ -174,7 +177,7 @@ Sandboxed Bash commands inherit the parent environment including credentials by 
 
 ## CI and headless agents
 
-Treat every CI agent as unattended: whole-process boundary, no long-lived credentials in the environment, egress allowlist, and ephemeral workspace. Prefer official actions that keep the API key out of build scripts. For OpenAI Codex CLI in the same role, the equivalent knobs are `sandbox_mode` (`read-only` / `workspace-write` / `danger-full-access`), `approval_policy` (`untrusted` is retired), and `[sandbox_workspace_write].network_access = false`, enforced by Seatbelt on macOS and bubblewrap on Linux (the current docs no longer name Landlock) — see `references/codex-sandbox.md` for the config and the `requirements.toml` enterprise lockdown. Everything else about running Codex day to day (the rest of `config.toml`, approval prompts, `codex exec`, cloud tasks) belongs to the `codex` skill; this skill keeps only the isolation surface. Never export `CODEX_API_KEY` as a persistent variable in jobs that run untrusted code.
+Treat every CI agent as unattended: whole-process boundary, no long-lived credentials in the environment, egress allowlist, and ephemeral workspace. Prefer official actions that keep the API key out of build scripts. For OpenAI Codex CLI in the same role, the equivalent knobs are `sandbox_mode` (`read-only` / `workspace-write` / `danger-full-access`), `approval_policy` (`untrusted` is retired), and `[sandbox_workspace_write].network_access = false`, enforced by Seatbelt on macOS and bubblewrap on Linux (filesystem-restricted runs require bubblewrap; the legacy Landlock switch is deprecated) — see `references/codex-sandbox.md` for the config and the `requirements.toml` enterprise lockdown. Everything else about running Codex day to day (the rest of `config.toml`, approval prompts, `codex exec`, cloud tasks) belongs to the `codex` skill; this skill keeps only the isolation surface. Never export `CODEX_API_KEY` as a persistent variable in jobs that run untrusted code.
 
 ## Enforcing isolation org-wide
 
@@ -186,6 +189,7 @@ Only the built-in Bash sandbox is enforceable by Claude Code itself, via managed
     "enabled": true,
     "failIfUnavailable": true,
     "allowUnsandboxedCommands": false,
+    "allowManagedExcludedCommandsOnly": true,
     "network": { "allowManagedDomainsOnly": true },
     "filesystem": { "allowManagedReadPathsOnly": true }
   },
@@ -193,13 +197,13 @@ Only the built-in Bash sandbox is enforceable by Claude Code itself, via managed
 }
 ```
 
-Boolean keys are managed-wins. **Array keys merge across scopes**, so developers can still widen `excludedCommands`, `allowRead`, and `allowedDomains` unless you set the `allowManaged*Only` locks — and `excludedCommands` has no such lock at all, so keep that list short. Containers and VMs are enforced only by device management/software allowlisting, never by the CLI. Scope managed sandbox config to macOS/Linux; native Windows fleets need WSL2 or a container (with `enabled` + `failIfUnavailable` Claude Code exits at startup on native Windows). With managed `enabled: true` plus `allowManagedDomainsOnly` or `allowUnsandboxedCommands: false`, v2.1.285+ silently ignores loosening entries from repo settings.
+Boolean keys are managed-wins. **Array keys merge across scopes**, so developers can still widen `excludedCommands`, `allowRead`, and `allowedDomains` unless you set the `allowManaged*Only` locks — including `allowManagedExcludedCommandsOnly` (v2.1.345+) for `excludedCommands`. Containers and VMs are enforced only by device management/software allowlisting, never by the CLI. Scope managed sandbox config to macOS/Linux; native Windows fleets need WSL2 or a container (with `enabled` + `failIfUnavailable` Claude Code exits at startup on native Windows). With managed `enabled: true` plus `allowManagedDomainsOnly` or `allowUnsandboxedCommands: false`, v2.1.285+ silently ignores loosening entries from repo settings.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for agent sandboxing; cite each vendor only for its own product; anything else needs owner vetting.
 - Vendors: Anthropic (Claude Code sandbox, `srt`, dev container); OpenAI (Codex sandbox); Dev Containers spec (`devcontainer.json`)
-- Domains: `code.claude.com`, `www.anthropic.com/engineering`, `github.com/anthropic-experimental`, `github.com/anthropics`, `learn.chatgpt.com`, `containers.dev`
-- Key pages: https://code.claude.com/docs/en/sandboxing, https://code.claude.com/docs/en/agent-sdk/secure-deployment, https://github.com/anthropic-experimental/sandbox-runtime, https://learn.chatgpt.com/docs/agent-approvals-security
+- Domains: `code.claude.com`, `www.anthropic.com/engineering`, `github.com/anthropics`, `github.com/openai`, `learn.chatgpt.com`, `containers.dev`
+- Key pages: https://code.claude.com/docs/en/sandboxing, https://code.claude.com/docs/en/agent-sdk/secure-deployment, https://github.com/anthropics/sandbox-runtime, https://learn.chatgpt.com/docs/agent-approvals-security
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -247,4 +251,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://learn.chatgpt.com/docs/enterprise/managed-configuration
 
 Fetched: 2026-08-05
-Re-verified 2026-12-14: https://code.claude.com/docs/en/sandboxing.md, https://code.claude.com/docs/en/sandbox-setup.md, https://code.claude.com/docs/en/sandbox-reference.md, https://code.claude.com/docs/en/sandbox-admin-config.md, https://code.claude.com/docs/en/sandbox-troubleshooting.md, https://code.claude.com/docs/en/sandbox-environments.md, https://code.claude.com/docs/en/devcontainer.md, https://code.claude.com/docs/en/network-config.md, https://code.claude.com/docs/en/agent-sdk/secure-deployment.md, https://github.com/anthropics/sandbox-runtime, https://learn.chatgpt.com/docs/sandboxing, https://learn.chatgpt.com/docs/agent-approvals-security, https://learn.chatgpt.com/docs/enterprise/managed-configuration
+Re-verified 2026-12-25: https://code.claude.com/docs/en/sandbox-setup.md, https://code.claude.com/docs/en/sandbox-reference.md, https://code.claude.com/docs/en/sandbox-admin-config.md, https://code.claude.com/docs/en/sandbox-environments.md, https://code.claude.com/docs/en/settings-reference.md, https://code.claude.com/docs/en/devcontainer.md, https://code.claude.com/docs/en/network-config.md, https://code.claude.com/docs/en/agent-sdk/secure-deployment.md, https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md, https://github.com/anthropics/sandbox-runtime (README), https://github.com/openai/codex (source) (relevant sections)

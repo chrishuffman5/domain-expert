@@ -88,6 +88,8 @@ Two primary vulnerability classes named:
 1. **Prompt injections** — malicious text attempting to override instructions, potentially causing data exfiltration or unintended actions.
 2. **Private data leakage** — models unintentionally sharing sensitive information with connected tools beyond user intent.
 
+OpenAI shut down Agent Builder itself on 2026-11-30; apply these mitigations to Agents SDK or your own orchestration code.
+
 Concrete mitigations:
 
 - **Message-hierarchy awareness** — developer messages carry the highest precedence and are therefore the prime injection target. Pass untrusted input through **user** messages, not developer-level instructions, to limit its influence.
@@ -121,4 +123,6 @@ Additionally referenced (from search; the page `openai.com/safety/prompt-injecti
 - https://openai.com/index/prompt-injections/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks, https://developers.openai.com/api/docs/deprecations.md
+
 Re-verified 2026-12-14: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks, https://www.anthropic.com/research/prompt-injection-defenses, https://developers.openai.com/api/docs/guides/agent-builder-safety

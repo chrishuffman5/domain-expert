@@ -1,6 +1,6 @@
 # Unsloth Setup, Hardware, and Model Coverage
 
-Read when installing Unsloth, diagnosing an install/CUDA mismatch, sizing hardware for a run, or checking whether a model family or modality is supported. Facts as of 2026-08-05; re-verified 2026-12-14 (changes flagged inline).
+Read when installing Unsloth, diagnosing an install/CUDA mismatch, sizing hardware for a run, or checking whether a model family or modality is supported. Current release as of 2026-12-25: `unsloth` 2026.12.16.
 
 Unsloth's docs site 301-redirects `docs.unsloth.ai/*` → `unsloth.ai/docs/*`; content is identical and cited here under the canonical `docs.unsloth.ai` paths.
 
@@ -9,7 +9,8 @@ Unsloth's docs site 301-redirects `docs.unsloth.ai/*` → `unsloth.ai/docs/*`; c
 > Source: https://docs.unsloth.ai/get-started/beginner-start-here/unsloth-requirements
 
 - OS: Linux and WSL (Ubuntu 20.04+), Windows 10/11 (64-bit), macOS 12 Monterey or newer.
-- Python: ≥3.11 and <3.14 (3.13 explicitly supported).
+- Python: 3.11–3.13 per the docs. The package metadata accepts `>=3.9,<3.15`.
+- Version caps in `unsloth` 2026.12.16 metadata: `torch>=2.4.0,<2.15.0`, `transformers<=5.18.0` (several releases excluded), `trl<=1.20.0`, `datasets<5.0.0`, `peft>=0.18.0`.
 - CUDA Toolkit 12.4+; 12.8+ for Blackwell GPUs.
 - Also required: Git, CMake, a C++ compiler, and a Python environment manager (uv, venv, or conda/mamba).
 - Core dependencies: xformers, torch, bitsandbytes, triton.
@@ -78,13 +79,11 @@ uv pip install unsloth --torch-backend=auto
 Pin an exact CUDA/Torch combination when auto-detection misfires:
 
 ```bash
-# Torch 2.4 + CUDA 12.1
-pip install "unsloth[cu121-torch240] @ git+https://github.com/unslothai/unsloth.git"
-# Torch 2.5 + CUDA 12.4
-pip install "unsloth[cu124-torch250] @ git+https://github.com/unslothai/unsloth.git"
+# Torch 2.10 + CUDA 12.8
+pip install "unsloth[cu128-torch2100] @ git+https://github.com/unslothai/unsloth.git"
 ```
 
-Supported CUDA tags named in the prose: `cu118`, `cu121`, `cu124` (the auto-install script also accepts 12.8 / `cu128` and 13.0 and torch tags up to `torch291`; example `unsloth[cu124-ampere-torch250]`). The venv recipe on the install page now uses `uv venv unsloth_env --python 3.13`, and the page references Python 3.10–3.13 venvs while the requirements page says >=3.11, <3.14. For Ampere and newer (A100, H100, RTX 3090+), append `-ampere` to the extras tag.
+Extras are named `cuXXX-torchYYY`. The repository's `pyproject.toml` defines CUDA tags `cu118`, `cu121`, `cu124`, `cu126`, `cu128`, `cu130`, `cu132`, `cu134` and `cu135`, each with specific torch versions; read it before choosing a pair. For Ampere and newer (A100, H100, RTX 3090+), insert `-ampere` (`unsloth[cu128-ampere-torch2100]`). Do not use these extras with Conda. The `torch<2.15.0` cap applies to the released package, so check it before picking a newer torch extra.
 
 Install platforms covered: macOS, Linux, Windows (PowerShell), WSL. Separate guides exist for Docker, AMD GPUs, Intel GPUs, and Windows-specific setup.
 
@@ -117,4 +116,6 @@ Distribution formats per model: GGUF (llama.cpp / Unsloth Studio), 4-bit safeten
 - https://unsloth.ai/docs/get-started/install/pip-install.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements, https://unsloth.ai/docs/get-started/install/pip-install, https://github.com/unslothai/unsloth/blob/main/pyproject.toml
+
 Re-verified 2026-12-14: https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements, https://unsloth.ai/docs/get-started/install/pip-install.md, https://unsloth.ai/docs/get-started/unsloth-model-catalog, https://unsloth.ai/docs/get-started/unsloth-notebooks
