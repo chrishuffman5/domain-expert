@@ -122,7 +122,7 @@ The intelligence cycle governs how raw data becomes actionable intelligence.
 
 ## STIX 2.1 (Structured Threat Information Expression)
 
-STIX is the standard JSON format for representing threat intelligence.
+STIX is the standard JSON format for representing threat intelligence. STIX 2.1 and TAXII 2.1 (OASIS Standards, 2021) are the current versions as of December 2026: https://docs.oasis-open.org/cti/stix/v2.1/os/stix-v2.1-os.html, https://docs.oasis-open.org/cti/taxii/v2.1/os/taxii-v2.1-os.html.
 
 ### Object Types
 
@@ -136,10 +136,12 @@ STIX is the standard JSON format for representing threat intelligence.
 | `grouping` | Set of related STIX objects | Incident investigation package |
 | `identity` | Entity (individual, organization, system) | Threat actor group, victim organization |
 | `indicator` | Pattern to detect a threat | IP address matches known C2 |
+| `incident` | Stub object for an incident (extend it) | Ransomware incident |
 | `infrastructure` | Infrastructure used by threat actor | C2 server, botnet |
 | `intrusion-set` | Threat actor campaign cluster | APT29, Lazarus Group |
 | `location` | Geographic location | Country of origin for threat actor |
 | `malware` | Malware family | LockBit 3.0 ransomware |
+| `malware-analysis` | Results of analysing a malware sample | Sandbox run |
 | `note` | Analyst annotation | Context added to an indicator |
 | `observed-data` | Observed cyber observable (raw data) | Network packet, process execution |
 | `opinion` | Analyst assessment of another object | Confidence in IOC attribution |
@@ -173,7 +175,7 @@ STIX is the standard JSON format for representing threat intelligence.
   "valid_until": "2025-02-01T12:00:00.000Z",
   "confidence": 85,
   "labels": ["malicious-activity"],
-  "object_marking_refs": ["marking-definition--amber"]
+  "object_marking_refs": ["marking-definition--55d920b0-5e8b-4f79-9ee9-91f868d9b421"]
 }
 ```
 
@@ -193,9 +195,12 @@ TAXII is the transport protocol for sharing STIX objects.
 
 **Filtering (GET /objects):**
 - `?added_after=2024-01-01T00:00:00Z` -- Objects added since timestamp
-- `?type=indicator` -- Filter by STIX type
-- `?id=indicator--{uuid}` -- Get specific object by ID
-- `?match[confidence]=70,80,90,100` -- Filter by confidence score
+- `?match[type]=indicator` -- Filter by STIX type
+- `?match[id]=indicator--{uuid}` -- Filter by object ID
+- `?match[version]=last` -- Filter by object version
+- `limit` and `next` -- Page through results (`more: true` means another page)
+
+Responses and POST bodies are TAXII envelopes (`{"objects": [...]}`), not STIX bundles. Filter on confidence client-side.
 
 ### Authentication
 
@@ -223,6 +228,8 @@ TLP controls information sharing. Every intelligence product should carry a TLP 
 | **TLP:AMBER** | Recipient's organization + need-to-know partners | Share with trusted partner orgs to enable defense |
 | **TLP:GREEN** | Community; no public posting | ISAC members, trusted communities |
 | **TLP:CLEAR** | No restriction; public | Publicly postable intel |
+
+TLP 2.0 is the current version (published by FIRST in 2022: https://www.first.org/tlp/).
 
 **TLP 2.0 changes from 1.0:**
 - `TLP:WHITE` renamed to `TLP:CLEAR`
@@ -275,14 +282,14 @@ The Diamond Model represents four features of every adversary activity:
 
 ### MITRE ATT&CK Framework
 
-ATT&CK is the most comprehensive TTP taxonomy used in operational threat intelligence.
+ATT&CK is the most widely used TTP taxonomy in operational threat intelligence. Current: v20 (v20.2 data, December 2026; https://attack.mitre.org). The former Defense Evasion tactic is now split into Stealth (TA0005) and Defense Impairment (TA0112).
 
 **Matrix structure:**
 - Tactics (columns): High-level objectives (Initial Access, Execution, Persistence, etc.)
 - Techniques (rows): Specific methods (T1566 - Phishing, T1059 - Command and Scripting Interpreter)
 - Sub-techniques: More specific variants (T1566.001 - Spearphishing Attachment)
 - Mitigations: Defensive controls per technique
-- Detections: Data sources and detection logic
+- Detections: Detection strategies, analytics, and data components
 
 **ATT&CK usage in TI:**
 - Threat reports: Map actor TTPs to ATT&CK IDs for standardized description
@@ -297,9 +304,9 @@ ATT&CK is the most comprehensive TTP taxonomy used in operational threat intelli
 | Vendor | Naming Convention | Example |
 |---|---|---|
 | Mandiant/Google | APT (confirmed state) + UNC (uncategorized) | APT29 (Russia), UNC2452 (before attribution) |
-| CrowdStrike | Animal-based (country) + [Animal] | FANCY BEAR (Russia), GOBLIN PANDA (China) |
+| CrowdStrike | Modifier + animal (animal denotes country or motivation) | FANCY BEAR (Russia), GOBLIN PANDA (China) |
 | Microsoft | Weather-based elements | MIDNIGHT BLIZZARD (Russia), VOLT TYPHOON (China) |
-| CISA/NSA | Technical names or CVE-based | Sandworm, Volt Typhoon |
+| CISA/NSA advisories | Reuse industry names and list aliases | Sandworm, Volt Typhoon |
 
 **APT naming:** APT = Advanced Persistent Threat. "Advanced" means capability; "Persistent" means long-dwell, targeted; "Threat" means adversary intent. Not every sophisticated attack is an APT.
 

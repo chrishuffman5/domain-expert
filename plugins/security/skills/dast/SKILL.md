@@ -1,12 +1,14 @@
 ---
 name: dast
-description: "Expert routing agent for Dynamic Application Security Testing (DAST). Covers runtime scanning fundamentals, active vs. passive scanning, authenticated scanning, API security testing, and CI/CD DAST integration. Routes to Burp Suite, OWASP ZAP, and StackHawk. WHEN: \"DAST\", \"dynamic analysis\", \"runtime scanning\", \"intercepting proxy\", \"active scan\", \"authenticated scan\", \"API security test\", \"web application scan\", \"fuzzing\". Do NOT use for tool-specific questions -- use the `burp-suite`, `zap`, or `stackhawk` skill."
+description: "Expert routing agent for Dynamic Application Security Testing (DAST). Covers runtime scanning fundamentals, active vs. passive scanning, authenticated scanning, API security testing, and CI/CD DAST integration. Routes to Burp Suite, ZAP, and StackHawk. WHEN: \"DAST\", \"dynamic analysis\", \"runtime scanning\", \"intercepting proxy\", \"active scan\", \"authenticated scan\", \"API security test\", \"web application scan\", \"fuzzing\". Do NOT use for tool-specific questions -- use the `burp-suite`, `zap`, or `stackhawk` skill."
 license: MIT
 ---
 
 # Dynamic Application Security Testing (DAST)
 
 This skill covers Dynamic Application Security Testing — testing running applications to find exploitable vulnerabilities. Unlike SAST, DAST does not require source code access. It tests the application as an attacker would.
+
+**Current releases (as of December 2026):** ZAP 2.17.1 (now "ZAP by Checkmarx", no longer an OWASP project); Burp Suite 2026.12.x, with the former Enterprise Edition named Burp Suite DAST; HawkScan 6.7.21. API testing baseline: OWASP API Security Top 10 2023.
 
 ## How to Approach Tasks
 
@@ -22,8 +24,8 @@ This skill covers Dynamic Application Security Testing — testing running appli
 
 | User mentions | Route to |
 |---|---|
-| Burp Suite, Burp Pro, Burp Enterprise, BApp Store, BCheck, Bambda, Intruder, Repeater | `burp-suite` |
-| ZAP, OWASP ZAP, zaproxy, zap-cli, zap automation framework | `zap` |
+| Burp Suite, Burp Pro, Burp Suite DAST (formerly Enterprise), BApp Store, BCheck, Bambda, Intruder, Repeater | `burp-suite` |
+| ZAP (formerly OWASP ZAP), zaproxy, ZAP automation framework | `zap` |
 | StackHawk, hawkscan, stackhawk.yml, HawkScan | `stackhawk` |
 
 ## DAST Fundamentals
@@ -86,20 +88,22 @@ DAST Tool
 
 DAST and SAST are complementary. Use both for defense in depth.
 
-### OWASP Top 10 DAST Coverage
+### OWASP Top 10:2025 DAST Coverage
+
+Indicative only; depth depends on tool, authentication, and crawl coverage.
 
 | OWASP Category | DAST Detection | Method |
 |---|---|---|
-| A01 Broken Access Control | Partial | IDOR testing, forced browsing, role comparison |
-| A02 Cryptographic Failures | Good | TLS checks, cleartext detection, cookie flags |
-| A03 Injection | Excellent | Active payload injection (SQLi, XSS, CMDi) |
-| A04 Insecure Design | Poor | Logic flaws require understanding intent |
-| A05 Security Misconfiguration | Good | Header analysis, error pages, exposed endpoints |
-| A06 Vulnerable Components | Poor | Some header fingerprinting, version detection |
-| A07 Auth Failures | Good | Credential testing, session management |
-| A08 Integrity Failures | Partial | Deserialization probes, update integrity |
-| A09 Logging Failures | None | Cannot observe logging from outside |
-| A10 SSRF | Good | Active SSRF payload testing |
+| A01 Broken Access Control (incl. SSRF) | Partial | IDOR testing, forced browsing, role comparison, SSRF payloads |
+| A02 Security Misconfiguration | Good | Header analysis, error pages, exposed endpoints |
+| A03 Software Supply Chain Failures | Poor | Version fingerprinting only; use SCA |
+| A04 Cryptographic Failures | Good | TLS checks, cleartext detection, cookie flags |
+| A05 Injection | Strong | Active payload injection (SQLi, XSS, CMDi) |
+| A06 Insecure Design | Poor | Logic flaws require understanding intent |
+| A07 Authentication Failures | Good | Credential testing, session management |
+| A08 Software or Data Integrity Failures | Partial | Deserialization probes |
+| A09 Security Logging and Alerting Failures | None | Cannot observe logging from outside |
+| A10 Mishandling of Exceptional Conditions | Partial | Error responses and stack traces from malformed input |
 
 ### Authenticated Scanning
 
@@ -107,7 +111,7 @@ Most meaningful DAST requires authenticating to reach protected functionality. M
 
 **Form-based authentication:**
 ```yaml
-# Configuration approach (ZAP/StackHawk style)
+# Generic illustration only; each tool has its own schema (see `zap`, `stackhawk`, `burp-suite`)
 authentication:
   type: form
   login_url: https://app.example.com/login
@@ -153,10 +157,11 @@ Modern apps are primarily API-driven. DAST must cover APIs explicitly.
 Provide OpenAPI/Swagger, GraphQL schema, or WSDL to the DAST tool. It generates test cases for all endpoints and parameters automatically:
 
 ```bash
-# ZAP OpenAPI import
-zap.sh -cmd -quickurl https://api.example.com/v1 \
-  -config openapi.specFile=/path/to/openapi.yaml \
-  -port 8080
+# ZAP packaged API scan (Docker image)
+docker run --rm -v "$(pwd):/zap/wrk:rw" zaproxy/zap-stable \
+  zap-api-scan.py -t openapi.yaml -f openapi
+
+# ZAP command line import (add-on option: -openapifile or -openapiurl)
 
 # Burp Suite: Extensions → OpenAPI Parser → Import
 ```
@@ -200,13 +205,13 @@ dast-scan:
       run: curl --retry 10 --retry-delay 5 https://test.example.com/health
 
     - name: Run DAST
-      uses: # tool-specific action
+      uses: # tool-specific action, pinned to a commit SHA
       with:
         target: https://test.example.com
         # tool-specific options
 
     - name: Publish results
-      uses: github/codeql-action/upload-sarif@v3
+      uses: github/codeql-action/upload-sarif@<sha> # v4
       with:
         sarif_file: dast-results.sarif
 ```
@@ -216,7 +221,7 @@ Configure DAST to stay within the application's scope:
 - Allowlist: only attack `*.example.com`
 - Denylist: never attack logout, delete, or payment endpoints
 - Max scan duration: limit aggressive scans (15-30 min for PR gates)
-- Passive-only mode: safe for production monitoring
+- Passive-only mode: lowest risk for production; crawling still sends requests, so authorize it
 
 ### DAST Scan Profiles for Different Environments
 

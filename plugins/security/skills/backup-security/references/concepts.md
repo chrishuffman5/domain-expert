@@ -4,7 +4,7 @@
 
 ### Evolution from 3-2-1
 
-The original 3-2-1 rule (Peter Krogh, 2009) predates modern ransomware. The extensions address current threat landscape:
+The original 3-2-1 rule predates modern ransomware. The extensions address current threat landscape:
 
 - **3-2-1**: Three copies, two media types, one offsite — addresses hardware failure, site disaster
 - **3-2-1-1**: Adds one immutable/air-gapped copy — addresses ransomware, insider threats, compromised credentials
@@ -25,10 +25,10 @@ The offsite copy and immutable copy CAN be the same copy if the offsite copy is 
 
 ### Retention Strategy
 
-Retention must account for ransomware dwell time. Industry average dwell time: 2-6 weeks before detonation.
+Retention must account for attacker dwell time, which can be weeks or months. Size it from current threat intelligence and your detection capability.
 
 **Minimum recommended retention:**
-- Daily backups: 30+ days (covers 6-week dwell + margin)
+- Daily backups: 30+ days (longer if detection is weak)
 - Weekly backups: 13 weeks (quarterly coverage)
 - Monthly backups: 12 months
 - Annual backups: 7 years (regulatory compliance tier)
@@ -55,8 +55,8 @@ This is distinct from:
 - Immutable object storage with compliance mode (S3, Azure): Cloud provider guarantees retention at infrastructure level
 
 **Software-enforced with OS hardening:**
-- Linux `chattr +i` flag: Files marked immutable at ext4/xfs filesystem level; root cannot delete without removing the flag first
-- Veeam Hardened Linux Repository: Combines `chattr +i` with restricted SSH access, single-use credentials, and no persistent remote access
+- Linux `chattr +i` flag: Files marked immutable at ext4/xfs filesystem level; blocks deletion until the flag is removed, which root can do
+- Veeam Hardened Repository: Combines the immutability attribute with single-use deployment credentials and restricted remote access (also available on the Veeam Infrastructure Appliance)
 - Rubrik immutable filesystem: Custom filesystem (not POSIX) that rejects modification/deletion via any interface
 
 **Object storage WORM:**
@@ -112,7 +112,7 @@ Best practice:
 
 **Implementation patterns:**
 
-1. **SaaS-managed vault** (Cohesity FortKnox, Commvault Metallic):
+1. **SaaS-managed vault** (for example Cohesity FortKnox, Commvault Cloud SaaS storage):
    - Cohesity or Commvault-managed cloud infrastructure
    - Data replicated via controlled egress
    - Production cannot access vault directly; vendor manages isolation
@@ -195,7 +195,7 @@ Before an incident occurs, establish:
 
 This is the hardest part of ransomware recovery. Key factors:
 
-- **Dwell time**: Ransomware typically waits 14-45 days after initial access before encrypting. Your "day of encryption" restore point likely still contains malware.
+- **Dwell time**: Attackers can wait weeks or longer after initial access before encrypting. Your "day of encryption" restore point likely still contains malware.
 - **Lateral movement artifacts**: Even restoring a clean server may re-infect it if the Active Directory is compromised.
 - **Backup anomaly detection**: Modern backup platforms detect file entropy changes and deletion spikes that indicate ransomware activity.
 
@@ -253,7 +253,7 @@ Define tiers based on business criticality:
 
 **Data at rest:**
 - Encrypt backup data stored on disk and tape
-- Standard: AES-256 (approved by NIST FIPS 140-2/140-3)
+- Standard: AES-256; where regulation requires it, use a FIPS 140-3 validated cryptographic module
 - Key size: 256-bit minimum; 128-bit is technically secure but 256-bit is the current standard for sensitive data
 - Hardware acceleration (AES-NI instructions) eliminates most CPU overhead
 

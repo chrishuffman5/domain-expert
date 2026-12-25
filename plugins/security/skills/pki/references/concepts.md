@@ -2,7 +2,7 @@
 
 Deep reference for PKI fundamentals, X.509 certificate structure, certificate chains, CRL/OCSP, Certificate Transparency logs, and the ACME protocol.
 
-> **Note**: For the foundational concepts including envelope encryption, HSMs, and secret rotation, see `../references/concepts.md`. This file focuses specifically on PKI and certificates.
+> **Note**: For the foundational concepts including envelope encryption, HSMs, and secret rotation, see `../../secrets/references/concepts.md`. This file focuses specifically on PKI and certificates.
 
 ---
 
@@ -81,7 +81,6 @@ For TLS server: `digitalSignature` + `keyEncipherment` (RSA) or `digitalSignatur
 | 1.3.6.1.5.5.7.3.3 | codeSigning | Code signing |
 | 1.3.6.1.5.5.7.3.4 | emailProtection | S/MIME |
 | 1.3.6.1.5.5.7.3.8 | timeStamping | RFC 3161 timestamp tokens |
-| 1.3.6.2.1.4.1.311.10.3.3 | (Microsoft) | EFS |
 
 **Authority Key Identifier (AKI)** — OID 2.5.29.35
 
@@ -106,11 +105,11 @@ Two sub-types:
 
 **Certificate Policies** — OID 2.5.29.32
 
-Policy OIDs indicating compliance with a Certificate Practice Statement (CPS). The `2.23.140.1.2.1` (DV), `2.23.140.1.2.2` (OV), `2.23.140.1.2.3` (EV) policy OIDs are used by CAs to indicate validation level.
+Policy OIDs indicating compliance with a Certificate Practice Statement (CPS). Public CAs use CA/Browser Forum policy OIDs under `2.23.140` to indicate the validation level; take exact values from the Baseline Requirements.
 
 **Must Staple** — OID 1.3.6.1.5.5.7.1.24
 
-Signals that the server MUST provide a stapled OCSP response. Clients should reject the certificate if no staple is present during TLS handshake.
+Signals that the server MUST provide a stapled OCSP response. Clients that honour it reject the certificate if no staple is present. Let's Encrypt no longer issues certificates with this extension.
 
 ---
 
@@ -134,7 +133,7 @@ Clients use the AKI extension to find the issuing CA certificate. The issuer's S
 **Common chain issues**:
 - **Missing intermediate**: Server must serve the full chain (leaf + all intermediates, not root)
 - **Wrong order**: Chain should be leaf → intermediate → (optionally) root
-- **Cross-signed intermediates**: Some CAs cross-sign intermediates with multiple roots for backward compatibility (Let's Encrypt R3 is cross-signed)
+- **Cross-signing**: Some CAs cross-sign intermediates or new roots with older roots for backward compatibility; serve the chain the CA returns and never pin it
 - **Expired intermediate**: Intermediate expiry affects all leaf certs it issued
 
 ---
@@ -176,7 +175,7 @@ TBSCertList ::= SEQUENCE {
 
 ### OCSP (Online Certificate Status Protocol) — RFC 6960
 
-HTTP-based protocol for real-time certificate status queries:
+HTTP-based protocol for real-time certificate status queries. OCSP is optional for publicly-trusted CAs and some, including Let's Encrypt, have shut it off in favour of CRLs:
 
 ```
 Client → OCSP Responder:
@@ -269,8 +268,7 @@ CT (RFC 6962) is a system of append-only, publicly auditable logs that record al
 
 Monitor CT logs for your domain at:
 - `https://crt.sh/?q=example.com` — Query all logs
-- `https://censys.io/` — Certificate search
-- Facebook CT Monitor (discontinued; use crt.sh)
+- Censys Platform — Certificate search
 
 Alert on:
 - New certificates for your domain not in your certificate inventory
@@ -323,7 +321,7 @@ Provisioned at:
   Content-Type: text/plain (or application/octet-stream)
 ```
 
-Requirements: Port 80 accessible, no redirects to HTTPS before token is verified.
+Requirements: Port 80 accessible. Let's Encrypt follows redirects (up to 10, to `http:` or `https:` URLs).
 
 **DNS-01**:
 ```
@@ -347,32 +345,29 @@ Certificate served:
 
 ### Rate Limits (Let's Encrypt Production)
 
-| Limit | Value | Notes |
-|---|---|---|
-| Certificates per Registered Domain | 50 / week | Sliding 7-day window |
-| Duplicate Certificates | 5 / week | Same set of SANs |
-| Failed Validations | 5 / hour / account / hostname | |
-| New Orders | 300 / 3 hours / account | |
-| Pending Authorizations | 300 / account | |
-| New Accounts per IP | 10 / 3 hours | |
-| Accounts per IP range (/48) | 500 / 3 hours | |
+| Limit | Value |
+|---|---|
+| New orders per account | 300 per 3 hours |
+| Certificates per registered domain (or IPv4 address, IPv6 /64) | 50 per 7 days |
+| Certificates per exact set of identifiers | 5 per 7 days |
+| Authorization failures per identifier per account | 5 per hour |
 
-Staging environment: 10x higher limits, uses untrusted root.
+ARI renewals (RFC 9773) are exempt. Limits also apply to new account registrations per IP address and IPv6 range. Current values: https://letsencrypt.org/docs/rate-limits/. The staging environment has significantly higher limits and an untrusted root.
 
-### Certificate Profiles (Let's Encrypt 2025+)
+### Certificate Profiles (Let's Encrypt, as of December 2026)
 
-Let's Encrypt added ACME certificate profiles for selecting certificate characteristics:
-- `tlsserver`: Default 90-day TLS server certificate
-- `tlsserver6day`: 6-day short-lived TLS server certificate (launched March 2025)
+| Profile | Lifetime |
+|---|---|
+| `classic` (default) | 90 days (64 from 2027-02-10, 45 from 2028-02-16) |
+| `tlsserver` | 45 days |
+| `shortlived` | 160 hours (required for IP addresses) |
 
 ```bash
-# Request 6-day certificate with certbot
-certbot certonly --preferred-chain "ISRG Root X1" \
-    --server https://acme-v02.api.letsencrypt.org/directory \
-    --cert-name example.com \
-    -d example.com
-# Currently: negotiate profile via ACME profile extension (RFC draft)
+# Request a short-lived certificate with a profile-aware Certbot
+certbot certonly --preferred-profile shortlived -d example.com
 ```
+
+Details and source links are in the `lets-encrypt` skill (https://letsencrypt.org/docs/profiles/).
 
 ---
 

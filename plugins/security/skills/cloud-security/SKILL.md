@@ -30,6 +30,15 @@ This skill covers cloud security disciplines — spanning posture management, wo
 - "Sysdig runtime detection and posture" --> `sysdig`
 - "Container/K8s security concepts (admission control, RBAC, network policies)" --> `container-security`
 
+## Current Platform Names (as of December 2026)
+
+- **Wiz** is part of Google Cloud (acquisition completed March 2026) and remains multicloud.
+- **Cortex Cloud** is Palo Alto Networks' separate successor to Prisma Cloud.
+- **AWS** ships two products: **Security Hub CSPM** (configuration checks) and **Security Hub** (correlation and response, OCSF).
+- **Lacework** is Fortinet's **Lacework FortiCNAPP**.
+
+Details and dates are in each product skill.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -55,7 +64,7 @@ When you receive a request:
 
 ### CNAPP Taxonomy
 
-Cloud-Native Application Protection Platform (CNAPP) is the converged platform category (Gartner, 2021) covering the full cloud application lifecycle:
+Cloud-Native Application Protection Platform (CNAPP) is the industry term for a converged platform covering the full cloud application lifecycle:
 
 | Capability | Acronym | What It Does | Typical Signals |
 |---|---|---|---|
@@ -67,7 +76,7 @@ Cloud-Native Application Protection Platform (CNAPP) is the converged platform c
 | Application Security (Shift Left) | -- | IaC scanning, secrets detection, SCA in code, CI/CD integration | Terraform misconfiguration, hardcoded AWS keys in code |
 | AI Security Posture Management | AI-SPM | Discovers AI/ML workloads, models, training data; identifies AI-specific risks | Exposed AI API endpoints, model data exfiltration, AI resource abuse |
 
-**CNAPP vendors:** Wiz, Prisma Cloud (Palo Alto), Orca, Lacework, CrowdStrike Falcon Cloud Security, Defender for Cloud (partial)
+**CNAPP vendors include:** Wiz (Google), Cortex Cloud (Palo Alto Networks), Orca, Lacework FortiCNAPP (Fortinet), CrowdStrike Falcon Cloud Security, Microsoft Defender for Cloud
 
 ### Shared Responsibility Model
 
@@ -135,14 +144,15 @@ No single finding is critical alone, but together they represent a complete atta
 
 ### Platform Selection Guidance
 
-| Criteria | Wiz | Prisma Cloud | Orca | Defender for Cloud | AWS Security Hub |
+| Criteria | Wiz | Cortex Cloud / Prisma Cloud | Orca | Defender for Cloud | AWS Security Hub + CSPM |
 |---|---|---|---|---|---|
-| Deployment model | Agentless (API) | Hybrid (agentless CSPM + Defender agents for CWPP) | Agentless (SideScan) | Agentless + Arc for multi-cloud | Agentless (AWS-native) |
-| Multi-cloud | Excellent | Excellent | Good | Good (Azure-native, Arc for others) | AWS-only |
-| Runtime protection | Optional sensor (Wiz Defend) | Defender agents (strong) | Limited | Strong for Defender plans | Limited |
-| CNAPP completeness | Very high | Very high | High | Medium-high | Low (aggregation, not CNAPP) |
-| Best fit | Large enterprise, multi-cloud, CNAPP-first | Large enterprise, agent-rich CWPP + CNAPP | Mid-market, agentless simplicity | Azure-centric organizations | AWS-native finding aggregation |
-| Code security | Wiz Code (strong) | Prisma Cloud supply chain | Limited | DevOps Security | No |
+| Deployment model | Agentless, optional sensor | Agentless plus Defender agents | Agentless (SideScanning), optional Orca Sensor | Agentless plus agents/extensions; Azure Arc for non-Azure servers | AWS-native |
+| Cloud scope | Multicloud | Multicloud | Multicloud | Azure, with AWS and GCP connectors | AWS-centric |
+| Runtime protection | Wiz sensor (Wiz Defend) | Defender agents | Orca Sensor | Defender plans | Via GuardDuty and Inspector findings |
+| Consider when | Agentless-first multicloud CNAPP | Agent-based workload protection matters or Palo Alto platform in use | Agentless-first adoption | Azure and Microsoft security stack | Staying within AWS-native services |
+| Code security | Wiz Code | Code security modules | AppSec features | DevOps Security | Not provided |
+
+Verify current coverage with each vendor before a selection decision.
 
 ## Subcategory Routing
 

@@ -42,17 +42,19 @@ This skill covers all SOAR (Security Orchestration, Automation, and Response) te
 
 ## SOAR Platform Comparison
 
+State as of December 2026 (confirm in the product skill): XSOAR 8.14 is the newest on-premises release, XSOAR 8 is also SaaS, and XSOAR 6.14 is the only XSOAR 6 line left; Splunk SOAR 8.9 is current and included in ES Premier; Sentinel moves to the Defender portal only after 2027-03-31; Tines' free tier is Community Edition.
+
 | Capability | XSOAR | Splunk SOAR | Sentinel Playbooks | Tines | Torq |
 |---|---|---|---|---|---|
 | **Vendor** | Palo Alto Networks | Cisco/Splunk | Microsoft | Tines | Torq |
-| **Architecture** | Server-based (on-prem/cloud) | Container-based (on-prem/cloud) | Cloud-native (Logic Apps) | Cloud-native (SaaS) | Cloud-native (SaaS) |
-| **Integrations** | 900+ | 300+ apps, 2,800+ actions | 200+ connectors | Unlimited (HTTP actions) | 200+ native |
+| **Architecture** | SaaS or on-prem | Container-based (on-prem/cloud) | Cloud-native (Logic Apps) | Cloud-native (SaaS) | Cloud-native (SaaS) |
+| **Integrations** | Marketplace content packs | Splunkbase apps, Python SDK | Logic Apps connectors | HTTP actions against any API | Marketplace plus HTTP steps |
 | **Playbook Design** | YAML/Python + visual | Visual drag-and-drop | Logic Apps designer | No-code (stories) | Visual + AI-assisted |
 | **Scripting** | Python, PowerShell | Python | N/A (Logic Apps expressions) | N/A (transform actions) | Python (optional) |
 | **Case Management** | Built-in (war rooms, incidents) | Built-in (containers, artifacts) | Built-in (Sentinel incidents) | External integration | Built-in |
 | **TI Management** | Built-in (TIM module) | Via Splunk ES integration | Sentinel TI module | External integration | External integration |
-| **AI Features** | Limited | Limited | Copilot for Security | AI actions | AI copilot, case summary |
-| **Pricing** | Per-endpoint or per-action | Per-action or enterprise | Per Logic App execution | Free (team) / paid (enterprise) | Per-automation volume |
+| **AI Features** | Cortex AgentiX is the newer agentic platform | See `splunk-soar` | Security Copilot | AI actions, Workbench | Agentic Builder, AI actions |
+| **Pricing** | Quote | Quote, or bundled in ES Premier | Logic Apps consumption or Standard plan | Community Edition (free) and paid editions | Quote |
 | **Best Paired With** | Cortex XDR, XSIAM | Splunk Enterprise/ES | Microsoft Sentinel, Defender XDR | Any SIEM (vendor-agnostic) | Any SIEM (vendor-agnostic) |
 
 ### Platform Selection Guide
@@ -66,11 +68,11 @@ Start: What is your primary SIEM?
   ├── Microsoft Sentinel     --> Sentinel Playbooks (native, zero integration effort)
   │                               Consider: XSOAR for advanced playbooks
   |
-  ├── Cortex XSIAM           --> Automation Center (built-in, XSOAR heritage)
+  ├── Cortex XSIAM           --> Built-in XSIAM automation (XSOAR heritage)
   |
   ├── Any / Multi-SIEM       --> Tines (vendor-agnostic, no-code)
   │                               OR Torq (AI-driven, hyperautomation)
-  │                               OR XSOAR (most integrations)
+  │                               OR XSOAR (content packs, case management)
   |
   └── Budget-constrained     --> Tines Community Edition (free)
                                   OR Sentinel Playbooks (if on Azure)
@@ -84,9 +86,9 @@ Prioritize by: high volume + repetitive + well-defined + low risk of error.
 
 | Priority | Use Case | Automation Type | Expected ROI |
 |---|---|---|---|
-| **P1** | Phishing triage (URL/attachment analysis, detonation, verdict) | Enrichment + triage | 60-80% analyst time savings |
+| **P1** | Phishing triage (URL/attachment analysis, detonation, verdict) | Enrichment + triage | Large analyst time savings; measure your baseline |
 | **P2** | IOC enrichment (IP, domain, hash reputation lookup) | Enrichment | Saves 5-10 min per alert |
-| **P3** | Alert deduplication and grouping | Triage | Reduces alert volume 30-50% |
+| **P3** | Alert deduplication and grouping | Triage | Fewer alerts to work |
 | **P4** | User account lockout/disable for confirmed compromise | Containment | Reduces MTTR from hours to minutes |
 | **P5** | Endpoint isolation for confirmed malware | Containment | Immediate containment |
 | **P6** | Ticket creation and SLA tracking | Notification | Consistent process |

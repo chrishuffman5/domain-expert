@@ -8,6 +8,16 @@ license: MIT
 
 This skill covers all SIEM (Security Information and Event Management) and SOAR (Security Orchestration, Automation, and Response) technologies. It provides cross-platform expertise in log management, event correlation, detection engineering, normalization standards, and security automation. Read the relevant sibling skill for deep implementation details.
 
+## Platform State That Drives Choices (as of December 2026)
+
+Confirm details in the product skill.
+
+- **Splunk:** Enterprise 10.9 and Enterprise Security (ES) 8.9 are current; every Splunk Enterprise 9.x release is out of support, so treat 9.x estates as upgrade projects. ES Premier includes Splunk SOAR.
+- **Elastic:** Stack 9.6.0 is current; 8.x maintenance ends 2027-01-15.
+- **QRadar:** on-premises 7.6.0 is current and stays an IBM product. QRadar SaaS assets went to Palo Alto Networks in 2024.
+- **Microsoft Sentinel:** after 2027-03-31 it is supported only in the Microsoft Defender portal.
+- **Google:** Chronicle is now Google Security Operations.
+
 ## When to Use This Skill vs. a Sibling Skill
 
 **Use this skill when the question is cross-platform or conceptual:**
@@ -72,7 +82,7 @@ When you receive a request:
 ```
 1. Threat Intelligence    -->  What threats target our environment?
         |
-2. Data Source Mapping    -->  Do we have visibility? (MITRE ATT&CK data sources)
+2. Data Source Mapping    -->  Do we have visibility? (ATT&CK detection strategies, data components)
         |
 3. Detection Logic        -->  Write detection rules (platform-native or SIGMA)
         |
@@ -87,7 +97,7 @@ When you receive a request:
 
 ### SIGMA Rules
 
-SIGMA is a vendor-agnostic detection rule format that compiles to platform-specific queries:
+SIGMA (specification 2.1.0 as of December 2026) is a vendor-agnostic detection rule format that converts to platform-specific queries:
 
 ```yaml
 title: Suspicious PowerShell Download Cradle
@@ -156,11 +166,11 @@ Effective triage reduces Mean Time to Detect (MTTD) and Mean Time to Respond (MT
 | **Query Language** | SPL / SPL2 | KQL | EQL, ES\|QL, KQL, Lucene | AQL (SQL-like) | YARA-L 2.0 | XQL | LQL |
 | **Normalization** | CIM | ASIM | ECS | QID + DSM | UDM | XDM | Custom | 
 | **Deployment** | On-prem, Cloud, Hybrid | Cloud-native (Azure) | On-prem, Cloud, Hybrid | On-prem (SaaS divested) | Cloud-native (GCP) | Cloud-native | Cloud, Self-hosted |
-| **Pricing Model** | Ingestion (GB/day) or workload | Ingestion (GB/day) + retention | Node-based or ingestion | EPS (events/sec) | Flat (per user) | Ingestion + compute | Ingestion (GB/day) |
-| **SOAR Built-in** | Via Splunk SOAR (separate) | Playbooks (Logic Apps) | Response actions (limited) | QRadar SOAR (separate) | SOAR module | Automation Center | Via Falcon Fusion |
-| **ML / AI** | MLTK, predictive analytics | Fusion ML, UEBA, Copilot | ML anomaly detection jobs | Anomaly detection | Duet AI, Mandiant TI | XSIAM Copilot, ML clustering | Statistical functions |
-| **Strengths** | Mature ecosystem, SPL power, Splunkbase | Azure integration, cost tiers, Defender XDR | Open source core, EQL sequences, flexible | Automatic offense grouping, AQL familiarity | Unlimited retention, retroactive rules, Mandiant TI | Converged platform (SIEM+SOAR+XDR), AI-first | High-volume streaming, index-free, real-time |
-| **Weaknesses** | Cost at scale, complexity | Azure-centric, KQL learning curve | Operational overhead (self-managed), complexity | Aging platform, SaaS discontinued | GCP-centric, limited customization | Vendor lock-in, emerging maturity | Smaller ecosystem, limited SOAR |
+| **Pricing Model** | Ingestion (GB/day) or workload | Ingestion (GB/day) + retention | Node-based or ingestion | EPS (events/sec) | Ingestion-based packages | Ingestion + compute | Ingestion (GB/day) |
+| **SOAR Built-in** | Splunk SOAR (included in ES Premier) | Playbooks (Logic Apps) | Response actions (limited) | QRadar SOAR (separate) | SOAR module | Automation Center | Via Falcon Fusion |
+| **ML / AI** | MLTK, predictive analytics | UEBA, Security Copilot | ML anomaly detection jobs | Anomaly detection | Gemini, Google Threat Intelligence | Cortex AgentiX, ML clustering | Statistical functions |
+| **Strengths** | SPL, Splunkbase | Azure and Defender XDR integration, data lake tier | EQL sequences, self-managed or serverless | Automatic offense grouping, AQL | 12 months retention included, retrohunt, Google Threat Intelligence | Converged SIEM+SOAR+XDR | Index-free streaming search |
+| **Trade-offs** | Cost management at volume, complexity | Azure subscription required, KQL learning curve | Operational overhead when self-managed | IBM product is on-premises only | Google-operated SaaS only | Single-vendor platform | SOAR comes from Falcon Fusion |
 
 ### Platform Selection Decision Tree
 
@@ -169,14 +179,14 @@ Start: What is your primary cloud?
   |
   ├── Azure-heavy  -->  Microsoft Sentinel (native integration with Defender XDR, Entra, M365)
   |
-  ├── GCP-heavy    -->  Chronicle/Google SecOps (native GCP integration, Mandiant TI)
+  ├── GCP-heavy    -->  Google SecOps (native GCP integration, Google Threat Intelligence)
   |
-  ├── AWS-heavy    -->  Consider Splunk Cloud, Elastic, or XSIAM (no dominant AWS-native SIEM)
+  ├── AWS-heavy    -->  Compare Splunk Cloud, Elastic, XSIAM, and other SaaS options
   |
   └── Multi-cloud / On-prem
        |
-       ├── Budget priority         -->  Elastic Security (open source core) or LogScale (competitive pricing)
-       ├── Mature SOC, complex needs -->  Splunk (deepest ecosystem, SPL power)
+       ├── Budget priority         -->  Price Elastic Security and LogScale against your volume
+       ├── Mature SOC, complex needs -->  Splunk (SPL, Splunkbase, ES)
        ├── Converged SOC platform   -->  XSIAM (SIEM + SOAR + XDR in one)
        └── High-volume, real-time   -->  LogScale (streaming architecture, index-free)
 ```
@@ -199,7 +209,7 @@ Track these metrics to measure SIEM/SOAR effectiveness:
 
 SIEM costs are driven primarily by ingestion volume. Common optimization tactics:
 
-1. **Tiered storage** -- Use hot/warm/cold/frozen tiers. Not all data needs fast search (Splunk SmartStore, Sentinel basic logs, Elastic frozen tier).
+1. **Tiered storage** -- Use hot/warm/cold/frozen tiers. Not all data needs fast search (Splunk SmartStore, Sentinel data lake tier, Elastic frozen tier).
 2. **Filtering at source** -- Drop noisy, low-value events before ingestion (verbose debug logs, health checks, success-only auth events).
 3. **Summary indexing** -- Pre-aggregate statistics for reporting; keep raw data shorter.
 4. **Log routing** -- Send compliance-only logs to cheap storage (S3, blob); send security-relevant logs to SIEM.
@@ -225,7 +235,7 @@ Read these sibling skills for platform-specific expertise:
 |---|---|
 | **SIEM Platforms** | |
 | Splunk, SPL, search heads, indexers, forwarders, SmartStore | `splunk` (see its Version-Specific Guidance) |
-| Splunk Enterprise Security, ES, notable events, RBA | `splunk-es` |
+| Splunk Enterprise Security, ES, findings (formerly notable events), RBA | `splunk-es` |
 | Microsoft Sentinel, KQL, ASIM, Fusion, analytics rules | `sentinel` |
 | Elastic Security, EQL, ES\|QL, detection engine, Fleet | `elastic-security` (see its Version-Specific Guidance) |
 | IBM QRadar, AQL, offenses, DSMs, Ariel | `qradar` |
@@ -238,7 +248,7 @@ Read these sibling skills for platform-specific expertise:
 | Splunk SOAR, Phantom, visual playbooks | `splunk-soar` |
 | Sentinel Playbooks, Logic Apps automation | `sentinel-playbooks` |
 | Tines, no-code security automation | `tines` |
-| Torq, hyperautomation, SOC copilot | `torq` |
+| Torq, hyperautomation, AI SOC platform | `torq` |
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.

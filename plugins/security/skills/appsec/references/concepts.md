@@ -1,12 +1,12 @@
 # AppSec Concepts Reference
 
-Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure SDLC, shift-left security, DevSecOps pipeline topology, threat modeling, and ASVS control mapping.
+Deep reference for Application Security fundamentals: OWASP Top 10:2025, secure SDLC, shift-left security, DevSecOps pipeline topology, threat modeling, and ASVS control mapping.
 
 ---
 
-## OWASP Top 10 2021 — Detailed Analysis
+## OWASP Top 10:2025 — Detailed Analysis
 
-### A01: Broken Access Control (up from #5)
+### A01: Broken Access Control
 
 **What it is:** Restrictions on authenticated users are not properly enforced. Users can act outside their intended permissions.
 
@@ -30,9 +30,64 @@ Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure 
 - Log access control failures, alert on repeated failures (A09 connection)
 - Use immutable, server-side session state for permissions — do not trust client-supplied role claims
 
+**Server-Side Request Forgery (SSRF), part of A01 in 2025:** The application fetches a remote resource based on user-supplied URL. Attackers redirect requests to internal services.
+
+**SSRF attack targets:**
+- Cloud metadata APIs: `http://169.254.169.254/latest/meta-data/` (AWS IMDSv1)
+- Internal services: databases, admin panels, Kubernetes API
+- File system: `file:///etc/passwd`
+
+**Detection approach:**
+- SAST: track user-controlled input to HTTP client calls
+- DAST: inject internal IP ranges and cloud metadata URLs
+
+**SSRF remediation:**
+- Allowlist permitted URL schemes and destination hosts
+- Disable redirects or re-validate destination after redirect
+- Use IMDSv2 (token-required) for AWS EC2 metadata
+- Network segmentation: application servers should not have unrestricted outbound access
+
 ---
 
-### A02: Cryptographic Failures (formerly "Sensitive Data Exposure")
+### A02: Security Misconfiguration
+
+**What it is:** Incorrect or incomplete security configuration, often default configs that are insecure.
+
+**Common vulnerabilities:**
+- Default credentials unchanged (admin/admin)
+- Unnecessary features enabled (debug endpoints, stack traces in production)
+- Missing security headers (X-Content-Type-Options, X-Frame-Options, CSP)
+- Overly permissive CORS (`Access-Control-Allow-Origin: *` for authenticated APIs)
+- Cloud storage publicly readable (S3 bucket, Azure Blob)
+- XML External Entity (XXE) processing enabled in XML parsers
+- Verbose error messages revealing internal structure
+
+**Detection approach:**
+- DAST: header scanning, error message analysis
+- Infrastructure as Code scanning (KICS, Checkov, tfsec)
+- Cloud security posture management (CSPM) tools
+
+---
+
+### A03: Software Supply Chain Failures
+
+**What it is:** Compromise or weakness anywhere in how software is built, distributed, or updated, including vulnerable, unmaintained, or malicious dependencies.
+
+**Detection approach:**
+- SCA: continuous monitoring of dependency trees against vulnerability databases (NVD, OSV, GitHub Advisory)
+- Container scanning: base image vulnerabilities
+- SBOM generation for audit trail
+
+**Remediation patterns:**
+- Maintain an SBOM (Software Bill of Materials) for all applications
+- Automate dependency updates (Dependabot, Renovate, Snyk)
+- Set patch SLAs from exploitation evidence (CISA KEV, EPSS), exposure, and CVSS severity
+- Pin dependencies and CI actions (full commit SHA), and give build jobs least privilege
+- Subscribe to security advisories for critical dependencies
+
+---
+
+### A04: Cryptographic Failures
 
 **What it is:** Failures in cryptography (or its absence) that expose sensitive data.
 
@@ -60,7 +115,7 @@ Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure 
 
 ---
 
-### A03: Injection (merged with XSS from 2017)
+### A05: Injection
 
 **What it is:** User-supplied data is interpreted as commands or queries.
 
@@ -87,7 +142,7 @@ Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure 
 
 ---
 
-### A04: Insecure Design (new in 2021)
+### A06: Insecure Design
 
 **What it is:** Missing or ineffective security controls at the design/architecture level. Cannot be fixed by perfect implementation — requires redesign.
 
@@ -107,44 +162,7 @@ Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure 
 
 ---
 
-### A05: Security Misconfiguration
-
-**What it is:** Incorrect or incomplete security configuration, often default configs that are insecure.
-
-**Common vulnerabilities:**
-- Default credentials unchanged (admin/admin)
-- Unnecessary features enabled (debug endpoints, stack traces in production)
-- Missing security headers (X-Content-Type-Options, X-Frame-Options, CSP)
-- Overly permissive CORS (`Access-Control-Allow-Origin: *` for authenticated APIs)
-- Cloud storage publicly readable (S3 bucket, Azure Blob)
-- XML External Entity (XXE) processing enabled in XML parsers
-- Verbose error messages revealing internal structure
-
-**Detection approach:**
-- DAST: header scanning, error message analysis
-- Infrastructure as Code scanning (KICS, Checkov, tfsec)
-- Cloud security posture management (CSPM) tools
-
----
-
-### A06: Vulnerable and Outdated Components
-
-**What it is:** Using components (libraries, frameworks, OS) with known vulnerabilities.
-
-**Detection approach:**
-- SCA: continuous monitoring of dependency trees against vulnerability databases (NVD, OSV, GitHub Advisory)
-- Container scanning: base image vulnerabilities
-- SBOM generation for audit trail
-
-**Remediation patterns:**
-- Maintain SBOM (Software Bill of Materials) for all applications
-- Automate dependency updates (Dependabot, Renovate, Snyk)
-- Apply patches within SLA based on CVSS severity (Critical: 24h, High: 7d, Medium: 30d typical)
-- Subscribe to security advisories for critical dependencies
-
----
-
-### A07: Identification and Authentication Failures
+### A07: Authentication Failures
 
 **What it is:** Weaknesses in authentication or session management that allow attackers to impersonate users.
 
@@ -158,7 +176,7 @@ Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure 
 
 ---
 
-### A08: Software and Data Integrity Failures (new in 2021)
+### A08: Software or Data Integrity Failures
 
 **What it is:** Code and infrastructure that does not protect against integrity violations, including insecure deserialization and CI/CD pipeline attacks.
 
@@ -166,8 +184,7 @@ Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure 
 - Insecure deserialization: Java ObjectInputStream, Python pickle with untrusted data
 - Unsigned software updates (no signature verification)
 - Untrusted CDN content without SRI (Subresource Integrity) hashes
-- Compromised CI/CD pipeline (dependency confusion, malicious plugins)
-- Using packages without pinned versions (supply chain attacks)
+- Accepting data or objects whose integrity is never verified
 
 **Detection approach:**
 - SCA with integrity verification
@@ -176,7 +193,7 @@ Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure 
 
 ---
 
-### A09: Security Logging and Monitoring Failures
+### A09: Security Logging and Alerting Failures
 
 **What it is:** Insufficient logging, detection, and response capability — enables attackers to operate undetected.
 
@@ -195,24 +212,20 @@ Deep reference for Application Security fundamentals: OWASP Top 10 2021, secure 
 
 ---
 
-### A10: Server-Side Request Forgery (SSRF)
+### A10: Mishandling of Exceptional Conditions
 
-**What it is:** The application fetches a remote resource based on user-supplied URL. Attackers redirect requests to internal services.
+**What it is:** The application fails to prevent, detect, or respond correctly to abnormal situations, leading to crashes, information leaks, or logic that fails open.
 
-**Attack targets:**
-- Cloud metadata APIs: `http://169.254.169.254/latest/meta-data/` (AWS IMDSv1)
-- Internal services: databases, admin panels, Kubernetes API
-- File system: `file:///etc/passwd`
+**Common vulnerabilities:**
+- Error messages that reveal sensitive information
+- Unchecked return values, swallowed or overly generic exception handling
+- Null dereferences and missing handling for absent or extra parameters
+- Failing open when a security check errors
 
-**Detection approach:**
-- SAST: track user-controlled input to HTTP client calls
-- DAST: inject internal IP ranges and cloud metadata URLs
-
-**Remediation:**
-- Allowlist permitted URL schemes and destination hosts
-- Disable redirects or re-validate destination after redirect
-- Use IMDSv2 (token-required) for AWS EC2 metadata
-- Network segmentation: application servers should not have unrestricted outbound access
+**Remediation patterns:**
+- Fail closed; roll back partial transactions
+- Handle errors where they occur, plus a global handler that logs and returns a generic message
+- Test failure paths (timeouts, malformed input, resource exhaustion), not only the success path
 
 ---
 
@@ -241,7 +254,7 @@ Outputs: Threat model document, security architecture decisions, data flow diagr
 ### Phase 3: Development
 
 Security activities:
-- IDE security plugins (SonarLint, Snyk IDE, Semgrep VS Code extension)
+- IDE security plugins (SonarQube for IDE, Snyk IDE, Semgrep VS Code extension)
 - Secure coding standards and training
 - Code review with security checklist
 - Pre-commit hooks: secret scanning, linting
@@ -288,15 +301,15 @@ Security activities:
 
 ## Shift-Left Security
 
-**Principle:** Each step left in the SDLC where a vulnerability is found reduces remediation cost by roughly an order of magnitude.
+**Principle:** The earlier a vulnerability is found, the cheaper it is to fix. Use the earliest control that can see the defect class.
 
-| Where Found | Relative Cost | Method |
-|---|---|---|
-| Design/requirements | 1x | Threat model review |
-| Development (IDE) | 6x | IDE SAST plugin |
-| Build/CI | 15x | CI SAST/SCA gate |
-| QA/testing | 45x | DAST, pen test |
-| Production | 100x | WAF detection, incident response |
+| Where Found | Method |
+|---|---|
+| Design/requirements | Threat model review |
+| Development (IDE) | IDE SAST plugin |
+| Build/CI | CI SAST/SCA gate |
+| QA/testing | DAST, pen test |
+| Production | WAF detection, incident response |
 
 **Practical implementation:**
 1. Start with IDE plugins — zero friction, immediate feedback
@@ -318,7 +331,7 @@ Security activities:
 
 ```
 Developer Workstation
-├── IDE Plugin (SonarLint / Snyk / Semgrep)     ← Real-time feedback
+├── IDE Plugin (Sonar / Snyk / Semgrep)     ← Real-time feedback
 └── Pre-commit Hook (secrets scan, lint)          ← Before commit
 
 Source Control (GitHub/GitLab/Azure DevOps)
@@ -330,7 +343,7 @@ CI Pipeline (Jenkins/GitHub Actions/GitLab CI)
 ├── Build Stage
 │   ├── SAST Full Scan                           ← Full codebase analysis
 │   ├── SCA Dependency Scan                      ← License + vulnerability check
-│   ├── IaC Scan (KICS/Checkov/tfsec)           ← Infrastructure as code
+│   ├── IaC Scan (KICS/Checkov/Trivy)           ← Infrastructure as code
 │   └── Container Image Scan                     ← Base image + app layer
 ├── Quality Gate                                 ← Block on policy violations
 └── SBOM Generation                              ← Artifact for compliance
@@ -349,21 +362,26 @@ Production Deployment
 ### Tool Integration Patterns
 
 **GitHub Actions example structure:**
+
+Pin third-party actions and images to a full commit SHA or digest; tags and branches can be moved (Trivy's action was hijacked this way in March 2026, CVE-2026-33634). Replace each `<sha>` with the commit of the release named in the comment.
+
 ```yaml
+permissions:
+  contents: read
 jobs:
   security:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: SAST (Semgrep)
-        uses: semgrep/semgrep-action@v1
-        with:
-          config: p/owasp-top-ten
+      - uses: actions/checkout@<sha> # v7
+      - name: SAST (Semgrep; semgrep-action is deprecated)
+        run: |
+          pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --error
       - name: SCA (Snyk)
-        uses: snyk/actions/node@master
+        uses: snyk/actions/node@<sha> # pin a commit, never @master
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
       - name: DAST (ZAP)
-        uses: zaproxy/action-full-scan@v0.10.0
+        uses: zaproxy/action-full-scan@<sha> # v0.13.0
         with:
           target: 'https://test.example.com'
 ```
@@ -407,44 +425,53 @@ Threats: Linkability, Identifiability, Non-repudiation, Detectability, Disclosur
 
 ## ASVS Control Mapping
 
-### ASVS v4.0 Chapter Summary
+### ASVS 5.0.0 Chapters
 
-| Chapter | Topic | Key Controls |
-|---|---|---|
-| V1 | Architecture, Design, Threat Modeling | Documented security architecture, trust boundaries |
-| V2 | Authentication | MFA, credential storage (Argon2), account lockout |
-| V3 | Session Management | Secure/HttpOnly cookies, session invalidation |
-| V4 | Access Control | Centralized enforcement, deny by default |
-| V5 | Validation, Sanitization | Input validation, output encoding, injection prevention |
-| V6 | Stored Cryptography | Approved algorithms, key management |
-| V7 | Error Handling and Logging | No sensitive data in logs, audit trail completeness |
-| V8 | Data Protection | Data classification, minimization, transit/rest encryption |
-| V9 | Communication | TLS 1.2+, certificate validation, HSTS |
-| V10 | Malicious Code | Code review, no backdoors, dependency integrity |
-| V11 | Business Logic | Rate limiting, anti-automation, workflow integrity |
-| V12 | Files and Resources | File type validation, malware scanning, safe parsing |
-| V13 | API and Web Service | Authentication, schema validation, rate limiting |
-| V14 | Configuration | Minimal attack surface, security headers, hardening |
+About 350 requirements in 17 chapters. Chapter numbers changed from 4.0, so always cite IDs with the version (`v5.0.0-<chapter>.<section>.<requirement>`).
+
+| Chapter | Topic |
+|---|---|
+| V1 | Encoding and Sanitization |
+| V2 | Validation and Business Logic |
+| V3 | Web Frontend Security |
+| V4 | API and Web Service |
+| V5 | File Handling |
+| V6 | Authentication |
+| V7 | Session Management |
+| V8 | Authorization |
+| V9 | Self-contained Tokens |
+| V10 | OAuth and OIDC |
+| V11 | Cryptography |
+| V12 | Secure Communication |
+| V13 | Configuration |
+| V14 | Data Protection |
+| V15 | Secure Coding and Architecture |
+| V16 | Security Logging and Error Handling |
+| V17 | WebRTC |
 
 ### Mapping ASVS to Pipeline Controls
 
+A suggested split, not an ASVS rule:
+
 | ASVS Level | Pipeline Enforcement |
 |---|---|
-| L1 | Automated SAST + SCA in CI (basic ruleset) |
-| L2 | Automated SAST + SCA + DAST + manual security review |
-| L3 | All L2 + independent penetration test + formal threat model review |
+| L1 | Automated SAST + SCA in CI, DAST, targeted manual checks |
+| L2 | L1 + documentation and code-assisted security review |
+| L3 | L2 + independent penetration test + formal threat model review |
 
-### Common ASVS Mappings to OWASP Top 10
+### ASVS Chapters by OWASP Top 10 Category
 
-| OWASP 2021 | Primary ASVS Chapters |
+A working cross-reference, not an official mapping:
+
+| OWASP 2025 | Primary ASVS 5.0 Chapters |
 |---|---|
-| A01 Broken Access Control | V4 (Access Control) |
-| A02 Cryptographic Failures | V6 (Cryptography), V9 (Communication) |
-| A03 Injection | V5 (Validation), V7 (Error Handling) |
-| A04 Insecure Design | V1 (Architecture), V11 (Business Logic) |
-| A05 Security Misconfiguration | V14 (Configuration) |
-| A06 Vulnerable Components | V10 (Malicious Code) |
-| A07 Auth Failures | V2 (Authentication), V3 (Session) |
-| A08 Integrity Failures | V8 (Data Protection), V10 (Malicious Code) |
-| A09 Logging Failures | V7 (Error Handling and Logging) |
-| A10 SSRF | V5 (Validation), V13 (API) |
+| A01 Broken Access Control | V8, V4 |
+| A02 Security Misconfiguration | V13, V3 |
+| A03 Software Supply Chain Failures | V15, V13 |
+| A04 Cryptographic Failures | V11, V12, V14 |
+| A05 Injection | V1, V2 |
+| A06 Insecure Design | V15, V2 |
+| A07 Authentication Failures | V6, V7, V9, V10 |
+| A08 Software or Data Integrity Failures | V15, V9 |
+| A09 Logging and Alerting Failures | V16 |
+| A10 Mishandling of Exceptional Conditions | V16 |

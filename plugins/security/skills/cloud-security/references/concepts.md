@@ -34,9 +34,9 @@ Cloud providers guarantee the security **of** the cloud — physical infrastruct
 
 ### Definition and History
 
-Gartner coined CNAPP in 2021 to describe the convergence of CSPM, CWPP, and related cloud security tools into a unified platform. The key insight: cloud security tools were proliferating and creating silos. A CNAPP provides correlated context across posture, workload, identity, and data.
+CNAPP, a term in use since about 2021, describes the convergence of CSPM, CWPP, and related cloud security tools into a unified platform. The key insight: cloud security tools were proliferating and creating silos. A CNAPP provides correlated context across posture, workload, identity, and data.
 
-**The problem CNAPP solves:** Individual tools find individual issues in isolation. A misonfigured S3 bucket is low severity. An EC2 instance with a critical CVE is medium severity. But an EC2 with an exploitable CVE, instance metadata accessible, and an IAM role that can read that S3 bucket containing PII is a critical attack path — a "toxic combination." Only a unified platform with a graph model can see this.
+**The problem CNAPP solves:** Individual tools find individual issues in isolation. A misconfigured S3 bucket is low severity. An EC2 instance with a critical CVE is medium severity. But an EC2 with an exploitable CVE, instance metadata accessible, and an IAM role that can read that S3 bucket containing PII is a critical attack path — a "toxic combination." Only a unified platform with a graph model can see this.
 
 ### CNAPP Capability Taxonomy
 
@@ -69,7 +69,7 @@ Gartner coined CNAPP in 2021 to describe the convergence of CSPM, CWPP, and rela
 
 **CDR (Cloud Detection and Response)**
 - Real-time threat detection and response across cloud telemetry
-- Sources: cloud audit logs (CloudTrail, Activity Logs, Cloud Audit Logs), workload telemetry (agent-based), network flow logs (VPC Flow Logs, NSG Flow Logs), identity events
+- Sources: cloud audit logs (CloudTrail, Activity Logs, Cloud Audit Logs), workload telemetry (agent-based), network flow logs (VPC Flow Logs, Azure virtual network flow logs; NSG flow logs retire 30 September 2027 and can no longer be newly created), identity events
 - Detection approach: behavioral analytics, anomaly detection, threat intelligence, rule-based detection
 - Techniques: credential exfiltration detection, unusual API patterns, lateral movement via role assumption, crypto mining signatures
 
@@ -134,7 +134,7 @@ Gartner coined CNAPP in 2021 to describe the convergence of CSPM, CWPP, and rela
 ## Cloud Compliance Frameworks
 
 ### CIS Benchmarks
-- CIS AWS Foundations Benchmark — 3 levels (Level 1 basic, Level 2 enhanced, Level 3 high security)
+- CIS AWS Foundations Benchmark — versioned, with profile levels; check which version your CSPM tool evaluates
 - CIS Azure Foundations — similar structure
 - CIS GCP Foundations
 - Widely used as the baseline CSPM assessment framework
@@ -145,14 +145,14 @@ Gartner coined CNAPP in 2021 to describe the convergence of CSPM, CWPP, and rela
 - NIST CSF 2.0 — Risk management framework (Govern, Identify, Protect, Detect, Respond, Recover)
 
 ### Industry Frameworks
-- **PCI DSS 4.0** — Payment card data; cloud-specific guidance added in v4
+- **PCI DSS 4.0.1** — Payment card data
 - **HIPAA** — PHI protection; cloud BAAs and configuration requirements
 - **SOC 2 Type II** — Trust service criteria (Security, Availability, Processing Integrity, Confidentiality, Privacy)
 - **ISO 27001** — Information security management; Annex A controls map to cloud
 
 ### Cloud-Specific
 - **AWS Well-Architected Security Pillar** — AWS best practices for secure architecture
-- **Azure Security Benchmark** — Microsoft's security guidance for Azure
+- **Microsoft cloud security benchmark** (formerly Azure Security Benchmark) — Microsoft's security guidance for Azure and multicloud
 - **Google Cloud Security Foundations** — GCP security architecture guidance
 - **FedRAMP** — US federal cloud authorization program
 
@@ -182,12 +182,12 @@ Common toxic combination patterns:
 - **Credential Theft Path:** IMDSv1-enabled compute + high-privilege instance role + sensitive target
 - **Shadow Access:** Service account with unused but broad permissions + public workload using that account
 
-### MITRE ATT&CK for Cloud (IaaS, SaaS, Azure AD, GCP, AWS, Office 365)
+### MITRE ATT&CK Cloud Matrix
 
 MITRE maintains cloud-specific ATT&CK matrices. Key cloud-specific techniques:
 
 **T1552 - Unsecured Credentials:**
-- .004: Cloud Instance Metadata API (steal credentials from IMDS)
+- .005: Cloud Instance Metadata API (steal credentials from IMDS)
 - .008: Chat Messages (credentials in Slack/Teams)
 
 **T1078 - Valid Accounts:**

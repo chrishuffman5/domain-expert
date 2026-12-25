@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers Software Composition Analysis — identifying and managing vulnerabilities and license risks in open-source and third-party dependencies.
 
+**Current standards (as of December 2026):** CVSS v4.0; EPSS v5 (June 2026); CycloneDX 1.7; SPDX 3.0.1 (check which spec version your tool emits; many still write 2.x or older CycloneDX); SLSA 1.2.
+
 ## How to Approach Tasks
 
 1. **Identify the tool** -- Read the relevant sibling skill when a tool is named.
@@ -25,7 +27,7 @@ This skill covers Software Composition Analysis — identifying and managing vul
 | Snyk, Snyk Open Source, Snyk OSS, snyk test | `snyk-oss` |
 | Dependabot, dependabot.yml, GitHub security updates | `dependabot` |
 | Mend, WhiteSource, Renovate, mend.io | `mend` |
-| Black Duck, Synopsys, binary SCA, SOUP | `black-duck` |
+| Black Duck (no longer part of Synopsys), binary SCA, SOUP | `black-duck` |
 
 ## SCA Fundamentals
 
@@ -35,28 +37,23 @@ SCA tools compare your dependencies against vulnerability databases:
 
 | Database | Source | Notes |
 |---|---|---|
-| NVD (National Vulnerability Database) | NIST | Authoritative CVE database, US government |
+| NVD (National Vulnerability Database) | NIST | US government CVE database; since April 2026 only priority CVEs are routinely enriched |
 | OSV (Open Source Vulnerabilities) | Google | Open, machine-readable, aggregates many sources |
 | GitHub Advisory Database | GitHub | Includes private research, curated |
 | Snyk Vulnerability DB | Snyk | Proprietary + curated, faster publication |
 | OSS Index | Sonatype | Free lookup service |
-| VulnDB | Risk Based Security | Commercial, broadest coverage |
+| VulnDB | Commercial | Licensed vulnerability intelligence |
 
-**Coverage gaps:** NVD can lag weeks to months behind disclosure. Commercial databases (Snyk, Mend) publish vulnerabilities faster due to active research teams.
+**Coverage gaps:** Do not rely on NVD alone. Since 15 April 2026 NIST prioritizes enrichment for CVEs in CISA KEV, in software used by the federal government, and in EO 14028 critical software; other CVEs are listed as not scheduled, and NIST no longer routinely adds its own score where the CNA supplied one. Combine NVD with OSV, GitHub Advisories, vendor advisories, and your tool's own database.
 
 ### CVSS Scoring
 
 SCA tools use CVSS (Common Vulnerability Scoring System) to score severity:
 
-**CVSS v3.1 Base Score components:**
-- **Attack Vector (AV):** Network (highest risk) / Adjacent / Local / Physical
-- **Attack Complexity (AC):** Low / High
-- **Privileges Required (PR):** None / Low / High
-- **User Interaction (UI):** None / Required
-- **Scope (S):** Changed / Unchanged
-- **Confidentiality (C):** High / Low / None
-- **Integrity (I):** High / Low / None
-- **Availability (A):** High / Low / None
+**CVSS v4.0** is the current version; many advisories and tools still publish v3.1, so record which version a score uses.
+
+- **v4.0 base metrics:** Attack Vector, Attack Complexity, Attack Requirements, Privileges Required, User Interaction, plus Confidentiality/Integrity/Availability impact on the vulnerable system and on subsequent systems (v4.0 drops v3.1's Scope metric).
+- **v3.1 base metrics:** AV, AC, PR, UI, Scope, C, I, A.
 
 **Score ranges:**
 - Critical: 9.0-10.0
@@ -64,7 +61,7 @@ SCA tools use CVSS (Common Vulnerability Scoring System) to score severity:
 - Medium: 4.0-6.9
 - Low: 0.1-3.9
 
-**CVSS limitations:** Base score is context-free. Use Temporal score (exploit maturity, patch availability) and Environmental score (actual impact to your system) for prioritization.
+**CVSS limitations:** The base score is context-free. For prioritization add Threat metrics (v4.0; "Temporal" in v3.1), Environmental metrics, EPSS, and CISA KEV.
 
 ### Transitive Dependencies
 
@@ -120,7 +117,7 @@ An SBOM is a machine-readable inventory of all software components in an applica
 - **SWID Tags:** ISO standard, used in enterprise/government
 
 **When SBOMs are required:**
-- US Executive Order 14028 (2021): Federal agencies must require SBOMs from software vendors
+- US Executive Order 14028 (2021): set SBOM expectations for federal software procurement; confirm the current OMB and agency requirement before promising compliance
 - EU Cyber Resilience Act (2024+): Products with digital elements require SBOMs
 - Medical devices (FDA guidance): SBOMs for medical device software
 - Financial services: Increasing regulatory guidance
@@ -136,7 +133,8 @@ mvn org.cyclonedx:cyclonedx-maven-plugin:makeBom
 
 # CycloneDX for Python
 pip install cyclonedx-bom
-cyclonedx-bom -r -o sbom.xml
+cyclonedx-py environment --output-file sbom.json        # current environment
+cyclonedx-py requirements requirements.txt --output-file sbom.json
 
 # SPDX via syft (container + package scanning)
 syft my-app:latest -o spdx-json > sbom.spdx.json
@@ -150,7 +148,7 @@ Standard SCA flags any CVE in any dependency you use. Reachability analysis asks
 
 **With reachability:** 200 total CVEs → 15 reachable (your code actually calls the vulnerable function) → dramatically fewer actionable findings.
 
-**Available in:** Snyk Open Source (for JavaScript, Java, Python), Semgrep Supply Chain, GitHub dependency review (for some ecosystems).
+**Available in:** Snyk Open Source (generally available for Java, JavaScript, TypeScript, Python; C# in early access) and Semgrep Supply Chain, among others. Check each vendor's language list.
 
 **Limitation:** Reachability requires static analysis of your code. It can still have false positives (paths that appear reachable but are guarded by runtime conditions).
 
@@ -171,9 +169,8 @@ Standard SCA flags any CVE in any dependency you use. Reachability analysis asks
 
 **Package integrity verification:**
 ```bash
-# npm: enable package provenance verification
-npm install --include=dev
-# Check SIGSTORE signatures for packages with provenance
+# npm: verify registry signatures and provenance attestations of installed packages
+npm audit signatures
 
 # pip: hash checking mode
 pip install --require-hashes -r requirements.txt
@@ -203,8 +200,8 @@ Not all CVEs need immediate action. Use a risk-based approach:
 ### SCA in the Pipeline
 
 **Developer workflow:**
-1. `snyk test` / `npm audit` / `gradle dependencyCheckAnalyze` locally before commit
-2. IDE plugins (Snyk, Mend Advise) for real-time alerts as dependencies are added
+1. `snyk test` / `npm audit` / `gradle dependencyCheckAnalyze` (OWASP Dependency-Check plugin) locally before commit
+2. IDE plugins (Snyk, Mend) for real-time alerts as dependencies are added
 
 **CI pipeline:**
 1. SCA scan on every PR (quick, 1-2 minutes)
@@ -213,6 +210,7 @@ Not all CVEs need immediate action. Use a risk-based approach:
 
 **Dependency update automation:**
 - Dependabot or Renovate runs daily/weekly
+- Delay brand-new releases (Dependabot `cooldown`, Renovate `minimumReleaseAge`) to limit exposure to malicious versions
 - Creates PRs for dependency updates
 - Tests run on PR
 - Auto-merge safe updates (patch versions, no security risk)

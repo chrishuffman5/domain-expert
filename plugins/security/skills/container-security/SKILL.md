@@ -24,6 +24,8 @@ This skill covers container and Kubernetes security. It provides deep knowledge 
 - "Write Sysdig alerts for container runtime anomalies" --> `sysdig`
 - "Author Falco rules for syscall monitoring" --> `falco`
 
+**Current releases (as of December 2026):** Kubernetes 1.38 (1.35-1.38 supported upstream); Gatekeeper 3.24; Kyverno 1.20; Trivy 0.77.0; Falco 0.45.2; Cosign 3.1; Notation 1.3; SLSA 1.2.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -58,9 +60,9 @@ When you receive a request:
 **Dockerfile best practices:**
 ```dockerfile
 # Good practices
-FROM gcr.io/distroless/java17-debian11:nonroot  # minimal + nonroot
+FROM gcr.io/distroless/java21-debian13:nonroot  # minimal + nonroot
 
-# Drop capabilities at build time if using non-distroless
+# Run as a non-root user (drop capabilities in the pod securityContext)
 USER nonroot:nonroot
 
 # Don't store secrets in build args or env vars
@@ -73,19 +75,19 @@ RUN --mount=type=secret,id=db_password,target=/run/secrets/db_password \
     do-something-with-secret
 
 # Multi-stage builds to minimize final image size
-FROM golang:1.21 AS builder
+FROM golang:1.27 AS builder
 WORKDIR /app
 COPY . .
 RUN CGO_ENABLED=0 go build -o app .
 
-FROM gcr.io/distroless/static-debian11
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=builder /app/app /app
 CMD ["/app"]
 ```
 
 **Secrets in images:**
 - NEVER store secrets in image layers (even if deleted in later layer — history persists)
-- Scan images for secrets before pushing (Trivy, Wiz CLI, Prisma Cloud, Aqua)
+- Scan images for secrets before pushing (Trivy, Wiz CLI, Prisma Cloud/Cortex Cloud, Aqua)
 - Use runtime secrets injection: Kubernetes Secrets, Vault Agent Sidecar, AWS Secrets Manager
 
 ### 2. Image Scanning
@@ -105,10 +107,12 @@ CMD ["/app"]
 | Trivy | Open source (Aqua) | Comprehensive, fast, widely adopted; integrates with many platforms |
 | Grype (Anchore) | Open source | Alternative to Trivy; strong language package detection |
 | Snyk Container | Commercial | Strong developer experience, CI/CD focus |
-| AWS Inspector | AWS-native | Scans ECR images; integrates with Security Hub |
+| Amazon Inspector | AWS-native | Scans ECR images; integrates with Security Hub |
 | Wiz CLI | Commercial (Wiz) | Part of Wiz platform; used in CI/CD |
 | Aqua Trivy/Scanner | Commercial (Aqua) | Enterprise version with policies and reporting |
-| Sysdig Image Scanner | Commercial (Sysdig) | Part of Sysdig Secure; CI/CD integration |
+| Sysdig Secure vulnerability management | Commercial (Sysdig) | CI/CD, registry, and runtime scanning |
+
+**Trivy supply-chain compromise (March 2026, CVE-2026-33634):** malicious Trivy releases, images, and `trivy-action` tags were published. Pin binaries, images, and actions to verified digests or commit SHAs, never `latest` or `@master`, and rotate any secrets exposed to affected CI runs (see the `aqua` skill).
 
 **Trivy quick reference:**
 ```bash
@@ -128,7 +132,7 @@ trivy image --scanners misconfig nginx:latest
 trivy image --format json --output results.json nginx:latest
 
 # Scan filesystem (CI/CD)
-trivy fs --scanners vuln,secret,config .
+trivy fs --scanners vuln,secret,misconfig .
 
 # Scan IaC directory
 trivy config ./kubernetes/
@@ -148,6 +152,7 @@ Admission controllers intercept Kubernetes API requests at deployment time and c
 **Built-in admission controllers (no extra deployment):**
 - `LimitRanger` — Enforces resource limits on pods
 - `ResourceQuota` — Enforces namespace-level resource quotas
+- `ValidatingAdmissionPolicy` (GA 1.30) and `MutatingAdmissionPolicy` (GA 1.36) — in-process CEL policies, no webhook to operate
 - `PodSecurity` — Enforces Pod Security Standards (replaces PodSecurityPolicy, deprecated in 1.21, removed in 1.25)
 - `NodeRestriction` — Limits what kubelets can modify
 
@@ -177,22 +182,24 @@ metadata:
 | Baseline | Minimally restrictive | Blocks known privilege escalations; allows many defaults |
 | Restricted | Heavily restricted | Requires: non-root user, no privilege escalation, drop capabilities, seccomp |
 
-**OPA Gatekeeper:** Policy enforcement via Open Policy Agent (Rego language) — a `ConstraintTemplate` defines policy logic, a `Constraint` applies it with parameters.
+**OPA Gatekeeper:** Policy enforcement via Open Policy Agent (Rego, or CEL through the `K8sNativeValidation` engine) — a `ConstraintTemplate` defines policy logic, a `Constraint` applies it with parameters.
 
-**Kyverno:** Policy enforcement with Kubernetes-native YAML syntax (no Rego needed) — supports `validate` (block) and `mutate` (patch) rules.
+**Kyverno:** Kubernetes-native policies written in YAML with CEL (`policies.kyverno.io/v1`): `ValidatingPolicy`, `MutatingPolicy`, `GeneratingPolicy`, `DeletingPolicy`, `ImageValidatingPolicy`.
 
-See `references/admission-examples.md` for full OPA Gatekeeper ConstraintTemplate/Constraint YAML and Kyverno validate/mutate policy examples.
+Kyverno 1.20 no longer enforces `ClusterPolicy`, `Policy`, `CleanupPolicy`, or the legacy `kyverno.io` `PolicyException`. Existing objects remain readable but do nothing. Migrate them before upgrading.
+
+See `references/admission-examples.md` for full OPA Gatekeeper ConstraintTemplate/Constraint YAML and Kyverno validating, mutating, and image-validating policy examples.
 
 **Gatekeeper vs. Kyverno:**
 
 | Aspect | OPA Gatekeeper | Kyverno |
 |---|---|---|
-| Policy language | Rego (powerful but complex) | YAML/JSON (Kubernetes-native) |
-| Learning curve | Steep (Rego requires learning) | Gentle (familiar YAML) |
-| Mutation support | Limited (via assign mutations) | Strong (strategic merge patch, JSON patch) |
+| Policy language | Rego or CEL | CEL in Kubernetes-style YAML |
+| Learning curve | Steeper for Rego | YAML plus CEL |
+| Mutation support | `Assign`-family mutators | `MutatingPolicy` (ApplyConfiguration, JSON patch) |
 | Audit mode | Yes | Yes |
-| Ecosystem | Extensive Rego library | Growing Kyverno policy library |
-| Generate resources | No | Yes (create resources as side effect) |
+| Ecosystem | Gatekeeper policy library | Kyverno policy library |
+| Generate resources | No | Yes (`GeneratingPolicy`) |
 | Best for | Complex policy logic, existing OPA investment | Kubernetes-native teams, simpler policies |
 
 ### 4. Kubernetes RBAC
@@ -216,7 +223,7 @@ metadata:
 rules:
 - apiGroups: [""]
   resources: ["pods"]
-  verbs: ["get", "list", "watch"]
+  verbs: ["get"]
   # Restrict to specific pods if possible:
   resourceNames: ["my-specific-pod"]
 
@@ -250,7 +257,7 @@ kubectl auth can-i list secrets --as system:serviceaccount:my-namespace:my-sa
 
 ### 5. Network Policies
 
-Kubernetes Network Policies control pod-to-pod and pod-to-external traffic at the network layer. Requires a CNI that supports network policies (Calico, Cilium, Weave, Canal).
+Kubernetes Network Policies control pod-to-pod and pod-to-external traffic at the network layer. Requires a CNI that enforces them (for example Calico, Cilium, Canal, or Amazon VPC CNI with network policy enabled).
 
 **Default deny all traffic (recommended starting point):**
 ```yaml
@@ -306,7 +313,7 @@ spec:
 **External Secrets Operator (ESO):**
 Syncs secrets from external stores (AWS Secrets Manager, HashiCorp Vault, Azure Key Vault, GCP Secret Manager) into Kubernetes Secrets:
 ```yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: my-app-secrets
@@ -352,7 +359,7 @@ Container runtime security monitors behavior inside running containers:
 - Privilege escalation attempts (setuid, capability abuse)
 - Crypto mining patterns (CPU usage + network to mining pools)
 
-**Tools:** Falco (open source CNCF), Aqua Enforcer, Sysdig Secure, Prisma Cloud Defender, Wiz Defend, Datadog Cloud Security
+**Tools:** Falco (open source CNCF; default driver is modern eBPF), Aqua Enforcer, Sysdig Secure, Prisma Cloud/Cortex Cloud Defender, Wiz Defend, Datadog Cloud Security
 
 **seccomp profiles:**
 ```yaml
@@ -367,33 +374,36 @@ spec:
 
 **AppArmor:**
 ```yaml
-# Apply AppArmor profile to container
-metadata:
-  annotations:
-    container.apparmor.security.beta.kubernetes.io/my-container: runtime/default
+# AppArmor profile (securityContext field, Kubernetes 1.30+; the old annotation is deprecated)
+spec:
+  securityContext:
+    appArmorProfile:
+      type: RuntimeDefault
 ```
 
 ### 8. Supply Chain Security
 
-**SLSA Framework (Supply-chain Levels for Software Artifacts):**
-Four levels of supply chain integrity:
-- Level 1: Provenance generated by build system
-- Level 2: Build service generates signed provenance
-- Level 3: Build environment is hardened, ephemeral
-- Level 4: All dependencies verified at Level 3 or higher
+**SLSA 1.2 (Supply-chain Levels for Software Artifacts):** separate tracks, cited as track plus level.
+- Build L0: no guarantees
+- Build L1: provenance exists
+- Build L2: signed provenance from a hosted build platform
+- Build L3: hardened build platform
+- Source track (new in 1.2): L1 version control, L2 preserved history and source provenance, L3 enforced technical controls, L4 code review
 
-**Sigstore / cosign (image signing):**
+**Sigstore / cosign (image signing):** sign and verify by digest, not tag.
 ```bash
-# Sign an image with cosign
-cosign sign --key cosign.key registry.example.com/myapp:v1.0.0
+# Key-based signing and verification
+cosign sign --key cosign.key registry.example.com/myapp@sha256:<digest>
+cosign verify --key cosign.pub registry.example.com/myapp@sha256:<digest>
 
-# Verify an image signature
-cosign verify --key cosign.pub registry.example.com/myapp:v1.0.0
+# Keyless signing in CI (GitHub Actions needs `permissions: id-token: write`)
+cosign sign --yes registry.example.com/myapp@sha256:<digest>
 
-# Keyless signing via OIDC (Sigstore Fulcio CA)
-# No key management needed — signs using GitHub Actions identity
-cosign sign --identity-token $ACTIONS_ID_TOKEN_REQUEST_TOKEN \
-  registry.example.com/myapp:v1.0.0
+# Keyless verification must name the expected identity and issuer
+cosign verify \
+  --certificate-identity https://github.com/ORG/REPO/.github/workflows/release.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  registry.example.com/myapp@sha256:<digest>
 ```
 
 **SBOM (Software Bill of Materials):**
@@ -404,11 +414,11 @@ syft registry.example.com/myapp:v1.0.0 -o spdx-json > sbom.spdx.json
 # Generate SBOM with Trivy
 trivy image --format spdx-json --output sbom.spdx registry.example.com/myapp:v1.0.0
 
-# Attach SBOM to image with cosign
-cosign attach sbom --sbom sbom.spdx.json registry.example.com/myapp:v1.0.0
+# Attach the SBOM as a signed attestation (`cosign attach sbom` is deprecated)
+cosign attest --type spdxjson --predicate sbom.spdx.json registry.example.com/myapp@sha256:<digest>
 ```
 
-**Policy enforcement with Sigstore (Kyverno):** A `verifyImages` rule can require images from a given registry to carry a valid cosign signature before admission. See `references/admission-examples.md` for the full `require-signed-images` ClusterPolicy example.
+**Policy enforcement with Sigstore (Kyverno):** An `ImageValidatingPolicy` can require images from a given registry to carry a valid cosign signature before admission. See `references/admission-examples.md` for the full `require-signed-images` example.
 
 ## Subcategory Routing
 
@@ -435,4 +445,4 @@ As of 2026-12, PQC in Kubernetes is inherited from Go and the base image's TLS l
 Load for deep conceptual knowledge:
 
 - `references/concepts.md` -- Container security fundamentals: full detail on image scanning, admission control, runtime protection, Pod Security Standards, RBAC security, network policies, secrets management, service mesh security, and supply chain security.
-- `references/admission-examples.md` -- Full OPA Gatekeeper ConstraintTemplate/Constraint YAML, Kyverno validate/mutate ClusterPolicy examples, and a Sigstore image-signature-verification policy.
+- `references/admission-examples.md` -- Full OPA Gatekeeper ConstraintTemplate/Constraint YAML, Kyverno ValidatingPolicy/MutatingPolicy examples, and a Sigstore image-signature-verification policy.

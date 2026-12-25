@@ -132,7 +132,7 @@ Threat Hunting exercise
 ```
 
 **Example TTP-to-detection pipeline:**
-- TTP: Threat actor uses `certutil.exe` to download payloads (T1140)
+- TTP: Threat actor uses `certutil.exe` to download (T1105) and decode (T1140) payloads
 - Data source: Windows process creation events
 - Sigma rule: Process name = certutil.exe AND command line contains `-urlcache` OR `-decode`
 - Convert to Splunk SPL: `index=windows EventCode=4688 New_Process_Name="*certutil.exe" AND (CommandLine="*urlcache*" OR CommandLine="*decode*")`
@@ -181,18 +181,28 @@ Common relationship types:
 
 ### STIX Marking Definitions
 
-TLP markings are implemented as STIX marking-definition objects:
+TLP 2.0 markings are STIX marking-definition objects that use the OASIS TLP 2.0 extension (source: https://github.com/oasis-open/cti-stix-common-objects). The `definition_type: tlp` markings built into the STIX 2.1 specification are the TLP 1.0 set. Fixed TLP 2.0 IDs:
+
+| Marking | ID |
+|---|---|
+| TLP:CLEAR | `marking-definition--94868c89-83c2-464b-929b-a1a8aa3c8487` |
+| TLP:GREEN | `marking-definition--bab4a63c-aed9-4cf5-a766-dfca5abac2bb` |
+| TLP:AMBER | `marking-definition--55d920b0-5e8b-4f79-9ee9-91f868d9b421` |
+| TLP:AMBER+STRICT | `marking-definition--939a9414-2ddd-4d32-a0cd-375ea402b003` |
+| TLP:RED | `marking-definition--e828b379-4e03-4974-9ac4-e53a884c97c1` |
 
 ```json
 {
   "type": "marking-definition",
   "spec_version": "2.1",
-  "id": "marking-definition--34098fce-860f-4bae-9964-2c366d181bfe",
+  "id": "marking-definition--55d920b0-5e8b-4f79-9ee9-91f868d9b421",
   "created": "2022-10-01T00:00:00.000Z",
-  "definition_type": "tlp",
   "name": "TLP:AMBER",
-  "definition": {
-    "tlp": "AMBER"
+  "extensions": {
+    "extension-definition--60a3c5c5-0d10-413e-aab3-9e08dde9e88d": {
+      "extension_type": "property-extension",
+      "tlp_2_0": "amber"
+    }
   }
 }
 ```
@@ -250,8 +260,8 @@ Response: List of collection objects with IDs and human-readable names
 GET https://taxii.example.com/api1/collections/{id}/objects/?added_after=2024-11-01T00:00:00Z&type=indicator
 ```
 
-**Step 4: Parse STIX bundle**
-Process returned objects, extract indicators, import to SIEM/TIP/EDR
+**Step 4: Parse the envelope**
+Process the envelope's objects, extract indicators, import to SIEM/TIP/EDR
 
 ### Publishing via TAXII
 
@@ -261,17 +271,16 @@ Content-Type: application/taxii+json;version=2.1
 Authorization: Bearer <token>
 
 {
-  "type": "bundle",
   "objects": [ ... ]
 }
 ```
 
+The body is a TAXII envelope, not a STIX bundle.
+
 ### TAXII Client Libraries
 
-- **Python**: `cabby` (TAXII 1.x), `taxii2-client` (TAXII 2.x)
-- **Node.js**: `node-taxii2`
-- **Java**: `stix4j`
-- Platforms: Recorded Future, ThreatConnect, MISP all support TAXII 2.1 natively
+- **Python**: `taxii2-client` 2.3.0 (OASIS; TAXII 2.0/2.1, last released 2021), `cabby` (TAXII 1.x, legacy)
+- Platform support differs by role. MISP only pushes to TAXII 2.1 servers and does not serve collections. Check each product skill before promising a client or server role.
 
 ---
 
@@ -374,13 +383,15 @@ Use the diamond model to track threat actors over time:
 
 ### Ransomware Actor Tracking
 
-| Group | Status | Notable Attacks | TTPs |
-|---|---|---|---|
-| LockBit | Disrupted (Feb 2024) but active | Royal Mail, Ion Group, Boeing | Affiliate model, double extortion, self-spreading |
-| ALPHV/BlackCat | Disrupted (Dec 2023) | MGM Resorts, Change Healthcare | Rust-based ransomware, triple extortion |
-| Cl0p | Active | MOVEit (500+ orgs), GoAnywhere | Zero-day exploitation, no encryption (data theft only) |
-| RansomHub | Active (2024-) | Formed by former BlackCat affiliates | Affiliate model |
-| Play | Active | City of Oakland, Arnold Clark | No public leak site (unusual) |
+Group status changes fast (takedowns, rebrands, affiliate moves). Never report a group as active or defunct from this table; check current CISA advisories.
+
+| Group | Notable Attacks | TTPs |
+|---|---|---|
+| LockBit | Royal Mail, Ion Group, Boeing | Affiliate model, double extortion, self-spreading |
+| ALPHV/BlackCat | MGM Resorts, Change Healthcare | Rust-based ransomware, triple extortion |
+| Cl0p | MOVEit, GoAnywhere | Zero-day exploitation, often data theft without encryption |
+| RansomHub | Emerged 2024 | Affiliate model |
+| Play | City of Oakland, Arnold Clark | Double extortion |
 
 **Tracking resources:**
 - ransomware.live: Real-time victim tracking

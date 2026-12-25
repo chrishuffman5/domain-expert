@@ -32,16 +32,16 @@ When you receive a DLP request:
 ### Microsoft Purview DLP
 **Read `purview-dlp` when:**
 - Microsoft 365 environment (Exchange, SharePoint, OneDrive, Teams)
-- Purview compliance portal or Unified labeling
+- Microsoft Purview portal and sensitivity labels
 - Endpoint DLP on Windows or macOS (M365-managed)
 - Sensitivity labels, MIP, AIP
-- Copilot/AI Hub data leak prevention
+- DLP for Microsoft 365 Copilot and Copilot Chat
 - Adaptive Protection or Insider Risk Management integration
 - Keywords: "Purview", "M365 DLP", "MIP", "sensitivity labels", "endpoint DLP", "compliance portal", "EDM", "exact data match", "trainable classifier", "Activity Explorer", "Content Explorer"
 
 ### Forcepoint DLP
 **Read `forcepoint` when:**
-- Forcepoint ONE or Forcepoint DLP platform
+- Forcepoint DLP or Forcepoint Data Security Cloud (Forcepoint ONE is the earlier SaaS platform name)
 - Behavioral analytics / risk-adaptive protection
 - Dynamic data protection based on user risk scores
 - Forcepoint Web Security or Email Security DLP integration

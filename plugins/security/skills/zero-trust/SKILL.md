@@ -38,10 +38,16 @@ Read these sibling skills for platform-specific expertise:
 | Product | Skill | Use When |
 |---|---|---|
 | Zscaler Zero Trust Exchange | `zscaler` | ZIA (internet access), ZPA (private access), ZDX (digital experience) |
-| Palo Alto Prisma Access | `prisma-access` | SASE with Prisma/PAN-OS, ZTNA 2.0, FWaaS, ADEM |
+| Palo Alto Prisma Access | `prisma-access` | SASE with Prisma/PAN-OS, ZTNA 2.0, FWaaS, ADEM, Prisma Access Agent / GlobalProtect |
 | Netskope One | `netskope` | CASB-led SSE/SASE, DLP, UEBA, NewEdge infrastructure |
-| Cloudflare Zero Trust | `cloudflare-zt` | Access (ZTNA), Gateway (SWG/DNS), CASB, Browser Isolation, free tier |
-| Cato Networks | `cato` | Single-vendor SASE, SD-WAN + security converged, Cato SASE Cloud |
+| Cloudflare One (Zero Trust) | `cloudflare-zt` | Access (ZTNA), Gateway (SWG/DNS), CASB, Browser Isolation, free tier |
+| Cato Networks | `cato` | Single-vendor SASE, SD-WAN + security converged, Cato SASE Platform |
+
+## Current Standards (as of December 2026)
+
+- **NIST SP 800-207** (Zero Trust Architecture) is the architecture reference. https://csrc.nist.gov/pubs/sp/800/207/final
+- **NIST SP 1800-35** (final, June 2025) documents example zero trust implementations built with commercial products. Use it for deployment patterns. https://csrc.nist.gov/pubs/sp/1800/35/final
+- **CISA Zero Trust Maturity Model 2.0** (April 2023) is the maturity reference. https://www.cisa.gov/resources-tools/resources/zero-trust-maturity-model
 
 ## Zero Trust Architecture Foundations
 
@@ -87,7 +93,7 @@ Policy Administrator (PA) ↔ Policy Engine (PE)
 
 ### Forrester Zero Trust eXtended (ZTX)
 
-Forrester's ZTX model extends NIST with seven pillars:
+Zero Trust eXtended (ZTX) is Forrester's analyst framework, separate from NIST, with seven pillars:
 
 | Pillar | Focus | Technologies |
 |---|---|---|
@@ -158,7 +164,7 @@ CASB provides visibility and control over cloud application usage.
 
 **Discovery mode (Shadow IT):**
 - Analyzes logs from SWG, firewall, or network devices
-- Identifies all cloud applications in use (typically 1,000-1,500 in enterprise)
+- Identifies all cloud applications in use (usually far more than IT has sanctioned)
 - Categorizes apps by function and risk (cloud app catalog)
 - Reports sanctioned vs. unsanctioned usage
 
@@ -187,7 +193,7 @@ CASB vendors maintain cloud app catalogs rating SaaS apps across dimensions:
 - Data handling practices (encryption, retention, subprocessors)
 - Legal jurisdiction (GDPR compliance, US data practices)
 - Business legitimacy
-- Example: Netskope catalogs 40K+ apps; Zscaler ZIA App Profile; Palo Alto App-ID
+- Examples: Netskope Cloud Confidence Index, Zscaler ZIA App Profile, Palo Alto App-ID
 
 #### Zero Trust Network Access (ZTNA)
 
@@ -201,14 +207,14 @@ ZTNA replaces VPN with application-level, identity-aware access to internal reso
 | Trust model | Trust all traffic inside VPN tunnel | Verify every request, never trust network |
 | Authentication | One-time at connection | Continuous assessment |
 | Visibility | Limited (encrypted tunnel) | Full inspection + logging |
-| User experience | Slow, inconsistent, requires IT management | Fast, seamless, agent or agentless |
+| User experience | Explicit connect step, traffic often backhauled | Per-application, agent or agentless |
 | Scalability | Appliance-constrained, bottleneck | Cloud-native, elastic |
 | Split tunneling | Complex to manage securely | Native — only private app traffic tunneled |
 | App access model | IP-based (expose network segments) | DNS/name based, app never exposed to internet |
 
 **ZTNA 1.0 vs. ZTNA 2.0 (Palo Alto's framing):**
 
-**ZTNA 1.0 (most products):**
+**"ZTNA 1.0" (Palo Alto's description of earlier approaches):**
 - Allow access to specific application (initial connection)
 - Does not re-verify within the session
 - Network-level (port/protocol) rather than true app-level
@@ -264,7 +270,7 @@ FWaaS delivers next-generation firewall capabilities (L7 inspection, IPS, applic
 4. Identify applications with client certificate or special requirements
 
 **Phase 2: Application connector deployment**
-1. Deploy connectors (Zscaler App Connector, Palo Alto GlobalProtect, Cloudflare Tunnel) in the private network segment hosting applications
+1. Deploy connectors (Zscaler App Connector, Prisma Access service connection, Cloudflare Tunnel) in the private network segment hosting applications
 2. Publish first application through ZTNA
 3. Test with pilot user group (IT team)
 4. Validate performance and access
@@ -292,17 +298,19 @@ FWaaS delivers next-generation firewall capabilities (L7 inspection, IPS, applic
 
 ### ZT Mapping to Compliance Frameworks
 
-| Control Area | NIST 800-207 | CIS Controls v8 | ISO 27001 |
+| Control Area | NIST 800-207 | CIS Controls v8 | ISO 27001 topic |
 |---|---|---|---|
-| Identity verification | Tenant #3, #6 | CIS 5 (Account Management) | A.9 Access Control |
-| Device health | Tenant #5 | CIS 4 (Enterprise Asset Mgmt) | A.8 Asset Management |
-| Network segmentation | Tenant #2, #3 | CIS 12 (Network Infrastructure) | A.13 Network Security |
-| Continuous monitoring | Tenant #7 | CIS 8 (Audit Log Management) | A.12 Operations Security |
-| Data protection | Tenant #1 | CIS 3 (Data Protection) | A.18 Compliance |
+| Identity verification | Tenant #3, #6 | CIS 5 (Account Management) | Access control |
+| Device health | Tenant #5 | CIS 4 (Enterprise Asset Mgmt) | Asset management |
+| Network segmentation | Tenant #2, #3 | CIS 12 (Network Infrastructure) | Network security |
+| Continuous monitoring | Tenant #7 | CIS 8 (Audit Log Management) | Logging and monitoring |
+| Data protection | Tenant #1 | CIS 3 (Data Protection) | Data protection and compliance |
+
+ISO 27001 Annex A numbering differs between the 2013 and 2022 editions; map to the edition you are certified against.
 
 ### Federal Zero Trust Strategy (OMB M-22-09)
 
-For US Federal agencies, OMB M-22-09 mandates a Zero Trust strategy by FY2024 with five pillars:
+For US Federal agencies, OMB M-22-09 set zero trust goals for the end of fiscal year 2024 (now past) across five pillars:
 
 1. **Identity:** PIV/CAC-equivalent phishing-resistant MFA for all users
 2. **Devices:** All devices enrolled in MDM, device posture used in access decisions
@@ -310,7 +318,7 @@ For US Federal agencies, OMB M-22-09 mandates a Zero Trust strategy by FY2024 wi
 4. **Applications:** All apps treated as internet-facing, application-level access control
 5. **Data:** Categorize data, automate protection, log all access
 
-CISA's Zero Trust Maturity Model provides a 3-level maturity ladder (Traditional → Advanced → Optimal) across each pillar.
+CISA's Zero Trust Maturity Model 2.0 grades each pillar by maturity stage, from Traditional up to Optimal.
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.

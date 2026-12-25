@@ -13,14 +13,14 @@ This skill covers Static Application Security Testing — analyzing source code,
 1. **Identify the tool** -- Read the relevant sibling skill when a tool is named.
 2. **Understand the goal** -- Finding vulnerabilities? Reducing false positives? CI/CD integration? Custom rules?
 3. **Apply SAST-appropriate reasoning** -- SAST has inherent false positive rates; balance thoroughness vs. developer friction.
-4. **Integrate with context** -- SAST findings mean more when mapped to OWASP Top 10 / CWE IDs and linked to remediation guidance.
+4. **Integrate with context** -- SAST findings mean more when mapped to OWASP Top 10:2025 / CWE IDs and linked to remediation guidance.
 
 ## Tool Routing
 
 | User mentions | Route to |
 |---|---|
-| SonarQube, SonarCloud, SonarLint, quality gate, quality profile | `sonarqube` |
-| Checkmarx, CxOne, CxQL, KICS | `checkmarx` |
+| SonarQube Server/Cloud/for IDE (formerly SonarCloud, SonarLint), quality gate, quality profile | `sonarqube` |
+| Checkmarx One, CxQL, KICS | `checkmarx` |
 | Semgrep, semgrep rule, semgrep pattern, metavariable | `semgrep` |
 | Snyk Code, DeepCode, Snyk SAST | `snyk-code` |
 | Veracode, pipeline scan, policy scan, binary analysis | `veracode` |
@@ -31,9 +31,9 @@ This skill covers Static Application Security Testing — analyzing source code,
 
 SAST tools parse source code into an intermediate representation (typically an AST — Abstract Syntax Tree) then apply analysis techniques:
 
-**Pattern matching:** Regular expressions or AST patterns. Fast, low false-negative rate for known patterns, but high false-positive potential. Used by Semgrep.
+**Pattern matching:** Regular expressions or AST patterns. Fast and precise for known shapes, but blind to variants the pattern does not describe. The core of Semgrep rules, which also support taint mode.
 
-**Taint analysis (data flow):** Tracks user-controlled data ("taint") from sources (HTTP parameters, file reads) through the program to sinks (SQL queries, shell execution, HTML output). Finds injection vulnerabilities. Used by all enterprise SAST tools.
+**Taint analysis (data flow):** Tracks user-controlled data ("taint") from sources (HTTP parameters, file reads) through the program to sinks (SQL queries, shell execution, HTML output). Finds injection vulnerabilities. Supported by the major SAST tools; depth varies by language and edition.
 
 **Control flow analysis:** Understands how code execution can reach a particular point. Used to determine reachability and reduce false positives.
 
@@ -67,7 +67,7 @@ SAST tools parse source code into an intermediate representation (typically an A
 
 ### False Positive Management
 
-SAST tools have inherent false positive rates. Enterprise tools (Checkmarx, Veracode) typically see 30-50% FP rates without tuning. Semgrep community rules can be higher.
+SAST tools have inherent false positive rates that vary by codebase, language, and rule set. Measure yours on a sample of findings before gating.
 
 **Tuning strategies:**
 1. **Suppression annotations:** Mark false positives inline with tool-specific comments (`// NOSONAR`, `# nosec`, `// nosemgrep`)
@@ -87,13 +87,13 @@ SAST tools have inherent false positive rates. Enterprise tools (Checkmarx, Vera
 - Scan only changed files or new code
 - Annotate the PR/MR with findings on the diff
 - Block merge only on newly introduced findings (not pre-existing)
-- Tools: SonarQube PR decoration, Semgrep `--baseline-commit`, Snyk Code PR checks
+- Tools: SonarQube PR analysis, Semgrep `semgrep ci` or `--baseline-commit`, Snyk Code PR checks
 
 **Full scan (scheduled or release):**
 - Complete codebase analysis
 - Compare to baseline, track trends
 - Input to security backlog
-- Tools: all enterprise tools support full scan mode
+- Tools: every routed tool supports full scans
 
 **Quality gate pattern:**
 ```
@@ -115,7 +115,7 @@ PR opened
 | Infrastructure | Terraform, CloudFormation, Kubernetes YAML | Pulumi, CDK |
 | Compiled | C/C++, C# | Assembly, COBOL |
 
-Check specific tool for language support before deployment — depth varies significantly (e.g., Java taint analysis is far more mature than Go taint analysis across most tools).
+Check specific tool for language support before deployment — depth varies significantly.
 
 ### SAST in the Security Program
 
@@ -140,5 +140,5 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 As of 2026-12, SAST engines detect "weak" crypto (MD5, SHA-1, DES, RSA < 2048, CWE-326/327), not quantum vulnerability: RSA-2048 and P-256 pass default rules.
 
 - Always add custom rules (Semgrep, Checkmarx CxQL, CodeQL) that inventory every RSA/ECDSA/ECDH/DH/DSA key-generation, sign and key-agreement call, plus hardcoded curve names and key sizes; report them as informational inventory, not vulnerabilities.
-- Always map findings to CycloneDX 1.6 `cryptographic-asset` entries so the inventory feeds a CBOM; see the `appsec` skill for the workflow and the `sonarqube` skill for the OSS sonar-cryptography/CBOMkit plugin.
+- Always map findings to CycloneDX (1.6 or later) `cryptographic-asset` entries so the inventory feeds a CBOM; see the `appsec` skill for the workflow and the `sonarqube` skill for the OSS sonar-cryptography/CBOMkit plugin.
 - Never treat a clean SAST crypto scan as PQC readiness; crypto negotiated inside TLS libraries and runtimes is invisible to source analysis.

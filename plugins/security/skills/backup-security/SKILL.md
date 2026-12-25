@@ -24,6 +24,14 @@ When you receive a request:
 
 4. **Recommend** -- Provide actionable guidance with specific configurations and verifiable outcomes.
 
+## Current Product State (as of December 2026)
+
+- **Veeam:** v13 is current; v12.x reaches end of support in February 2027, so plan the upgrade into any new design.
+- **Commvault Cloud:** Metallic is the earlier SaaS brand. Choose between long-term support and innovation releases.
+- **Cohesity:** NetBackup is now a Cohesity product, separate from DataProtect.
+
+Versions and builds are in each product skill.
+
 ## Technology Agent Routing
 
 Read the sibling skill when the user specifies a product or platform:
@@ -55,13 +63,13 @@ The "0 errors" requirement is often overlooked. Untested backups have an unknown
 
 ### Immutable Backups
 
-Immutability means backup data cannot be modified or deleted for a defined retention period, regardless of credentials or privileges.
+Immutability means backup data cannot be modified or deleted for a defined retention period. How far that holds against privileged users depends on the mechanism: a file-system flag can be cleared by root on the host, while S3 compliance mode cannot be shortened by any user.
 
 **Implementation approaches:**
 
 | Method | Mechanism | Vendors |
 |---|---|---|
-| Hardened Linux repository | SSH-less, single-use creds, `chattr +i` filesystem immutability | Veeam |
+| Hardened Linux repository | Single-use deployment credentials, file immutability attribute; protect root and console access | Veeam |
 | Immutable filesystem | Custom filesystem rejects writes/deletes from all interfaces including admin | Rubrik |
 | S3 Object Lock | WORM governance/compliance mode on S3-compatible storage | Veeam, Commvault, Cohesity |
 | Azure Immutable Blob Storage | Time-based retention policies on blob containers | Veeam, Commvault |
@@ -81,7 +89,7 @@ Air gapping isolates backup data from production networks to prevent ransomware 
 **Physical air gap:** Media (tape, RDX, external disk) physically disconnected and stored offsite. Highest isolation; manual process.
 
 **Logical air gap:** Automated isolation via:
-- Cloud cyber vaults (Cohesity FortKnox, Commvault Cloud Rewind target)
+- Vendor-managed cloud vaults or SaaS-hosted copies (for example Cohesity FortKnox, Commvault Cloud SaaS storage)
 - Veeam Object Storage with immutability + separate credentials
 - Rubrik archive tiers with access-controlled cloud credentials
 - Network-isolated backup infrastructure with firewall-enforced segmentation
@@ -97,7 +105,7 @@ When ransomware is confirmed or suspected:
 
 1. **Isolate infected systems** -- Disconnect from network immediately. Do not power off (preserves memory forensics). Contain blast radius.
 
-2. **Identify the infection timeline** -- Determine when encryption began. Ransomware typically dwells for 2-6 weeks before detonation. Look for:
+2. **Identify the infection timeline** -- Determine when encryption began. Attackers can be present for weeks or longer before detonation. Look for:
    - Anomaly detection alerts from backup platform (Rubrik, Cohesity DataHawk)
    - File entropy analysis
    - Backup anomaly reports
@@ -178,7 +186,7 @@ Unverified backups have unknown recoverability. Verification approaches:
 
 - Veeam: SureBackup (automated VM recovery in isolated virtual lab)
 - Rubrik: Live Mount (instant mount for verification)
-- Cohesity: DataProtect test failover
+- Cohesity: instant mass restore to an isolated test network
 - Commvault: Cleanroom Recovery (automated isolated recovery)
 
 ## Official Vendor Sources

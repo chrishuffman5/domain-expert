@@ -8,10 +8,10 @@ The NIST logical model maps to real product deployments:
 
 | NIST Component | Zscaler Implementation | Prisma Access Implementation | Cloudflare ZT Implementation |
 |---|---|---|---|
-| Policy Enforcement Point | ZPA App Connector + Client | GlobalProtect Agent | Cloudflare Tunnel + WARP Client |
+| Policy Enforcement Point | ZPA App Connector + Zscaler Client Connector | Prisma Access Agent or GlobalProtect | Cloudflare Tunnel + Cloudflare One Client |
 | Policy Administrator | ZPA Cloud | Panorama / Strata Cloud Manager | Cloudflare Zero Trust Dashboard |
 | Policy Engine | ZPA Access Policies | Prisma Access Policies | Cloudflare Access Rules |
-| Data Sources | ZIA + ISDB + Identity | Cortex Data Lake | Cloudflare Radar |
+| Data Sources | Identity provider, device posture, ZIA signals | Identity provider, device posture, Strata Logging Service | Identity provider, device posture checks |
 
 ### Zero Trust vs. Traditional Perimeter
 
@@ -48,7 +48,7 @@ Micro-segmentation is a core ZT technique that divides the network into small zo
 Traditional security focused on North-South (perimeter) traffic. ZT addresses East-West (lateral movement):
 - Service mesh (Istio, Consul Connect) for microservice-to-microservice mTLS
 - ZTNA application connectors that only allow authorized user-to-application connections
-- Workload segmentation agents (Illumio ASP, Akamai Guardicore)
+- Workload segmentation agents (Illumio Segmentation, Akamai Guardicore Segmentation)
 
 ## Software-Defined Perimeter (SDP) Protocol
 
@@ -89,23 +89,18 @@ Initiating Host (Client)          SDP Controller          Accepting Host (Server
 SASE relies on a global network of PoPs that serve as distributed PEPs.
 
 **PoP requirements for SASE:**
-- Close to users (< 20ms latency) — rule of thumb: PoP within same metro area
+- Close to users (low latency); measure from real user locations
 - Direct peering with major cloud providers (AWS, Azure, GCP)
 - Direct peering with SaaS providers (Microsoft 365, Salesforce, Workday)
 - High availability (N+2 redundancy within each PoP, failover between PoPs)
 - Full security stack processing in each PoP (SSL inspection, malware scanning, DLP, CASB)
 
-**PoP count comparison (approximate, 2024):**
-- Zscaler: 150+ data centers globally
-- Cloudflare: 300+ cities globally
-- Netskope: 75+ PoPs
-- Palo Alto Prisma Access: 110+ PoPs
-- Cato Networks: 80+ PoPs
+Do not compare vendors by PoP or data center counts alone: each counts differently. Check each platform skill and the vendor's current location list, and test latency and feature availability at the sites you need.
 
 ### Traffic Steering Methods
 
 **Client-based (endpoint agent):**
-Agent (ZPA Client/WARP/GlobalProtect) on endpoint intercepts traffic and tunnels to nearest PoP.
+Agent (Zscaler Client Connector, Cloudflare One Client, Prisma Access Agent/GlobalProtect) on endpoint intercepts traffic and tunnels to nearest PoP.
 - Advantage: Strongest security, device posture assessment, works for all apps
 - Disadvantage: Requires MDM/software distribution, doesn't cover IoT/unmanaged devices
 
@@ -143,7 +138,7 @@ Benefits: Reduced latency (no re-encryption between stages), consistent policy a
 
 ## SSL/TLS Inspection
 
-SSL inspection is required for full SASE/SWG effectiveness since ~95% of web traffic is now HTTPS.
+SSL inspection is required for full SASE/SWG effectiveness because nearly all web traffic is HTTPS.
 
 ### How SSL Inspection Works
 
@@ -217,10 +212,10 @@ Forward to SaaS app
 | Block upload to unsanctioned apps | Allow `box.company.com`, block all other cloud storage upload |
 | Watermark downloads | Auto-watermark downloaded documents with username/date |
 | Block share externally | Intercept Google Drive share dialog, block if recipient is external |
-| Enforce DRM on download | Apply Azure Information Protection label on SaaS downloads |
+| Enforce DRM on download | Apply Microsoft Purview sensitivity labels to SaaS downloads |
 
-**Microsoft Tenant Restrictions v2:**
-For M365, SASE can inject `Restrict-Access-To-Tenants` header in HTTP requests, forcing the client to only authenticate to the corporate tenant — preventing access to personal Microsoft accounts or other tenants through the corporate connection.
+**Microsoft Entra tenant restrictions:**
+For Microsoft 365, the proxy can keep users from signing in to other tenants. With tenant restrictions v2 the policy is configured in Entra ID and the proxy injects `sec-Restrict-Tenant-Access-Policy: <DirectoryID>:<policyGUID>`. The older v1 method injects `Restrict-Access-To-Tenants` and `Restrict-Access-Context`; plan new deployments on v2.
 
 ### API CASB Integration
 
@@ -334,10 +329,10 @@ Remote User ─── SASE Agent ─── SASE PoP ─── Internet/Private A
 ```
 
 **Single-vendor SASE (Cato model):**
-Cato Networks built SD-WAN and SSE as a single platform from the ground up. Single agent, single policy, single console.
+Cato offers SD-WAN and SSE as one platform with a shared policy and console.
 
 **Multi-vendor SASE:**
-Most enterprises combine a separate SD-WAN vendor (Cisco Meraki, Aruba, Velocloud) with a security vendor (Zscaler, Netskope). Requires integration work and dual management planes.
+Most enterprises combine a separate SD-WAN vendor (for example Cisco Meraki, HPE Aruba Networking, VeloCloud) with a security vendor (Zscaler, Netskope). Requires integration work and dual management planes.
 
 ## Identity Integration
 
@@ -346,10 +341,10 @@ Zero Trust depends entirely on strong identity as the primary trust signal.
 ### Identity Providers (IdP)
 
 **Enterprise IdPs:**
-- Microsoft Entra ID (formerly Azure AD) — dominant in M365 environments
-- Okta — IDaaS leader, SASE integration partner for all major vendors
+- Microsoft Entra ID (formerly Azure AD) — the default in Microsoft 365 environments
+- Okta — cloud identity service with SASE integrations
 - Ping Identity — Enterprise, government
-- CyberArk Identity
+- CyberArk Identity (Palo Alto Networks, Idira brand)
 - Google Identity — Google Workspace environments
 
 **SAML vs. OIDC/OAuth:**

@@ -60,15 +60,15 @@ Passive (IDS) or inline (IPS) analysis of network traffic for malicious patterns
 
 | Technology | Mode | Primary Strength | Best For |
 |---|---|---|---|
-| **Suricata** | IDS/IPS/NSM | Performance, EVE JSON, protocol parsers | High-throughput, structured logging, SIEM integration |
+| **Suricata** (8.0 supported; 7.0 is end of life) | IDS/IPS/NSM | Performance, EVE JSON, protocol parsers | High-throughput, structured logging, SIEM integration |
 | **Snort 3** | IDS/IPS | Talos rules, OpenAppID, hyperscan | Cisco ecosystem, Talos threat intel subscribers |
 | **Zeek** | Passive NSM | Protocol analysis, scripting, structured logs | Network forensics, threat hunting, behavioral analytics |
 
 **Key decision factors:**
-- **Throughput requirements** -- Suricata multi-threaded scales better than Snort on multi-core hardware
+- **Throughput requirements** -- Suricata and Snort 3 are both multi-threaded; benchmark both with your rules and traffic
 - **Detection approach** -- Rules-based (Suricata/Snort) vs. behavioral/scripting (Zeek). Deploy both for full coverage.
 - **Logging needs** -- Zeek produces richer metadata logs; Suricata EVE JSON covers alerts + metadata
-- **Operational maturity** -- Snort has the largest community and simplest rules; Zeek requires scripting skills
+- **Operational maturity** -- Suricata and Snort are rule-driven; Zeek requires scripting skills
 - **Existing SIEM** -- All three integrate with Splunk/Elastic/Sentinel; verify connector quality
 
 ### Network Access Control (NAC)
@@ -78,14 +78,14 @@ Controls which devices can connect to the network, based on identity, device pos
 | Technology | Vendor | Primary Strength | Best For |
 |---|---|---|---|
 | **Cisco ISE** | Cisco | Comprehensive 802.1X, TrustSec SGT, pxGrid | Cisco network environments, large enterprise |
-| **Aruba ClearPass** | HPE/Aruba | Multi-vendor support, OnGuard posture, API | Mixed-vendor networks, Aruba wireless |
-| **FortiNAC** | Fortinet | Agentless profiling, FortiGate integration | Fortinet-heavy environments, OT/IoT |
+| **HPE Aruba Networking ClearPass** | HPE | Multi-vendor support, OnGuard posture, API | Mixed-vendor networks, Aruba wireless |
+| **FortiNAC-F** | Fortinet | Agentless profiling, FortiGate integration | Fortinet-heavy environments, OT/IoT |
 
 **Key decision factors:**
 - **Network vendor** -- ISE is best in Cisco shops; ClearPass excels in mixed-vendor environments
 - **OT/IoT presence** -- All three support IoT profiling; FortiNAC has strong agentless options
-- **Posture assessment** -- ISE (AnyConnect), ClearPass (OnGuard), FortiNAC (persistent/dissolvable agents)
-- **Cloud NAC** -- ISE has cloud-delivered options (Cisco ISE on AWS/Azure); all support RADIUS cloud proxies
+- **Posture assessment** -- ISE (Cisco Secure Client, formerly AnyConnect), ClearPass (OnGuard), FortiNAC (persistent/dissolvable agents)
+- **Cloud NAC** -- ISE can run in public clouds such as AWS and Azure; confirm each vendor's current hosted and SaaS options
 
 ### Micro-Segmentation
 
@@ -93,14 +93,14 @@ Granular east-west segmentation enforced at the workload level, independent of n
 
 | Technology | Vendor | Approach | Best For |
 |---|---|---|---|
-| **Illumio** | Illumio | VEN agent + PCE, label-based policy, OS firewall enforcement | Enterprise data centers, zero trust segmentation |
+| **Illumio** | Illumio | Illumio Segmentation: VEN agent + PCE, label-based policy, OS firewall enforcement | Enterprise data centers, zero trust segmentation |
 | **Guardicore (Akamai)** | Akamai | Agent + agentless, process-level, deception | Mixed environments, incident response visibility |
 
 **Key decision factors:**
 - **Environment** -- Both work in hybrid; Illumio CloudSecure and Guardicore both support cloud workloads
-- **Deception capability** -- Guardicore Centra includes honeypot/deception; Illumio does not natively
+- **Deception capability** -- Guardicore includes deception; confirm whether the other candidates do if you need it
 - **Policy model** -- Illumio's label-based model (role/app/env/loc) is more structured; Guardicore is more flexible
-- **Agent vs. agentless** -- Guardicore supports agentless (network-based visibility); Illumio requires VEN agent
+- **Agent vs. agentless** -- Workload enforcement generally needs an agent; both vendors also describe agentless visibility options, so confirm what each can enforce without one
 
 ## Detection Methodology
 
@@ -178,10 +178,10 @@ Tier 4: Threat hunting    --> Zeek + PCAP for analyst-driven investigation
 
 ### Encrypted Traffic Challenge
 
-Modern networks are 80-95% TLS encrypted. Strategies:
+Most network traffic is now TLS encrypted. Strategies:
 
 1. **TLS inspection proxy** -- Decrypt at perimeter; legal and privacy considerations apply
-2. **JA3/JA4 fingerprinting** -- Client TLS fingerprint for C2 detection without decryption (Suricata support)
+2. **JA3/JA4 fingerprinting** -- Client TLS fingerprint for C2 detection without decryption (Suricata support; prefer JA4, since JA3 hashes change with ClientHello variations)
 3. **Certificate analysis** -- Self-signed, expired, suspicious issuers (Zeek ssl.log)
 4. **Flow metadata** -- Volume, timing, duration patterns in encrypted sessions
 5. **DNS analysis** -- Pre-connection indicator; DNS-over-HTTPS creates blind spots
@@ -225,7 +225,7 @@ Modern networks are 80-95% TLS encrypted. Strategies:
 
 1. **IDS-only with no tuning** -- A default-rules IDS generating thousands of noisy alerts creates alert fatigue. Tune to your environment or the alerts become invisible.
 2. **Relying solely on north-south detection** -- Modern attacks live in east-west traffic post-breach. Lateral movement detection requires internal visibility.
-3. **Ignoring encrypted traffic** -- Without JA3, certificate analysis, and DNS monitoring, 80%+ of your traffic is a blind spot.
+3. **Ignoring encrypted traffic** -- Without JA3, certificate analysis, and DNS monitoring, most of your traffic is a blind spot.
 4. **NAC without operational process** -- NAC that blocks legitimate devices creates outage risk. Start with monitor-only mode, build device inventory, then enforce.
 5. **Micro-segmentation as a first step** -- Visibility must come before enforcement. Map application dependencies before writing deny rules.
 6. **Zeek-only for IPS** -- Zeek is a passive analysis framework; it cannot block. Pair with Suricata or firewall enforcement for prevention.
