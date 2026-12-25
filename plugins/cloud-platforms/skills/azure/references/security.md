@@ -20,7 +20,7 @@
 
 **P2 for governance-heavy organizations** -- PIM (just-in-time admin), Identity Protection, Access Reviews for compliance.
 
-**Tip:** P1 included in Microsoft 365 E3, P2 in E5. No standalone license needed if users already have these.
+**Tip:** P1 is included in Microsoft 365 E3 and Business Premium, P2 in E5. Advanced governance (lifecycle workflows and more) needs Microsoft Entra ID Governance or the Microsoft Entra Suite.
 
 ### Managed Identities
 
@@ -48,11 +48,11 @@ Every production tenant should have:
 5. **Block high-risk locations** -- use named locations for trusted networks.
 6. **Session controls** -- enforce sign-in frequency based on risk.
 
-### Entra ID B2C
+### Microsoft Entra External ID
 
 Customer-facing identity (not employee):
-- Separate tenant with customizable flows. Social providers + local accounts.
-- First 50K MAU free for MFA. $0.00325/auth beyond.
+- Use External ID (external tenant) for new work. Azure AD B2C is not sold to new customers since 2025-05-01; existing B2C tenants continue.
+- Core offering free for the first 50,000 monthly active users; add-ons are charged from the first user.
 
 ---
 
@@ -63,8 +63,8 @@ Customer-facing identity (not employee):
 | Feature | Standard | Premium |
 |---------|----------|---------|
 | Software-protected keys | Yes | Yes |
-| HSM-protected keys (FIPS 140-2 L2) | No | Yes |
-| Managed HSM | No | Separate ($3.20/hr per unit) |
+| HSM-protected keys (FIPS 140-3 Level 3) | No | Yes |
+| Managed HSM (single-tenant, FIPS 140-3 Level 3) | Separate service ($3.20/hr per unit) | Separate service |
 
 ### Pricing
 
@@ -106,7 +106,7 @@ Pulls secret at runtime via managed identity. No secrets in App Settings, ARM te
 | **Defender for Storage** | $10/storage acct/mo | Malware scanning, anomaly detection |
 | **Defender for SQL** | $15/instance/mo | SQL injection, vulnerability assessment |
 | **Defender for Key Vault** | $0.02/10K transactions | Unusual access patterns |
-| **Defender CSPM** | $5/server/mo | Attack path analysis, cloud security graph |
+| **Defender CSPM** | $5/server/mo (also billed on storage accounts, databases, serverless and container resources) | Attack path analysis, cloud security graph |
 
 **Always enable free tier.** Servers P1 ($5/mo) is cost-effective for MDE integration. Enable selectively by risk profile: Servers and SQL first, then containers, then storage.
 
@@ -122,9 +122,9 @@ Defender for Storage with malware scanning can be expensive for high-volume blob
 
 | SKU | Cost/mo | Features |
 |-----|---------|----------|
-| Developer | ~$5/day (per use) | Single connection, portal only |
-| Basic | ~$140 | 25 sessions, portal SSH/RDP |
-| Standard | ~$215 | Native client, shareable links, 50 sessions |
+| Developer | Free | One VM connection at a time, no VNet peering; not for production |
+| Basic | ~$140 | 2 instances (about 40 RDP / 80 SSH sessions) |
+| Standard | ~$215 | Native client, shareable links, scales to 50 instances |
 | Premium | ~$430 | Session recording, private-only |
 
 Developer for small dev/test. Basic for most production. Standard for native client needs.
@@ -154,7 +154,7 @@ Developer for small dev/test. Basic for most production. Standard for native cli
 
 ### Policy Initiatives
 
-- **Azure Security Benchmark (ASB):** ~200 policies. Assign to all subscriptions as baseline.
+- **Microsoft cloud security benchmark (MCSB):** ~200 policies. Assign to all subscriptions as baseline.
 - **CIS Azure Foundations, NIST 800-53, PCI-DSS, HIPAA:** Regulatory frameworks.
 - Policy evaluation is free. Remediation may create billable resources.
 
@@ -209,7 +209,8 @@ Policies and RBAC cascade to child subscriptions. Use Azure Landing Zones (ALZ) 
 
 ### Microsoft Sentinel (SIEM/SOAR)
 
-- Pay-as-you-go: ~$2.46/GB/day. 100 GB/day commitment: ~$1.96/GB (20% savings).
+- Use it in the Microsoft Defender portal: Azure portal support ends after 2027-03-31.
+- Pay-as-you-go: ~$2.46/GB. 100 GB/day commitment: ~$1.96/GB (20% savings).
 - **Free sources:** Azure Activity Logs, Office 365 audit logs, Defender alerts.
-- **Cost optimization:** Filter noise before ingestion. Basic Logs ($0.60/GB) for verbose logs. Archive after 90 days.
+- **Cost optimization:** Filter noise before ingestion. Basic table plan ($0.60/GB) for verbose logs. Move to long-term retention after 90 days.
 - Adopt when you have a dedicated security operations team. Defender alerts + Log Analytics may suffice for smaller teams.

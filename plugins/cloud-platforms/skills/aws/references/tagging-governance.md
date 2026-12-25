@@ -137,7 +137,7 @@ A tag policy is JSON rooted at a fixed `"tags"` key. Per tag: a policy key (matc
 
 > Source: https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_supported-resources-enforcement.html (official)
 
-Support is enumerated **per service and per resource type**, with separate columns for basic-compliance reporting, basic-compliance enforcement, required-tag-key reporting, and IaC enforcement. Confirmed enforcement-capable examples include `acm:certificate`, `lambda:function`, `secretsmanager:secret`, `ssm:document`, `dynamodb:table`, and `appmesh:mesh`. **Many resource types support reporting only** with no enforcement column checked at all — enforcement coverage is materially narrower than reporting coverage.
+Support is enumerated **per service and per resource type**, with separate columns for basic-compliance reporting, basic-compliance enforcement, required-tag-key reporting, and IaC enforcement. Confirmed enforcement-capable examples include `acm:certificate`, `lambda:function`, `secretsmanager:secret`, `ssm:document`, and `dynamodb:table`. **Many resource types support reporting only** with no enforcement column checked at all — enforcement coverage is materially narrower than reporting coverage.
 
 **Directive: never promise `enforced_for` works on an arbitrary resource type.** Check the supported-resources page (or the visual policy editor, which only lists enforceable types) first. Use the `ALL_SUPPORTED` wildcard per service rather than enumerating individual types.
 
@@ -274,7 +274,7 @@ Hard constraints: **one backfill request at a time**, **one new request per 24 h
 - `aws:`-prefixed and `aws:marketplace:isv:`-prefixed tags do not count against the 50-tags-per-resource quota.
 - "Null tag values will not appear in Cost Explorer and AWS Budgets."
 - **Org-move gotcha:** "When an account moves to another organization as a member, previously activated cost allocation tags for that account lose their 'active' status and need to be activated again by the new management account."
-- The `awsApplication` tag from Service Catalog AppRegistry is auto-added and auto-activated, but once manually deactivated it does **not** auto-reactivate.
+- AppRegistry and the console's myApplications are closed to new customers; do not build a new tagging scheme on them. For existing users, the `awsApplication` tag from Service Catalog AppRegistry is auto-added and auto-activated, but once manually deactivated it does **not** auto-reactivate.
 - Non-ASCII characters require standard base-64 encoding by the customer — "Billing and Cost Management does not encode or decode your tag for you."
 
 ### The confusion to pre-empt
@@ -359,5 +359,7 @@ For tagging specifically, an aggregator is how you view `required-tags` rule com
 - https://docs.aws.amazon.com/resource-explorer/latest/userguide/manage-service-multi-account.html
 - https://docs.aws.amazon.com/ARG/latest/userguide/gettingstarted-query.html
 - https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html
+- https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html
+- https://docs.aws.amazon.com/general/latest/gr/full_shutdown_services.html
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08; lifecycle, quota and pricing items re-checked December 2026

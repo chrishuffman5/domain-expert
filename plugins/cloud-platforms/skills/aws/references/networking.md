@@ -35,6 +35,7 @@ Plan CIDRs before deployment: overlapping ranges permanently block VPC peering a
 - **Hourly: $0.045/hour x 730 = $32.85/month per NAT Gateway.**
 - **Data processing: $0.045/GB.**
 - **HA pattern (one per AZ, three AZs): 3 x $32.85 = $98.55/month** before a single byte of data processing.
+- **Regional NAT gateway** (`--availability-mode regional`): one NAT gateway ID per VPC that expands and contracts across AZs with the workload, with no public subnet needed. It bills the hourly charge **per AZ** it covers, so it simplifies HA without lowering the hourly cost. Prefer it for new public egress. Keep zonal gateways for private NAT, which regional mode does not support. Expansion into a new AZ can take up to 60 minutes; traffic crosses AZs until then. Source: https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html
 
 | Strategy | Effect | Tradeoff |
 |---|---|---|
@@ -144,7 +145,7 @@ Resolver endpoints ride on top of existing hybrid connectivity; they do not prov
 | | Direct Connect | Site-to-Site VPN |
 |---|---|---|
 | Transport | Dedicated circuit, 802.1Q VLANs over private IP | IPsec over the public internet |
-| Bandwidth | Dedicated 1/10/100 Gbps ports; hosted 50 Mbps-10 Gbps; up to 4x1/10 Gbps or 2x100 Gbps in a LAG | **1.25 Gbps per tunnel**, aggregable to ~50 Gbps via ECMP across a Transit Gateway |
+| Bandwidth | Dedicated 1/10/100 Gbps ports, 400 Gbps at select locations; hosted 50 Mbps-10 Gbps; up to 4x1/10 Gbps or 2x100 Gbps in a LAG | **Up to 1.25 Gbps per standard tunnel or 5 Gbps per large bandwidth tunnel**; aggregate tunnels with ECMP (BGP only) on a Transit Gateway |
 | Latency | Consistent | Variable (internet path) |
 | Encryption | **Not encrypted by default** — MACsec on 10/100 Gbps dedicated connections, or a VPN over the connection at 1 Gbps or below | IPsec by default |
 | Provisioning | Physical lead time | Minutes |
@@ -159,6 +160,8 @@ Virtual interface types: **public** (AWS public endpoints), **transit** (to a Tr
 - Not running BGP is listed as its own anti-pattern — physical redundancy without dynamic routing does not deliver automatic reroute.
 
 **VPN as a DX backup** is AWS's explicitly recommended cost-effective pattern: Site-to-Site VPN terminating on a Transit Gateway, with ECMP across tunnels, while "AWS Direct Connect is still the most effective choice for minimizing network disruptions and providing stable connectivity." For VPN HA on its own, use **two tunnels per connection terminating in different AZs**, redundant customer-gateway hardware, and ideally physically diverse ISP paths.
+
+**Many small sites:** a **Site-to-Site VPN Concentrator** (on Transit Gateway or Cloud WAN) takes up to 100 remote sites at up to 100 Mbps per tunnel. Source: https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html
 
 **DX + VPN combined** answers the "dedicated bandwidth *and* hard encryption-in-transit requirement" case at port speeds where MACsec is unavailable: a public VIF reaches the Site-to-Site VPN endpoint, and the IPsec tunnel runs over the dedicated connection.
 
@@ -275,5 +278,7 @@ GWLB consumers additionally pay for the **GWLB endpoint** ($0.01/hour plus $0.00
 - https://aws.amazon.com/elasticloadbalancing/pricing/
 - https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html
 - https://docs.aws.amazon.com/elasticloadbalancing/latest/network/network-load-balancers.html
+- https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html
+- https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08; lifecycle, quota and pricing items re-checked December 2026

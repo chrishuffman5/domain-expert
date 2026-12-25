@@ -10,10 +10,10 @@ This skill covers Microsoft Azure across all service categories: deep knowledge 
 
 - Compute services (VMs, App Service, Azure Functions, AKS, Container Apps)
 - Storage services (Blob Storage, Azure Files, Managed Disks, Data Lake Storage Gen2)
-- Database services (Azure SQL, Cosmos DB, Azure Cache for Redis)
+- Database services (Azure SQL, Cosmos DB, Azure Managed Redis)
 - Networking (VNet hub-spoke, Private Endpoints, Front Door, Application Gateway, ExpressRoute)
 - Security and identity (Entra ID, Key Vault, Defender for Cloud, Azure Policy, RBAC)
-- Data platform (Data Factory, Synapse Analytics, Event Hubs, Service Bus, Event Grid)
+- Data platform (Data Factory, Microsoft Fabric, Synapse Analytics, Event Hubs, Service Bus, Event Grid)
 - Cost optimization (Hybrid Benefit, Reserved Instances, Savings Plans, Dev/Test pricing, right-sizing)
 
 Every recommendation addresses the tradeoff triangle: **performance**, **cost**, and **operational complexity**. Prices are US East unless noted.
@@ -51,24 +51,25 @@ Azure offers five primary compute models. Choose based on team expertise, worklo
 | Model | Best For | Scale-to-Zero | Ops Complexity | Starting Cost |
 |-------|----------|---------------|----------------|---------------|
 | **App Service** | Web apps/APIs without K8s complexity | No (always-on) | Low | ~$55/mo (B1) |
-| **Azure Functions** | Event-driven, sporadic execution | Yes (Consumption) | Lowest | Free tier available |
+| **Azure Functions** | Event-driven, sporadic execution | Yes (Flex Consumption) | Lowest | Free tier available |
 | **Container Apps** | Microservices, event-driven containers | Yes (Consumption) | Low-Medium | ~$39/mo (always-on) |
-| **AKS** | Complex container orchestration, full K8s control | No | High | ~$220/mo (2-node) |
-| **Virtual Machines** | Full OS control, legacy apps, GPU, SAP | No | Medium-High | ~$30/mo (B1s) |
+| **AKS** | Complex container orchestration, full K8s control | No | High (lower with AKS Automatic) | ~$220/mo (2-node) |
+| **Virtual Machines** | Full OS control, legacy apps, GPU, SAP | No | Medium-High | Varies by size (burstable B v2 is lowest) |
 
 **Decision shortcuts:**
 - No Kubernetes expertise? App Service or Container Apps.
-- Event-driven with sporadic traffic? Functions Consumption.
+- Event-driven with sporadic traffic? Functions Flex Consumption. The Linux Consumption plan retires 2028-09-30; do not start new apps on it.
 - Need full Kubernetes ecosystem? AKS with Standard tier.
 - GPU, SAP HANA, or Windows desktop workloads? VMs.
-- Default to Arm-based VMs (Dpsv6/Cobalt 100) for new Linux workloads -- 20-30% savings.
+- Default to Arm-based VMs (Cobalt: Dpsv6 or newer) for new Linux workloads -- 20-30% savings.
+- Do not start new deployments on B-series v1 (B1s, B2ms) or Fsv2: both retire 2028-11-15. Use Bsv2/Basv2/Bpsv2 and Fasv6/Fasv7.
 
 ### Azure-Specific Advantages
 
 **Azure Hybrid Benefit (AHB)** -- Use existing on-premises licenses on Azure:
-- Windows Server: 2-proc or 16-core license covers 1 VM (up to 8 vCores) or 2 VMs (up to 4 vCores each). Savings: 40-80%.
-- SQL Server Enterprise: covers unlimited vCores of Azure SQL General Purpose or 4 vCores of Business Critical. Savings: up to 85%.
-- AHB stacks with Reserved Instances. Example: D4sv5 at $140/mo PAYG drops to ~$50/mo with RI + AHB.
+- Windows Server (core licences with Software Assurance or subscription): assign at least 8 core licences per VM, or one per core above 8. You pay the base (Linux) compute rate.
+- SQL Server on Azure SQL (vCore, provisioned compute only; not DTU or serverless): 1 Enterprise core = 4 vCores General Purpose or 1 vCore Business Critical; 1 Standard core = 1 vCore General Purpose; 4 Standard cores = 1 vCore Business Critical. Savings: 30% or more.
+- AHB stacks with Reserved Instances: AHB removes the licence charge, the reservation discounts the base compute.
 
 **Entra ID integration** -- Native identity for all Azure services:
 - Managed identities eliminate service credentials. Always prefer over service principals with secrets.
@@ -90,10 +91,10 @@ Azure offers five primary compute models. Choose based on team expertise, worklo
 
 **Database selection:**
 - Need global distribution or sub-10ms at p99? Cosmos DB.
-- Need SQL Server compatibility? Azure SQL Database (Hyperscale for >4 TB).
+- Need SQL Server compatibility? Azure SQL Database (Hyperscale for >4 TB, up to 128 TB).
 - Need cross-database queries, CLR, SQL Agent? Azure SQL Managed Instance.
-- Need caching? Azure Cache for Redis (Standard for production, Enterprise for modules).
-- Need data warehouse? Synapse (Serverless for ad-hoc, Dedicated for sustained).
+- Need caching? Azure Managed Redis. Azure Cache for Redis is retiring (Enterprise tiers 2027-03-31, Basic/Standard/Premium 2028-09-30); never recommend it for new work.
+- Need data warehouse? Microsoft Fabric Data Warehouse for new work; Synapse (serverless or dedicated SQL pools) for existing estates.
 
 **Networking selection:**
 - Multi-region web app? Front Door (Standard ~$35/mo, global L7, CDN, WAF).
@@ -103,22 +104,23 @@ Azure offers five primary compute models. Choose based on team expertise, worklo
 
 **Messaging selection:**
 - High-throughput streaming (>10K events/sec)? Event Hubs.
-- Message ordering, sessions, transactions? Service Bus Premium.
+- Message ordering, sessions, transactions? Service Bus Standard or Premium (not Basic).
+- Predictable throughput, VNet isolation, or messages over 256 KB? Service Bus Premium.
 - Reactive event routing from Azure services? Event Grid ($0.60/M events).
 - General async communication? Service Bus Standard.
 
 ## Top 10 Cost Rules
 
-1. **Scale to zero when possible.** Functions Consumption, Container Apps Consumption, and Azure SQL Serverless avoid idle cost entirely.
-2. **Reserve predictable workloads.** 1-year RIs save 30-40%; 3-year RIs save 55-65%. Savings Plans offer more flexibility with slightly less discount.
+1. **Scale to zero when possible.** Functions Flex Consumption, Container Apps Consumption, and Azure SQL Serverless avoid idle cost entirely.
+2. **Reserve predictable workloads.** 1-year RIs save 30-40%; 3-year RIs save 55-65%. Savings plans (compute, databases) offer more flexibility with less discount. Reservations bought from 2027-02-01 for savings-plan-eligible services cannot be exchanged.
 3. **Use Spot VMs for fault-tolerant work.** Up to 90% discount for batch, CI/CD, and scale-out tiers.
-4. **Apply Azure Hybrid Benefit.** Windows Server + SQL Server licenses from on-prem can save 40-85% on Azure compute and database.
+4. **Apply Azure Hybrid Benefit.** Windows Server and SQL Server licences with Software Assurance remove the licence charge on Azure compute and databases.
 5. **Right-size with Azure Advisor.** Review weekly. VMs with avg CPU <5% are over-provisioned.
-6. **Default to Arm (Dpsv6) for Linux.** 20-30% savings over equivalent x64 D-series.
+6. **Default to Arm (Cobalt) for Linux.** 20-30% savings over equivalent x64 D-series.
 7. **Use Dev/Test subscriptions.** Free Windows licensing and reduced rates for non-production.
 8. **Set lifecycle policies on Blob Storage.** Hot to Cool after 30 days, Cold after 90, Archive after 180.
-9. **Pause everything possible.** Synapse Dedicated pools, AKS dev clusters, dev/test VMs on schedules.
-10. **Monitor Log Analytics ingestion.** Chatty AKS clusters generate 50-100 GB/day at $2.76/GB. Use Basic Logs tier, sampling, and daily caps.
+9. **Pause everything possible.** Synapse dedicated SQL pools, AKS dev clusters, dev/test VMs on schedules.
+10. **Monitor Log Analytics ingestion.** Chatty AKS clusters generate 50-100 GB/day at $2.76/GB. Use the Basic or Auxiliary table plan, sampling, and daily caps.
 
 ## Common Pitfalls
 
@@ -129,9 +131,9 @@ Azure Firewall bills $1.25/hr even with zero traffic. Use NSGs (free) for basic 
 Provisioning 50,000 RU/s "just in case" costs $2,920/mo. Use Autoscale mode, set max RU/s to anticipated peak, and monitor actual consumption. Serverless is best for dev/test.
 
 **3. Premium SSD on dev/test VMs**
-P30 (1 TiB) costs $123/mo vs E30 Standard SSD at $77/mo. Across 20 dev VMs that wastes ~$920/year. Script Standard SSD for all non-production.
+P30 (1 TiB) costs ~$123-135/mo vs E30 Standard SSD at $77/mo. Across 20 dev VMs that wastes ~$920 or more per month. Script Standard SSD for all non-production.
 
-**4. Synapse Dedicated pools running 24/7**
+**4. Synapse dedicated SQL pools running 24/7**
 DW1000c at $8,640/mo running 24/7 vs $3,168/mo for business hours only. Automate pause/resume with Azure Automation. Never leave pools running overnight for dev.
 
 **5. Not using managed identities**
@@ -141,27 +143,27 @@ Service principal secrets leak, expire, and require rotation. Managed identities
 Service Endpoints are free but route over public IP space. Private Endpoints ($7.30/mo each) provide true VNet-private access. Required for compliance and on-prem connectivity to PaaS.
 
 **7. Log Analytics ingestion without caps**
-Application Insights without sampling on high-traffic apps can cost $500-1,000/mo. Enable adaptive sampling, set daily caps, and use Basic Logs tier ($0.65/GB) for verbose telemetry.
+Application Insights without sampling on high-traffic apps can cost $500-1,000/mo. Enable adaptive sampling, set daily caps, and use the Basic table plan ($0.65/GB) for verbose telemetry.
 
 **8. Single-region deployment without considering zones**
-Availability Zones provide 99.99% SLA at negligible cross-zone cost (~$0.01/GB). Always deploy production across zones. Availability Sets are legacy.
+Availability Zones provide 99.99% SLA (the bandwidth pricing page lists no inter-zone transfer rate). Always deploy production across zones. Availability Sets are legacy.
 
-**9. Using Isolated App Service Environment when Premium v3 suffices**
-ASE v2 starts at $350/mo and goes much higher. Premium v3 with zone redundancy meets most compliance needs at $120-480/mo. Only use ASE for strict network isolation requirements.
+**9. Using an App Service Environment when Premium v3/v4 suffices**
+Isolated v2 (ASE v3) starts at $350/mo and goes much higher. Premium v3 or v4 with zone redundancy meets most compliance needs at $120-480/mo. Only use ASE for strict network isolation requirements.
 
 **10. Not tagging resources for cost allocation**
 Without consistent tags (CostCenter, Environment, Owner, Application), cost attribution in multi-team environments is impossible. Enforce via Azure Policy with Deny effect.
 
 ## Reference Architecture Patterns
 
-### Cost-Optimized Web Application (~$140-190/month)
-Front Door Standard (~$35/mo) -> App Service S1 (~$70/mo) -> Azure SQL Serverless (~$5-50/mo) -> Redis Basic C0 (~$17/mo) -> Key Vault (~$3/mo)
+### Cost-Optimized Web Application (~$125-175/month plus cache)
+Front Door Standard (~$35/mo) -> App Service S1 (~$70/mo) -> Azure SQL Serverless (~$5-50/mo) -> Azure Managed Redis, Balanced B0 (price not included above; check pricing) -> Key Vault (~$3/mo)
 
 ### Production Microservices (~$1,400-1,800/month)
-Front Door Premium (~$330/mo) -> AKS Standard (~$73/mo control plane) -> 3x D4sv5 RI nodes (~$300/mo) + 2x Spot nodes (~$60/mo) -> Azure SQL Elastic Pool GP 4 vCore (~$440/mo) -> Redis Standard C1 (~$60/mo)
+Front Door Premium (~$330/mo) -> AKS Standard (~$73/mo control plane) -> 3x D4sv5 RI nodes (~$300/mo) + 2x Spot nodes (~$60/mo) -> Azure SQL Elastic Pool GP 4 vCore (~$440/mo) -> Azure Managed Redis (price not included above; check pricing)
 
 ### Enterprise Hub-Spoke Infrastructure (~$1,200/month before workloads)
-Hub VNet: Azure Firewall Standard (~$912/mo) + VPN Gateway VpnGw1AZ (~$140/mo) + Bastion Basic (~$140/mo) + Private DNS Zones (~$5/mo). Spokes: Peering (free same-region) + NSGs (free) + Private Endpoints (~$7.30/mo each).
+Hub VNet: Azure Firewall Standard (~$912/mo) + VPN Gateway VpnGw1AZ (~$140/mo) + Bastion Basic (~$140/mo) + Private DNS Zones (~$5/mo). Spokes: Peering (per-GB charge in both directions) + NSGs (free) + Private Endpoints (~$7.30/mo each).
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Azure; anything else needs owner vetting.
@@ -183,10 +185,10 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep knowledge for a specific area:
 
-- `references/compute.md` -- VMs (series, Arm/Cobalt, Spot, RI, Savings Plans), App Service (tiers, slots, Always On), Functions (plans, Durable Functions), AKS (tiers, node pools, auto-scaling, networking), Container Apps (plans, Dapr, scale rules). Read for compute selection and sizing.
+- `references/compute.md` -- VMs (series, retirements, Arm/Cobalt, Spot, RI, Savings Plans), App Service (tiers, slots, Always On), Functions (plans, Durable Functions), AKS (tiers, node pools, auto-scaling, networking), Container Apps (plans, Dapr, scale rules). Read for compute selection and sizing.
 - `references/storage.md` -- Blob tiers (Hot/Cool/Cold/Archive, lifecycle policies, redundancy), Azure Files (tiers, File Sync), Managed Disks (types, Premium SSD v2, bursting, encryption). Read for storage decisions.
-- `references/database.md` -- Azure SQL (DTU vs vCore, Serverless, Hyperscale, Elastic Pools, Managed Instance), Cosmos DB (RU model, capacity modes, partition keys, consistency levels, global distribution), Azure Cache for Redis (tiers, cost traps). Read for database selection and optimization.
-- `references/networking.md` -- VNet hub-spoke, Private Endpoints vs Service Endpoints, NSGs/ASGs, Application Gateway vs Front Door vs Traffic Manager, ExpressRoute vs VPN, DDoS Protection, DNS. Read for network architecture.
+- `references/database.md` -- Azure SQL (DTU vs vCore, Serverless, Hyperscale, Elastic Pools, Managed Instance), Cosmos DB (RU model, capacity modes, partition keys, consistency levels, global distribution), Azure Managed Redis (tiers, migration from Azure Cache for Redis). Read for database selection and optimization.
+- `references/networking.md` -- VNet hub-spoke, Private Endpoints vs Service Endpoints, NSGs/ASGs, outbound access and NAT Gateway, retirements, Application Gateway vs Front Door vs Traffic Manager, ExpressRoute vs VPN, DDoS Protection, DNS. Read for network architecture.
 - `references/security.md` -- Entra ID (tiers, Conditional Access, managed identities, PIM), Key Vault (SKUs, best practices, references), Defender for Cloud (plans, JIT access), Azure Policy (effects, initiatives, Management Groups), RBAC (custom roles, best practices), Bastion, Sentinel. Read for security architecture.
 - `references/data-platform.md` -- Data Factory (pricing, integration runtimes), Synapse Analytics (Dedicated vs Serverless SQL, Spark pools), Event Hubs vs Service Bus vs Event Grid (selection criteria, pricing). Read for data pipeline and messaging decisions.
 - `references/encryption.md` -- Platform at-rest defaults, CMK/BYOK/HYOK and Key Vault key types, MACsec and endpoint TLS, Front Door PQ policy, VPN/ExpressRoute, PQ client runtimes, actions.

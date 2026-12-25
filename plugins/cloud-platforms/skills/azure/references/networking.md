@@ -29,8 +29,8 @@ The recommended enterprise network topology on Azure:
 
 | Type | Data Transfer Cost | Latency |
 |------|-------------------|---------|
-| Same-region | Free | Sub-ms |
-| Cross-region (global) | $0.01/GB each direction | 1-10ms |
+| Same-region | Per GB, ingress and egress | Sub-ms |
+| Cross-region (global) | Higher per-GB rate, varies by zone | 1-10ms |
 
 Peering is non-transitive: Spoke A <-> Hub <-> Spoke B requires hub firewall/NVA or explicit Spoke A <-> Spoke B peering. Cross-region peering adds up for chatty workloads -- co-locate dependent services.
 
@@ -68,7 +68,28 @@ Stateful packet filters at subnet or NIC level:
 - `/24` (256 addresses) is common. Azure reserves 5 per subnet.
 - Dedicate subnets for: AKS, App Service VNet integration, Firewall, Gateway, Bastion, Private Endpoints.
 - AKS with Azure CNI (non-overlay) needs substantial IP space.
-- Never use subnets smaller than `/27`.
+- Avoid subnets smaller than `/27` unless a service documents a smaller size (the platform minimum is `/29`).
+
+### Outbound Access
+
+Subnets in new VNets created with API versions released after 2026-03-31 are private by default: VMs get no default outbound IP. Configure an explicit method (NAT Gateway, Load Balancer outbound rules, instance public IP, or firewall/NVA via UDR). Existing VNets are unchanged.
+
+| NAT Gateway SKU | Zones | Throughput | Notes |
+|---|---|---|---|
+| Standard | Zonal | 50 Gbps | IPv4 only |
+| **StandardV2** (default choice for new) | Zone redundant | 100 Gbps | IPv6, NAT64, flow logs; same price; needs StandardV2 public IPs; no in-place upgrade; not in every region |
+
+Source: https://learn.microsoft.com/en-us/azure/nat-gateway/nat-sku
+
+### Retirements to Check in Existing Estates
+
+| Item | Status | Move to |
+|---|---|---|
+| Basic Load Balancer, Basic public IP | Retired 2025-09-30 | Standard SKU |
+| Application Gateway v1 | Retired 2026-04-28 | Application Gateway v2 |
+| VPN Gateway VpnGw1-5 without AZ | No new creation since 2025-11-01; deprecated after September 2026 | VpnGw1AZ-5AZ |
+| Front Door (classic) | Retires 2027-03-31; no new profiles | Front Door Standard/Premium |
+| CDN Standard from Microsoft (classic) | Retires 2027-09-30 (Edgio CDN already retired) | Front Door Standard/Premium |
 
 ---
 
@@ -146,7 +167,7 @@ Connect two on-prem sites via Microsoft backbone. ~$0.05/GB additional.
 | Tier | Cost | Protection |
 |------|------|------------|
 | Infrastructure (default) | Free | Basic L3/L4 for all public IPs |
-| Network Protection | ~$2,944/mo per VNet (100 public IPs) | Adaptive tuning, metrics, DDoS response team, cost guarantee |
+| Network Protection | ~$2,944/mo per plan (covers 100 public IPs) | Adaptive tuning, metrics, DDoS response team, cost guarantee |
 | IP Protection | ~$199/mo per public IP | Same as Network but per-IP. No response team or cost guarantee |
 
 - Free tier handles most volumetric attacks.

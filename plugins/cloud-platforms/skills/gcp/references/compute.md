@@ -6,23 +6,22 @@
 
 ### Machine Type Families
 
-| Family | Series | Use Case | vCPU:Memory |
-|--------|--------|----------|-------------|
-| General Purpose | E2 | Cost-optimized, dev/test | 1:0.5-8 GB |
-| General Purpose | N2/N2D | Balanced production | 1:1-8 GB |
-| General Purpose | N4 | Latest gen (Emerald Rapids) | 1:1-8 GB |
-| Compute Optimized | C3/C3D | HPC, gaming, single-thread | 1:2-4 GB |
-| Memory Optimized | M3 | SAP HANA, in-memory DBs | 1:14.9 GB |
-| Accelerator Optimized | A2 | ML training (A100 GPUs) | Fixed configs |
-| Accelerator Optimized | A3 | ML training (H100, 200Gbps GPU-GPU) | Fixed configs |
-| Accelerator Optimized | G2 | ML inference (L4 GPUs) | Fixed configs |
+| Family | Series | Use Case |
+|--------|--------|----------|
+| General purpose | N4, N4A (Axion Arm), N4D (AMD Turin), C4 (Intel), C4A (Axion Arm), C4D (AMD Turin), C3, C3D | Current-generation production workloads |
+| General purpose (earlier / cost-optimized) | E2, N2, N2D, N1, T2A, T2D | Dev/test, existing fleets, scale-out |
+| Compute optimized | H4D, H3, C2D, C2 | HPC, CPU-bound batch |
+| Memory optimized | M4, M4N, M3, M2, M1, X4 | SAP HANA, large in-memory databases |
+| Accelerator optimized | A4X, A4, A3, A2, G4, G2 | Training and inference (G4: RTX PRO 6000, G2: L4) |
+| Storage optimized | Z3 | Local-SSD-heavy databases and analytics |
 
-### Custom Machine Types (Unique to GCP)
+N4 runs on Intel Emerald Rapids; C4 is the newer Intel series. Newer series often support only Hyperdisk, so pass `--boot-disk-type=hyperdisk-balanced` and check the series page.
 
-Specify exact vCPU (1-96) and memory (0.9-6.5 GB per vCPU). Eliminates over-provisioning.
-- Extended memory: up to 12 GB/vCPU for memory-intensive workloads.
-- Available for N1, N2, N2D, E2 families.
-- No equivalent in AWS/Azure -- they force fixed instance sizes.
+### Custom Machine Types
+
+Specify vCPU and memory instead of a predefined size (`--custom-cpu`, `--custom-memory`, `--custom-vm-type`, default `n1`).
+- Extended memory (`--custom-extensions`) for memory-intensive workloads.
+- Not every series supports custom sizes, and vCPU/memory ratios differ; check the machine-type docs.
 
 ### Pricing Reference (on-demand, per hour)
 
@@ -34,34 +33,26 @@ Specify exact vCPU (1-96) and memory (0.9-6.5 GB per vCPU). Eliminates over-prov
 ### Sustained Use Discounts (SUDs)
 
 Automatic discount, no commitment needed:
-- 0-25% monthly usage: full price
-- 25-50%: 20% off
-- 50-75%: 40% off
-- 75-100%: 60% off
-- **Effective discount for 100% usage: ~30%**
-- Applies to N1, N2, N2D, C2. NOT E2, Tau, A2, A3 (already optimized pricing).
+- Starts once a resource runs more than 25% of the month and grows in steps.
+- N1 steps: 20%, 40%, 60% off each further quarter of the month, for about 30% off a full month. Other series have a lower maximum.
+- Applies to N1, N2, N2D, C2, M1, M2, sole-tenant nodes, and N1-attached GPUs. Not E2, N4, C3, C4, Tau, or accelerator-optimized series.
 - SUDs + CUDs do not stack. CUDs replace SUDs for committed resources.
 
 ### Committed Use Discounts (CUDs)
 
-| Term | Discount |
-|------|----------|
-| 1-year | Up to 57% |
-| 3-year | Up to 70% |
-
-- **Resource-based CUDs:** Commit to vCPU and memory quantities. Applies across project/region regardless of instance type.
-- **Spend-based CUDs:** Commit to hourly spend for GPUs and local SSDs.
-- CUD sharing across projects within billing account (must enable).
+- **Resource-based CUDs (1 or 3 years):** commit vCPU, memory, GPU, Local SSD, sole-tenant, or license quantities per project and region. Up to 55% off; up to 70% for memory-optimized series. Enable CUD sharing to spread across projects.
+- **Compute flexible CUDs (spend-based, 1 or 3 years):** commit hourly spend at billing-account level; see `references/cost.md` for rates and coverage.
 
 ### Spot VMs
 
-60-91% discount on spare capacity. No max lifetime (unlike legacy preemptible).
-- 30-second reclaim warning. No SLA, no live migration.
+60-91% discount on spare capacity. No max lifetime (unlike legacy preemptible VMs, which Spot replaces).
+- Short, best-effort shutdown period on preemption (about 30 seconds); `--preemption-notice-duration` can add up to 120 s of notice.
+- No SLA, no live migration.
 - Best for: batch, CI/CD, data processing, fault-tolerant workloads.
 
 ### Live Migration
 
-GCP transparently migrates VMs during host maintenance. Sub-second network blip. No downtime for host OS updates, hardware repairs, security patches. Default behavior -- unique to GCP.
+Compute Engine migrates running VMs during most host maintenance, by default, with no reboot. Some VM types cannot live migrate (for example Spot VMs); set the maintenance policy and handle termination for those.
 
 ### Sole-Tenant Nodes
 
@@ -77,31 +68,37 @@ Analyzes last 8 days of utilization. Recommendations: resize, change type, stop 
 
 ### What Makes Cloud Run Unique
 
-Full OCI containers on fully managed serverless. No cluster, no node pools, no K8s YAML. Deploy a container, get an HTTPS endpoint. GCP's strongest serverless differentiator.
+Full OCI containers on fully managed serverless. No cluster, no node pools, no K8s YAML. Deploy a container or source, get an HTTPS endpoint.
 
 ### Execution Models
 
 - **Services:** Long-running, request-driven. HTTP/1.1, HTTP/2, gRPC, WebSockets.
 - **Jobs:** Batch/task execution, run to completion. Array jobs for parallel processing.
+- **Worker pools:** Always-on, non-request workloads such as queue or Kafka consumers.
+
+### Limits
+
+- Up to 8 vCPU and 32 GiB per instance.
+- Service request timeout up to 60 minutes; job task timeout up to 7 days (12 hours with GPUs).
+- GPUs: NVIDIA L4 (min 4 CPU, 16 GiB) and RTX PRO 6000 Blackwell (min 20 CPU, 80 GiB; half-GPU option in Preview).
 
 ### Concurrency Model (Major Differentiator)
 
 Single instance handles up to **1000 concurrent requests** (configurable 1-1000).
-- vs AWS Lambda: strictly 1 invocation per instance.
+- vs standard AWS Lambda functions: one request per execution environment.
 - Amortizes cold start cost across many requests. Dramatically lower cost for high throughput.
 - Set concurrency=1 only when code is not thread-safe.
 
-### Pricing (per-second, 100ms minimum)
+### Billing Modes and Pricing (Tier 1, us-central1; billed in 100 ms increments)
 
-- vCPU: $0.0000240/vCPU-second
-- Memory: $0.0000025/GiB-second
-- Requests: $0.40/million
-- Free tier: 2M requests, 360K GiB-seconds, 180K vCPU-seconds/month
+| Mode | vCPU-second | GiB-second | Requests | Free per month |
+|------|-------------|------------|----------|----------------|
+| Request-based services | $0.000024 | $0.0000025 | $0.40/M | 180K vCPU-s, 360K GiB-s, 2M requests |
+| Instance-based services, jobs | $0.000018 | $0.000002 | none | 240K vCPU-s, 450K GiB-s |
+| Worker pools | $0.000011244 | $0.000001235 | none | 384,204 vCPU-s, 728,744 GiB-s |
 
-### CPU Allocation Modes
-
-- **Request-based (default):** CPU allocated only during request processing. Cheapest for intermittent traffic. Container frozen between requests.
-- **Always-on CPU:** CPU always allocated. Required for background processing, WebSockets. ~2.5x per-second rate.
+- **Request-based (default):** CPU allocated only while processing requests. Best for intermittent traffic. Idle min instances bill at $0.0000025 per vCPU-second and per GiB-second.
+- **Instance-based:** CPU allocated for the instance lifetime (1-minute minimum). Required for background work; lower per-second rate, so it wins for steady traffic.
 
 ### Scaling
 
@@ -112,27 +109,29 @@ Single instance handles up to **1000 concurrent requests** (configurable 1-1000)
 
 ### When to Choose Cloud Run
 
-- vs Cloud Functions: custom runtimes, larger instances, concurrency, long connections, portable containers.
-- vs GKE: zero ops, stateless request-driven. GKE for stateful, GPU, complex networking.
+- vs Cloud Run functions: choose a container when you need your own image or runtime; choose a function for small event handlers deployed from source.
+- vs GKE: zero ops, stateless workloads (including GPU inference). GKE for stateful workloads, complex networking, multi-GPU training.
 - vs App Engine: Cloud Run is the modern replacement.
 
 ---
 
-## 3. Cloud Functions (FaaS)
+## 3. Cloud Run functions (FaaS, formerly Cloud Functions)
 
-### 1st Gen vs 2nd Gen
+Deploy functions as Cloud Run services (`gcloud run deploy --function=ENTRY_POINT --source=. --base-image=RUNTIME`). `gcloud functions deploy --gen2` still works.
 
-| Capability | 1st Gen | 2nd Gen (built on Cloud Run) |
-|------------|---------|------------------------------|
+### 1st Gen vs Current
+
+| Capability | 1st Gen | Cloud Run functions |
+|------------|---------|---------------------|
 | Timeout | 9 min | 60 min (HTTP) |
 | Instance size | 8 GB / 2 vCPU | 32 GB / 8 vCPU |
 | Concurrency | 1 request/instance | Up to 1000/instance |
 | Traffic splitting | No | Yes |
 | Triggers | HTTP, Pub/Sub, GCS, Firestore | All of 1st gen + Eventarc (120+ types) |
 
-**Always use 2nd Gen.** 1st Gen is legacy. 2nd Gen is Cloud Run under the hood.
+**Do not start new work on 1st gen.**
 
-Pricing: $0.40/M invocations + compute (same rates as Cloud Run). Free tier: 2M invocations, 400K GB-seconds.
+Pricing: functions deployed on Cloud Run bill at Cloud Run rates. Functions free tier: 2M invocations, 400K GB-seconds, 200K GHz-seconds per month.
 
 ---
 
@@ -146,25 +145,25 @@ Pricing: $0.40/M invocations + compute (same rates as Cloud Run). Free tier: 2M 
 | Pricing | Per-pod resource requests | Per-node (whole VMs) |
 | Scaling | Automatic | Manual + autoscaler |
 | Security | Hardened, no SSH | Full node access |
-| GPU/TPU | Yes (Spot pods) | Yes (full control) |
-| DaemonSets | Restricted | Full support |
-| Cost at >80% utilization | More expensive | Cheaper |
+| GPU/TPU | Yes | Yes (full control) |
+| DaemonSets | Unprivileged only (plus allowlisted partners) | Full support |
+| Cost on tightly packed nodes | Often higher | Often lower |
 
 ### Autopilot Pricing
 
-- vCPU: $0.0445/hr (regular), $0.0148/hr (Spot)
-- Memory: $0.0049/GB-hr (regular), $0.0016/GB-hr (Spot)
-- No cluster management fee.
+- vCPU: $0.0445/hr (regular), $0.0133/hr (Spot)
+- Memory: $0.0049225/GiB-hr (regular), $0.0014767/GiB-hr (Spot)
+- Cluster management fee: $0.10/hr, the same as Standard. Some hardware-specific compute classes bill by node instead.
 
 ### Standard Pricing
 
-- Cluster management: $0.10/hr ($73/mo).
+- Cluster management: $0.10/hr per cluster (about $73/mo); $74.40 monthly free-tier credit per billing account for zonal and Autopilot clusters. Extended-support versions add $0.50/hr.
 - Nodes: standard Compute Engine pricing.
 
 ### Cost Optimization
 
 1. **Spot pods in Autopilot:** 60-91% savings for fault-tolerant workloads.
-2. **CUDs apply** to GKE Standard node usage.
+2. **CUDs apply:** Compute Engine CUDs to Standard nodes; flexible CUDs (28% / 46%) also cover Autopilot.
 3. **GKE cost allocation:** Track costs per namespace, label, team.
 4. **Cluster autoscaler + VPA:** Right-size pods and nodes.
 5. **Node auto-provisioning:** Optimal VM sizes for pending pods.
@@ -172,14 +171,14 @@ Pricing: $0.40/M invocations + compute (same rates as Cloud Run). Free tier: 2M 
 
 ### GKE Networking
 
-- **Dataplane V2** (eBPF/Cilium): default for Autopilot.
+- **Dataplane V2** (eBPF/Cilium): default on new Autopilot clusters; chosen at cluster creation.
 - Gateway API support (native, multi-cluster).
 - Multi-cluster Services (MCS) for cross-cluster discovery.
 - GKE Ingress integrated with Cloud Load Balancing.
 
-### GKE Enterprise (formerly Anthos)
+### Fleet features (formerly Anthos / GKE Enterprise)
 
-Multi-cluster across GCP, on-prem, other clouds. Config Sync (GitOps), Policy Controller (OPA), Service Mesh (managed Istio). $0.01/vCPU-hour.
+Multi-cluster across GCP, on-prem, other clouds: Config Sync (GitOps), Cloud Service Mesh. GKE is a single offering with no Enterprise tier. Policy Controller is deprecated (end of support 2027-12-31); plan its replacement.
 
 ---
 

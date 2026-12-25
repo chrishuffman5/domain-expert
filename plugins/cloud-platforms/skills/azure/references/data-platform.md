@@ -4,7 +4,7 @@
 
 ## 1. Azure Data Factory
 
-Cloud ETL/ELT orchestration with 100+ connectors.
+Cloud ETL/ELT orchestration with 100+ connectors. Data Factory in Microsoft Fabric is the next generation: start new data integration there; existing ADF workloads can upgrade.
 
 ### Pricing Components
 
@@ -36,13 +36,13 @@ Synapse Pipelines = same ADF engine inside a Synapse workspace. If you already h
 
 ## 2. Synapse Analytics
 
-Unified analytics: SQL warehousing, Spark processing, and data integration.
+Unified analytics: SQL warehousing, Spark processing, and data integration. For new warehousing, start with **Microsoft Fabric Data Warehouse**; dedicated SQL pool workloads can upgrade to Fabric with the Migration Assistant.
 
 ### Components and Pricing
 
 | Component | Model | Cost | Auto-pause |
 |-----------|-------|------|------------|
-| Dedicated SQL Pool | DWU-hours | $1.20/DWU-hr (DW100c) | Manual only |
+| Dedicated SQL Pool | DWU-hours | $1.20/hr per 100 DWU (DW100c) | Manual only |
 | Serverless SQL Pool | Per TB scanned | $5.00/TB (first 1 TB/mo free) | Always on (per-query) |
 | Spark Pool | vCore-hours | $0.16/vCore-hr | Yes (5-min default) |
 
@@ -61,6 +61,7 @@ Unified analytics: SQL warehousing, Spark processing, and data integration.
 ### Spark Pools
 
 - Auto-pause (default 5 min idle), auto-scale. Delta Lake built-in.
+- Use the Spark 3.5 runtime: 3.4 support ended 2026-03-31.
 - $0.16/vCore-hour. Medium node (8 vCores) = $1.28/hr.
 
 ### Synapse vs Databricks
@@ -72,7 +73,7 @@ Unified analytics: SQL warehousing, Spark processing, and data integration.
 | ML/AI | Basic (SparkML) | MLflow, Feature Store, Model Serving |
 | Spark cost | $0.16/vCore-hr (auto-pause) | ~$0.20-0.40/DBU total |
 
-Synapse when SQL analytics is primary and Azure integration is key. Databricks for data engineering, ML, and multi-cloud.
+Synapse for existing estates (Fabric for new SQL analytics). Databricks for data engineering, ML, and multi-cloud.
 
 ---
 
@@ -83,13 +84,13 @@ High-throughput real-time event streaming:
 | Tier | Unit | $/unit/hr | Throughput | Max Partitions |
 |------|------|-----------|------------|----------------|
 | Basic | TU | $0.015 | 1 TU, 1 consumer group | 32 |
-| Standard | TU | $0.030 | 1-40 TU, 20 consumer groups | 32 |
+| Standard | TU | $0.030 | 1-40 TU, 20 consumer groups, 7-day retention | 32 |
 | Premium | PU | $1.653 | 1-16 PU (~5-10 TU/PU) | 100 |
 | Dedicated | CU | ~$6.849 | 1+ CU, unlimited | 1024 |
 
-1 TU = 1 MB/s ingress + 2 MB/s egress + 1,000 events/s.
+1 TU = ingress 1 MB/s or 1,000 events/s; egress 2 MB/s or 4,096 events/s. Maximum retention: Basic 1 day, Standard 7, Premium and Dedicated 90.
 
-**Capture:** Auto-write to Blob/ADLS in Avro ($0.10/hr per window). Zero-code streaming-to-lake.
+**Capture:** Auto-write to Blob/ADLS in Avro (billed per hour on Standard, $0.10/hr; included in Premium and Dedicated). Zero-code streaming-to-lake.
 
 **Kafka compatibility:** Standard+ exposes Kafka endpoint. Existing producers/consumers connect without code changes.
 
@@ -101,20 +102,22 @@ High-throughput real-time event streaming:
 |---------|-------|----------|---------|
 | Queues | Yes | Yes | Yes |
 | Topics/Subscriptions | No | Yes | Yes |
-| Sessions (FIFO) | No | No | Yes |
-| Transactions | No | No | Yes |
-| Max message size | 256 KB | 256 KB | 100 MB |
+| Sessions (FIFO) | No | Yes | Yes |
+| Transactions | No | Yes | Yes |
+| Duplicate detection | No | Yes | Yes |
+| Max message size | 256 KB | 256 KB | 100 MB (AMQP; 1 MB over HTTP or per batch) |
 | Pricing | $0.05/M ops | $0.0135/hr + $0.01/M ops | $1.014/MU/hr |
 
 Key vs Event Hubs:
 - **Service Bus:** Message locking, completion, scheduling, dead-lettering, duplicate detection.
-- **Event Hubs:** Competing consumers with offset tracking, event replay (1-90 day retention).
+- **Event Hubs:** Partitioned log; consumer groups track offsets and replay events (1-90 day retention).
 
 ---
 
 ## 5. Event Grid (Event Routing)
 
-Lightweight pub/sub for reactive architectures:
+Lightweight pub/sub for reactive architectures. Two tiers: **Basic** (push delivery; custom, system and partner topics, domains) and **Standard** (namespaces with MQTT broker, pull delivery, push to Event Hubs, up to 7-day retention).
+
 - $0.60/million events (first 100K/month free).
 - Sub-second delivery. At-least-once.
 - Sources: Azure services, custom topics, partner events.
@@ -128,7 +131,7 @@ Lightweight pub/sub for reactive architectures:
 |----------|---------|
 | IoT telemetry (millions/sec) | Event Hubs |
 | Log aggregation, streaming analytics | Event Hubs |
-| Order processing with FIFO | Service Bus (sessions) |
+| Order processing with FIFO | Service Bus Standard/Premium (sessions) |
 | Microservice async communication | Service Bus (topics) |
 | React to Azure resource changes | Event Grid |
 | Blob upload triggers pipeline | Event Grid -> Function/Event Hub |

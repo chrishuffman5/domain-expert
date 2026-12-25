@@ -28,7 +28,9 @@ Automated recommendations:
 | Spot VMs | None | Up to 90% | Eviction with 30s notice |
 
 **RIs** for known exact VM size and region. Deepest discounts.
-**Savings Plans** for dynamic environments. Commit $/hr, applies to any eligible compute (VMs, App Service, Container Apps, Functions Premium).
+**Savings Plans** for dynamic environments. Commit $/hr. The compute plan covers VMs, Dedicated Host, App Service, Container Apps, Container Instances and Functions Premium; the databases plan covers Azure SQL, PostgreSQL, MySQL, Cosmos DB and Azure DocumentDB. Savings plans cannot be canceled or refunded.
+
+**Exchange policy change:** reservations bought from 2027-02-01 for savings-plan-eligible services cannot be exchanged (earlier purchases keep one final exchange). Refunds are capped at USD 50,000 per rolling 12 months.
 **Spot** for batch, CI/CD, fault-tolerant workloads.
 
 ---
@@ -37,12 +39,13 @@ Automated recommendations:
 
 Use existing on-premises licenses on Azure:
 
-- **Windows Server:** 2-proc/16-core license covers 1 VM (up to 8 vCores) or 2 VMs (up to 4 each). Savings: 40-80%.
-- **SQL Server Enterprise:** Unlimited vCores of Azure SQL GP or 4 vCores BC. Savings: up to 85%.
-- **SQL Server Standard:** 1 vCore of GP.
+- **Windows Server:** core licences with Software Assurance or subscription. Minimum 8 per VM, or one per core above 8. You pay the base (Linux) rate. Standard edition: use on-premises or Azure, not both (up to 180 days of overlap for migration). Datacenter: dual use on VMs; unlimited VMs on a dedicated host when all its physical cores are licensed.
+- **SQL Server Enterprise:** 1 core = 4 vCores Azure SQL General Purpose or 1 vCore Business Critical.
+- **SQL Server Standard:** 1 core = 1 vCore General Purpose; 4 cores = 1 vCore Business Critical.
+- **SQL scope:** vCore provisioned compute only (not DTU or serverless). Savings: 30% or more.
 - **Linux:** SUSE and Red Hat subscriptions portable to Azure.
 
-**AHB stacks with RIs.** Example: D4sv5 at $140/mo PAYG -> $84/mo with RI -> ~$50/mo with RI + AHB.
+**AHB stacks with RIs.** AHB removes the Windows licence charge and the RI discounts base compute. Example: D4sv5 base compute $140/mo PAYG -> ~$84/mo with RI (a Windows VM without AHB also pays the licence charge).
 
 ---
 
@@ -61,7 +64,7 @@ Azure Dev/Test subscriptions provide:
 ### Infrastructure
 
 **Premium SSD on dev/test VMs:**
-P30 (1 TiB) = $123/mo vs E30 Standard SSD = $77/mo per disk. Across 20 dev VMs = ~$920/year wasted.
+P30 (1 TiB) = ~$123-135/mo vs E30 Standard SSD = $77/mo per disk. Across 20 dev VMs = ~$920 or more per month wasted.
 Fix: Script Standard SSD for all non-production.
 
 **Forgotten Azure Firewall:**
@@ -69,7 +72,7 @@ $1.25/hr = $912/month even with zero traffic.
 Fix: Use NSGs (free) for basic filtering. Firewall only for advanced features.
 
 **App Service plans not scaled down:**
-P3v3 (8 vCores) = $672/mo when P1v3 suffices. $480/mo wasted.
+P3v3 (8 vCPUs) running where P1v3 (2 vCPUs) suffices costs about four times as much.
 Fix: Monitor CPU/memory after deployment.
 
 **Unattached Managed Disks:**
@@ -86,18 +89,18 @@ $3.65/mo each (static). Small per-IP but accumulates.
 Fix: Use Autoscale. Monitor actual consumption.
 
 **Azure SQL always-on for dev:**
-GP 4-vCore 24/7 = $732/mo. Serverless with auto-pause (30% active) = ~$220/mo.
+GP 4-vCore 24/7 = $732/mo. Serverless with auto-pause (30% active) = ~$220-310/mo depending on vCores used.
 Fix: Serverless for all non-production.
 
-**Synapse Dedicated pools not paused:**
+**Synapse dedicated SQL pools not paused:**
 DW1000c 24/7 = $8,640/mo. Business hours only = $3,168/mo. Savings: $5,472/mo.
 Fix: Automate pause/resume with Azure Automation.
 
 ### Monitoring and Networking
 
 **Log Analytics ingestion:**
-$2.76/GB/day after 5 GB free. Chatty AKS: 50-100 GB/day = $124-262/mo.
-Fix: Send only necessary logs. Use Basic Logs tier ($0.65/GB). Set daily caps.
+$2.76/GB after the first 5 GB per month free. Chatty AKS: 50-100 GB/day = ~$4,100-8,300/mo.
+Fix: Send only necessary logs. Move verbose tables to the Basic ($0.65/GB, per-query charge) or Auxiliary plan (no alerts). Set daily caps.
 
 **Application Insights over-sampling:**
 High-traffic app without sampling: $500-1,000/mo.
@@ -126,7 +129,7 @@ Fix: Co-locate dependent services. Use CDN. Cache aggressively.
 5. **Dev/test subscriptions:** All non-production in Dev/Test subscriptions.
 6. **Auto-pause:** Serverless databases, Spark pools, AKS dev clusters.
 7. **Storage lifecycle:** Policies moving cold data to cheaper tiers.
-8. **Log Analytics:** Review daily ingestion. Set caps. Basic tier for verbose logs.
+8. **Log Analytics:** Review daily ingestion. Set caps. Basic or Auxiliary table plan for verbose logs.
 9. **Tagging:** Enforce cost-center tags via Policy. Untagged = unattributable.
 10. **Anomaly alerts:** Budget alerts at 75% and 100%. Enable anomaly detection.
 
@@ -157,7 +160,7 @@ Without consistent tagging, cost attribution in multi-team environments is impos
 | Managed Disk | 256 GB Standard SSD | $19 | 512 GB Premium SSD v2 | $42+ |
 | Azure SQL | GP Serverless 2 vCore | $15-50 | Hyperscale 8 vCore RI | $1,400 |
 | Cosmos DB | Serverless <500K RU/mo | $5-15 | Autoscale 10K max RU/s | $525 |
-| Redis | Basic C0 (250 MB) | $16 | Standard C3 (13 GB) | $263 |
+| Azure Managed Redis | Balanced B0 | See pricing page | Balanced, HA enabled | See pricing page |
 | Data Factory | 10 pipelines, Copy only | $5-20 | 100 pipelines + Flows | $200-500 |
 | Synapse | Serverless SQL 1 TB/mo | $5 | DW1000c 12hr/22 days | $3,168 |
 | Event Hubs | Basic 1 TU | $11 | Standard 5 TU | $110 |

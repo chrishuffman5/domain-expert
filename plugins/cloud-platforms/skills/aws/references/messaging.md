@@ -15,7 +15,8 @@ Need asynchronous communication between services?
     At-least-once with best-effort ordering OK? ------ SQS Standard (near-unlimited TPS)
   Fan out one message to many consumers -------------- SNS
     Canonical pattern: SNS -> multiple SQS queues (fan-out plus per-consumer buffering)
-  Content-based routing, schema registry, SaaS events  EventBridge
+  Content-based routing, schema registry, SaaS events  EventBridge (enhanced custom buses add
+    ordering, dedup, and retention up to 1 year)
   Ordered stream, multiple independent consumers,
     replay window measured in days ------------------- Kinesis Data Streams
   Workflow orchestration ---------------------------- Step Functions
@@ -48,9 +49,13 @@ Strict ordering no longer forces you off FIFO at scale. High throughput mode rai
 
 > Source: https://aws.amazon.com/sqs/pricing/, https://aws.amazon.com/sqs/faqs/, https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-pricing.html (official)
 
-**The billing model is the answer here; the per-million rates are not published in any fetchable form.** SQS bills **per request plus data transfer** — "cost of Amazon SQS is calculated per request, plus data transfer charges" — with **Standard and FIFO priced separately and FIFO priced higher**, and **the first 1 million SQS requests per month free for all customers**. AWS's rate table renders client-side and yielded no dollar figures across three independent fetch attempts on three official surfaces, so no per-million digit is stated here by design. Read a current figure off the console pricing page or the AWS Pricing Calculator when you need one.
+SQS bills per request (each 64 KB of payload counts as one) plus data transfer. In us-east-1, after 1 million free requests a month: **Standard $0.40 per million, FIFO $0.50 per million** for the first 100 billion, falling to $0.30/$0.40 for the next 100 billion and $0.24/$0.35 above that. Fair-queue requests are listed separately at $0.10 per million.
 
 This is rarely the deciding factor anyway: at realistic volumes SQS is cheap enough that **ordering and deduplication requirements, not price, should decide Standard versus FIFO.**
+
+### Fair queues
+
+Set `MessageGroupId` on standard-queue sends as a tenant identifier so one noisy tenant does not delay the others. No ordering and no consumer change. (https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html)
 
 ### Cost and reliability levers
 
@@ -68,11 +73,12 @@ This is rarely the deciding factor anyway: at realistic volumes SQS is cheap eno
 - **Subscriptions per topic: 12,500,000** for Standard topics; **FIFO topics cap at 100 subscriptions per topic.**
 - Pricing: **$0.50 per 1 million SNS requests**; **$0.60 per 1 million HTTP notification deliveries** ($0.06 per 100,000). Free tier: first 1 million requests and first 100,000 HTTP notifications per month.
 - **Delivery to SQS and Lambda carries no per-message delivery charge** — AWS charges only for data transferred. This is what makes SNS-to-SQS fan-out cheap.
-- Filter policies operate on **message attributes**, which is the key limitation versus EventBridge.
+- Filter policies match **message attributes** or, with `FilterPolicyScope=MessageBody`, the JSON body; body filtering is billed on data scanned.
+- **Payloads up to 1 MiB** are opt-in per topic through `MaximumMessageSize` (default 256 KiB). (https://aws.amazon.com/about-aws/whats-new/2026/09/amazon-sns-1mib-support/)
 
 ### SNS versus EventBridge
 
-Choose **EventBridge** when you need to filter on the event **body** rather than attributes, archive and replay events, a schema registry for event contracts, third-party SaaS event sources, or cross-account/cross-Region routing with content-based target selection. Choose **SNS** for straightforward fan-out, alerting, and mobile/email/SMS notification, where its lower per-message price and enormous subscription ceiling win.
+Choose **EventBridge** when you need richer content-based filtering, archive and replay of events, a schema registry for event contracts, third-party SaaS event sources, or cross-account/cross-Region routing with content-based target selection. Choose **SNS** for straightforward fan-out, alerting, and mobile/email/SMS notification, where its lower per-message price and enormous subscription ceiling win.
 
 EventBridge custom-bus publishing is billed per million events; **same-account delivery is free**, cross-account delivery is billed at the same per-million rate as publishing.
 
@@ -85,10 +91,11 @@ EventBridge custom-bus publishing is billed per million events; **same-account d
 ### Capacity and limits (confirmed)
 
 - One shard: **1 MB/s and 1,000 records/second in, 2 MB/s out.**
+- Record size: 1 MiB by default, up to **10 MiB** when the stream is configured for it.
 - Retention: **24 hours minimum, 8,760 hours (365 days) maximum.**
-- On-Demand: **$0.08/GB ingested plus $0.04/hour per stream.**
+- On-Demand Standard: **$0.08/GB ingested, $0.04/GB retrieved ($0.05/GB via enhanced fan-out), plus $0.04/hour per stream.**
 - Provisioned: **$0.015/shard-hour plus $0.014 per million PUT payload units** (25 KB each).
-- Enhanced Fan-Out: **$0.015 per consumer-shard-hour plus $0.013/GB retrieved.** Dedicated 2 MB/s per consumer instead of a shared 2 MB/s. Worth it only above two consumers per shard.
+- Enhanced Fan-Out (provisioned): **$0.015 per consumer-shard-hour plus $0.013/GB retrieved.** Dedicated 2 MB/s per consumer instead of a shared 2 MB/s. Worth it only above two consumers per shard.
 
 ### On-Demand Advantage mode
 
@@ -113,7 +120,7 @@ Provisioned remains cheaper than standard On-Demand for predictable throughput; 
 
 > Source: https://aws.amazon.com/sns/faqs/, https://aws.amazon.com/eventbridge/pricing/, https://aws.amazon.com/kinesis/data-streams/pricing/ (official)
 
-At 10 million messages per month, SQS and SNS are both trivially cheap; EventBridge is roughly an order of magnitude more per event than SNS; Kinesis is dominated by shard-hours rather than message count, so it is cheapest at high sustained volume and most expensive at low volume. **Choose on semantics — ordering, replay, fan-out shape, filtering — and treat cost as a tiebreaker except at very high volume, where Kinesis's shard economics and EventBridge's per-event charge start to matter.**
+At 10 million messages per month, SQS and SNS are both trivially cheap; classic EventBridge custom events cost $1.00 per million against SNS's $0.50 per million publishes; Kinesis is dominated by shard-hours rather than message count, so it is cheapest at high sustained volume and most expensive at low volume. **Choose on semantics — ordering, replay, fan-out shape, filtering — and treat cost as a tiebreaker except at very high volume, where Kinesis's shard economics and EventBridge's per-event charge start to matter.**
 
 ## Common Integration Patterns
 
@@ -135,7 +142,7 @@ Service A -> custom event bus -+-> rule 1 -> Lambda (Service B)
                                +-> rule 3 -> Step Functions (Workflow D)
 ```
 
-Content-based routing on the event body, schema registry for contracts, archive for replay.
+Content-based routing on the event body, schema registry for contracts, archive for replay. Enhanced custom buses replace rules with subscribers and bill per GB; see `references/serverless.md`.
 
 ### Stream processing (Kinesis + Lambda)
 
@@ -166,4 +173,4 @@ Step Functions orchestrates the happy path and compensating transactions on fail
 - https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html
 - https://aws.amazon.com/step-functions/pricing/
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08 to 2026-12-25

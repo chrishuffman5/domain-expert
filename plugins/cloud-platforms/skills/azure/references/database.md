@@ -28,32 +28,35 @@ Independent scaling of compute, storage, and memory:
 | Tier | RAM/vCore | $/vCore/mo | Storage $/GB/mo | Key Feature |
 |------|-----------|------------|-----------------|-------------|
 | General Purpose | ~5.1 GB | ~$183 | $0.115 | Standard production |
-| Business Critical | ~5.1 GB | ~$548 | included (4 TB max) | Built-in HA replicas, in-memory OLTP |
-| Hyperscale | ~5.1 GB | ~$306 | $0.25 | 100 TB, instant scale, cheap replicas |
+| Business Critical | ~5.1 GB | ~$548 | Higher rate than GP (4 TB max) | Built-in HA replicas, in-memory OLTP |
+| Hyperscale | ~5.1 GB | ~$306 | $0.25 | 128 TB, fast scale, named replicas |
 
-Reserved capacity: 1-year ~20% savings, 3-year ~40% savings.
+Reserved capacity: 1-year ~20% savings, 3-year ~40% savings. The savings plan for databases is the flexible alternative.
+
+**Free offer:** up to 10 General Purpose serverless databases per subscription, each with 100,000 vCore-seconds, 32 GB data and 32 GB backup storage per month.
 
 ### Hyperscale
 
 The most versatile tier for production:
 
-- **100 TB** maximum database size (vs 4 TB for General Purpose).
-- **Instant scale-up:** Compute scales in seconds via pre-provisioned page server caches.
+- **128 TB** maximum database size (vs 4 TB for General Purpose). Storage grows automatically from 10 GB.
+- **No SQL software licence fee** in the pricing model.
+- **Fast scaling:** compute scales without moving data.
 - **Rapid backup/restore:** Near-instantaneous backups. Any-size restore in minutes.
-- **Named replicas:** Read-only replicas at ~30% of primary compute cost. Up to 30 per database.
-- Free 10-day backup retention. Extended retention $0.10/GB/month.
-- One-way migration: Hyperscale cannot move back to General Purpose.
+- **Named replicas:** Read-only replicas with independently sized compute. Up to 30 per database.
+- Short-term backup retention 1-35 days (default 7). Extended retention $0.10/GB/month.
+- A database converted to Hyperscale can be reverse migrated to General Purpose within 45 days of conversion only; treat other moves as one-way.
 
 ### Serverless Compute
 
 Available in General Purpose and Hyperscale tiers:
 
-- **Auto-pause:** Pauses after configurable inactivity (min 1 hour). Pay only for storage while paused (~$0.115/GB/mo for GP).
+- **Auto-pause:** Pauses after configurable inactivity (General Purpose: minimum 15 minutes, default 60; Hyperscale auto-pause is preview, minimum 60). Pay only for storage while paused (~$0.115/GB/mo for GP).
 - **Auto-resume:** First connection triggers resume. Cold start 30-60 seconds.
 - **Auto-scale:** vCores scale between min (0.5) and max based on workload.
 - ~40% premium per vCore-second vs provisioned, but pay only for active seconds.
 
-**Break-even:** Serverless is cheaper when database is active <60-70% of the time. Always start with serverless for dev/test/staging.
+**Break-even:** Serverless is cheaper when database is active <60-70% of the time. Always start with serverless for dev/test/staging. Azure Hybrid Benefit does not apply to serverless.
 
 ### Elastic Pools
 
@@ -62,7 +65,7 @@ Share resources across multiple databases:
 - DTU or vCore pools. Each database bursts to pool maximum.
 - **Sweet spot:** 10+ databases with staggered peaks.
 - Cost example: 20 databases each needing S2 (50 DTU) = $1,472/mo. If peak concurrency is 5 databases, 200 eDTU pool = $294/mo. Savings: 80%.
-- Hyperscale elastic pools: up to 25 databases per pool. Good for SaaS per-tenant databases.
+- Hyperscale elastic pools: up to 25 databases and 100 TB per pool. Good for SaaS per-tenant databases.
 
 ### Managed Instance
 
@@ -79,9 +82,9 @@ Near-100% SQL Server compatibility in a managed PaaS:
 | Serverless auto-pause (dev/test) | 50-80% | All non-production databases |
 | Reserved capacity 1-year | ~20% | Stable production |
 | Reserved capacity 3-year | ~40% | Long-term committed workloads |
-| Azure Hybrid Benefit (SQL Server) | Up to 85% | Existing SQL Server licenses |
+| Azure Hybrid Benefit (SQL Server) | 30% or more | SQL Server licences with Software Assurance; vCore provisioned only |
 | Elastic Pools | 50-80% | SaaS with 10+ variable-load databases |
-| Hyperscale named replicas | 70% vs full replicas | Read-scale workloads |
+| Hyperscale named replicas | Variable | Read-scale with independently sized compute |
 | Right-size vCores | Variable | Avg CPU <30% over 14 days |
 
 **Monitoring:** `sys.dm_db_resource_stats` (15-second granularity), `cpu_percent`/`dtu_consumption_percent` metrics. Alert at 80%.
@@ -90,7 +93,7 @@ Near-100% SQL Server compatibility in a managed PaaS:
 
 ## 2. Cosmos DB
 
-Globally distributed, multi-model database with guaranteed single-digit millisecond latency.
+Globally distributed database with guaranteed single-digit millisecond latency. For MongoDB-compatible cluster workloads, also evaluate **Azure DocumentDB**, a separate service.
 
 ### Request Unit (RU) Model
 
@@ -134,7 +137,7 @@ Cost example (10,000 RU/s sustained):
 | Consistent Prefix | 1x RU | No out-of-order reads |
 | Eventual | 1x RU | No ordering guarantees |
 
-Strong consistency doubles read RU cost and requires multi-region write disabled. Use only for financial/legal requirements.
+Strong consistency doubles read RU cost and is not available with multiple write regions. It is blocked by default when regions span more than 5,000 miles (8,000 km). Use only for financial/legal requirements.
 
 ### Partition Key Selection
 
@@ -164,37 +167,42 @@ Ordered, persistent log of inserts and updates:
 
 ---
 
-## 3. Azure Cache for Redis
+## 3. Azure Managed Redis
+
+Use Azure Managed Redis (Redis Enterprise software) for all new caches. As of December 2026, Azure Cache for Redis is retiring:
+
+| Azure Cache for Redis tier | New caches | Retires |
+|---|---|---|
+| Enterprise, Enterprise Flash | Blocked since 2026-04-01 | 2027-03-31 |
+| Basic, Standard, Premium (public cloud) | Blocked for new customers since 2026-04-01; existing customers may still create | 2028-09-30 |
+
+An existing customer is a tenant that had a cache before 2026-04-01. Azure Government and 21Vianet have no creation block before retirement.
 
 ### Tiers
 
-| Tier | Memory | Starting $/mo | Use Case |
-|------|--------|--------------|----------|
-| Basic C0 | 250 MB | $16 | Dev/test only (no SLA, no replication) |
-| Standard C0 | 250 MB | $40 | Small production cache |
-| Standard C3 | 13 GB | $263 | Production cache |
-| Premium P1 | 6 GB | $418 | Clustering, VNet, geo-rep, persistence |
-| Premium P4 | 53 GB | $3,341 | Large-scale (up to 10 shards) |
-| Enterprise E10 | 12 GB | ~$579 | RedisJSON, RediSearch, RedisTimeSeries |
-| Enterprise Flash E10 | 12 GB + 384 GB Flash | ~$579 | Cost-effective large caches |
+| Tier | Size (GB) | Memory:vCPU | Use Case |
+|------|-----------|-------------|----------|
+| Memory Optimized | 12-1,920 | 8:1 | Large data sets, moderate throughput |
+| Balanced | 0.5-960 | 4:1 | General purpose; smallest sizes (B0, B1) |
+| Compute Optimized | 3-720 | 2:1 | High throughput and connection counts |
+| Flash Optimized | 250-4,500 | RAM + NVMe | Very large caches at lower cost per GB |
 
-### Selection Strategy
+Some of the largest sizes are in preview. Redis 7.4 is the default (8.2 in preview).
 
-- **Basic:** Dev/test only. No replication, no SLA.
-- **Standard:** Minimum for production. Automatic replication. 99.9% SLA.
-- **Premium:** When you need VNet integration, clustering, persistence, or geo-replication.
-- **Enterprise:** For Redis modules (RediSearch, RedisJSON) or Active-Active multi-region writes.
-- **Enterprise Flash:** Large caches (hundreds of GB) cost-effectively. Hot data in RAM, warm on NVMe. 60-80% cheaper per GB than Enterprise RAM-only.
+- JSON is available in all tiers; Search, Bloom and TimeSeries are not available on Flash Optimized.
+- Active geo-replication is not available on Flash Optimized, B0 or B1.
+- Enable high availability for production.
 
-### Redis Cost Traps
+### Migrating
 
-- **Premium for VNet when Standard + Private Endpoint works:** Private Endpoint = $7.30/mo vs Premium P1 = $418/mo.
-- **Over-sharding:** Each shard multiplies base price. 10-shard P4 = $33,408/mo. Start with 1 shard.
-- **Caching everything:** Only cache hot data with appropriate TTLs. Cold data wastes expensive memory.
+- Check client clustering support before moving: a non-clustered Azure Cache for Redis app may need the non-clustered policy (not on Flash Optimized).
+- Plan the endpoint, authentication and SKU change; start from the migration guide.
+- Price each target SKU on the pricing page; tier names and sizes do not map one-to-one.
 
 ### Monitoring for Right-Sizing
 
 - `cachehits`/`cachemisses`: Target >95% hit ratio.
-- `usedmemory` vs `maxmemory`: Consistently <30% = downsize.
-- `connectedclients`: Below tier limit = may not need higher tier.
-- `serverload`: Consistently >80% = scale up or add shards.
+- Used memory, connected clients and server load: size down when consistently low, scale up when server load is consistently >80%.
+- Cache only hot data with appropriate TTLs.
+
+Sources: https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/cache-whats-new, https://learn.microsoft.com/en-us/azure/redis/overview

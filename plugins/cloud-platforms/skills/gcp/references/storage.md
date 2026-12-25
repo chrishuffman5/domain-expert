@@ -17,10 +17,10 @@
 
 Automatically transitions objects between classes based on access patterns:
 - No lifecycle policy configuration needed. GCP monitors and moves objects to optimal class.
-- Objects start in Standard, move to Nearline -> Coldline -> Archive as access decreases.
-- Moves back to hotter tiers when accessed again.
+- Objects start in Standard and move to Nearline after inactivity. They continue to Coldline and Archive only if the terminal storage class is set to `ARCHIVE`.
+- Moves back to Standard when accessed again.
 - Eliminates lifecycle policy guesswork. Valuable for unpredictable access patterns.
-- $0.0025/1000 transitions (minimal cost).
+- Management and enablement fees apply; see the Autoclass pricing.
 
 ### Location Types
 
@@ -50,13 +50,15 @@ Turbo Replication (dual-region only): 15-minute RPO. Premium pricing.
 
 - **Transfer Service:** Managed bulk transfer from S3, Azure Blob, on-prem, HTTP.
 - **Transfer Appliance:** Physical appliance for offline migration (100TB, 480TB).
-- **gsutil / gcloud storage:** CLI for object management.
+- **`gcloud storage`:** CLI for object management (prefer it over `gsutil`).
 
 ---
 
 ## 2. Persistent Disks and Hyperdisk
 
 ### Disk Types
+
+Start with Hyperdisk for new VMs: IOPS and throughput are provisioned independently of size, and many current machine series do not support Persistent Disk.
 
 | Type | IOPS (max) | Throughput (max) | $/GB/mo | Use Case |
 |------|-----------|-----------------|---------|----------|
@@ -92,8 +94,9 @@ Synchronous replication between two zones in same region:
 | Basic HDD | $0.176 | No | Dev/test file shares |
 | Basic SSD | $0.340 | No | Performance file shares |
 | Zonal | $0.200 | Zonal | Cost-effective SSD |
-| Enterprise | $0.300 | Regional (99.99%) | Production, snapshots, backup |
+| Regional | see pricing page | Regional | Production, mission-critical |
+| Enterprise | $0.300 | Regional (99.99%) | Existing deployments; use Regional for new ones where possible |
 
-NFSv3 for GCE and GKE workloads. Basic: 1-63.9 TB. Enterprise: 1-10 TB (scales higher on request).
+NFSv3 (default) or NFSv4.1 (`--protocol`, tier-dependent) for GCE and GKE workloads. Basic: 1-63.9 TB. Enterprise: 1-10 TB (scales higher on request).
 
 Use for: shared filesystems, media rendering, EDA workflows, legacy app migration.

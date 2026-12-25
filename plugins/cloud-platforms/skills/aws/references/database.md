@@ -22,9 +22,9 @@ Full-text search + log analytics?                 -> OpenSearch Service
 Data warehouse?                                   -> Redshift Serverless (see below)
 ```
 
-### Time-series: Timestream for LiveAnalytics is legacy
+### Time-series: Timestream for LiveAnalytics is closed to new customers
 
-The original Timestream engine is now branded **Timestream for LiveAnalytics**, and AWS's own migration-guidance page actively steers customers off it:
+The original Timestream engine, **Timestream for LiveAnalytics**, closed to new customers on June 20, 2025 (https://docs.aws.amazon.com/timestream/latest/developerguide/AmazonTimestreamForLiveAnalytics-availability-change.html). Existing customers keep it, and AWS's migration guidance steers them off it:
 
 - **Timestream for InfluxDB 3 Enterprise** — AWS's recommendation "for most LiveAnalytics migrations" and "any new greenfield deployment." Apache Arrow/DataFusion/Parquet on S3 object storage, unlimited cardinality, standard SQL plus InfluxQL, multi-node clusters up to 15 nodes.
 - **Timestream for InfluxDB 2** — for low-latency operational monitoring under roughly 10 million series; single-instance or Multi-AZ, Flux/InfluxQL, single-digit-ms queries.
@@ -65,7 +65,7 @@ Each replica bills as a full instance. Use Aurora Auto Scaling (min 1, scale on 
 
 > Source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.setting-capacity.html (official)
 
-- **Capacity range is now 0 to 256 ACUs.** The minimum can be set to **0 ACUs, enabling automatic pause and resume** — the database stops billing compute when fully idle and resumes on connection (with a resume delay). The old 0.5 ACU floor is no longer the limit.
+- **Capacity range is 0 to 256 ACUs; Aurora PostgreSQL on platform version 4 reaches 384 ACUs** (engine 18.4, 17.10, 16.14, 15.18, 14.23; https://aws.amazon.com/about-aws/whats-new/2026/10/aurora-serverless-supports-384-acu/). The minimum can be set to **0 ACUs, enabling automatic pause and resume** — the database stops billing compute when fully idle and resumes on connection (with a resume delay).
 - **1 ACU is approximately 2 GiB of memory** (confirmed verbatim).
 - Feature floors worth knowing before setting a minimum: AWS recommends **at least 2 ACUs for Performance Insights** and **at least 8 ACUs for an Aurora Global Database primary Region**.
 - **Selection rule:** Serverless v2 wins on variable workloads well below sustained peak utilization, and now also on dev/test and intermittent workloads that can tolerate a resume delay (scale-to-zero). Provisioned wins on sustained high utilization.
@@ -75,6 +75,10 @@ Each replica bills as a full instance. Use Aurora Auto Scaling (min 1, scale on 
 **Aurora I/O-Optimized breakpoint, quoted:** "Aurora I/O-Optimized is the best choice when your I/O spending is 25% or more of your total Aurora database spending." Standard mode bills per million I/O requests; I/O-Optimized removes the per-I/O charge in exchange for a higher storage rate.
 
 Operational detail that matters for change planning: you can switch Standard -> I/O-Optimized **once every 30 days**. For non-NVMe instances — which includes all Aurora Serverless instances — the switch is **zero-downtime**; NVMe-backed provisioned instances require an engine restart.
+
+### Commitment discounts
+
+**Database Savings Plans** (1-year, $/hour commitment) cover Aurora, RDS, DynamoDB, ElastiCache, DocumentDB, Neptune, Keyspaces, Timestream, DMS, and OpenSearch: up to 35% on serverless, 20% on provisioned instances (latest generations), 18% on DynamoDB/Keyspaces on-demand throughput, 12% on their provisioned capacity. Use them when engine, family, or Region may change; keep Reserved Instances for stable shapes and older generations. (https://aws.amazon.com/blogs/aws/introducing-database-savings-plans-for-aws-databases/, https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html)
 
 ### RDS Proxy
 
@@ -180,4 +184,4 @@ Cluster mode disabled = a single shard with replicas; maximum dataset is one nod
 - https://docs.aws.amazon.com/memorydb/latest/devguide/what-is-memorydb.html
 - https://aws.amazon.com/memorydb/
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08 to 2026-12-25

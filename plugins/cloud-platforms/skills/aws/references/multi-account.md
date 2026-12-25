@@ -51,19 +51,22 @@ Verbatim, and the only design rule that matters: **"OUs are not meant to mirror 
 |---|---|
 | Accounts per organization | **10 default**, adjustable (only from the management account) up to **50,000** on qualification |
 | OUs per organization | **2,000** |
-| **OU nesting depth** | **5 levels including the root** |
+| **OU nesting depth** | **5 levels of OUs under the root** |
 | SCPs per organization / RCPs per organization | 10,000 / **2,000** |
 | **SCPs attached per root, OU, or account** | **10 each** (minimum 1 once SCPs are enabled) |
 | **RCPs attached per root, OU, or account** | **5 each** — the auto-attached, non-detachable `RCPFullAWSAccess` counts toward the 5 |
 | Max SCP document size / max RCP document size | **10,240 characters / 5,120 characters** |
 | Tag / backup / declarative / Security Hub policies per org | 1,000 each; 10 attachable per entity |
+| Chat applications / AI services opt-out policies | 1,000 each; 5 attachable per entity |
 | Concurrent account creations / closures | 5 / 3 |
 | Account closures per 30 days | 250 (orgs under 1,250 accounts), 20% (1,250-5,000), 1,000 max (over 5,000) — not adjustable |
 | Minimum account age before removal | 4 days |
 
 Attachment limits count **only directly attached policies** — inherited parent policies do not consume a child's budget. That is what makes a layered root/OU/account policy design workable inside a 10-policy ceiling.
 
-**Service ceilings can be lower than the org quota** and are the real constraint at scale: IAM Identity Center 7,000 accounts; Amazon Detective 1,200; Audit Manager 250 (increasable); Security Hub, Macie, Control Tower, Inspector, Firewall Manager, DevOps Guru 10,000; Service Catalog 15,000.
+**Service ceilings can be lower than the org quota** and are the real constraint at scale: IAM Identity Center 7,000 accounts; Amazon Detective 1,200; Audit Manager 250 (increasable); Security Hub, Macie, Control Tower, Inspector, Firewall Manager, DevOps Guru 10,000; AWS Transform MGN 5,000; Service Catalog 15,000.
+
+**Management policy types** go beyond tag and backup: EC2, chat applications, AI services opt-out, Security Hub, Inspector, GuardDuty, S3, Bedrock, and upgrade rollout policies. Check this list before writing an SCP or a custom pipeline for org-wide service configuration. Source: https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies.html
 
 ---
 
@@ -117,10 +120,10 @@ AWS's caveat first: "you might not need to establish all the recommended OUs... 
 **Security OU** — "Groups AWS accounts that apply security policies, governance and compliance controls across the organization."
 
 - **Log Archive** — the consolidation point for CloudTrail, Config, and VPC Flow Logs. "We strongly recommend that you only house log data in this account." Other accounts get read-only roles into it; SCPs on the Security OU prevent modification or deletion of the logging buckets; enable S3 versioning. Control Tower creates this account and wires Config plus the CloudTrail organization trail into it automatically.
-- **Security Tooling (Audit)** — the delegated-administrator home for Security Hub CSPM, GuardDuty, Macie, Detective, Inspector, Firewall Manager, IAM Access Analyzer, Audit Manager, and third-party SIEM tooling. Access restricted to authorized security and compliance personnel.
+- **Security Tooling (Audit)** — the delegated-administrator home for Security Hub CSPM, GuardDuty, Macie, Detective, Inspector, Firewall Manager, IAM Access Analyzer, Audit Manager (closed to new setups since April 30, 2026), and third-party SIEM tooling. Access restricted to authorized security and compliance personnel.
 - **Keep this OU clean.** Verbatim: "maintain a clean security organizational unit (OU) that adheres to AWS Control Tower requirements. The security OU should contain only the essential security accounts designated by AWS Control Tower. For additional security-related accounts, create a separate OU outside the core security OU."
 
-**Infrastructure OU** — shared infrastructure and networking. **Explicit rule: "No application accounts or application workloads are intended to exist within this OU."** Recommended accounts: **Network** (Transit Gateway, VPC sharing, Route 53 Resolver endpoints, IPAM, VPN, Direct Connect, centralized inspection), **Shared Services** (Service Catalog, Compute Optimizer, centralized IT services), **Identity** (IAM Identity Center delegated admin, Directory Service, centrally secured root credentials for managed accounts), **Backup** (AWS Backup delegated admin, backup KMS keys), **Operations Tooling** (SSM Change Manager/Explorer, CloudFormation StackSets, License Manager, AWS Health), and **Monitoring** ("only give read-only functionality... not intended to have the ability to make changes across account your AWS Organization"; CloudWatch cross-account observability hub, S3 Storage Lens delegated admin).
+**Infrastructure OU** — shared infrastructure and networking. **Explicit rule: "No application accounts or application workloads are intended to exist within this OU."** Recommended accounts: **Network** (Transit Gateway, VPC sharing, Route 53 Resolver endpoints, IPAM, VPN, Direct Connect, centralized inspection), **Shared Services** (Service Catalog, Compute Optimizer, centralized IT services), **Identity** (IAM Identity Center delegated admin, Directory Service, centrally secured root credentials for managed accounts), **Backup** (AWS Backup delegated admin, backup KMS keys), **Operations Tooling** (SSM Explorer; Change Manager only where already in use, as it is closed to new customers; CloudFormation StackSets, License Manager, AWS Health), and **Monitoring** ("only give read-only functionality... not intended to have the ability to make changes across account your AWS Organization"; CloudWatch cross-account observability hub, S3 Storage Lens delegated admin).
 
 ### 2. Application OUs
 
@@ -170,7 +173,7 @@ Worked example that makes it concrete: Account A (in your org) owns a bucket who
 
 Both require all-features mode. Both **exempt the management account entirely** and **never affect service-linked roles**. SCPs apply to all users and roles in an affected account **including the root user**, with a documented exception list: management-account actions, service-linked roles, registering for Enterprise Support as root, CloudFront private-content trusted-signer functionality, configuring reverse DNS for a Lightsail email server or EC2 instance as root, and a handful of legacy Amazon services.
 
-RCP-specific: RCPs affect root users including **external-account** root users, **do not apply to AWS-managed KMS keys**, and only apply to services on the RCP-supported list — CloudFront, CloudWatch Logs, Cognito, Data Firehose, **DynamoDB**, DAX, **EC2 Auto Scaling**, ECR, EventBridge, AWS Health, **KMS**, MemoryDB, OpenSearch Service and Serverless, **S3**, **Secrets Manager**, **SQS**, **STS**, Sign-In, Transfer Family, WAFv2, and roughly two dozen more. **Check the list before promising an RCP will constrain a given service** — for everything else, SCPs remain your only guardrail.
+RCP-specific: RCPs affect root users including **external-account** root users, **do not apply to AWS-managed KMS keys**, and only apply to services on the RCP-supported list — CloudFront, CloudWatch Logs, Cognito, Data Firehose, **DynamoDB**, DAX, **EC2 Auto Scaling**, ECR, EBS, EFS, EventBridge, AWS Health, **KMS**, MemoryDB, OpenSearch Service and Serverless, **S3**, **Secrets Manager**, **SNS**, **SQS**, **STS**, Sign-In, Transfer Family, WAFv2, AWS Backup, and many more. **Check the list before promising an RCP will constrain a given service** — for everything else, SCPs remain your only guardrail.
 
 ### Inheritance and evaluation
 
@@ -215,7 +218,9 @@ Three enforcement tiers: mandatory (unchangeable), strongly recommended, and ele
 
 **When to adopt it, verbatim:** **"If you are hosting more than a handful of accounts, it's beneficial to have an orchestration layer that facilitates account deployment and account governance."**
 
-**What it creates versus what you add:** Control Tower auto-creates the **Security OU** (always) and optionally a **Sandbox OU**; it explicitly **does not create the Infrastructure OU or the Workloads OU** — you add those. Minimum recommendation is at least two environments/OUs, Production and Staging, plus an optional Sandbox. Nested OU hierarchies are supported and optional; both flat and hierarchical structures perform equivalently.
+**Landing zone 4.0 (current as of December 2026) is modular.** The AWS Config, CloudTrail, security roles, and AWS Backup integrations can each be enabled or disabled (subject to dependencies), and a landing zone can be created with none of them. Control Tower no longer creates or enforces the Security OU: the OU holding the service integration accounts is treated as the Security OU. Enabling the Config integration at landing zone level records only in the integration accounts; enable the Config baseline on each governed OU for member accounts. Disabling centralized logging deletes its resources in the logging account. Source: https://docs.aws.amazon.com/controltower/latest/userguide/key-changes-lz-v4.html
+
+**What you add:** Control Tower **does not create the Infrastructure OU or the Workloads OU** — you add those. Minimum recommendation is at least two environments/OUs, Production and Staging, plus an optional Sandbox. Nested OU hierarchies are supported and optional; both flat and hierarchical structures perform equivalently.
 
 **Root clarification:** "The Root is not an OU. It is a container for the management account, and for all OUs and accounts in your organization... You cannot govern enrolled accounts at the Root level within AWS Control Tower. Instead, govern enrolled accounts within your OUs."
 
@@ -253,7 +258,7 @@ Every account joining or created in an organization is auto-provisioned with the
 | AWS Backup | Yes | Yes | Org-wide or per-OU backup plans |
 | IAM Identity Center | Yes | Yes | See below |
 | IAM Access Analyzer | Yes | Yes | Organization zone of trust |
-| AWS Systems Manager | Yes | Yes | Change Manager delegation called out explicitly |
+| AWS Systems Manager | Yes | Yes | Change Manager is closed to new customers |
 | Amazon CloudWatch | Yes | Yes | |
 | Resource Explorer | Yes | Yes | **Only 1 delegated administrator** |
 | VPC IPAM / Reachability Analyzer | Yes | Yes | IPAM is one account org-wide |
@@ -265,11 +270,11 @@ Every account joining or created in an organization is auto-provisioned with the
 
 ### AWS's recommended delegation map
 
-- **Security Tooling (Audit)** — Security Hub CSPM, GuardDuty, Macie (grouped "for ease of pivoting between these services"), Detective (must colocate with GuardDuty), Inspector, Firewall Manager, CloudTrail organization trail, Config aggregator, Audit Manager, IAM Access Analyzer.
+- **Security Tooling (Audit)** — Security Hub CSPM, GuardDuty, Macie (grouped "for ease of pivoting between these services"), Detective (must colocate with GuardDuty), Inspector, Firewall Manager, CloudTrail organization trail, Config aggregator, Audit Manager (existing setups only), IAM Access Analyzer.
 - **Backup account** — AWS Backup and Organizations backup-policy administration.
 - **Identity account** — IAM Identity Center; optionally Access Analyzer; centrally secured root credentials for managed accounts.
 - **Network account** — Network Manager, IPAM, VPC Reachability Analyzer.
-- **Operations Tooling** — Account Management, DevOps Guru, AWS Health, License Manager, SSM Change Manager/Explorer, CloudFormation StackSets.
+- **Operations Tooling** — Account Management, AWS Health, License Manager, SSM Explorer, CloudFormation StackSets. Do not adopt DevOps Guru (support ends September 2027) or SSM Change Manager (closed to new customers).
 - **Monitoring account** — AWS Health and S3 Storage Lens (a narrower, read-only slice).
 - **Shared Services** — Service Catalog (Control Tower wires this for Account Factory) and Compute Optimizer.
 
@@ -331,5 +336,9 @@ AWS's documented best practices for the pattern:
 - https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html
 - https://docs.aws.amazon.com/singlesignon/latest/userguide/organization-instances-identity-center.html
 - https://docs.aws.amazon.com/singlesignon/latest/userguide/delegated-admin.html
+- https://docs.aws.amazon.com/controltower/latest/userguide/key-changes-lz-v4.html
+- https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies.html
+- https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html
+- https://docs.aws.amazon.com/general/latest/gr/sunset_services.html
 
-Fetched: 2026-08-08
+Fetched: 2026-08-08; lifecycle, quota and pricing items re-checked December 2026

@@ -29,10 +29,10 @@ Organization (domain-level)
 ### Service Accounts
 
 Machine identities for services and applications:
-- **User-managed** (you create) and **default** (auto-created, overly permissive -- disable defaults).
+- **User-managed** (you create) and **default** (auto-created; may hold Editor). Organizations created on or after May 3, 2024 enforce `constraints/iam.automaticIamGrantsForDefaultServiceAccounts`; enforcing it elsewhere does not remove existing Editor grants, so remove those.
 - **Key-based auth (JSON key file):** Avoid. Key management burden, rotation risk, leak exposure.
 - **Workload Identity Federation:** Preferred. Authenticate external workloads (AWS, Azure, GitHub Actions, OIDC/SAML) without keys.
-- **Workload Identity (GKE):** Maps K8s service accounts to GCP service accounts. Pods authenticate as GCP identities.
+- **Workload Identity Federation for GKE:** Grants IAM roles to Kubernetes service account principals, or lets them impersonate Google service accounts.
 - **Service account impersonation:** Short-lived credentials, no key management.
 
 ### Organization Policies
@@ -61,21 +61,21 @@ Centralized secret storage with versioning and access control:
 - Automatic replication (multi-region) or user-managed.
 - IAM-based access control (per-secret granularity).
 - Every access logged in Cloud Audit Logs.
-- Rotation: manual or automated with Cloud Functions.
-- Pricing: $0.06/10K access + $0.06/active secret version/month.
+- Rotation: manual, or automated by handling Pub/Sub rotation notifications with Cloud Run functions.
+- Free tier: 6 active versions, 10K access operations per month.
+- Pricing: $0.03/10K access + $0.06/active secret version/month.
 - Secret versions: immutable, enable/disable/destroy independently.
 
 ---
 
 ## 4. Security Command Center (SCC)
 
-### Standard Tier (Free)
+### Standard Tier (no additional charge)
 
-- Asset inventory and search.
-- Security Health Analytics (misconfiguration detection).
-- Web Security Scanner.
+- Basic posture management for Google Cloud, activated at organization level.
+- Limited versions of Security Health Analytics, vulnerability assessment, Compliance Manager, AI Protection, and data security posture management.
 
-### Premium Tier
+### Premium Tier (pay-as-you-go or subscription; project or organization)
 
 - Event Threat Detection (crypto mining, IAM anomalies, data exfiltration).
 - Container Threat Detection (suspicious GKE behavior).
@@ -83,11 +83,9 @@ Centralized secret storage with versioning and access control:
 - Compliance monitoring (CIS, PCI DSS, OWASP, NIST 800-53).
 - Attack path simulation.
 
-### Enterprise Tier
+### Enterprise Tier (deprecated)
 
-- Full Chronicle SIEM/SOAR.
-- Google/Mandiant threat intelligence.
-- Multi-cloud coverage (AWS, Azure).
+Do not adopt: it shuts down May 21, 2027, and remaining organizations move to Premium. It covers AWS and Azure and integrates Google Security Operations (formerly Chronicle) SIEM/SOAR, so plan that coverage separately.
 
 ---
 

@@ -6,6 +6,7 @@
   {"id": "azure-pos", "skill": "azure", "prompt": "We're moving off on-prem SQL Server and already own Windows Server + SQL Server licenses -- should we use Azure SQL Database or Managed Instance, and does Hybrid Benefit apply?", "should_trigger": true},
   {"id": "azure-neg", "skill": "azure", "prompt": "Write the Bicep template to deploy an Azure SQL Managed Instance with VNet integration and a private endpoint.", "should_trigger": false},
   {"id": "gcp-pos", "skill": "gcp", "prompt": "Our GKE Autopilot bill is way higher than expected for a stateless API -- should we switch that workload to Cloud Run instead?", "should_trigger": true},
+  {"id": "gcp-pos-renamed", "skill": "gcp", "prompt": "Gemini Enterprise Agent Platform vs just hosting an open model on GKE ourselves, which is cheaper at our volume?", "should_trigger": true},
   {"id": "gcp-neg", "skill": "gcp", "prompt": "Write me a BigQuery SQL query that partitions and clusters this events table to cut scan costs.", "should_trigger": false},
   {"id": "cloudflare-pos", "skill": "cloudflare", "prompt": "We're building a multi-tenant SaaS on Cloudflare Workers. Should each customer's data go in D1, KV or Durable Objects, and what limits will we hit first?", "should_trigger": true},
   {"id": "cloudflare-neg", "skill": "cloudflare", "prompt": "My wrangler deploy fails because the D1 binding in wrangler.jsonc isn't recognized. What's the right config and command?", "should_trigger": false}
