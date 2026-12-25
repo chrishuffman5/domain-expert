@@ -29,6 +29,9 @@
     {"id": "gcloud-neg", "skill": "gcloud", "prompt": "Should we run this API on Cloud Run or GKE Autopilot, and which is cheaper at 200 requests per second?", "should_trigger": false},
     {"id": "gcloud-agent-pos", "skill": "gcloud", "prompt": "I need to add a step to scripts/deploy.sh that pushes the image to Artifact Registry and deploys it to Cloud Run from the command line, non-interactively.", "should_trigger": true},
     {"id": "gcloud-vm-list-pos", "skill": "gcloud", "prompt": "need a one liner to list every vm across all our google projects with external ips", "should_trigger": true},
-    {"id": "gcloud-vm-sizing-neg", "skill": "gcloud", "prompt": "which machine family should we use on google cloud for a memory heavy java app, n4 or c4?", "should_trigger": false}
+    {"id": "gcloud-vm-sizing-neg", "skill": "gcloud", "prompt": "which machine family should we use on google cloud for a memory heavy java app, n4 or c4?", "should_trigger": false},
+
+    {"id": "cf-cli-pos", "skill": "cf-cli", "prompt": "I need a GitHub Actions step that uses Cloudflare's cf command to deploy a Worker without prompting, and which token variables does it read?", "should_trigger": true},
+    {"id": "cf-cli-neg", "skill": "cf-cli", "prompt": "How do I use cf push and cf target to deploy my app to a different org and space in Cloud Foundry?", "should_trigger": false}
   ]
 }

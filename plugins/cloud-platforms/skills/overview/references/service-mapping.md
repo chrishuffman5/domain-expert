@@ -1,6 +1,6 @@
 # Cross-Cloud Service Equivalence Tables
 
-> Complete mapping of equivalent services across AWS, Azure, and GCP. Use for migration planning, multi-cloud architecture, and cloud selection by service category.
+> Complete mapping of equivalent services across AWS, Azure, and GCP. Use for migration planning, multi-cloud architecture, and cloud selection by service category. Cloudflare is not in these tables, because most of its services have no one-to-one equivalent: see the `cloudflare` skill.
 
 ---
 

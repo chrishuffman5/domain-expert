@@ -1,6 +1,6 @@
 ---
 name: overview
-description: "Cross-platform storage expertise for architecture selection, capacity planning, data protection design, and technology comparison across enterprise arrays, software-defined storage, and cloud object storage. Use when the question is cross-platform or strategic: \"storage\", \"SAN\", \"NAS\", \"object storage\", \"block storage\", \"file storage\", \"which storage platform\", \"RAID\", \"erasure coding\", \"deduplication\", \"snapshots\", \"replication\", \"tiering\", \"storage comparison\". Do NOT use for platform-specific operations (NetApp, Dell PowerStore/Unity, Pure Storage, HPE Alletra, Ceph, MinIO, GlusterFS, S3, Azure Blob, GCS, Storage Spaces Direct) — use that platform's own skill instead."
+description: "Cross-platform storage expertise for architecture selection, capacity planning, data protection design, and technology comparison across enterprise arrays, software-defined storage, and cloud object storage. Use when the question is cross-platform or strategic: \"storage\", \"SAN\", \"NAS\", \"object storage\", \"block storage\", \"file storage\", \"which storage platform\", \"RAID\", \"erasure coding\", \"deduplication\", \"snapshots\", \"replication\", \"tiering\", \"storage comparison\". Do NOT use for platform-specific operations (NetApp, Dell PowerStore/Unity, Pure Storage, HPE Alletra, Ceph, MinIO, GlusterFS, S3, Azure Blob, GCS, Cloudflare R2, Storage Spaces Direct) — use that platform's own skill instead."
 license: MIT
 ---
 
@@ -83,9 +83,10 @@ This skill covers cross-platform storage fundamentals: access types (block/file/
 | **Ceph** | Block + File + Object | SDS | Unified open-source, scale-out, commodity HW | Operational complexity, expertise required |
 | **MinIO** | Object | SDS | S3-compatible, high-performance, Kubernetes-native | Object-only, commercial licensing since Feb 2026 |
 | **GlusterFS** | File | SDS | Distributed file, scale-out NAS, Red Hat ecosystem | Declining community, metadata performance |
-| **AWS S3** | Object | Cloud | Unlimited scale, 11 nines durability, ecosystem | Egress costs, vendor lock-in, eventual consistency for overwrites |
+| **AWS S3** | Object | Cloud | Unlimited scale, 11 nines durability, ecosystem | Egress costs, vendor lock-in |
 | **Azure Blob** | Object | Cloud | Microsoft ecosystem, access tiers, Data Lake Gen2 | Complex pricing, tier transition costs |
 | **Google Cloud Storage** | Object | Cloud | Unified API, auto-class tiering, analytics integration | Smaller market share, fewer regions |
+| **Cloudflare R2** | Object | Cloud | S3-compatible API, free egress, public delivery | No versioning, replication, archive tier or customer-managed KMS keys |
 | **Storage Spaces Direct** | Block + File | Windows | Windows-native HCI, Hyper-V integration | Windows-only, hardware requirements, limited scale |
 
 ## Decision Framework
@@ -143,6 +144,7 @@ This skill covers cross-platform storage fundamentals: access types (block/file/
 | AWS S3, bucket, lifecycle, Glacier, S3 Express, storage class | `aws-s3` |
 | Azure Blob, storage account, access tier, ADLS Gen2, container | `azure-blob` |
 | GCS, Google Cloud Storage, gsutil, auto-class, signed URL | `gcs` |
+| Cloudflare R2, r2.dev, Super Slurper, Sippy, zero egress | `cloudflare-r2` |
 | Storage Spaces Direct, S2D, HCI, ReFS, Hyper-V storage | `storage-spaces-direct` |
 
 ## Anti-Patterns
@@ -151,7 +153,7 @@ This skill covers cross-platform storage fundamentals: access types (block/file/
 2. **"Object storage for databases"** -- Object storage has high latency and no random write support. Use block storage for databases.
 3. **"No data protection testing"** -- Snapshots and replicas that are never tested for recovery are not protection. Test restores regularly.
 4. **"SDS without expertise"** -- Ceph and GlusterFS require deep operational knowledge. Complexity cost exceeds hardware savings without skilled staff.
-5. **"Cloud storage without egress budgeting"** -- Egress costs from S3/Azure Blob/GCS can dwarf storage costs. Model data movement patterns before committing.
+5. **"Cloud storage without egress budgeting"** -- Egress costs from S3/Azure Blob/GCS can dwarf storage costs; Cloudflare R2 charges none, but lacks features such as versioning. Model data movement patterns before committing.
 6. **"Single vendor for everything"** -- Different workloads may need different storage. A best-of-breed approach often outperforms a single-vendor strategy.
 
 ## Official Vendor Sources
@@ -166,7 +168,7 @@ Across storage platforms, data at rest is protected by AES-256 (D@RE, SSE, NVE, 
 - Never send replication across untrusted networks unencrypted. When a platform lacks PQ TLS, tunnel it with PQ-capable IPsec.
 - Prefer server-side KMS encryption over customer-supplied keys in headers (SSE-C, CPK, CSEK).
 
-See each technology skill's PQC section (`aws-s3`, `azure-blob`, `gcs`, `minio`, `ceph`, `glusterfs`, `netapp-ontap`, `pure-storage`, `dell-powerstore`, `dell-unity`, `hpe-alletra`, `storage-spaces-direct`). For standards (FIPS 203/204/205, CNSA 2.0), see the security plugin's `overview` and `pki` skills.
+See each technology skill's PQC section (`aws-s3`, `azure-blob`, `gcs`, `cloudflare-r2`, `minio`, `ceph`, `glusterfs`, `netapp-ontap`, `pure-storage`, `dell-powerstore`, `dell-unity`, `hpe-alletra`, `storage-spaces-direct`). For standards (FIPS 203/204/205, CNSA 2.0), see the security plugin's `overview` and `pki` skills.
 
 ## Reference Files
 

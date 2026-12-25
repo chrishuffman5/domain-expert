@@ -1,6 +1,6 @@
 ---
 name: overview
-description: "Cross-language CLI and scripting guidance for IT automation, system administration, and DevOps workflows: language selection (Bash vs PowerShell vs Python vs Node.js), pipes, exit codes, environment variables, argument parsing, error handling, and cross-platform scripting best practices. WHEN: \"which scripting language\", \"Bash vs PowerShell\", \"Bash vs Python\", \"CLI\", \"command line\", \"scripting\", \"shell script\", \"automation script\", \"cron\", \"task scheduler\", \"shell\", \"terminal\", \"pipe\", \"redirect\", \"stdin\", \"stdout\", \"stderr\", \"exit code\", \"shebang\". Do NOT use for single-technology syntax, commands, or debugging — read that technology's skill directly (e.g. `powershell`, `bash`, `python`, `nodejs`, `aws-cli`, `azure-cli`, `kubectl`)."
+description: "Cross-language CLI and scripting guidance for IT automation, system administration, and DevOps workflows: language selection (Bash vs PowerShell vs Python vs Node.js), pipes, exit codes, environment variables, argument parsing, error handling, and cross-platform scripting best practices. WHEN: \"which scripting language\", \"Bash vs PowerShell\", \"Bash vs Python\", \"CLI\", \"command line\", \"scripting\", \"shell script\", \"automation script\", \"cron\", \"task scheduler\", \"shell\", \"terminal\", \"pipe\", \"redirect\", \"stdin\", \"stdout\", \"stderr\", \"exit code\", \"shebang\". Do NOT use for single-technology syntax, commands, or debugging — read that technology's skill directly (e.g. `powershell`, `bash`, `python`, `nodejs`, `aws-cli`, `azure-cli`, `cf-cli`, `kubectl`)."
 license: MIT
 ---
 
@@ -23,6 +23,7 @@ This skill covers cross-language guidance for command-line interfaces and script
 - "Node.js CLI tool / fetch / stream question" -> `nodejs` skill
 - "AWS CLI command / JMESPath query" -> `aws-cli` skill
 - "Azure CLI (`az`) command" -> `azure-cli` skill
+- "Cloudflare CLI (`cf`) command" -> `cf-cli` skill
 - "kubectl command / debugging a pod" -> `kubectl` skill
 
 ## How to Approach Tasks
@@ -262,7 +263,7 @@ As of 2026-12, scripting languages and CLIs inherit PQC from their runtime's TLS
 
 - Always check the linked library version in the environment that runs the script, not on your laptop.
 - Never hard-code classical-only curve/group/KEX lists in scripts; they silently disable hybrid ML-KEM.
-- See the `python`, `nodejs`, `bash`, `powershell`, `aws-cli`, `azure-cli`, and `kubectl` skills for per-tool checks; standards detail lives in the security plugin's `overview` and `pki` skills.
+- See the `python`, `nodejs`, `bash`, `powershell`, `aws-cli`, `azure-cli`, `cf-cli`, and `kubectl` skills for per-tool checks; standards detail lives in the security plugin's `overview` and `pki` skills.
 
 ## Technology Skills
 
@@ -274,4 +275,5 @@ For deep expertise in a specific technology, read:
 - `nodejs` skill -- Node.js 20/22/24/26: file system, child_process, fetch, CLI tool building, npm
 - `aws-cli` skill -- AWS CLI v2: authentication, JMESPath, IAM, S3, Lambda, CloudFormation, and more
 - `azure-cli` skill -- Azure CLI (`az`): authentication, resource groups, VMs, AKS, Key Vault, and more
+- `cf-cli` skill -- Cloudflare CLI (`cf`) 1.x: authentication, targeting, API commands, projects, CI, Wrangler migration
 - `kubectl` skill -- kubectl: kubeconfig, output formats, workload/networking/RBAC commands, debugging

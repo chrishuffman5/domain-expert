@@ -51,9 +51,9 @@
     {
       "name": "cloud-platforms",
       "source": "./plugins/cloud-platforms",
-      "description": "AWS, Azure, and GCP strategy and architecture — cloud selection, multi-cloud, Well-Architected design, migration patterns, FinOps — with a cloud-platforms-specialist agent.",
+      "description": "AWS, Azure, and GCP strategy and architecture — cloud selection, multi-cloud, Well-Architected design, migration patterns, FinOps — plus the Cloudflare developer platform, with a cloud-platforms-specialist agent.",
       "category": "cloud",
-      "keywords": ["aws", "azure", "gcp", "cloud", "finops", "well-architected"]
+      "keywords": ["aws", "azure", "gcp", "cloudflare", "cloud", "finops", "well-architected"]
     },
     {
       "name": "frontend",
@@ -79,9 +79,9 @@
     {
       "name": "storage",
       "source": "./plugins/storage",
-      "description": "Enterprise and cloud storage — NetApp ONTAP, Pure, Dell, Ceph, MinIO, GlusterFS, S3, Azure Blob, GCS, Storage Spaces Direct — with a storage-specialist agent.",
+      "description": "Enterprise and cloud storage — NetApp ONTAP, Pure, Dell, Ceph, MinIO, GlusterFS, S3, Azure Blob, GCS, Cloudflare R2, Storage Spaces Direct — with a storage-specialist agent.",
       "category": "infrastructure",
-      "keywords": ["storage", "san", "nas", "ceph", "s3", "netapp", "object-storage"]
+      "keywords": ["storage", "san", "nas", "ceph", "s3", "cloudflare-r2", "netapp", "object-storage"]
     },
     {
       "name": "virtualization",
@@ -93,9 +93,9 @@
     {
       "name": "cli-scripting",
       "source": "./plugins/cli-scripting",
-      "description": "CLI tools and scripting — PowerShell, Bash, Python, Node.js, AWS/Azure CLI, gcloud, kubectl — with version-specific references and a cli-scripting-specialist agent.",
+      "description": "CLI tools and scripting — PowerShell, Bash, Python, Node.js, AWS/Azure/Cloudflare CLI, gcloud, kubectl — with version-specific references and a cli-scripting-specialist agent.",
       "category": "development",
-      "keywords": ["powershell", "bash", "python", "nodejs", "cli", "scripting", "kubectl"]
+      "keywords": ["powershell", "bash", "python", "nodejs", "cli", "scripting", "kubectl", "cloudflare-cli"]
     },
     {
       "name": "etl",
