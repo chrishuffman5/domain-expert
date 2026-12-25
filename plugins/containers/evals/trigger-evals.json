@@ -50,6 +50,10 @@
     {"id": "istio-neg", "skill": "istio", "prompt": "How does Linkerd's zero-config mTLS compare to manually managing certificates?", "should_trigger": false},
 
     {"id": "linkerd-pos", "skill": "linkerd", "prompt": "Why isn't my Linkerd ServiceProfile applying retry budgets to one specific route?", "should_trigger": true},
-    {"id": "linkerd-neg", "skill": "linkerd", "prompt": "How do I set up mesh gateways for multi-datacenter Consul federation?", "should_trigger": false}
+    {"id": "linkerd-neg", "skill": "linkerd", "prompt": "How do I set up mesh gateways for multi-datacenter Consul federation?", "should_trigger": false},
+
+    {"id": "gateway-api-pos", "skill": "gateway-api", "prompt": "We're moving off ingress-nginx to Gateway API. My HTTPRoute is Accepted, but paths that worked with use-regex now return 404. What changed?", "should_trigger": true},
+    {"id": "gateway-api-neg", "skill": "gateway-api", "prompt": "How do I tune worker_connections and upstream keepalive in nginx.conf on my standalone NGINX reverse proxy?", "should_trigger": false},
+    {"id": "gateway-api-agent-pos", "skill": "gateway-api", "prompt": "I need to convert the Ingress manifests in deploy/k8s/ to the newer routing resources, preserving the rewrite-target and ssl-redirect annotations.", "should_trigger": true}
   ]
 }

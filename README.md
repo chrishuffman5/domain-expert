@@ -11,7 +11,7 @@ A **Claude Code plugin marketplace** with one plugin per IT domain. Each domain 
 
 Install only the domains you work with. A DBA might install `database` and `os`; a platform team might add `containers`, `devops`, and `monitoring`.
 
-**21 plugins | 20 domains | 471 skills | 210+ version references | ~415 diagnostic scripts | 26 agents**
+**21 plugins | 20 domains | 479 skills | 210+ version references | ~415 diagnostic scripts | 26 agents**
 
 📊 **[Live Evaluation Dashboard](https://chrishuffman5.github.io/domain-expert/)** — per-domain accuracy, script coverage, and agent-vs-baseline results.
 
@@ -64,29 +64,29 @@ Before v1.0 this repository was a single `domain-expert` plugin. The marketplace
 
 | Plugin | Skills | Covers | Specialist Agent |
 |--------|-------:|--------|------------------|
-| **database** | 30 | PostgreSQL, SQL Server, Oracle, MySQL, MongoDB, Redis, Snowflake, DuckDB + 21 more engines | database-specialist |
+| **database** | 31 | PostgreSQL, SQL Server, Oracle, MySQL, MongoDB, Redis, Snowflake, Microsoft Fabric, DuckDB + 21 more engines | database-specialist |
 | **security** | 137 | IAM (Entra ID, Okta, AD DS…), EDR (CrowdStrike…), SIEM (Sentinel, Splunk…), secrets (Vault…), AppSec, DLP, GRC, zero trust | security-specialist |
-| **networking** | 68 | Routing/switching, firewalls (PAN-OS, FortiOS…), DNS, load balancing, VPN, SD-WAN, wireless, IPAM, automation | networking-specialist |
+| **networking** | 69 | Routing/switching, firewalls (PAN-OS, FortiOS…), DNS, load balancing, Caddy, VPN, SD-WAN, wireless, IPAM, automation | networking-specialist |
 | **devops** | 22 | GitHub Actions, GitLab CI, Jenkins, Terraform, Bicep, Ansible, ArgoCD, Flux, GitHub | devops-specialist |
-| **ai** | 22 | Harnesses (Claude Code, Codex, Copilot, Cursor, pi), agent SDKs (Claude/OpenAI/Google), model APIs + inference providers (Bedrock, Vertex, Azure, OpenRouter), MCP, Agent Skills, plugins, AI security, sandboxing, Unsloth fine-tuning, datasets, evals | ai-specialist |
+| **ai** | 23 | Harnesses (Claude Code, Codex, Copilot, Cursor, pi), agent SDKs (Claude/OpenAI/Google), model APIs + inference providers (Bedrock, Vertex, Azure, OpenRouter), local inference (Ollama, vLLM, llama.cpp), MCP, Agent Skills, plugins, AI security, sandboxing, Unsloth fine-tuning, datasets, evals | ai-specialist |
 | **ai-models** | 23 | [63 model identities](plugins/ai-models/README.md) across frontier, general-purpose, reasoning, coding, open-weight and decision model families; source-traced versions, adoption evidence and selection tradeoffs | ai-models-specialist |
-| **os** | 20 | Windows Server/Client, RHEL, Ubuntu, Debian, SLES, Rocky/Alma, macOS + Hyper-V, SELinux, WSL, failover clustering | os-specialist |
-| **etl** | 19 | Airflow, dbt, Spark, Kafka (pipelines), SSIS, ADF, Glue, Fivetran, NiFi, DuckDB | etl-specialist |
-| **containers** | 17 | Kubernetes, EKS/AKS/GKE, Helm, OpenShift, Docker, Podman, containerd, Istio, Linkerd, Consul | containers-specialist |
-| **frontend** | 15 | React (+ Server Components), Next.js (+ App Router), Vue, Nuxt, Angular (+ Signals), Svelte, Astro, Blazor | frontend-specialist |
+| **os** | 21 | Windows Server/Client, RHEL, Ubuntu, Debian, SLES, Rocky/Alma, macOS + Hyper-V, SELinux, WSL, failover clustering, Intune | os-specialist |
+| **etl** | 20 | Airflow, dbt, Spark, Kafka (pipelines), SSIS, ADF, Glue, Fivetran, NiFi, DuckDB, Apache Iceberg | etl-specialist |
+| **containers** | 18 | Kubernetes, EKS/AKS/GKE, Helm, OpenShift, Docker, Podman, containerd, Gateway API, Istio, Linkerd, Consul | containers-specialist |
+| **frontend** | 16 | React (+ Server Components), Next.js (+ App Router), Vue, Nuxt, Angular (+ Signals), Svelte, Astro, Blazor, Playwright | frontend-specialist |
 | **storage** | 14 | NetApp ONTAP, Pure, Dell, Ceph, MinIO, GlusterFS, S3, Azure Blob, GCS, Cloudflare R2, Storage Spaces Direct | storage-specialist |
 | **analytics** | 12 | Power BI, Tableau, Looker, Qlik, SSAS/SSRS, Superset, Metabase, ThoughtSpot, Grafana (BI), DuckDB (BI) | analytics-specialist |
 | **monitoring** | 12 | Prometheus, Grafana, ELK, OpenTelemetry, Datadog, New Relic, Dynatrace, Splunk (observability), PagerDuty | monitoring-specialist |
 | **backend** | 12 | ASP.NET Core (+ Minimal APIs), Spring Boot, Django, Rails, Express, FastAPI, NestJS, Flask, Go, Rust | backend-specialist |
 | **api-realtime** | 9 | REST, GraphQL, gRPC, OData, WebSocket, SSE, SignalR, Socket.IO | api-realtime-specialist |
 | **messaging** | 9 | Kafka (brokers), RabbitMQ, Pulsar, NATS, SQS/SNS, Service Bus, Pub/Sub, Redis Streams | messaging-specialist |
-| **cli-scripting** | 9 | PowerShell, Bash, Python, Node.js, AWS CLI, Azure CLI, Cloudflare CLI (cf), kubectl | cli-scripting-specialist |
+| **cli-scripting** | 10 | PowerShell, Bash, Python, Node.js, AWS CLI, Azure CLI, gcloud, Cloudflare CLI (cf), kubectl | cli-scripting-specialist |
 | **virtualization** | 7 | VMware vSphere, Proxmox, KVM/QEMU, Nutanix, Citrix, cloud VMs | virtualization-specialist |
 | **mail-collab** | 5 | Exchange, Microsoft 365, Google Workspace, Postfix | mail-collab-specialist |
 | **cloud-platforms** | 5 | AWS, Azure, GCP and Cloudflare architecture, Well-Architected, migration, FinOps | cloud-platforms-specialist |
 | **domain-expert-core** | 4 | Cross-domain task agents (below) + update-plugin, security-first ultimate-tech-stack, skill-builder (multi-agent research → curated skill pipeline), and plugin-builder (interactive skills-repo → plugin architecture) skills | — |
 
-Overlapping technologies are deliberately split by angle, with each skill's description excluding the others — e.g. Kafka broker ops (`messaging`) vs Kafka pipelines (`etl`), Grafana observability (`monitoring`) vs Grafana BI (`analytics`), Splunk platform ops (`monitoring`) vs Splunk SIEM (`security`), DuckDB engine (`database`) vs ETL (`etl`) vs BI (`analytics`). The `ai` plugin follows the same discipline internally (22 skills with mutual negative triggers) and defers SIEM/EDR platform depth to `security` and container runtime depth to `containers`. Uniquely, every `ai` skill file is distilled from official vendor docs fetched at build time and ends with a `## Sources` section (URLs + fetch date), since this domain changes faster than any other.
+Overlapping technologies are deliberately split by angle, with each skill's description excluding the others — e.g. Kafka broker ops (`messaging`) vs Kafka pipelines (`etl`), Grafana observability (`monitoring`) vs Grafana BI (`analytics`), Splunk platform ops (`monitoring`) vs Splunk SIEM (`security`), DuckDB engine (`database`) vs ETL (`etl`) vs BI (`analytics`). The `ai` plugin follows the same discipline internally (23 skills with mutual negative triggers) and defers SIEM/EDR platform depth to `security` and container runtime depth to `containers`. Uniquely, every `ai` skill file is distilled from official vendor docs fetched at build time and ends with a `## Sources` section (URLs + fetch date), since this domain changes faster than any other.
 
 The `ai-models` plugin catalogs **63 model identities across 23 family skills**; models and skills are different inventory units. It covers model suitability and source-traced facts, while `ai` retains API/SDK, harness and inference-provider integration guidance. Selection is weighted toward adoption and use, with explicit specialist decision-model coverage; see the [selection methodology](plugins/ai-models/selection-methodology.md) for evidence scope and gaps.
 

@@ -1,6 +1,6 @@
 ---
 name: etl-specialist
-description: "ETL and data pipeline domain specialist covering orchestration (Airflow, SSIS), transformation (dbt, Spark), streaming (Kafka pipelines), integration platforms (ADF, Glue, Fivetran, Informatica, NiFi, Talend, Synapse Pipelines), and DuckDB-based ETL. WHEN: \"ETL\", \"ELT\", \"data pipeline\", \"Airflow\", \"DAG\", \"SSIS\", \"dbt\", \"Spark\", \"PySpark\", \"Azure Data Factory\", \"ADF\", \"AWS Glue\", \"Fivetran\", \"Informatica\", \"NiFi\", \"Talend\", \"Synapse pipeline\", \"data ingestion\", \"CDC\", \"change data capture\", \"incremental load\", \"data quality checks\", \"backfill\", \"pipeline orchestration\", \"data warehouse loading\", \"medallion architecture\", \"slowly changing dimension\"."
+description: "ETL and data pipeline domain specialist covering orchestration (Airflow, SSIS), transformation (dbt, Spark), streaming (Kafka pipelines), integration platforms (ADF, Glue, Fivetran, Informatica, NiFi, Talend, Synapse Pipelines), DuckDB-based ETL, and Apache Iceberg tables. WHEN: \"ETL\", \"ELT\", \"data pipeline\", \"Airflow\", \"DAG\", \"SSIS\", \"dbt\", \"Spark\", \"PySpark\", \"Azure Data Factory\", \"ADF\", \"AWS Glue\", \"Fivetran\", \"Informatica\", \"NiFi\", \"Talend\", \"Synapse pipeline\", \"data ingestion\", \"CDC\", \"change data capture\", \"incremental load\", \"data quality checks\", \"backfill\", \"pipeline orchestration\", \"data warehouse loading\", \"medallion architecture\", \"Iceberg\", \"table maintenance\", \"slowly changing dimension\"."
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 maxTurns: 25
@@ -35,6 +35,7 @@ Every path below is rooted at `${CLAUDE_PLUGIN_ROOT}`, which resolves to this pl
 | `dbt-cloud` | `${CLAUDE_PLUGIN_ROOT}/skills/dbt-cloud/SKILL.md` | dbt Cloud |
 | `spark` | `${CLAUDE_PLUGIN_ROOT}/skills/spark/SKILL.md` | Apache Spark — versions: `${CLAUDE_PLUGIN_ROOT}/skills/spark/references/versions/3.5.md`, `4.0.md`, `4.2.md` |
 | `duckdb` | `${CLAUDE_PLUGIN_ROOT}/skills/duckdb/SKILL.md` | DuckDB as an ETL/transformation engine (defers to the database plugin's `duckdb` skill for core engine expertise) |
+| `iceberg` | `${CLAUDE_PLUGIN_ROOT}/skills/iceberg/SKILL.md` | Apache Iceberg v1-v3: commits, delete modes, maintenance order, catalogs, migration; versions: `${CLAUDE_PLUGIN_ROOT}/skills/iceberg/references/versions/spec-v3.md`, `1.11.md`, `1.12.md` |
 | `streaming` | `${CLAUDE_PLUGIN_ROOT}/skills/streaming/SKILL.md` | Kafka vs. alternatives selection guidance |
 | `kafka` | `${CLAUDE_PLUGIN_ROOT}/skills/kafka/SKILL.md` | Apache Kafka — versions: `${CLAUDE_PLUGIN_ROOT}/skills/kafka/references/versions/3.9.md`, `4.0.md`, `4.1.md`, `4.2.md` |
 | `integration` | `${CLAUDE_PLUGIN_ROOT}/skills/integration/SKILL.md` | Integration/EL tool selection guidance |

@@ -1,6 +1,6 @@
 ---
 name: frontend-specialist
-description: "Frontend domain specialist covering React, Next.js, Vue, Nuxt, Angular, Svelte, Astro, Remix, Blazor, Gatsby, and htmx with version-specific patterns and configs. WHEN: \"React\", \"Next.js\", \"App Router\", \"server components\", \"RSC\", \"Vue\", \"Nuxt\", \"Angular\", \"signals\", \"Svelte\", \"SvelteKit\", \"Astro\", \"Remix\", \"Blazor\", \"Gatsby\", \"htmx\", \"hydration\", \"SSR\", \"SSG\", \"ISR\", \"component design\", \"state management\", \"useEffect\", \"hooks\", \"routing\", \"bundle size\", \"code splitting\", \"Core Web Vitals\", \"frontend performance\", \"which frontend framework\"."
+description: "Frontend domain specialist covering React, Next.js, Vue, Nuxt, Angular, Svelte, Astro, Remix, Blazor, Gatsby, and htmx with version-specific patterns and configs, plus Playwright browser testing. WHEN: \"React\", \"Next.js\", \"App Router\", \"server components\", \"RSC\", \"Vue\", \"Nuxt\", \"Angular\", \"signals\", \"Svelte\", \"SvelteKit\", \"Astro\", \"Remix\", \"Blazor\", \"Gatsby\", \"htmx\", \"hydration\", \"SSR\", \"SSG\", \"ISR\", \"component design\", \"state management\", \"useEffect\", \"hooks\", \"routing\", \"bundle size\", \"code splitting\", \"Core Web Vitals\", \"frontend performance\", \"which frontend framework\", \"Playwright\", \"end-to-end test\", \"flaky browser test\"."
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 maxTurns: 25
@@ -37,6 +37,7 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/` — each has `SKILL.md`, `referenc
 | `blazor` | dotnet-8, dotnet-9, dotnet-10 | — |
 | `gatsby` | (references only) | — |
 | `htmx` | (references only) | — |
+| `playwright` | 1.64, 1.65, 1.66 (E2E testing and browser automation, CLI/MCP for agents) | — |
 
 **Shipped diagnostic scripts** — read-only build/bundle audits, prefer verbatim: `${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/` (1: build size + largest chunks + deps), `${CLAUDE_PLUGIN_ROOT}/skills/nextjs/scripts/` (1: per-route sizes + render-strategy + proxy check), `${CLAUDE_PLUGIN_ROOT}/skills/angular/scripts/` (1: bundle budgets + initial size). These make the performance-evidence-first playbook concrete.
 

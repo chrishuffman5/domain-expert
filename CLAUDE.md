@@ -35,7 +35,7 @@ docs/    evals/                     ← eval dashboard and harness (repo-level)
 - Frontmatter: `name` (= folder name), `description`, `license: MIT`. The description states WHAT the skill covers, WHEN to use it (concrete trigger terms), and when NOT to (negative clause for overlapping skills — duckdb/kafka/grafana/splunk/spark exist in multiple plugins with different angles).
 - Body: 200–500 lines is the target; never above 1000. Push detail into `references/` with when-to-read pointers.
 - Directives over essays ("Always X. Never Y." + short why), outcomes + constraints over rigid step lists, no no-op filler lines.
-- Each plugin's `evals/trigger-evals.json` keeps one positive and one near-miss negative prompt per skill; add a case when adding or renaming a skill.
+- Each plugin's `evals/trigger-evals.json` keeps one positive and one near-miss negative prompt per skill; add a case when adding or renaming a skill. New or changed descriptions must pass trigger vetting first: prompts in human and agent wording, routed against every skill's description (`skill-builder`'s `references/trigger-vetting.md`). There is no fixed description length; each phrase must earn its place in that test.
 
 **Agents**
 - Each domain plugin ships `<domain>-specialist.md` with a knowledge map of its own `skills/` tree (paths relative to the plugin root). Cross-domain task agents live only in `domain-expert-core` and must not hardcode other plugins' file paths — they delegate to domain specialists or degrade gracefully.
