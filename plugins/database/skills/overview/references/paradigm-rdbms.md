@@ -9,7 +9,7 @@ When and why to choose a relational database. This file covers the paradigm itse
 - **Complex queries are a core requirement.** Multi-table JOINs, window functions, CTEs, subqueries, aggregations with GROUP BY/HAVING. SQL is the most expressive query language available and RDBMS optimizers handle complex plans well.
 - **Referential integrity matters.** Foreign keys, cascading deletes, CHECK constraints. The database enforces business rules that would otherwise leak into every application.
 - **Reporting and ad-hoc analysis are needed.** RDBMS supports arbitrary queries against any column combination. NoSQL databases require you to design your schema around known query patterns.
-- **Regulatory compliance requires audit trails.** Temporal tables (SQL Server, PostgreSQL, MariaDB) and flashback (Oracle) provide built-in change tracking.
+- **Regulatory compliance requires audit trails.** System-versioned temporal tables (SQL Server, MariaDB) and flashback (Oracle) provide built-in change tracking; PostgreSQL needs triggers or an extension.
 
 ## Avoid RDBMS When
 
@@ -23,15 +23,15 @@ When and why to choose a relational database. This file covers the paradigm itse
 
 | Feature | SQL Server | PostgreSQL | Oracle | MySQL | MariaDB |
 |---|---|---|---|---|---|
-| **License** | Commercial (Express: free, 10GB limit) | Open source (PostgreSQL License) | Commercial (XE: free, limited) | Open source (GPL) / Commercial | Open source (GPL / BSL for some) |
+| **License** | Commercial (Express: free, 50 GB per database in 2025, 10 GB before) | Open source (PostgreSQL License) | Commercial (Free edition, limited) | Open source (GPL) / Commercial | Open source (GPL / BSL for some) |
 | **OS Support** | Windows, Linux (since 2017) | All major platforms | All major platforms | All major platforms | All major platforms |
 | **Default Isolation** | READ COMMITTED (locking) | READ COMMITTED (MVCC) | READ COMMITTED (MVCC) | REPEATABLE READ (MVCC + gap locks) | REPEATABLE READ (MVCC + gap locks) |
-| **JSON Support** | `JSON_VALUE()`, `OPENJSON()`, no native type | `jsonb` type, GIN indexes, `@>` operator | JSON Duality Views (23ai), `JSON_TABLE()` | `JSON` type, generated columns for indexing | `JSON` type (alias for LONGTEXT) |
+| **JSON Support** | Native `json` type and JSON index (2025); `JSON_VALUE()`, `OPENJSON()` on text before | `jsonb` type, GIN indexes, `@>` operator | JSON Relational Duality Views (23ai, 26ai), `JSON_TABLE()` | `JSON` type, generated columns for indexing | `JSON` type (alias for LONGTEXT) |
 | **Partitioning** | Partition functions + schemes | Declarative (RANGE, LIST, HASH) since PG 10 | RANGE, LIST, HASH, composite, interval | RANGE, LIST, HASH, KEY | RANGE, LIST, HASH, KEY, SYSTEM |
 | **Replication** | Always On AG, log shipping | Streaming, logical, pglogical | Data Guard, GoldenGate, Active DG | GTID-based, Group Replication | Galera Cluster, standard replication |
 | **Full-Text Search** | Built-in (FTS catalogs) | Built-in (`tsvector`, `tsquery`, GIN) | Oracle Text | Built-in (InnoDB FTS) | Built-in (InnoDB/Mroonga) |
 | **Extensibility** | CLR procedures, external languages | Extensions (PostGIS, pg_cron, pgvector) | Cartridges, Java stored procs | Plugins (limited) | Plugins, storage engines |
-| **Managed Services** | Azure SQL, AWS RDS | AWS RDS/Aurora, Azure, GCP Cloud SQL | Oracle Cloud, AWS RDS | AWS RDS/Aurora, Azure, GCP | AWS RDS, SkySQL |
+| **Managed Services** | Azure SQL, AWS RDS | AWS RDS/Aurora, Azure, GCP Cloud SQL | Oracle Cloud, AWS RDS | AWS RDS/Aurora, Azure, GCP | AWS RDS, MariaDB Cloud (formerly SkySQL) |
 | **Best For** | .NET ecosystem, BI/reporting, Windows | Complex queries, extensibility, hybrid JSON | Large enterprise, RAC, PL/SQL shops | Simple web apps, read-heavy, MySQL ecosystem | MySQL alternative, ColumnStore analytics |
 
 ## When to Pick Which RDBMS
@@ -71,12 +71,12 @@ When and why to choose a relational database. This file covers the paradigm itse
 
 - Prefer surrogate keys (`BIGINT IDENTITY` / `BIGSERIAL` / `AUTO_INCREMENT`) for internal tables.
 - Use natural keys only when they are immutable and compact (ISO country codes, UUIDs for distributed systems).
-- UUIDs as clustered primary keys cause fragmentation in B-tree indexes. Use `uuid_generate_v7()` (PostgreSQL) or `NEWSEQUENTIALID()` (SQL Server) for time-ordered UUIDs.
+- UUIDs as clustered primary keys cause fragmentation in B-tree indexes. Use `uuidv7()` (PostgreSQL 18+) or `NEWSEQUENTIALID()` (SQL Server) for time-ordered UUIDs.
 
 ### Foreign Keys
 
 - Always define foreign keys. The performance cost is minimal (an index lookup on INSERT/UPDATE/DELETE) and the data integrity benefit is enormous.
-- Index foreign key columns. Most RDBMS do not auto-create indexes on FK columns (PostgreSQL and MySQL do not; SQL Server does not).
+- Index foreign key columns. Most RDBMS do not auto-create indexes on FK columns (PostgreSQL, SQL Server and Oracle do not; InnoDB in MySQL and MariaDB creates one if none exists).
 - Use `ON DELETE CASCADE` sparingly -- only when the child has no meaning without the parent.
 
 ### Naming Conventions

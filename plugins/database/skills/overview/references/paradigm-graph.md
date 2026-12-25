@@ -31,12 +31,12 @@ Two primary models:
 | Feature | Neo4j | Amazon Neptune | ArangoDB | JanusGraph | TigerGraph |
 |---|---|---|---|---|---|
 | **Model** | Property graph | Property graph + RDF | Multi-model (graph + document + KV) | Property graph | Property graph |
-| **Query Language** | Cypher | Gremlin, SPARQL, openCypher | AQL (ArangoDB Query Language) | Gremlin, SPARQL | GSQL |
-| **Scaling** | Causal clustering (read replicas) | Managed (read replicas, serverless) | Sharded clusters | Distributed (Cassandra/HBase backend) | Distributed (MPP) |
+| **Query Language** | Cypher | Gremlin, SPARQL, openCypher | AQL (ArangoDB Query Language) | Gremlin | GSQL |
+| **Scaling** | Primary and secondary servers (secondaries scale reads) | Managed (read replicas, serverless) | Sharded clusters | Distributed (Cassandra/HBase backend) | Distributed (MPP) |
 | **ACID Transactions** | Full ACID | Full ACID | Full ACID | Eventual (depends on backend) | ACID per query |
 | **Storage Backend** | Native graph storage | Purpose-built (AWS managed) | RocksDB | Pluggable (Cassandra, HBase, BerkeleyDB) | Native |
 | **Best For** | General graph workloads, Cypher ecosystem | AWS-native, SPARQL/RDF, managed | Multi-model flexibility | Large-scale distributed graph | High-performance analytics, deep-link queries |
-| **Licensing** | Community (GPL) / Enterprise (commercial) | AWS managed (pay per use) | Community (Apache) / Enterprise | Open source (Apache) | Community (free) / Enterprise |
+| **Licensing** | Community (GPL) / Enterprise (commercial) | AWS managed (pay per use) | Source-available (BSL 1.1, 3.12+) / Enterprise | Open source (Apache) | Community (free) / Enterprise |
 
 ## Cypher Query Language (Neo4j)
 
@@ -78,7 +78,7 @@ ORDER BY total_hours DESC
 ### Indexing in Neo4j
 
 ```cypher
-// B-tree index for property lookups
+// Range index for property lookups
 CREATE INDEX person_name_idx FOR (p:Person) ON (p.name)
 
 // Composite index
@@ -87,7 +87,7 @@ CREATE INDEX person_dept_role_idx FOR (p:Person) ON (p.department, p.role)
 // Full-text index (backed by Lucene)
 CREATE FULLTEXT INDEX person_search FOR (p:Person) ON EACH [p.name, p.bio]
 
-// Relationship index (Neo4j 5.7+)
+// Relationship property index
 CREATE INDEX knows_since_idx FOR ()-[r:KNOWS]-() ON (r.since)
 
 // Uniqueness constraint (also creates an index)

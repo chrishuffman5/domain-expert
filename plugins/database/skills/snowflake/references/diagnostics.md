@@ -1722,8 +1722,8 @@ SELECT GET_DDL('FUNCTION', 'my_database.public.my_udf(NUMBER)');
 ### 129. Object Dependencies
 
 ```sql
-SELECT referencing_database, referencing_schema, referencing_object_name, referencing_object_type,
-       referenced_database, referenced_schema, referenced_object_name, referenced_object_type
+SELECT referencing_database, referencing_schema, referencing_object_name, referencing_object_domain,
+       referenced_database, referenced_schema, referenced_object_name, referenced_object_domain
 FROM SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
 WHERE referenced_object_name = 'ORDERS'
 ORDER BY referencing_object_name;

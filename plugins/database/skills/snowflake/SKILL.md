@@ -147,7 +147,7 @@ SELECT * FROM orders WHERE order_date BETWEEN '2026-01-01' AND '2026-01-31';
 -- Only partitions overlapping [Jan 1, Jan 31] are scanned
 ```
 
-**Clustering keys (Enterprise+):**
+**Clustering keys (all editions):**
 
 Optima Clustering (GA December 2026) can select clustering keys automatically.
 
@@ -470,8 +470,8 @@ See `references/troubleshooting.md` — diagnostic sequences and fixes for slow 
 | Column/row masking | No | Yes | Yes |
 | Dynamic data masking | No | Yes | Yes |
 | Search optimization | No | Yes | Yes |
-| Clustering keys | No | Yes | Yes |
-| Database failover/failback | No | Yes | Yes |
+| Clustering keys | Yes | Yes | Yes |
+| Database failover/failback | No | No | Yes |
 | Adaptive Compute | No | Yes | Yes |
 | HIPAA/PCI/SOC2/FedRAMP | No | No | Yes |
 | Customer-managed keys (CMK) | No | No | Yes |

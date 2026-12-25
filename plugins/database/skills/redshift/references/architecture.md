@@ -20,7 +20,7 @@ The leader node is always present (even in single-node clusters, the node acts a
 Compute nodes store data and execute query plan segments in parallel:
 
 - **Managed storage (RG, RA3)** -- Nodes use local SSD as a high-performance cache, backed by Amazon S3 for durable storage (Redshift Managed Storage / RMS). Hot data is cached locally; cold data is transparently fetched from S3. Storage scales independently of compute.
-- **DC2** -- Legacy local-SSD nodes, no longer listed among provisioned node types. Migrate to RG or RA3.
+- **DC2** -- Former local-SSD nodes, no longer available (November 2026). Migrate to RG or RA3.
 
 ### Node Types (as of December 2026)
 

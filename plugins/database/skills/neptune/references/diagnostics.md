@@ -73,7 +73,8 @@ curl -s "https://<cluster-endpoint>:8182/sparql/status"
 ### 6. Cancel a Running SPARQL Query
 
 ```bash
-curl -s -X DELETE "https://<cluster-endpoint>:8182/sparql/status?queryId=<query-id>&silent=true"
+curl -s "https://<cluster-endpoint>:8182/sparql/status" \
+  -d "cancelQuery" -d "queryId=<query-id>" -d "silent=true"
 ```
 
 ### 7. openCypher Query Status
@@ -738,7 +739,6 @@ aws neptune describe-db-cluster-parameters --db-cluster-parameter-group-name my-
 - `neptune_enable_audit_log`
 - `neptune_streams`
 - `neptune_streams_expiry_days`
-- `neptune_enable_osgp_index`
 - `neptune_lookup_cache`
 - `neptune_result_cache`
 - `neptune_lab_mode`

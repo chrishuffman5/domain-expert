@@ -622,7 +622,7 @@ ORDER BY day, slot_hours DESC;
 
 ### STREAMING_TIMELINE
 
-Confirm column names against the view reference before running these queries.
+One row per minute, table and `error_code`. `error_code` is NULL for successful requests, so errors are counted from `total_requests`. Confirm the columns with `SELECT * ... LIMIT 1` in your region first.
 
 ```sql
 -- 20. Streaming throughput over time
@@ -630,7 +630,7 @@ SELECT
   start_timestamp,
   SUM(total_rows) AS rows_ingested,
   SUM(total_input_bytes) AS bytes_ingested,
-  SUM(error_count) AS errors
+  SUM(IF(error_code IS NOT NULL, total_requests, 0)) AS failed_requests
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
 GROUP BY start_timestamp
@@ -638,16 +638,15 @@ ORDER BY start_timestamp;
 
 -- 21. Streaming errors by table
 SELECT
-  table_schema,
-  table_name,
-  SUM(total_rows) AS total_rows,
-  SUM(error_count) AS total_errors,
-  SAFE_DIVIDE(SUM(error_count), SUM(total_rows)) AS error_rate
+  dataset_id,
+  table_id,
+  error_code,
+  SUM(total_requests) AS failed_requests
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
-GROUP BY table_schema, table_name
-HAVING SUM(error_count) > 0
-ORDER BY total_errors DESC;
+  AND error_code IS NOT NULL
+GROUP BY dataset_id, table_id, error_code
+ORDER BY failed_requests DESC;
 
 -- 22. Streaming bytes ingested per hour
 SELECT
@@ -661,14 +660,14 @@ ORDER BY hour;
 
 -- 23. Active streaming tables
 SELECT
-  table_schema,
-  table_name,
+  dataset_id,
+  table_id,
   SUM(total_rows) AS rows_last_24h,
   ROUND(SUM(total_input_bytes) / POW(2,30), 2) AS gb_last_24h,
   MAX(start_timestamp) AS last_activity
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
-GROUP BY table_schema, table_name
+GROUP BY dataset_id, table_id
 ORDER BY rows_last_24h DESC;
 ```
 
@@ -1631,23 +1630,24 @@ ORDER BY queue_time_sec DESC;
 ```sql
 -- 106. Step 1: Current streaming health
 SELECT
-  table_schema,
-  table_name,
+  dataset_id,
+  table_id,
   start_timestamp,
+  error_code,
+  total_requests,
   total_rows,
-  total_input_bytes,
-  error_count
+  total_input_bytes
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR)
-  AND error_count > 0
+  AND error_code IS NOT NULL
 ORDER BY start_timestamp DESC;
 
 -- 107. Step 2: Error rate trend
 SELECT
   TIMESTAMP_TRUNC(start_timestamp, MINUTE) AS minute,
-  SUM(total_rows) AS rows_attempted,
-  SUM(error_count) AS errors,
-  ROUND(SAFE_DIVIDE(SUM(error_count), SUM(total_rows)) * 100, 2) AS error_pct
+  SUM(total_requests) AS requests,
+  SUM(IF(error_code IS NOT NULL, total_requests, 0)) AS failed_requests,
+  ROUND(SAFE_DIVIDE(SUM(IF(error_code IS NOT NULL, total_requests, 0)), SUM(total_requests)) * 100, 2) AS error_pct
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 6 HOUR)
 GROUP BY minute
@@ -1655,16 +1655,16 @@ ORDER BY minute;
 
 -- 108. Step 3: Per-table streaming volume
 SELECT
-  table_schema,
-  table_name,
+  dataset_id,
+  table_id,
   SUM(total_rows) AS total_rows,
   ROUND(SUM(total_input_bytes) / POW(2,30), 2) AS gb_ingested,
-  SUM(error_count) AS total_errors,
+  SUM(IF(error_code IS NOT NULL, total_requests, 0)) AS failed_requests,
   MIN(start_timestamp) AS first_activity,
   MAX(start_timestamp) AS last_activity
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
-GROUP BY table_schema, table_name
+GROUP BY dataset_id, table_id
 ORDER BY total_rows DESC;
 ```
 

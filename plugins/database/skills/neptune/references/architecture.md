@@ -124,7 +124,7 @@ Neptune maintains three statement indexes for RDF triples:
 
 These cover the most common SPARQL access patterns. An optional fourth index (OSGP) can be enabled for queries that look up triples by object value:
 
-- Enable via parameter group: `neptune_enable_osgp_index = 1` (disabled by default to save storage)
+- Enable with `ObjectIndex=enabled` in the `neptune_lab_mode` cluster parameter, on a new, empty cluster only (off by default; re-enabling it later does not rebuild the index)
 - Required for efficient reverse lookups: `SELECT ?s WHERE { ?s ?p <specific-object> }`
 - Increases storage by approximately 20-25%
 

@@ -425,7 +425,7 @@ See `references/advanced-usage.md#ecosystem` — Litestream replication, rqlite 
 ## Official Vendor Sources
 Cite and fetch only these domains for SQLite; anything else needs owner vetting.
 - Vendor: SQLite project (Hwaci)
-- Domains: `sqlite.org`; for ecosystem tools only their own vendors (`litestream.io`, `rqlite.io`, `developers.cloudflare.com`, and the official GitHub repos `benbjohnson/litestream`, `rqlite/rqlite`)
+- Domains: `sqlite.org`
 - Key pages: https://sqlite.org/changes.html, https://sqlite.org/wal.html, https://sqlite.org/pragma.html, https://sqlite.org/see/doc/release/www/readme.wiki
 
 ## Post-Quantum Cryptography (PQC)

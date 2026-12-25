@@ -18,7 +18,7 @@ This skill covers Microsoft SQL Server 2016 through 2025. **SQL Server 2025 (17.
 
 Security fixes (GDR) ship on top of these: confirm the exact build against https://support.microsoft.com/en-us/servicing/sql/kb321185-download-and-install-latest-updates before quoting it.
 
-Current Microsoft client drivers (December 2026): Microsoft.Data.SqlClient 8.0.0 (LTS line 6.1.8), ODBC Driver 18.7.1.1, OLE DB Driver 19.4.4, JDBC 13.6.3. Release notes live under https://learn.microsoft.com/en-us/sql/connect/.
+Current Microsoft client drivers (December 2026): Microsoft.Data.SqlClient 8.0.0 (LTS line 6.1.8), ODBC Driver 18.7.1.1, OLE DB Driver 19.4.4, JDBC 13.6.3. Release notes live under https://learn.microsoft.com/en-us/sql/connect/. SQL Server Management Studio is at 22.13.2 (December 16, 2026): https://learn.microsoft.com/en-us/ssms/release-notes-22.
 
 It covers:
 

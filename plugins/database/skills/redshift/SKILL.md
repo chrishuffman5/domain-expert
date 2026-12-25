@@ -11,7 +11,7 @@ This skill covers Amazon Redshift, the fully managed cloud data warehouse. It co
 ## Current State (as of December 2026)
 
 - **Latest patch:** 207 on the CURRENT track (cluster versions 1.0.608197 and 1.0.608249, released December 7, 2026). `SELECT version();` shows yours; check [cluster versions](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html).
-- **Node types:** RG (AWS Graviton, launched May 2026) and RA3. DC2 is no longer listed among provisioned node types; do not choose it for new clusters.
+- **Node types:** RG (AWS Graviton, launched May 2026) and RA3. DC2 is no longer available (AWS removed it from the documentation on November 2, 2026).
 - **Python UDFs:** end of support after June 30, 2026, enforced in phases. Use Lambda UDFs.
 - **TLS:** minimum TLS 1.2 from October 31, 2026.
 - **ODBC 1.x driver:** support ends December 31, 2026. Move to ODBC 2.x.

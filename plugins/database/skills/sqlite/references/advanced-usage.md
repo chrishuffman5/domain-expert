@@ -79,7 +79,7 @@ db.close();
 
 **Cloudflare D1** -- Managed SQLite at the edge:
 - Managed databases that use SQLite's SQL semantics
-- Global read replication is a distinct feature; do not assume reads are replicated unless it is set up (https://developers.cloudflare.com/d1/best-practices/read-replication/)
+- Global read replication is a distinct feature; do not assume reads are replicated unless it is set up
 - Integrated with Cloudflare Workers
 
 **SQLite tools:**

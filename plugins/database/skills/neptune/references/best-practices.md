@@ -249,7 +249,7 @@ curl -X POST https://<endpoint>:8182/gremlin/profile \
    ```
 
 5. **Enable the OSGP index for reverse lookups:**
-   If your queries frequently search by object value (e.g., `?s ?p "specific-value"`), enable the OSGP index in the parameter group.
+   If your queries frequently search by object value (e.g., `?s ?p "specific-value"`), consider the OSGP index. It can only be enabled on a new, empty cluster: set `ObjectIndex=enabled` in `neptune_lab_mode`, restart the writer, then load the data.
 
 ## Bulk Loading Best Practices
 
@@ -388,7 +388,6 @@ Key parameters in the Neptune cluster parameter group:
 | `neptune_enable_audit_log` | 0 | Enable (1) for production compliance; disable during bulk loads |
 | `neptune_streams` | 0 | Enable (1) if you need CDC |
 | `neptune_streams_expiry_days` | 7 | Adjust based on consumer lag tolerance |
-| `neptune_enable_osgp_index` | 0 | Enable (1) for SPARQL workloads with frequent reverse lookups |
 | `neptune_lookup_cache` | 0 | Enable (1) on r5.8xlarge or larger for faster property lookups |
 | `neptune_result_cache` | 0 | Enable (1) to cache query results (useful for repeated identical queries) |
 | `neptune_lab_mode` | (various) | Enable experimental features (e.g., DFE engine for Gremlin) |

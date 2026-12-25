@@ -32,7 +32,7 @@ Key differentiators from RDBMS:
 
 | Feature | MongoDB | Couchbase | Amazon DocumentDB | Cosmos DB (Document) | Firestore |
 |---|---|---|---|---|---|
-| **Query Language** | MQL (MongoDB Query Language) | N1QL (SQL-like) | MongoDB-compatible API (subset) | SQL-like API | SDK-only (no query language) |
+| **Query Language** | MQL (MongoDB Query Language) | SQL++ (formerly N1QL) | MongoDB-compatible API (subset) | SQL-like API | SDK-only (no query language) |
 | **Transactions** | Multi-document ACID (4.0+) | Multi-document ACID | Multi-document ACID | Multi-document (within partition) | Batched writes, transactions |
 | **Sharding** | Hash, range, zone-based | Auto-sharding (vBuckets) | Managed (transparent) | Partition key-based | Automatic |
 | **Consistency** | Tunable (`w`, `r`, `readConcern`) | Strong or eventual per-op | Strong (single-region) | 5 levels (Strong to Eventual) | Strong |
@@ -168,5 +168,5 @@ Monitor index usage with `db.collection.aggregate([{$indexStats: {}}])`. Drop in
 1. **Treating MongoDB like an RDBMS.** If you have 15 collections with `$lookup` everywhere, you want a relational database.
 2. **Unbounded arrays.** An array that grows without limit will eventually hit the 16 MB document limit and cause increasingly expensive updates. Use the bucket pattern or referencing.
 3. **Missing indexes on query fields.** MongoDB performs collection scans without an index, just like a table scan. Run `db.collection.find(...).explain("executionStats")` and check `totalDocsExamined` vs `nReturned`.
-4. **Ignoring write concern.** `w:1` (default) acknowledges after primary write. Data can be lost if the primary fails before replication. Use `w:"majority"` for critical data.
+4. **Lowering write concern.** The implicit default is `w:"majority"` since MongoDB 5.0 (topologies with arbiters can default to `w:1`). `w:1` acknowledges after the primary write only, so data can be lost if the primary fails before replication.
 5. **Schemaless in production.** "Flexible schema" does not mean "no schema." Without validation, bad data silently enters the database and breaks application code downstream.

@@ -770,10 +770,10 @@ az monitor metrics list \
   --interval PT1H \
   --aggregation Total
 
-# Server Side Latency (az monitor offers no percentile aggregation; use logs for P99)
+# Server Side Latency; use ServerSideLatencyDirect for direct-mode clients (az monitor offers no percentile aggregation; use logs for P99)
 az monitor metrics list \
   --resource "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.DocumentDB/databaseAccounts/{account}" \
-  --metric "ServerSideLatency" \
+  --metric "ServerSideLatencyGateway" \
   --interval PT5M \
   --aggregation Average Maximum
 
@@ -814,7 +814,7 @@ az monitor metrics list \
 | `NormalizedRUConsumption` (Max) | > 70% sustained | > 90% sustained (429s imminent) |
 | `TotalRequests` status 429 | > 1% of total requests | > 5% of total requests |
 | `TotalRequests` status 503 | Any occurrence | Sustained occurrences |
-| `ServerSideLatency` | > 10ms (point reads), > 100ms (queries) | > 50ms (point reads), > 500ms (queries) |
+| `ServerSideLatencyDirect` / `ServerSideLatencyGateway` | > 10ms (point reads), > 100ms (queries) | > 50ms (point reads), > 500ms (queries) |
 | `ReplicationLatency` | > 500ms average | > 2000ms average |
 | `DataUsage` | > 80% of provisioned storage | > 90% of provisioned storage |
 | `AvailableStorage` | < 10 GB per partition | < 5 GB per partition |
@@ -1365,7 +1365,7 @@ az monitor metrics list \
 ```bash
 az monitor metrics list \
   --resource "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.DocumentDB/databaseAccounts/{account}" \
-  --metric "ServerSideLatency" \
+  --metric "ServerSideLatencyGateway" \
   --interval PT5M \
   --aggregation Average Maximum
 ```
@@ -1632,7 +1632,7 @@ az monitor metrics list --resource $RESOURCE --metric "NormalizedRUConsumption" 
 
 echo ""
 echo "=== Server-Side Latency max (last 1 hour) ==="
-az monitor metrics list --resource $RESOURCE --metric "ServerSideLatency" --interval PT5M --aggregation Average Maximum --start-time "$(date -u -d '1 hour ago' '+%Y-%m-%dT%H:%M:%SZ')" --end-time "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" --query "value[0].timeseries[0].data[].maximum" --output tsv
+az monitor metrics list --resource $RESOURCE --metric "ServerSideLatencyGateway" --interval PT5M --aggregation Average Maximum --start-time "$(date -u -d '1 hour ago' '+%Y-%m-%dT%H:%M:%SZ')" --end-time "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" --query "value[0].timeseries[0].data[].maximum" --output tsv
 ```
 
 ### Connectivity Test

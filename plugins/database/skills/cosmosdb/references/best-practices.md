@@ -334,7 +334,7 @@ Configure alerts on these metrics (all available in Azure Monitor with Cosmos DB
 | `TotalRequestUnits` | Baseline deviation | Unexpected spike in RU consumption |
 | `TotalRequests` (status 429) | > 0 sustained | Throttling occurring; increase throughput or fix hot partitions |
 | `TotalRequests` (status 503) | > 0 | Service unavailability; check Azure status |
-| `ServerSideLatency` (P99) | > 10ms (point reads) | Higher than expected latency |
+| `ServerSideLatencyDirect` / `ServerSideLatencyGateway` (P99) | > 10ms (point reads) | Higher than expected latency |
 | `DataUsage` | > 80% of limit | Approaching storage limits |
 | `IndexUsage` | Increasing unexpectedly | Index bloat from unoptimized policy |
 | `ProvisionedThroughput` | Sudden changes | Unexpected scaling events |

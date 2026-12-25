@@ -26,8 +26,8 @@ This simplicity enables extreme performance: O(1) lookups, sub-millisecond laten
 ## Avoid Key-Value Stores When
 
 - **Queries involve multiple keys or relationships.** "Find all users in region X with status Y" requires a full scan or a secondary index that key-value stores don't natively support.
-- **Transactions span multiple keys.** Redis MULTI/EXEC provides atomicity but not isolation. DynamoDB TransactWriteItems supports up to 100 items but with significant latency overhead.
-- **Data exceeds available memory (Redis/Memcached).** Redis stores everything in RAM. Data that doesn't fit requires Redis on Flash, clustering with more nodes, or a different technology.
+- **Transactions span multiple keys.** Redis MULTI/EXEC runs commands serially without interleaving, but does not roll back when a command fails, and in a cluster all keys must share a hash slot. DynamoDB TransactWriteItems supports up to 100 items but with significant latency overhead.
+- **Data exceeds available memory (Redis/Memcached).** Redis stores everything in RAM. Data that doesn't fit requires Auto Tiering in Redis Software or Redis Cloud, clustering with more nodes, or a different technology.
 - **Complex data transformations are needed.** Aggregations, JOINs, filtering on value attributes. Key-value stores offload this to the application layer.
 - **Audit trails or change history are required.** Key-value stores overwrite in place. Some support streams (Redis Streams, DynamoDB Streams) but these are append-only logs, not point-in-time snapshots.
 
@@ -155,7 +155,7 @@ DynamoDB requires single-table design for complex access patterns:
 
 ### Capacity and Cost
 
-- **On-Demand**: Pay per request. Good for unpredictable workloads. ~$1.25 per million writes, ~$0.25 per million reads.
+- **On-Demand**: Pay per request. Good for unpredictable workloads. Check the DynamoDB pricing page for current per-request rates.
 - **Provisioned**: Reserve capacity. Cheaper for steady workloads. Auto-scaling available.
 - **Reserved Capacity**: 1-3 year commitment for lowest cost.
 - Read Consistency: Eventually consistent reads cost half of strongly consistent reads.

@@ -40,7 +40,7 @@ AWS offers multiple managed in-memory data services, each with distinct trade-of
 | **ElastiCache for Valkey** | Valkey 7.2, 8.0, 8.1, 8.2, 9.0, 9.1, 9.2 | Snapshots + replication; optional durability (sync/async) | Default choice for new caches |
 | **ElastiCache for Memcached** | Memcached 1.4.5 to 1.6.22 | None (pure cache) | Simple key-value caching, multi-threaded |
 | **ElastiCache Serverless** | Valkey, Redis OSS, Memcached | Managed replication | Auto-scaling cache with no node management |
-| **MemoryDB** | Valkey, Redis OSS (list with `aws memorydb describe-engine-versions`) | Multi-AZ transaction log (durable) | Primary database workloads requiring in-memory speed |
+| **MemoryDB** | Valkey 7.3 and 7.2, Redis OSS 7.1, 7.0 and 6.2 (confirm with `aws memorydb describe-engine-versions`) | Multi-AZ transaction log (durable) | Primary database workloads requiring in-memory speed |
 
 ### Version Support and Extended Support
 
