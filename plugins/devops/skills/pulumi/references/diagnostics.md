@@ -44,13 +44,14 @@ Error: the current deployment has N resource(s) with pending operations
 
 **Resolution:**
 ```bash
-# Export state, remove pending operations, import
-pulumi stack export > state.json
-# Edit state.json: remove "pending_operations" array
-pulumi stack import < state.json
-
-# Then refresh to reconcile
+# Interactive refresh asks what to do with each pending operation
 pulumi refresh
+
+# Non-interactive: resource was never created
+pulumi refresh --clear-pending-creates --yes
+
+# Non-interactive: resource exists (URN and ID are two consecutive flags)
+pulumi refresh --import-pending-creates "<urn>" --import-pending-creates "<id>" --yes
 ```
 
 ### Resource Already Exists
@@ -79,7 +80,7 @@ const bucket = new aws.s3.Bucket("my-bucket", { /*...*/ }, {
 pulumi up -v=5
 
 # Debug specific components
-PULUMI_DEBUG_GRPC=true pulumi up
+PULUMI_DEBUG_GRPC=/tmp/pulumi-grpc.log pulumi up
 ```
 
 ### Stack Inspection

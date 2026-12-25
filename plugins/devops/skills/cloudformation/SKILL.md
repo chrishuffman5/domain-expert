@@ -111,7 +111,8 @@ aws cloudformation create-stack \
 aws cloudformation create-change-set \
   --stack-name my-app \
   --change-set-name update-v2 \
-  --template-body file://template.yaml
+  --template-body file://template.yaml \
+  --parameters ParameterKey=Environment,UsePreviousValue=true
 
 aws cloudformation describe-change-set \
   --stack-name my-app \
@@ -182,8 +183,9 @@ Resources:
   DNSLambda:
     Type: AWS::Lambda::Function
     Properties:
-      Runtime: python3.12
+      Runtime: python3.14
       Handler: index.handler
+      Role: !GetAtt DNSLambdaRole.Arn   # IAM role declared elsewhere in the template
       Code:
         ZipFile: |
           import cfnresponse
@@ -208,15 +210,41 @@ Resources:
 | Policy | Effect |
 |---|---|
 | `DeletionPolicy: Retain` | Keep resource when stack is deleted |
-| `DeletionPolicy: Snapshot` | Create snapshot before deletion (RDS, EBS) |
-| `DeletionPolicy: Delete` | Delete resource (default) |
+| `DeletionPolicy: Snapshot` | Create snapshot before deletion (RDS, EBS volumes, ElastiCache, Neptune, DocumentDB, Redshift) |
+| `DeletionPolicy: Delete` | Delete resource (default, except `AWS::RDS::DBCluster` and `DBInstance` without `DBClusterIdentifier`, which default to `Snapshot`) |
+| `DeletionPolicy: RetainExceptOnCreate` | `Retain`, but delete if the operation that created it rolls back |
 | `UpdateReplacePolicy: Retain` | Keep old resource during replacement |
+
+## Current Capabilities
+
+| Capability | Since | How |
+|---|---|---|
+| Express mode: completes a resource when the API call succeeds, without waiting for stabilization | June 2026 | `--deployment-config '{"mode": "EXPRESS"}'`, `cdk deploy --express`, `sam deploy --express` |
+| Pre-deployment validation (on by default) | June 2026 | Fails early on property errors and name conflicts; `--disable-validation` turns it off |
+| Drift-aware change sets | November 2025 | `create-change-set --deployment-mode REVERT_DRIFT` |
+| Stack refactoring (move resources between stacks) | February 2025 | `create-stack-refactor`, then `execute-stack-refactor` |
+| Hooks: Guard, Lambda, and Control Catalog proactive controls | 2024-2025 | Block or warn on noncompliant operations before provisioning |
+| Force delete a stuck stack | May 2024 | `delete-stack --deletion-mode FORCE_DELETE_STACK` (from `DELETE_FAILED`) |
+| IaC generator (template from existing resources) | February 2024 | Console or API resource scan |
+| Language extensions | - | `Transform: AWS::LanguageExtensions` adds `Fn::ForEach`, `Fn::Length`, `Fn::ToJsonString` |
+
+Express mode disables rollback by default and resources may still be settling when the operation returns. Use it for development iteration, not for production deployments that must confirm stabilization. It is not supported for StackSets.
+
+## Key Quotas
+
+| Item | Limit |
+|---|---|
+| Resources per template | 500 |
+| Parameters / outputs / mappings per template | 200 each |
+| Template body in the request / in S3 | 51,200 bytes / 1 MB |
+| Dynamic references per template | 60 |
+| Stack sets per administrator account / instances per stack set | 1,000 / 100,000 |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for AWS CloudFormation; anything else needs owner vetting.
 - Vendor: Amazon Web Services (AWS)
 - Domains: `docs.aws.amazon.com`, `aws.amazon.com`
-- Key pages: https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kms-key.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
+- Key pages: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-limits.html, https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-express-mode.html, https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html, https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stack-refactoring.html, https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kms-key.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
 
 ## Post-Quantum Cryptography (PQC)
 

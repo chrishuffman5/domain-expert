@@ -56,7 +56,7 @@ Access via `node['platform']`, `node['ipaddress']`, `node['memory']['total']`.
 |---|---|
 | **Erchef** | API server (Erlang) — handles all client requests |
 | **PostgreSQL** | Stores cookbooks, node data, roles, environments |
-| **Elasticsearch/Solr** | Search index for node attributes |
+| **OpenSearch** | Search index for node attributes |
 | **Bookshelf** | Cookbook file storage (S3-compatible) |
 | **nginx** | HTTPS front-end, load balancer |
 
@@ -80,7 +80,7 @@ end
 
 ```ruby
 # cookbooks/myapp/resources/deploy.rb
-unified_mode true
+unified_mode true   # the default since Chef Infra Client 18; needed only for 17 and older
 
 property :version, String, required: true
 property :deploy_path, String, default: '/opt/myapp'

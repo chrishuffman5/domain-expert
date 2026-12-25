@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Ansible has no cryptographic transport of its own. Linux targets are reached through the **OpenSSH client on the control node** (or paramiko), Windows targets through WinRM/PSRP over HTTPS from Python, and lookups/modules call APIs through Python's `ssl` module (the control node's OpenSSL). PQC is therefore decided by the control node's OpenSSH and OpenSSL, the managed node's `sshd`, and the remote API endpoints. Ansible is also the tool you use to roll PQ settings out across the fleet.
+Ansible has no cryptographic transport of its own. Linux targets are reached through the **OpenSSH client on the control node** (or, on ansible-core 2.20 and older, paramiko), Windows targets through WinRM/PSRP over HTTPS from Python, and lookups/modules call APIs through Python's `ssl` module (the control node's OpenSSL). PQC is therefore decided by the control node's OpenSSH and OpenSSL, the managed node's `sshd`, and the remote API endpoints. Ansible is also the tool you use to roll PQ settings out across the fleet.
 
 No Ansible- or Red Hat AAP-specific PQC statement was found in vendor documentation as of 2026-12-04 (no web fetch was made in this pass; see Sources for inherited facts).
 
@@ -11,7 +11,7 @@ No Ansible- or Red Hat AAP-specific PQC statement was found in vendor documentat
 | Channel | Crypto | Quantum risk | Priority |
 |---|---|---|---|
 | Control node -> Linux/Unix hosts (`ansible_connection: ssh`) | OpenSSH KEX + host/user key signatures | Harvest-now-decrypt-later (HNDL) of everything pushed: modules, templated configs, `no_log` secrets, `become` passwords | **Urgent**: key exchange |
-| `paramiko` connection plugin | Python SSH library KEX | HNDL; Paramiko 5.1.0+ adds `mlkem768x25519-sha256` (only when the installed `cryptography` exposes ML-KEM); older releases are classical | Urgent: check version before use |
+| `paramiko` connection plugin (removed in ansible-core 2.21) | Python SSH library KEX | HNDL; Paramiko 5.1.0+ adds `mlkem768x25519-sha256` (only when the installed `cryptography` exposes ML-KEM); older releases are classical | Urgent: check version before use |
 | WinRM/PSRP over HTTPS (5986) | Python `ssl` (control node OpenSSL) to Windows SChannel | HNDL of credentials and payloads | Urgent; Windows side is off by default (below) |
 | Lookups and modules hitting APIs (`hashi_vault`, `amazon.aws`, `azure.azcollection`, `uri`) | Python TLS via OpenSSL / SDK | HNDL of retrieved secrets | Urgent |
 | AAP Controller UI/API, Automation Hub, Receptor mesh (port 27199, mutual TLS) | TLS / mTLS | HNDL of job output, credentials, inventory | Urgent |
@@ -33,7 +33,7 @@ No Ansible- or Red Hat AAP-specific PQC statement was found in vendor documentat
 
 **1. Upgrade the control node / execution environment first.** The SSH client lives in the EE image when you run under AAP or `ansible-navigator`, so rebuild EEs on a base with OpenSSH 10+ and OpenSSL 3.5+ (for example a RHEL 10.1+, Debian 13, or Ubuntu 26.04 base).
 
-**2. Prefer the `ssh` connection plugin over `paramiko`** (if you must use `paramiko`, require 5.1.0+ with an ML-KEM-capable `cryptography`).
+**2. Use the `ssh` connection plugin.** The `paramiko` plugin was removed in ansible-core 2.21; if you still use it on 2.20 or older, require Paramiko 5.1.0+ with an ML-KEM-capable `cryptography`.
 
 **3. Optionally pin PQ KEX in `ansible.cfg`** (only after every target supports it; an unknown name in the client list is a hard error):
 

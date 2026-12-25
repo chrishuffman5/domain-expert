@@ -77,22 +77,32 @@ Pulumi providers are gRPC plugins (same protocol concept as Terraform):
 
 **Native providers**: Azure Native and Kubernetes are built directly from API specs, providing better type safety and coverage.
 
+### AWS Provider 7.x
+
+- `aws.s3.Bucket` now tracks the upstream resource; `BucketV2` and the `*V2` configuration resources are deprecated and scheduled for removal in 8.0. Use `Bucket`, `BucketVersioning`, `BucketServerSideEncryptionConfiguration`, and so on.
+- Inline `Bucket` properties such as `acl`, `versioning`, `lifecycleRules` and `website` are deprecated in favor of those separate resources.
+- Most resources accept a `region` input, so one provider instance can manage several regions.
+- Migration guide: https://www.pulumi.com/registry/packages/aws/how-to-guides/7-0-migration/
+
 ## Pulumi Cloud Architecture
+
+Editions: Free, Essentials, Pro, Enterprise (self-hosting is Enterprise). Team and Business Critical are legacy plans.
 
 | Component | Purpose |
 |---|---|
 | **State storage** | Encrypted state backend with versioning |
 | **Secrets** | Encrypted secret values in state and config |
 | **RBAC** | Organization, team, and stack-level permissions |
-| **CI/CD** | Pulumi Deployments (managed deploy), Review Stacks |
-| **Policy** | CrossGuard policy-as-code (OPA-like) |
+| **CI/CD** | Pulumi Deployments (managed deploy, drift detection, TTL, schedules), Review Stacks |
+| **Policy** | Pulumi Policies (formerly CrossGuard): TypeScript, JavaScript, Python, or OPA (Rego) |
 | **ESC** | Environments, Secrets, and Configuration management |
-| **Insights** | Resource search, compliance reporting |
+| **Discovery** | Resource search and scanning (formerly Insights) |
+| **Neo** | AI agent for infrastructure tasks |
 
 ### Pulumi ESC (Environments, Secrets, and Configuration)
 
 ```yaml
-# environments/production.yaml
+# ESC environment my-project/production
 values:
   aws:
     login:
@@ -106,9 +116,9 @@ values:
     password:
       fn::secret: SuperSecret123
 
-# Use in Pulumi config
-environmentImports:
-  - production
+# Pulumi.<stack>.yaml imports the ESC environment
+environment:
+  - my-project/production
 ```
 
 ## Deployment Engine
@@ -130,7 +140,7 @@ Pulumi deploys independent resources in parallel by default:
 
 ```bash
 # Control parallelism
-pulumi up --parallel 10    # Max 10 concurrent operations (default: unlimited)
+pulumi up --parallel 10    # Max 10 concurrent operations (default: 16)
 ```
 
 Dependencies are respected — a resource won't be created until its dependencies are ready.
@@ -148,7 +158,7 @@ const resource = new aws.s3.Bucket("my-bucket", { /*...*/ }, {
     deleteBeforeReplace: true,            // Delete before creating replacement
     aliases: [{ name: "old-name" }],     // Handle renames without replacement
     retainOnDelete: true,                 // Keep resource when removed from program
-    transformations: [addDefaultTags],    // Transform resource properties
+    transforms: [addDefaultTags],         // Modify resources (`transformations` is deprecated)
     import: "existing-resource-id",       // Import existing resource
 });
 ```

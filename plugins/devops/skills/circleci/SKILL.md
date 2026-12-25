@@ -6,7 +6,7 @@ license: MIT
 
 # CircleCI Expert
 
-This skill covers CircleCI, a managed CI/CD platform optimized for fast builds and Docker-native workflows. Configuration is via `.circleci/config.yml`. CircleCI is a managed service with continuous updates.
+This skill covers CircleCI, a managed CI/CD platform optimized for fast builds and Docker-native workflows. Configuration is via `.circleci/config.yml`. CircleCI Cloud is a managed service with continuous updates; CircleCI server (self-hosted) is versioned (4.10.5 is the newest 4.10 release in the docs, December 2026) and lacks several Cloud features (gen2 and Arm Docker classes, hosted macOS).
 
 ## How to Approach Tasks
 
@@ -28,13 +28,13 @@ This skill covers CircleCI, a managed CI/CD platform optimized for fast builds a
 version: 2.1
 
 orbs:
-  node: circleci/node@6.0
-  aws-cli: circleci/aws-cli@4.0
+  node: circleci/node@7.3
+  aws-cli: circleci/aws-cli@5.5
 
 executors:
   node-executor:
     docker:
-      - image: cimg/node:22.0
+      - image: cimg/node:24.18
     resource_class: medium
 
 jobs:
@@ -83,9 +83,7 @@ workflows:
           requires: [build]
       - deploy:
           requires: [test]
-          filters:
-            branches:
-              only: main
+          filters: pipeline.git.branch == "main"   # expression filter; branches/tags filters are deprecated
           context: production-aws
 ```
 
@@ -98,9 +96,11 @@ workflows:
 | **macOS** | macOS VM | iOS/macOS builds |
 | **Windows** | Windows VM | .NET, Windows-specific |
 | **ARM** | ARM VM | ARM architecture builds |
-| **Self-hosted runner** | Your infrastructure | Private networks, custom hardware |
+| **Self-hosted runner** | Your infrastructure | Private networks, custom hardware (machine runner 3 or container runner) |
 
 ### Resource Classes
+
+Docker x86 (gen1) on Cloud. Rates are from CircleCI's resource class page (December 2026); re-check before costing.
 
 | Class | CPU | RAM | Cost |
 |---|---|---|---|
@@ -110,17 +110,22 @@ workflows:
 | `large` | 4 vCPU | 8 GB | 20 credits/min |
 | `xlarge` | 8 vCPU | 16 GB | 40 credits/min |
 | `2xlarge` | 16 vCPU | 32 GB | 80 credits/min |
+| `2xlarge+` | 20 vCPU | 40 GB | 100 credits/min |
+
+- Gen2 classes (`large.gen2` etc., Cloud only) are newer hardware at a higher per-minute rate for Docker x86.
+- `machine` classes differ (`medium` 2 vCPU/7.5 GB; `xlarge` costs 100 credits/min, not 40). Arm: `arm.medium` to `arm.2xlarge`. macOS: `m4pro.medium` / `m4pro.large`.
+- Always set `resource_class` explicitly; the default can change.
 
 ### Orbs (Reusable Packages)
 
 ```yaml
 orbs:
-  node: circleci/node@6.0           # Node.js setup, caching
-  docker: circleci/docker@2.0        # Docker build/push
-  aws-cli: circleci/aws-cli@4.0      # AWS CLI setup
-  kubernetes: circleci/kubernetes@1.0 # kubectl setup
-  slack: circleci/slack@4.0           # Slack notifications
-  terraform: circleci/terraform@3.0   # Terraform CLI
+  node: circleci/node@7.3             # Node.js setup, caching
+  docker: circleci/docker@4.0         # Docker build/push
+  aws-cli: circleci/aws-cli@5.5       # AWS CLI setup
+  kubernetes: circleci/kubernetes@2.0 # kubectl setup
+  slack: circleci/slack@6.1           # Slack notifications
+  terraform: circleci/terraform@4.0   # Terraform CLI
 
 # Orbs provide commands, jobs, and executors
 jobs:
@@ -131,6 +136,12 @@ jobs:
       - checkout
       - node/install-packages    # Orb command (handles caching)
 ```
+
+Check the orb registry before pinning, and read the changelog when crossing a major version.
+
+### Functions and Step Outputs
+
+Functions are versioned, CircleCI-published step packages declared under a top-level `functions` key (`node: github.com/circleci-functions/setup-node@v0.6.0`). Pin exact versions. Only function steps set outputs, read as `${{ steps.<id>.outputs.<name> }}`; `run` steps cannot.
 
 ### Caching
 
@@ -146,11 +157,11 @@ steps:
       paths:
         - node_modules
 
-# Docker Layer Caching (DLC) — premium feature
+# Docker Layer Caching (DLC): all plans, 200 credits per job run (Cloud)
 jobs:
   build-image:
     machine:
-      image: ubuntu-2404:current
+      image: ubuntu-2604:current
       docker_layer_caching: true    # Cache Docker build layers
     steps:
       - checkout
@@ -222,8 +233,9 @@ jobs:
       - run: echo "Deploying to << pipeline.parameters.deploy_env >>"
 
 # Trigger via API
-# curl -X POST https://circleci.com/api/v2/project/gh/org/repo/pipeline \
-#   --data '{"parameters": {"deploy_env": "production"}}'
+# curl -X POST https://circleci.com/api/v2/project/gh/org/repo/pipeline/run \
+#   -H "Circle-Token: $CIRCLECI_TOKEN" -H "Content-Type: application/json" \
+#   -d '{"definition_id":"<id>","config":{"branch":"main"},"checkout":{"branch":"main"},"parameters":{"deploy_env":"production"}}'
 ```
 
 ## CLI Reference
@@ -232,13 +244,14 @@ jobs:
 # Validate config
 circleci config validate
 
-# Run locally
-circleci local execute --job build
+# Local job execution (`circleci local execute`) exists only in the legacy CLI (v0.1.x);
+# CLI v1 removed it. CLI v1 also renames pipeline executions to "runs".
 
 # Process config (expand orbs, parameters)
 circleci config process .circleci/config.yml
 
-# Test splitting
+# Test splitting (inside jobs). Cloud's preferred replacement is `circleci testsuite`;
+# Server uses these commands.
 circleci tests glob "test/**/*.test.ts"
 circleci tests split --split-by=timings < test-files.txt
 ```
@@ -253,7 +266,7 @@ Cite and fetch only these domains for CircleCI; anything else needs owner vettin
 
 As of 2026-12, no CircleCI PQC statement was verified in this pass. PQC is decided by the executor image (its OpenSSH, OpenSSL, runtimes, and cloud CLIs), the self-hosted runner's OS and Go build [UNVERIFIED], and the endpoints your jobs call.
 
-- Always use OIDC (`$CIRCLE_OIDC_TOKEN_V2`) to assume cloud roles instead of long-lived keys in contexts; harvested traffic then yields only short-lived tokens.
+- Always use OIDC (`$CIRCLE_OIDC_TOKEN_V3` for new trust policies) to assume cloud roles instead of long-lived keys in contexts; harvested traffic then yields only short-lived tokens.
 - Build custom images and self-hosted runner hosts on OpenSSH 10+ / OpenSSL 3.5+ (RHEL 10.1+, Debian 13, Ubuntu 26.04); check with `ssh -Q kex | grep mlkem` and `openssl version` in a job.
 - Never treat stored context secrets or `add_ssh_keys` deploy keys as quantum-safe; rotate them and prefer short-lived credentials.
 - Keep artifact signing on KMS-backed or keyless (Sigstore) flows so it can move to ML-DSA later.

@@ -21,7 +21,7 @@ Read this for: where Puppet keeps secrets (catalogs, Hiera, PuppetDB, CA), agent
 
 ## Post-quantum status
 
-- No Puppet PQC statement as of 2026-12-05. Server/PuppetDB TLS gets hybrid ML-KEM only on JDK 27+ or 25.0.5+ (JEP 527); which JDK Puppet supports was not checked [UNVERIFIED]. The agent needs bundled OpenSSL 3.5+ [UNVERIFIED per release]. Both ends must agree, so treat 8140 as classical.
+- No Puppet PQC statement as of 2026-12-05. Server/PuppetDB TLS gets hybrid ML-KEM only on JDK 27+ or 25.0.5+ (JEP 527); PE 2026.0.3 and 2025.12.3 ship Java 21 (2023.8.15 ships 17), so PE servers stay classical. The agent needs bundled OpenSSL 3.5+: puppet-agent 9.x has it, 8.x bundles 3.0. Both ends must agree, so treat 8140 as classical.
 - The Puppet CA issues classical certificates; no ML-DSA CA.
 - Full inventory, configuration and verification commands: `references/pqc-security.md`.
 
@@ -36,10 +36,12 @@ Read this for: where Puppet keeps secrets (catalogs, Hiera, PuppetDB, CA), agent
 ## Verification gaps
 
 - No documented TLS named-groups setting in PE (checked 2026-12-05).
-- OpenSSL version bundled in each puppet-agent release not fetched [UNVERIFIED].
+- Java shipped with Puppet Core (non-PE) Puppet Server 9 packages not checked [UNVERIFIED].
 
 ## Sources
 
+- https://help.puppet.com/pe/current/topics/component_versions_in_recent_pe_releases.htm (read 2026-12-25)
+- https://help.puppet.com/core/current/Content/PuppetCore/PuppetReleaseNotes/release_notes_puppet_x-9-0-0.htm (read 2026-12-25)
 - https://help.puppet.com/pe/2023.8/topics/configuring_ssl_protocols.htm (fetched 2026-12-05)
 - https://help.puppet.com/pe/2023.8/topics/ciphers-reference.htm (located via search 2026-12-05, not fetched)
 - https://help.puppet.com/core/current/Content/PuppetCore/server/config_file_webserver.htm (located via search 2026-12-05, not fetched)

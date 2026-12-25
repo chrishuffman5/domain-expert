@@ -87,11 +87,12 @@ pipeline {
 
 ### Harden the Controller
 
-1. **Enable CSRF protection**: Manage Jenkins > Security > CSRF Protection (default since 2.x)
-2. **Disable CLI over Remoting**: Manage Jenkins > Security > enable Agent → Controller Access Control
-3. **Use HTTPS**: Configure reverse proxy (Nginx, Apache) with TLS termination
-4. **Restrict script approval**: Review every script approval carefully
-5. **Disable signup**: Use external auth (LDAP, SAML, OIDC)
+1. **Keep CSRF protection on**: Manage Jenkins > Security > CSRF Protection (default). Scripted clients should use API tokens
+2. **Keep the inbound TCP agent port closed** unless agents need it; agent-to-controller access control is always on since 2.326
+3. **Consider enforcing Content Security Policy** (opt-in since LTS 2.541.1); test plugins first
+4. **Use HTTPS**: Configure reverse proxy (Nginx, Apache) with TLS termination
+5. **Restrict script approval**: Review every script approval carefully
+6. **Disable signup**: Use external auth (LDAP, SAML, OIDC)
 
 ### Credential Best Practices
 
@@ -113,10 +114,10 @@ echo "Key is: ${env.API_KEY}"    // NEVER do this
 ### Plugin Security
 
 1. **Minimize plugins** — Every plugin is attack surface. Remove unused plugins.
-2. **Update regularly** — Check Manage Jenkins > Manage Plugins > Updates weekly
+2. **Update regularly** — Check Manage Jenkins > Plugins > Updates weekly
 3. **Security advisories** — Subscribe to Jenkins security mailing list
 4. **Audit** — Review installed plugins quarterly, remove deprecated ones
-5. **Pin trusted versions** — Use `.jpi.pinned` files in `$JENKINS_HOME/plugins/`
+5. **Pin trusted versions** — List exact versions in a `plugins.txt` installed with `jenkins-plugin-cli` (plugin pinning files no longer apply since Jenkins 2.0)
 
 ## Administration
 
@@ -127,12 +128,14 @@ echo "Key is: ${env.API_KEY}"    // NEVER do this
 rsync -avz --exclude='jobs/*/builds' \
             --exclude='jobs/*/workspace' \
             --exclude='.cache' \
+            --exclude='secrets/master.key' \
             $JENKINS_HOME/ /backup/jenkins/
 
 # Critical files to always back up:
 # - config.xml (global config)
 # - credentials.xml (encrypted credentials)
-# - secrets/ (encryption keys — without these, credentials are unrecoverable)
+# - secrets/ (encryption keys; without these, credentials are unrecoverable)
+# - secrets/master.key: back up separately, never in the same archive
 # - jobs/*/config.xml (job definitions)
 # - users/ (user configs)
 # - nodes/ (agent configs)
@@ -144,7 +147,8 @@ rsync -avz --exclude='jobs/*/builds' \
 2. **Backup first** — Full JENKINS_HOME backup
 3. **Test in staging** — Run a staging Jenkins with production config
 4. **Update plugins first** — Update plugins to compatible versions before core upgrade
-5. **LTS track** — Use LTS releases for stability (update every ~3 months)
+5. **LTS track** — Use LTS releases for stability (new baseline about every 12 weeks); read the LTS upgrade guide for every line you skip
+6. **Java first** — Controller and agents need Java 21 or 25 from LTS 2.555.1
 
 ### Configuration as Code (JCasC)
 
@@ -157,11 +161,11 @@ jenkins:
         name: "k8s"
         serverUrl: "https://kubernetes.default"
         namespace: "jenkins"
-        podTemplates:
+        templates:
           - name: "default"
             containers:
               - name: "jnlp"
-                image: "jenkins/inbound-agent:latest"
+                image: "jenkins/inbound-agent:latest-jdk21"   # pin a release tag in production
 
 credentials:
   system:
@@ -202,4 +206,4 @@ JAVA_OPTS="-Xms2g -Xmx4g \
 3. **Too many plugins** — Each plugin adds memory, startup time, and attack surface. Less is more.
 4. **No shared libraries** — Copy-pasting Jenkinsfiles across repos leads to drift and maintenance burden.
 5. **Ignoring Groovy sandbox** — Approving arbitrary script methods without review is a security risk.
-6. **No backup of secrets/** — Without the `secrets/` directory, all encrypted credentials are permanently lost.
+6. **No backup of secrets/** — Without the `secrets/` directory and `master.key`, all encrypted credentials are permanently lost.

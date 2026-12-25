@@ -16,7 +16,7 @@
 - "All data in transit is encrypted via TLS and SSH" (security page); TLS versions not stated.
 - Checkout from GitHub/Bitbucket/GitLab uses SSH deploy/user keys or HTTPS tokens; `add_ssh_keys` places extra private keys on the executor.
 - Self-hosted runner agents poll CircleCI over outbound HTTPS.
-- OIDC tokens (`$CIRCLE_OIDC_TOKEN`, `$CIRCLE_OIDC_TOKEN_V2`) let jobs authenticate to AWS, GCP and Vault without stored secrets.
+- OIDC tokens (`$CIRCLE_OIDC_TOKEN`, `$CIRCLE_OIDC_TOKEN_V2`, `$CIRCLE_OIDC_TOKEN_V3`) let jobs authenticate to AWS, GCP and Vault without stored secrets.
 - Executor-to-endpoint traffic in your jobs uses whatever TLS/SSH stack the image ships.
 
 ## Post-quantum status

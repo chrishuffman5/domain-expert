@@ -9,17 +9,12 @@ Error: Failed to query available provider packages
 Could not retrieve the list of available versions for provider hashicorp/xxx
 ```
 
-**Cause**: Provider not yet mirrored in the OpenTofu Registry.
+**Cause**: Provider not published in the OpenTofu Registry.
 
 **Resolution:**
 1. Check OpenTofu Registry: `https://registry.opentofu.org/`
-2. Configure Terraform Registry as fallback:
-   ```hcl
-   provider_installation {
-     direct {}
-   }
-   ```
-3. Use a filesystem or network mirror for air-gapped environments
+2. If it lives in another registry, give its full source hostname in `required_providers`, after checking that registry's terms of use
+3. Use a filesystem, network, or OCI mirror for air-gapped environments
 
 ### Provider GPG Signature Mismatch
 
@@ -51,14 +46,31 @@ Error: Failed to decrypt state: cipher: message authentication failed
 
 ### Enabling Encryption on Existing State
 
-```bash
-# Add encryption configuration to your .tf files, then:
-tofu init -migrate-state
+OpenTofu refuses to read plaintext once encryption is configured. Back up the state, then allow a one-time fallback to plaintext:
 
-# This re-reads the unencrypted state and writes it encrypted
-# Verify with:
-tofu plan    # Should show no changes
+```hcl
+terraform {
+  encryption {
+    method "unencrypted" "migrate" {}
+
+    key_provider "pbkdf2" "main" {
+      passphrase = var.state_passphrase
+    }
+    method "aes_gcm" "main" {
+      keys = key_provider.pbkdf2.main
+    }
+
+    state {
+      method = method.aes_gcm.main
+      fallback {
+        method = method.unencrypted.migrate
+      }
+    }
+  }
+}
 ```
+
+Run `tofu apply`, then remove the `fallback` block and the `unencrypted` method, and consider `enforced = true`. Repeat for `plan {}` if needed.
 
 ### Lost Encryption Key
 

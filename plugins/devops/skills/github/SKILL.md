@@ -52,7 +52,7 @@ draft ──▶ ready for review ──▶ changes requested ──▶ approved 
 ```
 
 - **Draft PRs** — open early for CI feedback and visibility without requesting review (`gh pr create --draft`).
-- **Small PRs** — < ~400 lines changed review faster and more accurately. Split large work into stacked PRs.
+- **Small PRs** — < ~400 lines changed review faster and more accurately. Split large work into stacked PRs (native support with the `gh stack` extension; public preview announced 2026-07-30).
 - **Link the issue** — `Closes #142` in the body auto-closes the issue on merge.
 
 ```bash
@@ -61,7 +61,7 @@ gh pr create --base main --head feat/142-add-sso \
   --body "Closes #142"
 gh pr view --web          # open in browser
 gh pr checks              # watch required checks
-gh pr merge --squash --delete-branch
+gh pr merge --squash --delete-branch   # without a merge queue
 ```
 
 ### CODEOWNERS
@@ -127,7 +127,7 @@ This is what tools like **release-please**, **semantic-release**, and **changese
 
 ### Branch Protection via Rulesets (preferred over legacy branch protection)
 
-Rulesets are versioned, layerable, and support bypass lists. Configure in Settings → Rules → Rulesets, or as JSON via API/`gh`:
+Rulesets are versioned, layerable, and support bypass lists. Configure in Settings → Rules → Rulesets, or as JSON via API/`gh`. Available on public repositories on every plan and on private repositories with Pro, Team, or Enterprise Cloud:
 
 ```json
 {
@@ -158,7 +158,7 @@ Rulesets are versioned, layerable, and support bypass lists. Configure in Settin
 ```
 
 ```bash
-gh api repos/:owner/:repo/rulesets --method POST --input ruleset.json
+gh api repos/{owner}/{repo}/rulesets --method POST --input ruleset.json
 ```
 
 Baseline for `main`: require PR + ≥1 approval, require passing status checks (`strict` = branch up to date), block force-push and deletion, require linear history, dismiss stale approvals on new commits.
@@ -183,7 +183,7 @@ on:
 1. **GitFlow on a continuously deployed app** — `develop` + `release/*` ceremony with nothing to gain; you deploy `main` constantly. Use GitHub Flow.
 2. **Long-lived feature branches** — Weeks-old branches cause merge hell. Integrate behind a feature flag instead.
 3. **Lightweight tags for releases** — `git tag v1.0` (no `-a`) stores no author/date/message and behaves oddly with `git describe`. Always annotate.
-4. **Reusing/moving a release tag** — Tags must be immutable. To fix a bad release, cut a new patch version; never re-point a published tag.
+4. **Reusing/moving a release tag** — Tags must be immutable. To fix a bad release, cut a new patch version; never re-point a published tag. Enable immutable releases to enforce it.
 5. **Protecting `main` but allowing admin bypass silently** — If everyone is an admin, protection is theater. Use explicit, audited bypass lists in rulesets.
 6. **Manual `version` bumps + hand-written changelogs** — Drifts from reality. Drive both from Conventional Commits.
 7. **Mixed merge strategies** — Squash for some PRs, merge commits for others — history becomes unreadable. Standardize one.

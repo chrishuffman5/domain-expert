@@ -21,7 +21,7 @@
 ## Post-quantum status
 
 - No Progress Chef PQC statement found as of 2026-12-05.
-- Hybrid `X25519MLKEM768` needs OpenSSL 3.5+ in both the client's embedded runtime and the server's nginx; neither is confirmed. System OpenSSL upgrades do not change the embedded stacks.
+- Hybrid `X25519MLKEM768` needs OpenSSL 3.5+ on both ends. Chef Infra Client 19.4.46+ ships 3.5 (19.4.46.1: 3.5.10); the server's nginx is not confirmed. System OpenSSL upgrades do not change the bundled stacks.
 - Request signing and chef-vault key wrapping use classical public-key crypto: chef-vault items are a harvest-now-decrypt-later exposure. Encrypted data bags (AES-256) are not a quantum priority.
 - Details, configuration and verification commands: `pqc-security.md`.
 
@@ -36,10 +36,11 @@
 ## Verification gaps
 
 - MAC algorithm for encrypted data bag v2+, the default write version per client release, and the chef-vault asymmetric algorithm/padding: not named in the docs read (2026-12-05).
-- Embedded OpenSSL versions in Chef Infra Client and Server, and Chef Infra Server at-rest options: not checked.
+- OpenSSL in Chef Infra Client 18 and in Chef Infra Server, and Chef Infra Server at-rest options: not checked.
 
 ## Sources
 
+- https://docs.chef.io/release_notes/client/ (read 2026-12-25)
 - https://docs.chef.io/client/19/policy/data_bags/ (fetched 2026-12-05)
 - https://docs.chef.io/workstation/25/tools/chef_vault/ (fetched 2026-12-05)
 - https://docs.chef.io/automate/security_best_practices/ (located via search 2026-12-05, not fetched)

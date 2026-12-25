@@ -1,8 +1,8 @@
-# Terraform Cloud (HCP Terraform)
+# HCP Terraform (formerly Terraform Cloud)
 
 ## Platform Overview
 
-Terraform Cloud (rebranded to HCP Terraform in 2023) is HashiCorp's managed SaaS platform for collaborative Terraform workflows. It provides remote state management, remote execution, policy enforcement, and team collaboration on top of open-source Terraform.
+HCP Terraform (formerly Terraform Cloud) is HashiCorp's managed SaaS platform for collaborative Terraform workflows. It provides remote state management, remote execution, policy enforcement, and team collaboration on top of the Terraform CLI (BSL 1.1).
 
 ### HCP Terraform vs Terraform Enterprise
 
@@ -11,21 +11,21 @@ Terraform Cloud (rebranded to HCP Terraform in 2023) is HashiCorp's managed SaaS
 | **Deployment** | SaaS, hosted by HashiCorp | Self-hosted, your infrastructure |
 | **Maintenance** | HashiCorp manages upgrades, scaling | Customer manages installation, upgrades |
 | **Network** | Public internet (agents for private access) | Runs inside your network natively |
-| **Pricing** | Per resource under management (RUM) | Annual license ($15k+/year) |
+| **Pricing** | Free tier, then per managed resource | Commercial license (contact HashiCorp) |
 | **Air-gapped** | No | Yes |
-| **Audit logging** | Standard+ tiers | Full audit logging |
-| **Resource limits** | Tier-dependent | No resource limits |
-| **Custom concurrency** | Tier-dependent | Configurable |
 
-Both share the same core features: remote execution, VCS integration, Sentinel/OPA policies, private registry, teams, and SSO. Terraform Enterprise adds air-gapped support, custom concurrency limits, and the ability to run entirely within private networks.
+Both share the core features: remote execution, VCS integration, policies, private registry, teams, and SSO. Terraform Enterprise adds air-gapped support and runs entirely within private networks.
 
-### Pricing Tiers (as of 2025)
+### Plans (as of December 2026)
 
-| Tier | Resources Under Management | Key Features |
-|---|---|---|
-| **Free** | Up to 500 | Remote state, VCS integration, community support |
-| **Standard** | ~$0.47/RUM/month | Teams, SSO, Sentinel, run tasks, cost estimation |
-| **Plus** | Custom pricing | Drift detection, continuous validation, ephemeral workspaces, audit logging |
+| Plan | Managed resources | Concurrent remote / agent runs | Adds |
+|---|---|---|---|
+| **Free** | Up to 500 | 1 / 1 | Remote runs, VCS, private registry, SAML SSO, run tasks |
+| **Essentials** | Unlimited, billed per resource-hour | 3 / 1 | Teams, custom RBAC |
+| **Standard** | Unlimited | 10 / 10 | Policy enforcement, cost estimation, health assessments, ephemeral workspaces, audit trails |
+| **Premium** | Unlimited | 200 / 300 | Priority support, private run task connectivity through agents |
+
+The vendor overview page is inconsistent about audit logging (Standard in its feature table, Premium in its limits table); confirm on the pricing page before relying on it. The legacy Free plan ended on 31 March 2026. Do not quote per-resource rates from memory; send users to HashiCorp's pricing page. Plan details: https://developer.hashicorp.com/terraform/cloud-docs/overview
 
 ## Architecture and Hierarchy
 
@@ -184,10 +184,12 @@ Both types can be marked **sensitive** (write-only, encrypted at rest with Vault
 
 ### Variable Precedence
 
-1. Workspace-specific variables (highest priority)
-2. Workspace-scoped variable sets (alphabetical by set name breaks ties)
-3. Project-scoped variable sets
-4. Organization-scoped variable sets (lowest priority)
+1. Priority variable sets: global first, then project-scoped, then workspace-scoped
+2. CLI `-var` / `-var-file`, then local `TF_VAR_*` environment variables (CLI workflow)
+3. Workspace-specific variables
+4. Workspace-scoped variable sets (lexical order of set name breaks ties)
+5. Project-scoped variable sets
+6. Organization (global) variable sets (lowest)
 
 ### Variable Sets
 
@@ -371,6 +373,8 @@ Configure via: Settings > Version Control > Terraform Working Directory and VCS 
 
 ## Policy as Code
 
+Three frameworks are supported (Standard and Premium): **Terraform policy** (HCL-native, requires Terraform 1.17+, works with workspaces and Stacks), **Sentinel**, and **OPA** (both workspaces only).
+
 ### Sentinel
 
 Sentinel is HashiCorp's policy-as-code framework, natively integrated with HCP Terraform. Policies evaluate between plan and apply.
@@ -406,7 +410,7 @@ main = rule {
 
 ### OPA (Open Policy Agent)
 
-HCP Terraform also supports OPA/Rego policies as an alternative to Sentinel. OPA policies evaluate the JSON plan output.
+HCP Terraform supports OPA/Rego policies as an alternative to Sentinel. OPA policies evaluate the JSON plan output.
 
 Sentinel and OPA can run side by side in the same workspace.
 
@@ -424,7 +428,7 @@ Users with "Manage Policy Overrides" permission can override soft-mandatory fail
 
 ## Cost Estimation
 
-HCP Terraform estimates monthly costs for resources in the plan (Standard tier and above).
+HCP Terraform estimates monthly costs for resources in the plan (Standard and Premium).
 
 **How it works:** After the plan phase, HCP Terraform maps planned resources to public cloud pricing (AWS, Azure, GCP). The estimate appears as a run phase showing hourly cost, monthly cost, and delta from current state.
 
@@ -498,7 +502,7 @@ Permissions are granted exclusively through team membership.
 
 ### SSO and SAML
 
-HCP Terraform supports SAML SSO (Standard tier and above):
+HCP Terraform supports SAML SSO on all plans (team mapping needs a paid plan with team management):
 
 - Supported IdPs: Okta, Azure AD (Entra ID), OneLogin, ADFS, any SAML 2.0 provider
 - Team mapping: SAML assertions can include team membership attributes
@@ -547,7 +551,7 @@ Agent token is created in: Organization Settings > Agents > Create Agent Pool > 
 Assign an agent pool to a workspace to route its runs to your private agents:
 
 - UI: Workspace > Settings > General > Execution Mode > Agent > select pool
-- TFE provider: `execution_mode = "agent"` + `agent_pool_id`
+- TFE provider: `tfe_workspace_settings` with `execution_mode = "agent"` + `agent_pool_id`
 
 ### Agent Troubleshooting
 
@@ -555,11 +559,11 @@ Assign an agent pool to a workspace to route its runs to your private agents:
 |---|---|---|
 | **Idle** | Connected, waiting for jobs | Normal |
 | **Busy** | Executing a run | Normal |
-| **Unknown** | Lost communication | Check network, agent process |
-| **Errored** | Unknown for 2+ hours, auto-transitioned | Restart agent, check logs |
+| **Unknown** | Lost communication; still counts against the agent allowance | Check network, agent process |
+| **Errored** | Unresponsive for 5 minutes, auto-transitioned; no longer counts | Restart agent, check logs |
 | **Exited** | Agent shut down cleanly | Restart if needed |
 
-Unknown agents count against your organization's agent allowance. Restart or remove them.
+Deregister agents that are Unknown, Errored, or Exited if they will not return.
 
 ## Advanced Features
 
@@ -613,12 +617,13 @@ Set these workspace environment variables:
 
 ### Drift Detection
 
-HCP Terraform can automatically detect when real infrastructure diverges from the Terraform state (Plus tier).
+HCP Terraform can automatically detect when real infrastructure diverges from the Terraform state (health assessments, Standard and Premium).
 
 - Runs a background refresh on a schedule (default: every 24 hours after last successful run)
 - Compares refreshed state to configuration
 - Displays "Drift detected" status on workspace
 - Sends notifications (email, Slack, webhook)
+- Pauses while the latest run is errored, canceled, or discarded
 
 Requirements: Terraform >= 0.15.4, remote or agent execution mode, last run must be successful.
 
@@ -643,7 +648,7 @@ When a check fails, the workspace shows a "Health: check failed" warning without
 
 ### Ephemeral Workspaces and Auto-Destroy
 
-Configure workspaces to automatically destroy their infrastructure:
+Configure workspaces to automatically destroy their infrastructure (Standard and Premium):
 
 **Scheduled destruction:** Set a specific date/time for auto-destroy.
 - UI: Workspace > Settings > Destruction and Deletion > Automatically destroy > Set up auto-destroy
@@ -743,7 +748,7 @@ curl -s \
       "attributes": {
         "name": "my-new-workspace",
         "auto-apply": false,
-        "terraform-version": "1.15.0",
+        "terraform-version": "1.17.3",
         "execution-mode": "remote"
       }
     }
@@ -801,7 +806,7 @@ terraform {
   required_providers {
     tfe = {
       source  = "hashicorp/tfe"
-      version = "~> 0.57"
+      version = "~> 0.84"
     }
   }
 }
@@ -821,10 +826,9 @@ resource "tfe_workspace" "api_prod" {
   name              = "payments-api-prod"
   organization      = "my-org"
   project_id        = tfe_project.payments.id
-  terraform_version = "~> 1.15.0"
+  terraform_version = "~> 1.17.0"
   working_directory = "infrastructure/api"
   auto_apply        = false
-  execution_mode    = "remote"
 
   vcs_repo {
     identifier     = "my-org/payments-api"
@@ -834,6 +838,12 @@ resource "tfe_workspace" "api_prod" {
 
   # Ephemeral workspace -- auto-destroy after 7 days of inactivity
   # auto_destroy_activity_duration = "7d"
+}
+
+# Execution settings (the tfe_workspace execution_mode/agent_pool_id arguments are deprecated)
+resource "tfe_workspace_settings" "api_prod" {
+  workspace_id   = tfe_workspace.api_prod.id
+  execution_mode = "remote"
 }
 
 # Workspace variables
@@ -986,11 +996,4 @@ sentinel test -run <policy_name>
 - Avoid unnecessary VCS triggers with precise trigger paths
 - Consider splitting high-churn workspaces
 
-**Concurrent run limits:**
-
-| Tier | Concurrent Runs |
-|---|---|
-| Free | 1 |
-| Standard | 3 |
-| Plus | Configurable |
-| Enterprise | Configurable |
+Concurrency limits per plan are in the Plans table above; Standard and Premium can buy more.

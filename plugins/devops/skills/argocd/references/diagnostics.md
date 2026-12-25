@@ -34,15 +34,13 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 ```
 
-### Sync Error: Pruning
+### Shared Resource Warning
 
-```
-one or more objects failed to apply, reason: Resource "myapp" already exists and is not managed by ArgoCD
-```
+Two Applications render the same resource (`SharedResourceWarning` condition; the sync fails only with `FailOnSharedResource=true`).
 
 **Resolution:**
-- Add the ArgoCD tracking label: `argocd.argoproj.io/managed-by: argocd`
-- Or use `argocd app sync myapp --force` (use cautiously)
+- Decide which Application owns the resource and remove it from the other source
+- Check the current owner in the `argocd.argoproj.io/tracking-id` annotation
 
 ### Helm Rendering Failures
 
@@ -147,10 +145,11 @@ argocd repo list
 
 # Re-add repository
 argocd repo rm https://github.com/org/repo.git
-argocd repo add https://github.com/org/repo.git \
-  --ssh-private-key-path ~/.ssh/id_rsa
+# SSH (needs an SSH URL; host keys come from argocd-ssh-known-hosts-cm)
+argocd repo add git@github.com:org/repo.git \
+  --ssh-private-key-path ~/.ssh/id_ed25519
 
-# For HTTPS with token
+# HTTPS with token
 argocd repo add https://github.com/org/repo.git \
   --username git \
   --password <token>
@@ -166,16 +165,17 @@ argocd repo add https://github.com/org/repo.git \
 kubectl port-forward -n argocd svc/argocd-metrics 8082:8082
 curl localhost:8082/metrics | grep argocd_app_reconcile
 
-# Check repo server cache hit rate
-curl localhost:8082/metrics | grep argocd_git_request_total
+# Repo server Git request volume (separate port and service)
+kubectl port-forward -n argocd svc/argocd-repo-server 8084:8084
+curl localhost:8084/metrics | grep argocd_git_request_total
 ```
 
 **Resolution:**
 1. Enable Git webhooks (reduces polling)
 2. Increase repo server replicas
-3. Use shallow clones for large repos
+3. Use shallow clones for large repos (`argocd repo add <url> --depth 1`)
 4. Reduce reconciliation frequency for stable apps
-5. Shard the Application Controller
+5. Shard the Application Controller (splits clusters, not applications)
 
 ### High Memory Usage
 
@@ -193,7 +193,7 @@ kubectl top pods -n argocd
 - Increase memory limits
 - Configure Redis eviction policies
 - Use ApplicationSet instead of many individual Applications
-- Shard the controller for 100+ applications
+- Shard the controller when it manages many clusters (sharding is per cluster)
 
 ## Debugging Commands
 

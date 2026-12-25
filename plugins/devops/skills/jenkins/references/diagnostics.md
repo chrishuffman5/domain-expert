@@ -14,8 +14,7 @@ Scripts not permitted to use method groovy.json.JsonSlurper parseText java.lang.
 **Resolution:**
 1. Manage Jenkins > In-process Script Approval > Approve the method
 2. Or move the code to a shared library (trusted, runs outside sandbox)
-3. Or use `@NonCPS` annotation (but only for non-serializable operations)
-4. Or use Pipeline Utility Steps plugin (`readJSON`, `readYaml`) instead of raw Groovy
+3. Or use Pipeline Utility Steps plugin (`readJSON`, `readYaml`) instead of raw Groovy
 
 ### CPS Serialization Errors
 
@@ -55,7 +54,7 @@ Agent 'linux-01' is offline
 ```
 
 **Diagnosis:**
-1. Check agent process: `ps aux | grep remoting.jar` (SSH), `ps aux | grep agent.jar` (JNLP)
+1. Check agent process: `ps aux | grep remoting.jar` (SSH), `ps aux | grep agent.jar` (inbound)
 2. Check network connectivity between controller and agent
 3. Check agent logs: `$JENKINS_HOME/logs/slaves/<agent-name>/`
 4. Check controller logs: Manage Jenkins > System Log
@@ -66,7 +65,7 @@ Agent 'linux-01' is offline
 # Verify SSH access manually
 ssh -i /path/to/key jenkins@agent-host
 
-# JNLP agent: agent initiates connection
+# Inbound TCP agent: agent initiates connection
 # Restart agent process
 java -jar agent.jar -url https://jenkins.example.com -secret <SECRET> -name <AGENT_NAME>
 
@@ -81,7 +80,7 @@ java.io.IOException: No space left on device
 ```
 
 **Resolution:**
-1. Clean workspaces: Manage Jenkins > Manage Nodes > Configure > set workspace retention
+1. Clean workspaces: Manage Jenkins > Nodes > configure the node; check free disk space monitors
 2. Clean old builds: Configure build rotation on each job
 3. Clean Docker images: `docker system prune -a` (if using Docker)
 4. Add `cleanWs()` to post-always in all pipelines
@@ -117,7 +116,7 @@ Failed to load: Some Plugin v2.0 - Plugin is disabled
 ```
 
 **Resolution:**
-1. Update the dependency: Manage Jenkins > Manage Plugins > Updates
+1. Update the dependency: Manage Jenkins > Plugins > Updates
 2. If the required version doesn't exist: check plugin compatibility matrix
 3. Consider removing the problematic plugin if not essential
 
@@ -126,16 +125,15 @@ Failed to load: Some Plugin v2.0 - Plugin is disabled
 **Symptoms**: Jenkins fails to start or behaves differently after plugin update.
 
 **Resolution:**
-1. Check Manage Jenkins > Manage Plugins > Installed for errors
+1. Check Manage Jenkins > Plugins > Installed for errors
 2. Rollback: replace the `.jpi` file in `$JENKINS_HOME/plugins/` with the previous version
-3. Pin the version: create `<plugin>.jpi.pinned` file
+3. Lock the version in `plugins.txt` / image builds so automation does not re-upgrade it
 
 ```bash
 # Rollback a plugin
 cd $JENKINS_HOME/plugins/
 cp git.jpi git.jpi.new
 cp git.jpi.bak git.jpi    # Restore backup
-touch git.jpi.pinned       # Prevent auto-update
 systemctl restart jenkins
 ```
 
@@ -145,7 +143,7 @@ systemctl restart jenkins
 
 **Diagnosis:**
 1. Check Jenkins heap usage: Manage Jenkins > System Information
-2. Thread dump: Manage Jenkins > Manage Nodes > Thread Dump (or `kill -3 <pid>`)
+2. Thread dump: Manage Jenkins > Nodes > select node > Thread Dump (or `kill -3 <pid>`)
 3. Check build queue: large queue = not enough agents
 
 **Resolution:**

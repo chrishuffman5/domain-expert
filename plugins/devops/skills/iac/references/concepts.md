@@ -17,7 +17,8 @@ Declarative is generally preferred for infrastructure provisioning because it ha
 
 - **Terraform**: Maintains an explicit state file that records resource IDs, attributes, and metadata. Required for plan/apply to work.
 - **Ansible**: Stateless — it checks current state on each run by querying the target system directly.
-- **CloudFormation/Bicep**: State managed by the cloud provider (stack state).
+- **CloudFormation**: State managed by AWS as part of the stack.
+- **Bicep**: No state file; Azure is the source of truth. Deployment stacks add managed-resource tracking.
 - **Pulumi**: State stored in Pulumi Cloud or self-hosted backend.
 
 **Drift** occurs when real-world infrastructure diverges from IaC code — someone made a manual change via the console, CLI, or another tool. Detection strategies:
@@ -26,7 +27,9 @@ Declarative is generally preferred for infrastructure provisioning because it ha
 |---|---|
 | Terraform | `terraform plan` (shows diff between state + code vs reality) |
 | Ansible | Run playbook in check mode (`--check --diff`) |
-| CloudFormation | Drift detection feature (per-stack) |
+| CloudFormation | Drift detection (per stack); drift-aware change sets to revert drift |
+| Bicep | What-if (`az deployment group what-if`) |
+| Pulumi | `pulumi refresh` / `pulumi preview --refresh`; scheduled drift detection in Pulumi Deployments |
 | ArgoCD/Flux | Continuous reconciliation (K8s resources only) |
 
 ### Idempotency
@@ -71,7 +74,7 @@ Each layer has its own IaC code, state, and deployment pipeline. Layers referenc
 
 | Level | What | Tools |
 |---|---|---|
-| **Static analysis** | Syntax, linting, security scanning | `terraform validate`, `tflint`, `ansible-lint`, `checkov`, `tfsec` |
-| **Unit tests** | Module logic in isolation | `terraform test` (1.6+), Pulumi unit tests, Molecule (Ansible) |
+| **Static analysis** | Syntax, linting, security scanning | `terraform validate`, `tflint`, `ansible-lint`, `checkov`, `trivy` (successor to `tfsec`) |
+| **Unit tests** | Module logic in isolation | `terraform test` / `tofu test` (1.6+), Pulumi unit tests, Molecule (Ansible) |
 | **Integration tests** | Apply to real infra, validate, destroy | Terratest (Go), Kitchen-Terraform, Molecule |
-| **Policy as code** | Enforce organizational rules | Sentinel (Terraform Enterprise), OPA/Rego, Checkov |
+| **Policy as code** | Enforce organizational rules | Sentinel (HCP Terraform / Enterprise), OPA/Rego, Pulumi Policies, CloudFormation Guard/Hooks, Checkov |

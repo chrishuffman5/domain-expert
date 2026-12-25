@@ -1,12 +1,28 @@
 ---
 name: puppet
-description: "Covers Puppet (8.x): Puppet DSL manifests, modules, Facter, Hiera, PuppetDB, Bolt, r10k, environments, and compliance automation. WHEN: \"Puppet\", \"manifest\", \"Puppet module\", \"Facter\", \"Hiera\", \"PuppetDB\", \"Bolt\", \"r10k\", \"puppet apply\", \"puppet agent\", \"Puppet Forge\", \"Puppet Enterprise\"."
+description: "Covers Puppet (8.x and 9.x): Puppet DSL manifests, modules, Facter, Hiera, PuppetDB, Bolt, r10k, environments, and compliance automation. WHEN: \"Puppet\", \"manifest\", \"Puppet module\", \"Facter\", \"Hiera\", \"PuppetDB\", \"Bolt\", \"r10k\", \"puppet apply\", \"puppet agent\", \"Puppet Forge\", \"Puppet Enterprise\"."
 license: MIT
 ---
 
 # Puppet Expert
 
-This skill covers Puppet 8.x, a declarative configuration management platform. Puppet uses its own DSL to declare the desired state of systems. Agents run on managed nodes and periodically enforce the declared state.
+This skill covers Puppet 8.x and 9.x, a declarative configuration management platform. Puppet uses its own DSL to declare the desired state of systems. Agents run on managed nodes and periodically enforce the declared state.
+
+## Versions and Distributions
+
+| Line | Status | Agent runtime | Latest |
+|---|---|---|---|
+| Puppet Core 9 / PE 2026.y | Current; Core EOL February 2029 (projected) | Ruby 4.0, OpenSSL 3.5 | PE 2026.0.3, puppet-agent 9.1.5 (8 December 2026) |
+| Puppet Core 8 / PE 2025.y | Maintained; Core EOL February 2028 (projected) | Ruby 3.2, OpenSSL 3.0 | PE 2025.12.3, puppet-agent 8.22.4 (8 December 2026) |
+| PE 2023.8 LTS | Last LTS; end of support in 2027 (April per PE lifecycle page) | Ruby 3.2, OpenSSL 3.0 | PE 2023.8.15 |
+| OpenVox 9 | Community fork (Vox Pupuli), public packages | Ruby 4.0, OpenSSL 3.5 | OpenVox 9.5.0 |
+| OpenVox 8 | Security and high-priority fixes until at least April 2027 | Ruby 3.2, OpenSSL 3.0 | |
+
+- Never assume new "open source Puppet" packages exist: public tags and the `puppet` gem stop at 8.10.0. Later releases are Puppet Core, downloaded with a Forge API key.
+- Puppet Core is free only for testing and development up to 25 nodes (EULA); production needs a paid licence.
+- Always ask which distribution is in use. The language is shared; packaging, repositories, support, and some defaults differ.
+
+Read `references/versions/8.md` for 7 to 8 behaviour changes and `references/versions/9.md` before upgrading to Puppet 9 or OpenVox 9.
 
 ## Core Architecture
 
@@ -44,7 +60,7 @@ This skill covers Puppet 8.x, a declarative configuration management platform. P
 ```puppet
 # modules/webserver/manifests/init.pp
 class webserver (
-  String  $server_name    = $facts['fqdn'],
+  String  $server_name    = $facts['networking']['fqdn'],
   Integer $listen_port    = 80,
   Boolean $enable_ssl     = true,
   String  $document_root  = '/var/www/html',
@@ -90,7 +106,7 @@ defaults:
   data_hash: yaml_data
 hierarchy:
   - name: "Per-node"
-    path: "nodes/%{facts.fqdn}.yaml"
+    path: "nodes/%{trusted.certname}.yaml"
   - name: "Per-environment"
     path: "environments/%{environment}.yaml"
   - name: "Per-OS"
@@ -202,7 +218,7 @@ facter os.family                 # Specific fact
 
 # r10k (environment management)
 r10k deploy environment production
-r10k deploy environment --puppetfile
+r10k deploy environment production --modules   # --puppetfile is deprecated
 ```
 
 ## Official Vendor Sources
@@ -213,7 +229,7 @@ Cite and fetch only these domains for Puppet; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Puppet has no PQC setting and its built-in CA issues classical (RSA) certificates. Agent-to-server mTLS on 8140 needs both sides to support a hybrid group: Puppet Server/PuppetDB use the JVM (hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527)) and puppet-agent uses its bundled OpenSSL (3.5+ needed). Neither is confirmed in shipping Puppet packages, so treat the channel as classical.
+As of 2026-12, Puppet has no PQC setting and its built-in CA issues classical (RSA) certificates. Agent-to-server mTLS on 8140 needs both sides to support a hybrid group: Puppet Server/PuppetDB use the JVM (hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527)) and puppet-agent uses its bundled OpenSSL (3.5+ needed). Puppet 9 agents bundle OpenSSL 3.5 and offer the hybrid; 8.x agents bundle 3.0. PE 2026.0.3 servers run Java 21, which has no hybrid TLS, so treat the channel as classical.
 
 - Always minimize secrets compiled into catalogs (use Deferred lookups on the agent); catalogs in transit are harvest-now-decrypt-later targets.
 - Never treat hiera-eyaml PKCS7 values in Git as quantum-safe; they are public-key encrypted. Move high-value secrets to runtime lookups and rotate them.
@@ -224,8 +240,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` — Puppet Server internals, catalog compilation, PuppetDB, r10k workflow, environment isolation
-- `references/best-practices.md` — Module design, Hiera patterns, role/profile pattern, testing with PDK and Litmus
-- `references/diagnostics.md` — Catalog compilation errors, resource failures, certificate issues, PuppetDB connectivity
+- `references/versions/8.md` — Puppet 8 / OpenVox 8: strict mode, legacy facts, support dates
+- `references/versions/9.md` — Puppet 9 / OpenVox 9: breaking changes, upgrade steps, support dates
 - `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
 - `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions, vendor sources

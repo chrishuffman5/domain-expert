@@ -36,13 +36,13 @@ fatal: [win1.example.com]: UNREACHABLE! => {
 4. Firewall? Port 5986 (HTTPS) or 5985 (HTTP) open?
 
 **Resolution:**
-```yaml
+```ini
 # Inventory for Windows hosts
 [windows:vars]
-ansible_connection: winrm
-ansible_winrm_transport: ntlm    # or kerberos, credssp
-ansible_winrm_server_cert_validation: ignore    # Only for testing
-ansible_port: 5986
+ansible_connection=winrm
+ansible_winrm_transport=ntlm    # or kerberos, credssp
+ansible_winrm_server_cert_validation=ignore    # Only for testing
+ansible_port=5986
 ```
 
 ### Permission Denied (Become)
@@ -110,21 +110,8 @@ fatal: [web1]: FAILED! => {
 # Debug a specific variable across all variable sources
 ansible -i inventory/production -m debug -a "var=hostvars[inventory_hostname].nginx_port" webservers
 
-# Verbose mode shows variable sources
-ansible-playbook site.yml -vvv
-```
-
-### Variable Precedence Debugging
-
-```yaml
-# Add a debug task to inspect resolved values
-- name: Debug variable sources
-  ansible.builtin.debug:
-    msg: |
-      nginx_port: {{ nginx_port }}
-      Source check:
-      - role default: {{ role_defaults.nginx_port | default('not set') }}
-      - group_var: {{ group_vars_nginx_port | default('not set') }}
+# Show the variables inventory resolves for one host
+ansible-inventory -i inventory/production --host web1.example.com
 ```
 
 **Common traps:**
@@ -138,7 +125,8 @@ ansible-playbook site.yml -vvv
 
 ```bash
 # Profile task execution times
-ANSIBLE_CALLBACKS_ENABLED=timer,profile_tasks ansible-playbook site.yml
+# Requires the ansible.posix collection
+ANSIBLE_CALLBACKS_ENABLED=ansible.posix.timer,ansible.posix.profile_tasks ansible-playbook site.yml
 ```
 
 **Common causes:**
@@ -200,7 +188,7 @@ ansible-lint playbooks/ roles/
 # Common rules that catch real issues:
 # - no-changed-when: command/shell tasks without changed_when
 # - no-handler: tasks that should use handlers instead of always-running
-# - fqcn: not using fully qualified collection names
+# - fqcn[action-core]: not using fully qualified collection names
 # - yaml[truthy]: using yes/no instead of true/false
 # - name[missing]: tasks without names
 ```

@@ -37,6 +37,7 @@ create-stack
 | `ROLLBACK_FAILED` | Rollback also failed (manual intervention needed) |
 | `UPDATE_COMPLETE` | Update succeeded |
 | `UPDATE_ROLLBACK_COMPLETE` | Update failed, rolled back |
+| `UPDATE_ROLLBACK_FAILED` | Update rollback failed (use `continue-update-rollback`) |
 | `DELETE_COMPLETE` | Stack deleted |
 | `DELETE_FAILED` | Deletion failed (retained resources) |
 
@@ -75,7 +76,9 @@ Set      Set
 | `Add` | New resource created | Low |
 | `Modify` | Resource updated in place | Medium — check replacement |
 | `Remove` | Resource deleted | High — data loss possible |
-| `Modify (Replacement)` | Resource destroyed and recreated | High — new physical ID |
+| `Modify` with `Replacement: True` | New resource created, old one deleted | High — new physical ID |
+| `Import` | Existing resource brought into the stack | Low — verify properties match |
+| `Dynamic` | Nested stack change that can't be determined in advance | Review the nested template |
 
 ## StackSets Architecture
 
@@ -128,7 +131,7 @@ Resources:
   MyFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: python3.12
+      Runtime: python3.14
       Handler: app.handler
       Events:
         Api:

@@ -97,14 +97,29 @@ variable "database_password" {
 }
 ```
 
+`sensitive` only hides output; the value still lands in state. To keep a secret out of state, pair an ephemeral resource (1.10+) with a provider's write-only argument (1.11+). Ephemeral values are rejected in ordinary arguments.
+
+```hcl
+ephemeral "aws_secretsmanager_secret_version" "db" {
+  secret_id = aws_secretsmanager_secret.db.id
+}
+
+resource "aws_db_instance" "main" {
+  # ...
+  password_wo         = ephemeral.aws_secretsmanager_secret_version.db.secret_string
+  password_wo_version = 1   # increment to send a new value
+}
+```
+
 ### Policy as Code
 
 | Tool | Scope | Integration |
 |---|---|---|
-| **Sentinel** | Terraform Enterprise/Cloud only | Native (pre-plan, post-plan, post-apply) |
+| **Terraform policy** | HCL-native; GA in 1.17 | `-policies` flag on `plan`/`apply`/`query`; HCP Terraform policy sets |
+| **Sentinel** | HCP Terraform / Terraform Enterprise | Native policy checks on runs |
 | **OPA/Rego** | Any Terraform | Conftest on plan JSON, or OPA server |
 | **Checkov** | Any Terraform | CLI or CI/CD, 1000+ built-in rules |
-| **tfsec** | Any Terraform (now part of Trivy) | CLI or CI/CD, security-focused |
+| **Trivy** (`trivy config`) | Any Terraform; successor to tfsec | CLI or CI/CD; move existing tfsec jobs here |
 
 ## CI/CD Integration
 
@@ -122,7 +137,7 @@ PR merged → terraform plan → manual approval → terraform apply
 3. **Post plan output to PR** — Reviewers see exactly what will change
 4. **Use OIDC authentication** — No static credentials in CI/CD
 5. **Lock provider versions** — Commit `.terraform.lock.hcl` to ensure reproducible builds
-6. **Limit parallelism in CI** — `terraform apply -parallelism=10` to avoid API rate limiting
+6. **Limit parallelism when rate-limited** — the default is 10; lower it (for example `-parallelism=5`) if provider APIs throttle
 
 ## Performance
 
@@ -144,5 +159,5 @@ PR merged → terraform plan → manual approval → terraform apply
 1. **Using `count` with a list** — Removing an item shifts all indices, causing unnecessary destroy/recreate. Use `for_each` with a map.
 2. **Ignoring `.terraform.lock.hcl`** — Not committing the lock file leads to non-reproducible builds.
 3. **`depends_on` overuse** — Only use when implicit dependencies aren't sufficient. Over-use serializes the graph.
-4. **Inline blocks vs separate resources** — Some resources (e.g., `aws_security_group_rule`) should be separate to avoid conflicts with inline `ingress`/`egress` blocks.
+4. **Inline blocks vs separate resources** — Some resources (e.g., `aws_vpc_security_group_ingress_rule` / `_egress_rule`, preferred over `aws_security_group_rule`) should be separate to avoid conflicts with inline `ingress`/`egress` blocks.
 5. **Not using `moved` blocks for refactoring** — Renaming a resource without a `moved` block destroys and recreates it.

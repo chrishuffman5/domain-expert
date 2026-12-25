@@ -6,9 +6,9 @@ license: MIT
 
 # OpenTofu Technology Expert
 
-This skill covers OpenTofu, the open-source fork of Terraform maintained by the Linux Foundation. OpenTofu was created in response to HashiCorp's license change from MPL 2.0 to BSL 1.1 in August 2023. Current version is 1.x.
+This skill covers OpenTofu, the open-source fork of Terraform maintained by the Linux Foundation. OpenTofu was created in response to HashiCorp's license change from MPL 2.0 to BSL 1.1 in August 2023. Latest release is 1.13.13 (22 December 2026). Supported release series: 1.13 (until 1 August 2027) and 1.12 (until 1 February 2027); 1.11 ended 1 August 2026.
 
-OpenTofu maintains broad compatibility with Terraform but diverges on newer features. For foundational IaC concepts (state, drift, idempotency), refer to the parent IaC agent.
+OpenTofu maintains broad compatibility with Terraform but diverges on newer features. For version-specific questions read `references/versions/<v>.md`. For foundational IaC concepts (state, drift, idempotency), refer to the parent IaC agent.
 
 ## How to Approach Tasks
 
@@ -37,14 +37,19 @@ OpenTofu shares the same fundamental architecture as Terraform:
 | Feature | OpenTofu | Terraform |
 |---|---|---|
 | **License** | MPL 2.0 (open source) | BSL 1.1 (source-available) |
-| **Governance** | Linux Foundation, community-driven | HashiCorp (Broadcom) |
-| **Registry** | OpenTofu Registry (mirrors + community) | Terraform Registry |
+| **Governance** | Linux Foundation, community-driven | HashiCorp (an IBM company) |
+| **Registry** | OpenTofu Registry (`registry.opentofu.org`) | Terraform Registry |
 | **State encryption** | Native state encryption (client-side) | No native encryption (rely on backend) |
-| **Early variable/locals evaluation** | Supported | Not supported |
-| **Provider-defined functions** | Supported (own implementation) | Supported (different implementation) |
-| **Removed blocks** | `removed` block for safe resource removal | `removed` block (different syntax) |
-| **Stacks** | Not supported | Terraform Cloud/Enterprise only |
-| **Cloud integration** | No proprietary cloud service | Terraform Cloud/Enterprise |
+| **Variables in `backend` / module `source`** | Early evaluation (1.8+) | Module `source`/`version` only, with `const = true` (1.15+); not in `backend` |
+| **Provider-defined functions** | 1.7+ | 1.8+ |
+| **`enabled` meta-argument** | 1.11+ (`lifecycle { enabled = ... }`) | No |
+| **Provider `for_each`** | 1.9+ (aliased providers) | No |
+| **`-exclude` planning option** | 1.9+ | No |
+| **Ephemeral values / write-only attributes** | 1.11+ | 1.10+ / 1.11+ |
+| **OCI registries for modules and provider mirrors** | 1.10+ | No |
+| **`lifecycle { destroy = false }`** | 1.12+ | 1.16+ |
+| **Stacks** | Not supported | HCP Terraform / Terraform Enterprise |
+| **Cloud integration** | No project-run service; `cloud` block works with compatible third-party platforms | HCP Terraform / Terraform Enterprise |
 
 ### State Encryption
 
@@ -72,11 +77,11 @@ terraform {
 }
 ```
 
-Key providers: `pbkdf2`, `aws_kms`, `gcp_kms`, `openbao` (Vault fork).
+Key providers: `pbkdf2`, `aws_kms`, `gcp_kms`, `azure_vault` (1.11+), `openbao` (Vault fork), `external` (1.10+).
 
 ### Early Variable/Locals Evaluation
 
-OpenTofu allows variables and locals in `backend` and `module.source` blocks:
+Since 1.8, OpenTofu allows variables and locals in `backend` and module `source` (values must be resolvable at `tofu init`):
 
 ```hcl
 # OpenTofu only — not valid in Terraform
@@ -128,18 +133,11 @@ tofu plan
 
 ### Breaking Points
 
-- **Terraform Cloud/Enterprise features**: Remote execution, Sentinel policies, private registry — no OpenTofu equivalent
-- **BSL-only features**: Features added to Terraform after 1.5.x may not be in OpenTofu (or may be implemented differently)
+- **HCP Terraform features**: Sentinel policies, Stacks, and HashiCorp-run remote execution have no equivalent in OpenTofu itself
+- **Newer Terraform features**: features added after the 1.5 fork may be missing or differ (actions, `terraform query`, `.tfcomponent.hcl` Stacks)
 - **Provider mirroring**: Some providers may lag in the OpenTofu Registry. Use `provider_installation` block to configure mirrors.
 
-```hcl
-# Use Terraform Registry as fallback
-provider_installation {
-  direct {
-    exclude = []
-  }
-}
-```
+Unqualified provider addresses resolve to `registry.opentofu.org`. There is no automatic fallback to the Terraform Registry; use `provider_installation` mirrors or an explicit source hostname.
 
 ## CLI Reference
 
@@ -163,8 +161,18 @@ tofu fmt -check -recursive
 tofu test              # Run tests
 
 # State encryption
-tofu init -migrate-state    # Enable encryption on existing state
+tofu apply             # Writes state with the configured encryption
 ```
+
+Enabling encryption on existing state needs a temporary `method "unencrypted"` plus a `fallback` block, then `tofu apply`; see `references/diagnostics.md`.
+
+## Version-Specific Guidance
+
+| Version | Reference | Status (December 2026) |
+|---|---|---|
+| 1.13 | `references/versions/1.13.md` | Supported until 1 August 2027; latest 1.13.13 |
+| 1.12 | `references/versions/1.12.md` | Supported until 1 February 2027 |
+| 1.11 | `references/versions/1.11.md` | End of life since 1 August 2026 |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for OpenTofu; anything else needs owner vetting.
@@ -188,4 +196,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - `references/architecture.md` — OpenTofu internals, registry architecture, provider compatibility layer, state encryption deep dive, fork divergence tracking
 - `references/best-practices.md` — Migration strategies, provider pinning, state encryption configuration, CI/CD integration, community module usage
 - `references/diagnostics.md` — Provider compatibility issues, state migration errors, encryption key management, registry resolution failures
+- `references/versions/<v>.md` — Per-series changes, upgrade notes, support dates (1.11, 1.12, 1.13)
 - `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions, vendor sources

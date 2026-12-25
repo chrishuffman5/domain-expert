@@ -83,12 +83,10 @@ Resources:
 2. **Stack policies** — Prevent accidental updates to critical resources:
    ```json
    {
-     "Statement": [{
-       "Effect": "Deny",
-       "Action": "Update:Replace",
-       "Principal": "*",
-       "Resource": "LogicalResourceId/ProductionDB"
-     }]
+     "Statement": [
+       {"Effect": "Allow", "Action": "Update:*", "Principal": "*", "Resource": "*"},
+       {"Effect": "Deny", "Action": "Update:Replace", "Principal": "*", "Resource": "LogicalResourceId/ProductionDB"}
+     ]
    }
    ```
 3. **DeletionPolicy: Retain** — Always on databases, S3 buckets with data, encryption keys
@@ -100,7 +98,7 @@ Resources:
 # Validate template
 aws cloudformation validate-template --template-body file://template.yaml
 
-# Lint with cfn-lint
+# Lint with cfn-lint (1.64.0; Python 3.11-3.15)
 cfn-lint template.yaml
 
 # Create change set in CI, review, execute
@@ -127,5 +125,5 @@ Use CDK when you need loops, conditionals, or abstractions beyond what YAML offe
 1. **No change sets** — Always preview changes with change sets before updating production stacks
 2. **Missing DeletionPolicy** — Databases and stateful resources need `Retain` or `Snapshot`
 3. **Circular dependencies** — `!Ref` creates implicit dependencies. Use `DependsOn` carefully.
-4. **Hardcoded AMIs** — Use SSM Parameter Store public parameters: `resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64`
+4. **Hardcoded AMIs** — Use SSM Parameter Store public parameters: `{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64}}`
 5. **Giant monolithic stacks** — Split by lifecycle. Network, data, and compute should be separate stacks.

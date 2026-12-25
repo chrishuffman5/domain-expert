@@ -6,7 +6,7 @@ license: MIT
 
 # Flux CD Expert
 
-This skill covers Flux CD v2. Flux is a set of continuous delivery controllers for Kubernetes that reconcile the cluster state against desired state stored in Git repositories, Helm charts, OCI artifacts, and S3-compatible buckets.
+This skill covers Flux CD v2. Latest is 2.10.2 (10 December 2026); supported minors are 2.10, 2.9 and 2.8. Flux is a set of continuous delivery controllers for Kubernetes that reconcile the cluster state against desired state stored in Git repositories, Helm charts, OCI artifacts, and S3-compatible buckets.
 
 ## How to Approach Tasks
 
@@ -29,12 +29,13 @@ This skill covers Flux CD v2. Flux is a set of continuous delivery controllers f
 
 | Controller | CRDs | Purpose |
 |---|---|---|
-| **Source Controller** | GitRepository, HelmRepository, OCIRepository, Bucket | Fetch artifacts from external sources |
+| **Source Controller** | GitRepository, HelmRepository, HelmChart, OCIRepository, Bucket | Fetch artifacts from external sources |
 | **Kustomize Controller** | Kustomization | Apply Kustomize overlays and plain YAML |
 | **Helm Controller** | HelmRelease | Manage Helm chart releases |
 | **Notification Controller** | Provider, Alert, Receiver | Send/receive notifications and webhooks |
 | **Image Reflector** | ImageRepository, ImagePolicy | Scan container registries for new tags |
 | **Image Automation** | ImageUpdateAutomation | Automatically update image tags in Git |
+| **Source Watcher** | ArtifactGenerator | Compose and split source artifacts (optional) |
 
 ### Bootstrap
 
@@ -55,6 +56,8 @@ flux bootstrap gitlab \
   --path=clusters/production
 ```
 
+The two image controllers and source-watcher are not installed by default. For image automation add `--components-extra=image-reflector-controller,image-automation-controller --read-write-key`. Bootstrap uses an SSH deploy key unless `--token-auth` is set.
+
 Bootstrap:
 1. Creates the Git repository (if it doesn't exist)
 2. Installs Flux controllers in the cluster
@@ -66,13 +69,16 @@ Bootstrap:
 ```yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
+metadata:
+  name: app-config
+  namespace: flux-system
 spec:
   interval: 5m
   url: https://github.com/org/config-repo.git
   ref:
     branch: main
   secretRef:
-    name: git-credentials    # SSH key or token
+    name: git-credentials    # HTTPS token (SSH needs an ssh:// URL)
   ignore: |
     # Ignore files not relevant to deployment
     /*.md
@@ -84,6 +90,9 @@ spec:
 ```yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
+metadata:
+  name: myapp
+  namespace: flux-system
 spec:
   interval: 10m
   targetNamespace: myapp
@@ -94,13 +103,9 @@ spec:
   prune: true                    # Delete resources removed from Git
   timeout: 5m
   retryInterval: 2m
-  wait: true                     # Wait for resources to be ready
-  force: false                   # Don't force apply (avoids conflicts)
-  healthChecks:
-    - apiVersion: apps/v1
-      kind: Deployment
-      name: myapp
-      namespace: myapp
+  wait: true                     # Health-check everything applied
+  force: false                   # true replaces resources on immutable field changes
+  # healthChecks: list specific objects instead; ignored when wait is true
   dependsOn:
     - name: cert-manager         # Wait for cert-manager to be ready
     - name: database             # Wait for database to be ready
@@ -119,6 +124,9 @@ spec:
 ```yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
+metadata:
+  name: ingress-nginx
+  namespace: flux-system
 spec:
   interval: 30m
   chart:
@@ -159,10 +167,13 @@ spec:
 ```yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
+metadata:
+  name: ingress-nginx
+  namespace: flux-system
 spec:
   interval: 24h
   url: https://kubernetes.github.io/ingress-nginx
-  type: default    # or 'oci' for OCI registries
+  type: default    # 'oci' is in maintenance mode; prefer OCIRepository for OCI charts
 ```
 
 ## Image Automation
@@ -171,25 +182,34 @@ Automatically update container image tags in Git when new images are pushed:
 
 ```yaml
 # 1. Scan registry for tags
-apiVersion: image.toolkit.fluxcd.io/v1beta2
+apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageRepository
+metadata:
+  name: myapp
+  namespace: flux-system
 spec:
   image: ghcr.io/org/myapp
   interval: 5m
-
+---
 # 2. Define policy for selecting tags
-apiVersion: image.toolkit.fluxcd.io/v1beta2
+apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
+metadata:
+  name: myapp
+  namespace: flux-system
 spec:
   imageRepositoryRef:
     name: myapp
   policy:
     semver:
       range: '>=1.0.0'
-
+---
 # 3. Automate Git updates
-apiVersion: image.toolkit.fluxcd.io/v1beta2
+apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageUpdateAutomation
+metadata:
+  name: app-config
+  namespace: flux-system
 spec:
   interval: 30m
   sourceRef:
@@ -226,6 +246,10 @@ spec:
 # cert-manager must be ready before apps
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
+metadata:
+  name: myapp
+  namespace: flux-system
+spec:            # interval, sourceRef, path and prune omitted
   dependsOn:
     - name: cert-manager
     - name: database
@@ -236,17 +260,23 @@ kind: Kustomization
 
 ```yaml
 # Provider: where to send notifications
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
+metadata:
+  name: slack
+  namespace: flux-system
 spec:
   type: slack
   channel: deployments
   secretRef:
     name: slack-webhook-url
-
+---
 # Alert: what events to notify about
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
+metadata:
+  name: deployments
+  namespace: flux-system
 spec:
   providerRef:
     name: slack
@@ -288,6 +318,10 @@ flux export kustomization --all > kustomizations.yaml
 # Health check
 flux check                            # Verify Flux installation
 flux check --pre                      # Pre-flight checks
+
+# API upgrades
+flux migrate                          # Objects in the cluster
+flux migrate -f ./clusters            # Manifests in Git
 ```
 
 ## Official Vendor Sources
@@ -306,6 +340,17 @@ As of 2026-12, Flux has no PQC setting; its controllers are Go clients, so TLS t
 - Verify OCI artifacts with cosign/notation using KMS-backed keys so the signature algorithm can change later; signatures are classical today.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, SOPS migration steps, and verification commands.
+
+## Versions and APIs
+
+| Version | Latest | Tested Kubernetes at GA | Reference |
+|---|---|---|---|
+| 2.10 | 2.10.2 | 1.35 - 1.37 | `references/versions/2.10.md` |
+| 2.9 | 2.9.6 | 1.34 - 1.36 | `references/versions/2.9.md` |
+| 2.8 | 2.8.8 | 1.33 - 1.35 | `references/versions/2.8.md` |
+| 2.7 and older | End of life | | |
+
+Always use GA APIs: `source` `kustomize` `image` `notification` at `v1`, `helm` at `v2`. Removed: `v1beta1`/`v2beta1` (2.7), source and kustomize `v1beta2` and helm `v2beta2` (2.8), image and notification `v1beta2` (2.9). `notification/v1beta3` is deprecated (2.10).
 
 ## Reference Files
 

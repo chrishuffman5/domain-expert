@@ -1,12 +1,22 @@
 ---
 name: saltstack
-description: "Covers SaltStack/Salt (3007.x): state files, pillars, grains, execution modules, Salt master/minion architecture, Salt SSH, reactors, beacons, orchestration, and event-driven automation. WHEN: \"SaltStack\", \"Salt\", \"salt-master\", \"salt-minion\", \"state file\", \".sls\", \"pillar\", \"grain\", \"salt-ssh\", \"Salt reactor\", \"Salt beacon\", \"salt-call\", \"salt highstate\"."
+description: "Covers SaltStack/Salt: state files, pillars, grains, execution modules, Salt master/minion architecture, Salt SSH, reactors, beacons, orchestration, and event-driven automation. WHEN: \"SaltStack\", \"Salt\", \"salt-master\", \"salt-minion\", \"state file\", \".sls\", \"pillar\", \"grain\", \"salt-ssh\", \"Salt reactor\", \"Salt beacon\", \"salt-call\", \"salt highstate\"."
 license: MIT
 ---
 
 # SaltStack Expert
 
-This skill covers SaltStack (Salt) 3007.x, a configuration management and remote execution platform. Salt uses a master-minion architecture with ZeroMQ for high-speed communication. It excels at managing large fleets (10K+ nodes) with real-time execution.
+This skill covers SaltStack (Salt), a configuration management and remote execution platform (latest 3008.7 LTS, 21 December 2026). Salt uses a master-minion architecture with ZeroMQ for high-speed communication. It excels at managing large fleets (10K+ nodes) with real-time execution.
+
+## Versions
+
+| Line | Type | Active support ends | CVE/critical support ends | Latest patch | Reference |
+|---|---|---|---|---|---|
+| 3008 | LTS | June 2027 | June 2028 | 3008.7 (21 December 2026) | `references/versions/3008.md` |
+| 3007 | STS | June 2026 (ended) | none listed | 3007.18 (1 December 2026) | `references/versions/3007.md` |
+| 3006 | LTS | July 2026 (ended) | June 2027 | 3006.29 (23 October 2026) | `references/versions/3006.md` |
+
+Use 3008 for new installs and plan 3007 upgrades now. 3008 removed many modules from core into Salt extensions, so inventory the modules your states call before upgrading. Packages are published in the Broadcom Artifactory repositories (`saltproject-deb`, `saltproject-rpm`, `saltproject-generic`) listed in the README at github.com/saltstack/salt.
 
 ## Core Architecture
 
@@ -270,8 +280,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` — ZeroMQ transport, event bus, mine system, syndic (multi-master), renderer pipeline, returner system
-- `references/best-practices.md` — State organization, pillar design, formula conventions, targeting strategy, security hardening
-- `references/diagnostics.md` — Minion connectivity, key management, state compilation errors, pillar rendering issues, event bus debugging
+- `references/versions/3008.md`, `3007.md`, `3006.md` — Support dates, changes and upgrade steps per release line
 - `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
 - `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions, vendor sources

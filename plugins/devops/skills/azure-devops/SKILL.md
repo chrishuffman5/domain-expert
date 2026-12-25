@@ -50,9 +50,9 @@ stages:
     jobs:
       - job: BuildJob
         steps:
-          - task: NodeTool@0
+          - task: UseNode@1    # NodeTool@0 is deprecated
             inputs:
-              versionSpec: '22.x'
+              version: '24.x'
           - script: |
               npm ci
               npm run build
@@ -101,6 +101,21 @@ stages:
 | **Self-hosted** | Your infrastructure | Private network, custom tools, compliance |
 | **VMSS agents** | Azure VM Scale Set auto-scaling | Cost-effective self-hosted at scale |
 | **Container agents** | Docker or K8s-based | Lightweight, fast provisioning |
+| **GitHub-hosted agents** | Larger VMs billed per minute, no free tier; enable in billing | Bigger machines without parallel-job billing |
+
+Latest agent: 5.284.0. Since agent 5.279.0, Linux container jobs do not mount `/var/run/docker.sock` by default; set `mapDockerSocket: true` on the container resource if a job needs it.
+
+### Service Status (December 2026)
+
+| Item | Status |
+|---|---|
+| Azure DevOps Services | Continuously updated |
+| Azure DevOps Server | Modern Lifecycle, monthly patches; released 9 December 2025, latest patch listed: Patch 10 (8 December 2026) |
+| Server 2022 (2022.2) | Mainstream support to 12 January 2028, extended to 12 January 2033 |
+| Server 2020 (2020.1.2) | Extended support only, to 9 October 2030 |
+| Public projects | No new ones since April 2026; no new repos/wikis from February 2027; inactive ones turn private from March 2027, all convert in 2027 |
+| WIF `Azure DevOps issuer` (`vstoken.dev.azure.com`) | Deprecated; end of life 1 July 2027. Convert connections to the Microsoft Entra issuer (Azure public cloud, single-tenant) |
+| Global PATs | Being retired (the PAT doc's callout says 27 January 2027); prefer Entra tokens, service principals or managed identities |
 
 ### Triggers
 
@@ -115,7 +130,7 @@ trigger:
   tags:
     include: [v*]
 
-# PR trigger
+# PR trigger (GitHub/Bitbucket repos; Azure Repos uses a build validation branch policy)
 pr:
   branches:
     include: [main]
@@ -143,15 +158,15 @@ trigger: none
 parameters:
   - name: nodeVersion
     type: string
-    default: '22'
+    default: '24.x'
   - name: buildCommand
     type: string
     default: 'npm run build'
 
 steps:
-  - task: NodeTool@0
+  - task: UseNode@1
     inputs:
-      versionSpec: '${{ parameters.nodeVersion }}'
+      version: '${{ parameters.nodeVersion }}'
   - script: npm ci
     displayName: 'Install dependencies'
   - script: ${{ parameters.buildCommand }}
@@ -167,7 +182,7 @@ stages:
         steps:
           - template: templates/build-template.yml
             parameters:
-              nodeVersion: '22'
+              nodeVersion: '24.x'
               buildCommand: 'npm run build:prod'
 ```
 
@@ -251,12 +266,12 @@ strategy:
 |---|---|---|
 | **Azure Resource Manager** | Service principal, managed identity, workload identity federation | Deploy to Azure |
 | **Docker Registry** | Username/password, service principal | Push/pull container images |
-| **GitHub** | PAT, OAuth, GitHub App | Access GitHub repos |
+| **GitHub** | GitHub App (preferred), OAuth, PAT | Access GitHub repos |
 | **Kubernetes** | Kubeconfig, service account | Deploy to K8s |
 | **SSH** | Private key | Deploy to Linux servers |
 | **Generic** | Username/password, token | Custom integrations |
 
-**Best practice**: Use workload identity federation (OIDC) for Azure service connections — no secrets to manage.
+**Best practice**: Use workload identity federation (OIDC) for Azure service connections — no secrets to manage. New connections use the Microsoft Entra issuer.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Azure DevOps; anything else needs owner vetting.

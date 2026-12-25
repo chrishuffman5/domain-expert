@@ -4,11 +4,11 @@
 
 ### Pre-Migration Checklist
 
-1. **Audit Terraform version**: OpenTofu tracks Terraform 1.5.x as its base. Features added in Terraform 1.6+ may or may not be in OpenTofu.
+1. **Audit Terraform version**: OpenTofu forked from Terraform 1.5.x. Features added in Terraform 1.6+ may or may not be in OpenTofu; follow the migration guide for your Terraform version at https://opentofu.org/docs/intro/migration.
 2. **Audit providers**: Check all `required_providers` against the OpenTofu Registry
-3. **Audit modules**: Verify modules don't use Terraform-only features (Stacks, ephemeral resources syntax differences)
+3. **Audit modules**: Verify modules don't use Terraform-only features (Stacks, actions, `.tfquery.hcl`)
 4. **Audit CI/CD**: Replace `terraform` with `tofu` in pipeline scripts
-5. **Audit Terraform Cloud usage**: OpenTofu has no equivalent to Terraform Cloud. Plan alternatives for remote execution, Sentinel, private registry.
+5. **Audit HCP Terraform usage**: Plan alternatives for Sentinel, Stacks, remote execution, and the private registry.
 
 ### Migration Script
 
@@ -82,9 +82,9 @@ terraform {
 ### GitHub Actions
 
 ```yaml
-- uses: opentofu/setup-opentofu@v1
+- uses: opentofu/setup-opentofu@v2
   with:
-    tofu_version: '1.x'
+    tofu_version: '1.13.13'
 
 - run: tofu init
 - run: tofu plan -out=plan.tfplan
@@ -93,11 +93,19 @@ terraform {
 
 ### GitLab CI
 
+Official images cannot be used directly or as a base since 1.10. Copy the binary from the `minimal` image into your own image.
+
+```Dockerfile
+FROM ghcr.io/opentofu/opentofu:1.13-minimal AS tofu
+
+FROM alpine:3.22
+COPY --from=tofu /usr/local/bin/tofu /usr/local/bin/tofu
+RUN apk add --no-cache git
+```
+
 ```yaml
 plan:
-  image:
-    name: ghcr.io/opentofu/opentofu:latest
-    entrypoint: [""]
+  image: registry.example.com/infra/tofu:1.13   # built from the Dockerfile above
   script:
     - tofu init
     - tofu plan -out=plan.tfplan
@@ -111,8 +119,8 @@ plan:
 terraform {
   required_providers {
     aws = {
-      source  = "hashicorp/aws"    # Same source — OpenTofu mirrors it
-      version = "~> 5.0"
+      source  = "hashicorp/aws"    # Resolves to registry.opentofu.org/hashicorp/aws
+      version = "~> 6.0"
     }
   }
 }

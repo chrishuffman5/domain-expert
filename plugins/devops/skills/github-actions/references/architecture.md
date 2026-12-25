@@ -40,17 +40,20 @@ GitHub Event (push, PR, etc.)
 
 | Aspect | `pull_request` | `pull_request_target` |
 |---|---|---|
-| **Code checked out** | PR head (fork's code) | Base branch code |
+| **Workflow and default checkout** | PR merge ref | Default branch of the base repo |
 | **Secrets access** | No (forks) | Yes (base repo secrets) |
-| **GITHUB_TOKEN** | Read-only (forks) | Write (base repo) |
+| **GITHUB_TOKEN** | Read-only (forks) | Base repo's permissions, can write |
 | **Use case** | Safe CI for untrusted code | Labeling, commenting on fork PRs |
+| **Cache** | Scoped to the merge ref | Read-only on default-branch scope |
 | **Security risk** | Low | High — never run PR code with these permissions |
+
+`pull_request_target` is blocked by default in public repositories since 2026-12-02 unless an Actions event policy allows it.
 
 ## Runner Architecture
 
 ### GitHub-Hosted Runner Lifecycle
 
-1. **Provisioning** — Fresh VM created for each job (Azure VMs)
+1. **Provisioning** — Fresh VM created for each job (`ubuntu-slim` uses a container on a shared VM)
 2. **Tool setup** — Pre-installed tools: Node, Python, Go, .NET, Docker, kubectl, Terraform, etc.
 3. **Checkout** — Runner downloads repo code
 4. **Step execution** — Steps run sequentially in the runner's shell
@@ -76,33 +79,25 @@ GitHub.com ◄──(long poll)──► Runner Application
 
 ### Actions Runner Controller (ARC)
 
-Kubernetes-based autoscaling for self-hosted runners:
+Kubernetes-based autoscaling for self-hosted runners, installed with two Helm charts (controller, then one release per runner scale set). Latest runner scale set chart: 0.15.1.
 
-```yaml
-apiVersion: actions.github.com/v1alpha1
-kind: AutoscalingRunnerSet
-metadata:
-  name: my-runners
-spec:
-  githubConfigUrl: "https://github.com/org/repo"
-  maxRunners: 20
-  minRunners: 1
-  template:
-    spec:
-      containers:
-        - name: runner
-          image: ghcr.io/actions/actions-runner:latest
-          resources:
-            requests:
-              cpu: "2"
-              memory: "4Gi"
+```bash
+helm install arc --namespace arc-systems --create-namespace \
+  oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
+
+helm install arc-runner-set --namespace arc-runners --create-namespace \
+  --set githubConfigUrl="https://github.com/ORG/REPO" \
+  --set githubConfigSecret=my-github-app-secret \
+  --set minRunners=1 --set maxRunners=20 \
+  oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
 ```
 
 **How ARC scales:**
-- Watches GitHub webhook for `workflow_job.queued` events
-- Spins up runner pods on demand
-- Scales to zero when idle (cost savings)
-- Each pod runs one job then terminates (ephemeral)
+- A listener pod holds an HTTPS long poll to the Actions service (no inbound webhooks)
+- On a `Job Available` message it patches the EphemeralRunnerSet replica count
+- `minRunners: 0` scales to zero when idle
+- Each runner pod takes one job and is then removed
+- `runs-on` matches the scale set name or its labels (multiple labels since 0.14.0)
 
 ## Action Types
 
@@ -115,7 +110,7 @@ inputs:
   token:
     required: true
 runs:
-  using: node20
+  using: node24
   main: dist/index.js
 ```
 
@@ -134,7 +129,7 @@ runs:
 ```
 
 - Runs in a container (isolation)
-- Linux runners only
+- Linux runners only (self-hosted needs Docker installed)
 - Slower startup (image pull/build)
 - Full control over environment
 
@@ -147,7 +142,7 @@ runs:
   steps:
     - run: echo "step 1"
       shell: bash
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
 ```
 
 - Compose multiple steps and actions
@@ -183,15 +178,15 @@ runs:
 |---|---|---|---|
 | **Step** | Action (JS, Docker, Composite) | Single step | Marketplace, org repos |
 | **Job** | Reusable workflow | Entire job | `uses: org/repo/.github/workflows/x.yml@v1` |
-| **Config** | Organization defaults | Org-wide settings | `.github` repository |
+| **Template** | Workflow templates | Copied into new workflows | `.github` repository |
 
 ### Limitations of Reusable Workflows
 
-- Max 4 levels of nesting
+- Max 10 levels of nesting and 50 unique reusable workflows per file (GHES: 4 and 20)
 - Cannot pass environment variables from caller to reusable
 - Secrets must be explicitly passed (or use `secrets: inherit`)
 - Outputs limited to string values
-- Reusable workflow and caller share the same `GITHUB_TOKEN` scope
+- A called workflow can only keep or reduce the caller's `GITHUB_TOKEN` permissions
 
 ## Secrets and Variables Architecture
 

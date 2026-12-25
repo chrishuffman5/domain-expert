@@ -37,7 +37,7 @@ Cross-tool: `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/concepts.md` — d
 
 **Shipped diagnostic scripts** — prefer these verbatim (all read-only): `${CLAUDE_PLUGIN_ROOT}/skills/github-actions/scripts/` (2: failed-runs audit, duration trend), `${CLAUDE_PLUGIN_ROOT}/skills/terraform/scripts/` (2: validate/fmt/lock gate, refresh-only drift preview), `${CLAUDE_PLUGIN_ROOT}/skills/ansible/scripts/` (2: inventory/ping sweep, check-mode diff), `${CLAUDE_PLUGIN_ROOT}/skills/argocd/scripts/` (2: fleet health triage, sync-failure drilldown).
 
-**Version-specific nuance** lives under `${CLAUDE_PLUGIN_ROOT}/skills/<tool>/references/versions/<v>.md` for `gitlab-ci`, `ansible`, `argocd`, and `terraform`.
+**Version-specific nuance** lives under `${CLAUDE_PLUGIN_ROOT}/skills/<tool>/references/versions/<v>.md` for `gitlab-ci`, `ansible`, `argocd`, `flux`, `terraform`, `opentofu`, `saltstack`, `puppet`, `chef`, and `jenkins`. File names vary (`3.6.md`, `3.1-3.3.md`, `lts-upgrades.md`): take them from that skill's `SKILL.md`.
 
 **Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
 

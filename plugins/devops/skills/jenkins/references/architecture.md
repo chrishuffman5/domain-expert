@@ -25,7 +25,7 @@
 │  │  (jobs, plugins, configs)     │ │
 │  └───────────────────────────────┘ │
 └──────────────┬──────────────────────┘
-               │ (JNLP, SSH, or WebSocket)
+               │ (inbound TCP, SSH, or WebSocket)
     ┌──────────┼──────────┐
     │          │          │
 ┌───▼──┐  ┌───▼──┐  ┌───▼──┐
@@ -50,7 +50,7 @@
 
 | Protocol | Setup | Use Case |
 |---|---|---|
-| **JNLP (Inbound)** | Agent connects to controller | Agents behind firewall |
+| **Inbound TCP (formerly JNLP)** | Agent connects to controller | Agents behind firewall |
 | **SSH (Outbound)** | Controller connects to agent via SSH | Linux agents with SSH access |
 | **WebSocket** | Agent connects via WebSocket | Modern, through load balancers |
 
@@ -89,8 +89,7 @@ Jenkins Core
 $JENKINS_HOME/
 ├── plugins/
 │   ├── git.jpi           # Plugin archive
-│   ├── git/              # Extracted plugin
-│   └── git.jpi.pinned    # Prevent auto-update
+│   └── git/              # Extracted plugin
 ├── jobs/
 │   └── my-job/
 │       ├── config.xml    # Job configuration
@@ -160,8 +159,8 @@ Jenkins Controller
     │   └── Cloud configuration (K8s API endpoint)
     │
     └── When build starts:
-        1. Plugin creates a Pod in K8s with JNLP agent container
-        2. Agent connects to controller via WebSocket/JNLP
+        1. Plugin creates a Pod in K8s with an inbound agent container (named `jnlp`)
+        2. Agent connects to controller via WebSocket or TCP
         3. Build executes in the pod
         4. Pod is destroyed after build completes
 ```
@@ -209,6 +208,8 @@ jenkins:
         global:
           - name: admin
             permissions: [Overall/Administer]
+            entries:
+              - group: jenkins-admins
 
 unclassified:
   location:

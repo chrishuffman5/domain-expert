@@ -127,8 +127,8 @@ Separate branches per environment (dev, staging, main). Merge up to promote.
 
 IaC tools that maintain state (Terraform, Pulumi) need careful handling:
 
-- **Remote state** -- Store state in a shared backend (S3, GCS, Azure Blob, Terraform Cloud)
-- **State locking** -- Prevent concurrent modifications (DynamoDB for S3, native for cloud backends)
+- **Remote state** -- Store state in a shared backend (S3, GCS, Azure Blob, HCP Terraform)
+- **State locking** -- Prevent concurrent modifications (S3 `use_lockfile`; native in GCS, Azure Blob and HCP Terraform; DynamoDB locking is deprecated)
 - **State isolation** -- Separate state per environment/component to limit blast radius
 - **State drift** -- Infrastructure changes outside IaC cause drift. Detect with `terraform plan` / `pulumi preview`
 

@@ -66,8 +66,8 @@ jobs:
 ### Cache Not Restoring
 
 - Check key matches (case-sensitive, exact match for primary key)
-- Caches expire after 15 days
-- Caches are branch-scoped (with fallback to default branch)
+- Caches expire after 15 days at most (shorter if set in Usage Controls or job `retention`)
+- Caches are shared by all branches in a project; put `{{ .Branch }}` in the key to separate them
 - Version your cache keys (`v2-deps-`) to bust stale caches
 
 ### Cache Too Slow
@@ -79,22 +79,21 @@ For very large caches, the upload/download time may exceed the time saved:
 ## SSH Debugging
 
 ```bash
-# Rerun with SSH (via CircleCI UI)
-# SSH into the running container to debug interactively
-ssh -p 64535 <ip>
-
-# Available for 2 hours after job completes
-# Not available for self-hosted runners
+# Rerun with SSH (via CircleCI UI), then use the command shown in the "Enable SSH" step.
+# CircleCI-hosted jobs connect through ssh.circleci.com on port 22; the user is <job-id>-<run-index>.
+# The job stays available for 10 minutes after the pipeline finishes; an open session
+# lasts 1 hour (Free) or 2 hours (other plans).
+# Self-hosted runners support it after SSH reruns are enabled on the runner.
 ```
 
 ## API Debugging
 
 ```bash
 # Trigger pipeline
-curl -X POST "https://circleci.com/api/v2/project/gh/org/repo/pipeline" \
+curl -X POST "https://circleci.com/api/v2/project/gh/org/repo/pipeline/run" \
   -H "Circle-Token: $CIRCLECI_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"branch": "main"}'
+  -d '{"definition_id":"<id>","config":{"branch":"main"},"checkout":{"branch":"main"}}'
 
 # Get pipeline status
 curl "https://circleci.com/api/v2/pipeline/<id>/workflow" \

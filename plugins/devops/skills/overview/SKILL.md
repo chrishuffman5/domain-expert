@@ -73,12 +73,12 @@ This skill covers cross-platform DevOps, CI/CD, Infrastructure as Code, and GitO
 
 | Technology | Model | Language | State | Best For | Trade-offs |
 |---|---|---|---|---|---|
-| **Terraform** | Declarative | HCL | Remote state file | Multi-cloud, provider ecosystem | State management complexity, HCL learning curve |
-| **OpenTofu** | Declarative | HCL | Remote state file | Terraform OSS fork (BSL concerns) | Smaller community, provider lag |
-| **Pulumi** | Declarative (imperative syntax) | Python/TS/Go/C# | Managed or self-hosted | Developers who prefer real languages | Vendor lock-in (Pulumi Cloud), debugging complexity |
+| **Terraform** | Declarative | HCL | Remote state file | Multi-cloud, provider ecosystem | BSL 1.1 licence since 1.6, state management complexity |
+| **OpenTofu** | Declarative | HCL | Remote state file, optional client-side encryption | MPL 2.0 Terraform fork (BSL concerns) | Diverging from Terraform: check feature parity per version |
+| **Pulumi** | Declarative (imperative syntax) | TypeScript, Python, Go, .NET, Java, YAML, HCL | Pulumi Cloud or self-managed backend | Developers who prefer real languages | Team features sit in Pulumi Cloud, debugging complexity |
 | **Ansible** | Procedural (mostly) | YAML + Jinja2 | Stateless (agentless) | Config management, orchestration, hybrid | Slow at scale, ordering matters, not truly declarative |
 | **CloudFormation** | Declarative | JSON/YAML | AWS-managed stack | AWS-only shops | AWS-only, verbose, slow rollbacks |
-| **Bicep/ARM** | Declarative | Bicep DSL / JSON | Azure-managed | Azure-only shops | Azure-only, ARM JSON is painful |
+| **Bicep/ARM** | Declarative | Bicep DSL / JSON | No state file (Azure is the state) | Azure-only shops | Azure-only, ARM JSON is painful |
 
 ### CI/CD Platforms
 
@@ -96,6 +96,27 @@ This skill covers cross-platform DevOps, CI/CD, Infrastructure as Code, and GitO
 |---|---|---|---|---|
 | **ArgoCD** | Pull-based, app-centric | Kubernetes | Multi-cluster, UI, RBAC, app-of-apps | K8s-only, CRD sprawl, sync wave complexity |
 | **Flux** | Pull-based, source-centric | Kubernetes | Lightweight, composable, Helm/Kustomize native | K8s-only, no built-in UI, steeper learning curve |
+
+### Current Release Lines (checked 2026-12-25)
+
+Versions move monthly. Read the technology skill for details, and check the vendor's release page before pinning.
+
+| Technology | Latest | Know before you choose or upgrade |
+|---|---|---|
+| Terraform | 1.17.3 | S3 state locks with `use_lockfile`; DynamoDB locking is deprecated |
+| OpenTofu | 1.13.13 | 1.13 and 1.12 are supported |
+| Pulumi | 3.283.0 | Node.js 22+ or Python 3.10+ |
+| Bicep | 0.50.24 | Complete-mode deployments are being deprecated; use deployment stacks |
+| ansible-core / AAP | 2.22.1 / 2.7 | Control nodes need Python 3.13+ for 2.22; AAP 2.7 has no RPM installer |
+| Salt | 3008.7 (LTS) | 3007 has ended; 3006 gets CVE fixes only |
+| Puppet | 9.x | Vendor builds are licence-gated; public open-source builds stop at 8.10.0; OpenVox is the community fork |
+| Chef Infra Client | 19.x (LTS) | 18.x ends 31 August 2027 |
+| Jenkins | LTS 2.580.3 | Needs Java 21 or 25; Blue Ocean is deprecated |
+| GitLab | 19.7 | 19.7, 19.6 and 19.5 are maintained |
+| GitHub Actions | service | `ubuntu-latest` is 26.04; `pull_request_target` is blocked by default in public repositories |
+| Azure DevOps | service | Public projects are being retired in 2027 |
+| Argo CD | 3.6.7 | 3.6, 3.5 and 3.4 are supported |
+| Flux | 2.10.2 | 2.10, 2.9 and 2.8 are supported; old beta APIs are removed |
 
 ## Decision Framework
 
@@ -156,7 +177,6 @@ This skill covers cross-platform DevOps, CI/CD, Infrastructure as Code, and GitO
 | Puppet, manifest, Facter, Hiera, PuppetDB, Bolt | `puppet` |
 | SaltStack, Salt, minion, grain, pillar, state file | `saltstack` |
 | Config management comparison, Chef vs Puppet vs Salt | `config-mgmt` |
-| GitOps comparison, ArgoCD vs Flux, pull-based delivery | `gitops` |
 
 ## Anti-Patterns
 

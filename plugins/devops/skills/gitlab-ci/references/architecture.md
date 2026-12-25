@@ -91,7 +91,7 @@ When a runner polls for work, GitLab matches based on:
 #### Kubernetes Executor
 
 - Creates a pod per job in a Kubernetes cluster
-- Each job step runs in a separate container within the pod
+- The pod holds build, helper, and service containers
 - Services run as sidecar containers
 - Auto-scales with cluster autoscaler
 
@@ -111,27 +111,28 @@ When a runner polls for work, GitLab matches based on:
 
 #### Instance (Fleeting) Executor
 
-Replacement for Docker Machine autoscaling. Creates ephemeral VMs via cloud provider plugins:
+Docker Autoscaler and Instance executors replace Docker Machine. Both create VMs through fleeting plugins:
 
 - Supports AWS, GCP, Azure via fleeting plugins
-- Each job gets a fresh VM
-- VM destroyed after job completion
+- VM reuse and lifetime follow the autoscaler policy (`capacity_per_instance`, `max_use_count`); set `max_use_count = 1` for a fresh VM per job
 - Native cloud autoscaling integration
 
 ## CI/CD Variables
 
 ### Variable Hierarchy (Precedence)
 
-From lowest to highest priority:
+From highest to lowest priority:
 
-1. GitLab predefined variables (`CI_COMMIT_SHA`, `CI_PIPELINE_ID`)
-2. Instance-level CI/CD variables
-3. Group-level CI/CD variables
-4. Project-level CI/CD variables
-5. `.gitlab-ci.yml` `variables:` keyword
-6. Job-level `variables:` keyword
-7. Trigger/pipeline variables (API)
-8. Manual pipeline variables (UI)
+1. Pipeline or scan execution policy variables (policy jobs only)
+2. Manual job variables
+3. Pipeline variables (Run pipeline page, schedules, API, triggers, push options, upstream pipelines)
+4. Project CI/CD variables
+5. Group CI/CD variables (closest subgroup wins)
+6. Instance CI/CD variables
+7. `dotenv` report variables
+8. `.gitlab-ci.yml`: `rules:variables`, job `variables`, `workflow:rules:variables`, default `variables`
+9. Deployment variables
+10. Predefined variables (a few, such as `CI_ENVIRONMENT_SLUG`, cannot be overridden)
 
 ### Key Predefined Variables
 
@@ -151,7 +152,8 @@ From lowest to highest priority:
 ### Protected and Masked Variables
 
 - **Protected**: Only available on protected branches/tags
-- **Masked**: Hidden in job logs (must meet regex constraints)
+- **Masked**: Hidden in job logs (8+ characters, no spaces, other constraints apply)
+- **Masked and hidden** (19.0+): also never revealed in the UI after saving
 - **File type**: Written to a temp file, variable contains the path
 
 ## Artifacts and Caching

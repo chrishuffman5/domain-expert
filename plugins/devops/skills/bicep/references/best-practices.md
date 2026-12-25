@@ -7,7 +7,7 @@
 Before writing a module from scratch, check AVM:
 ```bicep
 // Use published, tested modules
-module vnet 'br/public:avm/res/network/virtual-network:0.5.0' = {
+module vnet 'br/public:avm/res/network/virtual-network:0.11.0' = {
   name: 'vnetDeployment'
   params: { ... }
 }
@@ -56,13 +56,13 @@ param sqlPassword string
 
 ```bicep
 // Use descriptive symbolic names (not deployed names)
-resource webAppPlan 'Microsoft.Web/serverfarms@2023-12-01' = {
+resource webAppPlan 'Microsoft.Web/serverfarms@2025-03-01' = {
   name: '${prefix}-plan'    // Deployed name follows org convention
   // ...
 }
 
 // Reference by symbolic name
-resource webApp 'Microsoft.Web/sites@2023-12-01' = {
+resource webApp 'Microsoft.Web/sites@2025-03-01' = {
   name: '${prefix}-web'
   properties: {
     serverFarmId: webAppPlan.id    // Clean reference
@@ -82,6 +82,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
         "no-unused-vars": { "level": "warning" },
         "prefer-interpolation": { "level": "warning" },
         "secure-parameter-default": { "level": "error" },
+        "secure-secrets-in-params": { "level": "error" },
         "use-recent-api-versions": { "level": "warning" }
       }
     }
@@ -115,7 +116,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
 ## Common Mistakes
 
 1. **Not using what-if** — Always preview changes before deploying to production
-2. **Complete mode without understanding** — Complete mode deletes resources not in the template
-3. **Hardcoded API versions** — Use `use-recent-api-versions` linter rule
+2. **Using complete mode** — It deletes resources not in the template and is being deprecated; use deployment stacks
+3. **Stale API versions** — Enable the `use-recent-api-versions` linter rule (off by default)
 4. **No `@secure()` on passwords** — Sensitive parameters must be marked `@secure()`
 5. **Monolithic templates** — Break into modules by resource group and lifecycle

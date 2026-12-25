@@ -36,13 +36,13 @@ test:web:
 
 ```yaml
 .docker-build:
-  image: docker:latest
+  image: docker:29-cli          # pin versions; never docker:latest
   services:
-    - docker:dind
+    - docker:29-dind
   variables:
     DOCKER_TLS_CERTDIR: "/certs"
   before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin $CI_REGISTRY
 
 build:api:
   extends: .docker-build
@@ -117,28 +117,41 @@ deploy:
 ### Minimize Docker-in-Docker Risks
 
 ```yaml
-# Prefer Kaniko over DinD for building images (no privileged mode needed)
+# Prefer rootless BuildKit over DinD (no Docker daemon or privileged container).
+# Never start new work on kaniko: Google's project is unmaintained, and GitLab
+# does not support the community fork.
 build:
   image:
-    name: gcr.io/kaniko-project/executor:latest
+    name: moby/buildkit:rootless
     entrypoint: [""]
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  before_script:
+    - mkdir -p ~/.docker
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > ~/.docker/config.json
   script:
-    - /kaniko/executor
-      --context $CI_PROJECT_DIR
-      --dockerfile Dockerfile
-      --destination $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=. \
+        --local dockerfile=. \
+        --output type=image,name=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA,push=true
 ```
 
-### Compliance Pipelines
+### Enforced Jobs
 
-For regulated environments, use compliance pipelines to enforce jobs that project maintainers cannot remove:
+Use pipeline execution policies (Ultimate) to enforce jobs that project maintainers cannot remove. Never create new compliance pipelines: deprecated in 17.3, removal in 20.0.
 
 ```yaml
-# Group-level compliance pipeline
-include:
-  - project: 'compliance/ci-templates'
-    file: '/security-scans.yml'
-    # These jobs run regardless of project .gitlab-ci.yml content
+# policy.yml in the security policy project
+pipeline_execution_policy:
+  - name: Mandatory security scans
+    enabled: true
+    pipeline_config_strategy: inject_policy
+    content:
+      include:
+        - project: 'compliance/ci-templates'
+          file: '/security-scans.yml'
 ```
 
 ## Performance
@@ -174,8 +187,6 @@ deploy:
 
 ```yaml
 build:
-  variables:
-    DOCKER_BUILDKIT: 1
   script:
     # Use registry as cache source
     - docker build
@@ -215,14 +226,14 @@ build:web:
 trigger:api:
   trigger:
     include: services/api/.gitlab-ci.yml
-    strategy: depend
+    strategy: mirror      # 18.2+; preferred over depend
   rules:
     - changes: [services/api/**]
 
 trigger:web:
   trigger:
     include: services/web/.gitlab-ci.yml
-    strategy: depend
+    strategy: mirror
   rules:
     - changes: [services/web/**]
 ```
@@ -230,7 +241,7 @@ trigger:web:
 ## Common Mistakes
 
 1. **Using `only/except` instead of `rules`** — `rules:` is more powerful and less surprising
-2. **Missing `expire_in` on artifacts** — Artifacts without expiry consume storage indefinitely
+2. **Missing `expire_in` on artifacts** — Artifacts fall back to the instance default expiry, and the latest artifacts are kept unless that setting is off
 3. **Cache as artifact substitute** — Caches are best-effort and may be evicted. Don't rely on them for inter-job data.
 4. **DinD without TLS** — Always set `DOCKER_TLS_CERTDIR: "/certs"` with Docker-in-Docker
 5. **Not using `interruptible: true`** — Without it, old pipelines continue running even when newer commits are pushed

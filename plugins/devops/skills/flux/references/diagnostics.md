@@ -95,6 +95,10 @@ flux get helmrelease nginx --watch
 # Look for "upgrade remediation exhausted" or "rollback succeeded"
 ```
 
+## Removed API Versions
+
+`no matches for kind ... in version ...v1beta2` after an upgrade means a manifest still uses a removed API. Run `flux migrate -f <path>` on the Git checkout, commit, and run `flux migrate` for objects in the cluster. Run both before upgrading.
+
 ## Source Failures
 
 ### GitRepository Not Ready

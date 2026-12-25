@@ -27,9 +27,9 @@
 - **Fan-out / fan-in** — One job triggers many parallel jobs, then a downstream job waits for all to complete
 
 ```
-        ┌── Test (Node 18) ──┐
-Build ──┤── Test (Node 20) ──├── Deploy
-        └── Test (Node 22) ──┘
+        ┌── Test (Node 22) ──┐
+Build ──┤── Test (Node 24) ──├── Deploy
+        └── Test (Node 26) ──┘
 ```
 
 ## Artifact Management
@@ -40,7 +40,7 @@ Artifacts are the outputs of a CI/CD pipeline:
 
 | Artifact Type | Examples | Storage |
 |---|---|---|
-| **Container images** | Docker images | Container registry (ECR, ACR, GCR, Docker Hub, GitHub Packages) |
+| **Container images** | Docker images | Container registry (ECR, ACR, Google Artifact Registry, Docker Hub, GHCR) |
 | **Packages** | npm, PyPI, NuGet, Maven | Package registry (GitHub Packages, Artifactory, Azure Artifacts) |
 | **Binaries** | Go binaries, Rust binaries | Object storage (S3, GCS), release assets |
 | **Reports** | Test results, coverage, SBOM | Pipeline artifacts, S3, dashboards |
@@ -95,9 +95,9 @@ CI/CD Platform ──(JWT token)──> Cloud IAM Provider
 | Practice | Implementation |
 |---|---|
 | **Pin dependencies** | Lock files, hash verification |
-| **Pin actions/images** | Use SHA, not tags (`actions/checkout@abc123` not `@v4`) |
+| **Pin actions/images** | Use SHA, not tags (`actions/checkout@<full-SHA>  # v7.0.1`, not `@v7`) |
 | **SBOM generation** | Syft, CycloneDX, SPDX in pipeline |
-| **Image signing** | Cosign, Notary v2 |
+| **Image signing** | Cosign, Notation (Notary Project) |
 | **Provenance** | SLSA, in-toto attestations |
 | **Dependency scanning** | Dependabot, Renovate, Snyk, Trivy |
 
@@ -132,8 +132,8 @@ For self-hosted runners that scale based on demand:
 | Platform | Autoscaling Solution |
 |---|---|
 | GitHub Actions | Actions Runner Controller (ARC) on K8s |
-| GitLab CI | Fleeting plugin, Docker autoscaler, K8s executor |
-| Azure DevOps | VMSS agents, container agents |
+| GitLab CI | Docker Autoscaler or Instance executor (fleeting plugins), Kubernetes executor; Docker Machine is deprecated |
+| Azure DevOps | Managed DevOps Pools, VMSS agents, container agents |
 | Jenkins | Kubernetes plugin, EC2 plugin, Docker plugin |
 
 ## Monorepo CI/CD

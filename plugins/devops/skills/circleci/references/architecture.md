@@ -60,10 +60,10 @@ Orbs are expanded at config processing time — they're syntactic sugar, not run
 
 | Layer | Storage | Scope | TTL |
 |---|---|---|---|
-| **Cache** | Object storage (S3-compatible) | Project + branch | 15 days (or until key changes) |
-| **Workspace** | Object storage | Single workflow run | Duration of workflow |
-| **Artifacts** | Object storage | Per-job | 30 days (configurable) |
-| **Docker Layer Cache** | Dedicated storage | Per-project | Varies (premium feature) |
+| **Cache** | Object storage (S3-compatible) | Project-wide, all branches | 15 days default and maximum |
+| **Workspace** | Object storage | Single workflow run | 15 days default and maximum |
+| **Artifacts** | Object storage | Per-job | 30 days default and maximum |
+| **Docker Layer Cache** | Dedicated storage | Per-project | All plans; 200 credits per job run |
 
 Cache key template syntax:
 - `{{ checksum "file" }}` — File hash
@@ -105,6 +105,7 @@ CircleCI Cloud ◄──(polling)──► Runner Agent
                               └───────────┘
 ```
 
-Runner classes:
-- **Machine runner** — Runs on bare metal or VM, manages its own lifecycle
+Runner types:
+- **Machine runner 3** — Runs on bare metal or VM; replaces the old launch agent (same config file, migrate if still on it)
 - **Container runner** — Runs in Kubernetes, auto-scales with cluster
+- **Machine Runner Orchestrator** — Autoscales runner VMs from a Kubernetes cluster

@@ -6,15 +6,15 @@ license: MIT
 
 # Terraform Technology Expert
 
-This skill covers HashiCorp Terraform across all supported versions (1.6 through 1.15), including:
+This skill covers HashiCorp Terraform across all supported versions (1.6 through 1.17; latest 1.17.3, 2 December 2026), including:
 
 - HCL syntax, expressions, functions, and meta-arguments
-- Provider architecture and configuration (AWS, Azure, GCP, Kubernetes, and 4000+ providers)
+- Provider architecture and configuration (AWS, Azure, GCP, Kubernetes, and the rest of the registry)
 - State management (backends, locking, import, migration, state surgery)
 - Module design (inputs, outputs, composition, versioning, registry)
 - Workspaces and environment management
-- Terraform Cloud / Enterprise (remote execution, policy, VCS integration)
-- Testing framework (`terraform test`, Terratest, Checkov, tfsec)
+- HCP Terraform (formerly Terraform Cloud) / Terraform Enterprise (remote execution, policy, VCS integration)
+- Testing framework (`terraform test`, Terratest, Checkov, Trivy)
 - Migration and upgrades between versions
 
 When a question is version-specific, read the matching file under `references/versions/`. When the version is unknown, provide general guidance and note where behavior differs across versions.
@@ -29,7 +29,7 @@ When a question is version-specific, read the matching file under `references/ve
    - **State management** -- Cover backends, locking, import, moved blocks, state surgery
    - **Provider issues** -- Authentication, version constraints, data sources, resource lifecycle
 
-2. **Identify version** -- Determine which Terraform version the user runs. Features like `terraform test` (1.6+), `import` blocks (1.5+), `moved` blocks (1.1+), `check` blocks (1.5+), provider-defined functions (1.8+), and ephemeral resources (1.10+) are version-gated. If version is unclear, ask.
+2. **Identify version** -- Determine which Terraform version the user runs. Features like `terraform test` (1.6+), `import` blocks (1.5+), `moved` blocks (1.1+), `check` blocks (1.5+), provider-defined functions (1.8+), ephemeral resources (1.10+), write-only attributes and GA S3 native locking (1.11+), actions and `terraform query` (1.14+), and dynamic module `source`/`version` (1.15+) are version-gated. If version is unclear, ask.
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -76,7 +76,7 @@ The state file (`terraform.tfstate`) is Terraform's record of what it manages:
 
 - Maps resource addresses (`aws_instance.web`) to real resource IDs (`i-0abc123def`)
 - Stores all resource attributes for computing diffs and dependencies
-- **Must be stored remotely** for team use (S3, GCS, Azure Blob, Terraform Cloud, Consul)
+- **Must be stored remotely** for team use (S3, GCS, Azure Blob, HCP Terraform, Consul)
 - **Must be locked** during operations to prevent concurrent writes
 - Contains sensitive values — treat as a secret, encrypt at rest
 
@@ -153,11 +153,13 @@ terraform {
     bucket         = "mycompany-terraform-state"
     key            = "network/vpc/terraform.tfstate"
     region         = "us-east-1"
-    dynamodb_table = "terraform-locks"
+    use_lockfile   = true   # S3 native locking (GA in 1.11)
     encrypt        = true
   }
 }
 ```
+
+The S3 backend's `dynamodb_table` locking is deprecated since 1.11 and will be removed in a future minor release. Set both arguments only while migrating from it.
 
 ### State Operations
 
@@ -192,7 +194,7 @@ data "aws_ami" "ubuntu" {
 
   filter {
     name   = "name"
-    values = ["ubuntu/images/hvm-ssd/ubuntu-*-24.04-amd64-server-*"]
+    values = ["ubuntu/images/hvm-ssd*/ubuntu-*-24.04-amd64-server-*"]
   }
 }
 ```
@@ -236,7 +238,7 @@ Cite and fetch only these domains for Terraform; anything else needs owner vetti
 As of 2026-12, Terraform has no PQC setting and no native state encryption. PQC is decided by Go: the CLI and **each provider binary** (a separate Go program with its own `go.mod`) offer hybrid `X25519MLKEM768` to cloud APIs only if built with Go 1.24+ and a `go.mod` `go` line >= 1.24. AWS, Google Cloud, and AWS KMS/Secrets Manager endpoints accept hybrid ML-KEM; Azure Key Vault has no PQC key types. State security is the backend's job: at-rest encryption (S3 SSE-KMS, GCS, Azure Storage, HCP Terraform) is symmetric and not a quantum priority, but state and plan files carry secrets over TLS, a harvest-now-decrypt-later target.
 
 - Always use current providers; check a provider's Go line with `go version -m .terraform/providers/<host>/<ns>/<name>/<ver>/<os_arch>/terraform-provider-*`.
-- Always keep secrets out of state where possible (ephemeral resources from 1.10, write-only attributes per `references/versions/`, runtime secret fetches) and restrict backend access; never commit state or saved plans to Git.
+- Always keep secrets out of state where possible (ephemeral resources from 1.10, write-only attributes from 1.11, runtime secret fetches) and restrict backend access; never commit state or saved plans to Git.
 - Opt in to PQ TLS policies (for example ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`) in the infrastructure you declare; AWS IaC defaults are classical. GCP load balancers are PQ by default since October 2026, so never declare an SSL policy with `post-quantum-key-exchange: DEFERRED` beyond a short workaround.
 - Prefer KMS-held keys over provider-generated private keys (`tls_private_key` writes keys into state); certificates and signatures stay classical until vendors ship ML-DSA.
 
@@ -246,8 +248,14 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's new |
 |---|---|---|
-| 1.14 | `references/versions/1.14.md` | Ephemeral resources fully stabilized, expanded provider-defined functions, `for_each` on import blocks, multiple validation blocks per variable |
-| 1.15 | `references/versions/1.15.md` | Latest HCL enhancements, stacks improvements, enhanced testing framework, provider ecosystem updates |
+| 1.17 | `references/versions/1.17.md` | Latest line (1.17.3): Terraform policy GA, `-minimal-refresh`, variables/locals in provider requirements |
+| 1.16 | `references/versions/1.16.md` | `lifecycle { destroy = false }`, `terraform_data` `store` block, `import` blocks in modules, action `on_failure` and destroy events |
+| 1.15 | `references/versions/1.15.md` | Variables/locals in module `source`/`version`, `deprecated` variables and outputs, `convert()`, Windows ARM64 |
+| 1.14 | `references/versions/1.14.md` | List resources with `terraform query`, provider-defined actions |
+
+For 1.13 and earlier: `terraform stacks` CLI (1.13), OCI backend and `import` by identity (1.12), write-only attributes and GA S3 locking (1.11), ephemeral resources and values (1.10).
+
+HashiCorp keeps v1.x configurations compatible across minor releases; recommend moving to the latest line.
 
 ## Reference Files
 

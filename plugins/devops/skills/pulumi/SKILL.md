@@ -6,7 +6,7 @@ license: MIT
 
 # Pulumi Technology Expert
 
-This skill covers Pulumi across all supported versions (3.x). Pulumi is an infrastructure as code platform that uses general-purpose programming languages instead of DSLs. Current version is 3.x.
+This skill covers Pulumi 3.x (latest CLI/SDK 3.283.0, 23 December 2026). Pulumi is an infrastructure as code platform that uses general-purpose programming languages (TypeScript/JavaScript, Python, Go, .NET, Java), plus YAML and HCL.
 
 For foundational IaC concepts (state, drift, idempotency), refer to the parent IaC agent.
 
@@ -54,14 +54,26 @@ For foundational IaC concepts (state, drift, idempotency), refer to the parent I
 
 ### Language SDKs
 
-| Language | Package | Minimum Version |
+| Language | Package | Requirement |
 |---|---|---|
-| TypeScript/JavaScript | `@pulumi/pulumi` | Node.js 18+ |
-| Python | `pulumi` | Python 3.9+ |
-| Go | `github.com/pulumi/pulumi/sdk/v3` | Go 1.21+ |
-| C# | `Pulumi` | .NET 6+ |
+| TypeScript/JavaScript | `@pulumi/pulumi` | Node.js 22+ (`runtime: nodejs`); Bun is also a runtime (`runtime: bun`, 3.227.0+; no dynamic providers or function serialization) |
+| Python | `pulumi` | Python 3.10+ |
+| Go | `github.com/pulumi/pulumi/sdk/v3` | The SDK `go.mod` requires Go 1.26.6 (at 3.283.0) |
+| .NET (C#, F#, VB) | `Pulumi` | A supported .NET release (tested on 8, 9, 10) |
 | Java | `com.pulumi:pulumi` | Java 11+ |
-| YAML | Native | N/A |
+| YAML | Built in | N/A |
+| HCL | Language plugin (`runtime: hcl`) | Pulumi CLI 3.256.0+ |
+
+### Provider Versions
+
+Provider packages version independently of the CLI. Pin the major and read its migration guide before crossing one.
+
+| Package | Latest (December 2026) | Current major released |
+|---|---|---|
+| `@pulumi/aws` | 7.58.0 | 7.0.0, July 2025 |
+| `@pulumi/azure-native` | 3.32.2 | 3.0.0, April 2025 |
+| `@pulumi/gcp` | 10.6.0 | 10.0.0, October 2026 |
+| `@pulumi/kubernetes` | 4.35.2 | 4.0.0, July 2023 |
 
 ### Stacks
 
@@ -91,7 +103,6 @@ import * as aws from "@pulumi/aws";
 
 // Create a resource
 const bucket = new aws.s3.Bucket("my-bucket", {
-    acl: "private",
     tags: { Environment: "production" },
 });
 
@@ -106,7 +117,6 @@ import pulumi
 import pulumi_aws as aws
 
 bucket = aws.s3.Bucket("my-bucket",
-    acl="private",
     tags={"Environment": "production"},
 )
 
@@ -128,13 +138,12 @@ const bucketUrl = bucket.id.apply(id => `https://${id}.s3.amazonaws.com`);
 // Use pulumi.interpolate for string interpolation with outputs
 const greeting = pulumi.interpolate`Bucket: ${bucket.id}`;
 
-// Chain outputs
-const objectKey = bucket.id.apply(id => {
-    return new aws.s3.BucketObject(`${id}-index`, {
-        bucket: id,
-        key: "index.html",
-        content: "<h1>Hello</h1>",
-    });
+// Pass outputs straight into inputs; do not create resources inside apply()
+// (they can be missing from `pulumi preview`)
+const index = new aws.s3.BucketObject("index", {
+    bucket: bucket.id,
+    key: "index.html",
+    content: "<h1>Hello</h1>",
 });
 ```
 
@@ -175,7 +184,7 @@ const network = new VpcComponent("prod", {
 const config = new pulumi.Config();
 
 // Plain config
-const region = config.require("aws:region");
+const region = new pulumi.Config("aws").require("region");  // other namespaces need their own Config
 const instanceCount = config.requireNumber("instanceCount");
 
 // Secret config (encrypted in state)
@@ -200,7 +209,10 @@ pulumi config set --secret dbPassword MySecret123
 | **S3** | `pulumi login s3://bucket` | Self-hosted, AWS |
 | **Azure Blob** | `pulumi login azblob://container` | Self-hosted, Azure |
 | **GCS** | `pulumi login gs://bucket` | Self-hosted, GCP |
+| **PostgreSQL** | `pulumi login postgres://user:pass@host:port/db` | Self-hosted database |
 | **Local** | `pulumi login --local` | Development only |
+
+Self-managed (DIY) backends default to the `passphrase` secrets provider.
 
 ### State Operations
 

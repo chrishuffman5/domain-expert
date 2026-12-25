@@ -29,15 +29,17 @@ Load `references/concepts.md` when the user needs foundational understanding of 
 
 ## ArgoCD vs Flux Comparison
 
+As of December 2026: Argo CD 3.6.7 (supported 3.6, 3.5, 3.4); Flux 2.10.2 (supported 2.10, 2.9, 2.8).
+
 ### Architecture
 
 | Dimension | ArgoCD | Flux |
 |---|---|---|
 | **Model** | App-centric (Application CRD) | Source-centric (GitRepository + Kustomization) |
-| **UI** | Built-in web UI with app visualization | No built-in UI (Weave GitOps, Capacitor as add-ons) |
+| **UI** | Built-in web UI with app visualization | No UI in core Flux (Flux Operator Web UI, Headlamp plugin, Capacitor as add-ons) |
 | **CLI** | `argocd` CLI | `flux` CLI |
 | **Install** | Helm chart or `kubectl apply` manifests | `flux bootstrap` (self-manages) |
-| **Multi-cluster** | ApplicationSet with cluster generator | Kubernetes API aggregation or Flux on each cluster |
+| **Multi-cluster** | ApplicationSet with cluster generator | Flux on each cluster, or remote apply via `.spec.kubeConfig` |
 | **RBAC** | Built-in RBAC (projects, roles, SSO) | Kubernetes RBAC (native) |
 | **Drift detection** | Real-time diff with auto-heal option | Continuous reconciliation (configurable interval) |
 | **Notifications** | Built-in (Slack, webhook, email, GitHub) | Notification Controller (separate component) |
@@ -49,8 +51,8 @@ Load `references/concepts.md` when the user needs foundational understanding of 
 | **Helm support** | Native (renders Helm charts) | HelmRelease CRD (full lifecycle) |
 | **Kustomize** | Native (renders kustomizations) | Kustomization CRD (native) |
 | **Plain manifests** | Yes (directory of YAML) | Yes (via Kustomization) |
-| **OCI artifacts** | Helm OCI, Git repos | OCI repositories, Helm OCI, Git, S3 buckets |
-| **Image automation** | Argo Image Updater (separate project) | Image Reflector + Automation controllers |
+| **OCI sources** | OCI artifacts (3.1+) and Helm OCI | OCIRepository artifacts, including Helm charts |
+| **Image automation** | Argo CD Image Updater (separate argoproj-labs project, 1.x) | Image Reflector + Automation controllers (GA since 2.7) |
 | **Progressive delivery** | Argo Rollouts (separate project) | Flagger (separate project) |
 | **Dependency ordering** | Sync waves + sync phases | `dependsOn` field in Kustomization |
 | **Health checks** | Built-in health assessment | Built-in readiness checks |
@@ -66,7 +68,7 @@ Load `references/concepts.md` when the user needs foundational understanding of 
 | **Lightweight, composable** | Flux | Smaller footprint, modular controllers |
 | **Helm-heavy workflows** | Flux | HelmRelease CRD with full lifecycle management (rollback, test) |
 | **Enterprise RBAC/SSO** | ArgoCD | Built-in RBAC with SSO integration (OIDC, SAML, LDAP) |
-| **Image auto-update** | Flux | Image Automation is more mature than Argo Image Updater |
+| **Image auto-update** | Flux | Image automation is part of the Flux distribution (optional controllers) |
 | **Already using Helm/Kustomize** | Either | Both support Helm and Kustomize natively |
 | **Bootstrap from scratch** | Flux | `flux bootstrap` self-manages and creates its own Git repo structure |
 

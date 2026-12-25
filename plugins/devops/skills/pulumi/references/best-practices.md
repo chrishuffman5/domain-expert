@@ -156,16 +156,17 @@ const dbPassword = config.requireSecret("dbPassword");
 | Provider | Command |
 |---|---|
 | Pulumi Cloud (default) | `pulumi stack init --secrets-provider default` |
-| AWS KMS | `pulumi stack init --secrets-provider awskms://keyId` |
-| Azure Key Vault | `pulumi stack init --secrets-provider azurekeyvault://vaultUrl/keyName` |
+| AWS KMS | `pulumi stack init --secrets-provider "awskms://keyId?region=us-east-1"` |
+| Azure Key Vault | `pulumi stack init --secrets-provider azurekeyvault://myvault.vault.azure.net/keys/mykey` |
 | GCP KMS | `pulumi stack init --secrets-provider gcpkms://projects/p/locations/l/keyRings/r/cryptoKeys/k` |
+| HashiCorp Vault Transit | `pulumi stack init --secrets-provider hashivault://keyName` |
 | Passphrase | `pulumi stack init --secrets-provider passphrase` |
 
 ## CI/CD Integration
 
 ```yaml
 # GitHub Actions
-- uses: pulumi/actions@v5
+- uses: pulumi/actions@v7
   with:
     command: up
     stack-name: production
@@ -173,16 +174,18 @@ const dbPassword = config.requireSecret("dbPassword");
     PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
 ```
 
-### Review Stacks (Preview in PRs)
+### PR Previews
 
 ```yaml
 # On PR: preview changes
-- uses: pulumi/actions@v5
+- uses: pulumi/actions@v7
   with:
     command: preview
     stack-name: production
     comment-on-pr: true    # Post plan output as PR comment
 ```
+
+Review Stacks are a separate Pulumi Deployments feature: an ephemeral stack is created per pull request and destroyed when it closes.
 
 ## Common Mistakes
 

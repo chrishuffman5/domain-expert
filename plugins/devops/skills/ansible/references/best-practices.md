@@ -126,7 +126,7 @@ vault_db_password: !vault |
 
 ```yaml
 - name: Set database password
-  ansible.builtin.mysql_user:
+  community.mysql.mysql_user:
     name: "{{ db_user }}"
     password: "{{ db_password }}"
   no_log: true    # Prevents password from appearing in logs
@@ -188,14 +188,14 @@ ansible-playbook site.yml --start-at-task "Deploy application"
 
 ## Testing with Molecule
 
-Molecule provides a framework for testing Ansible roles:
+Molecule (latest 26.12.0, 2 December 2026; Python 3.11+) tests Ansible roles. ansible-lint latest is 26.11.1.
 
 ```yaml
 # molecule/default/molecule.yml
 dependency:
   name: galaxy
 driver:
-  name: docker
+  name: docker        # from the molecule-plugins[docker] package
 platforms:
   - name: instance
     image: ubuntu:24.04
