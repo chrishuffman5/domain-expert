@@ -8,6 +8,12 @@ license: MIT
 
 This skill covers Google BigQuery, Google Cloud's serverless, petabyte-scale enterprise data warehouse. It covers the Dremel execution engine, Colossus distributed storage, slot-based compute, partitioning and clustering, BigQuery ML, BI Engine, streaming ingestion, multi-cloud analytics (BigQuery Omni), BigLake, BigQuery Studio, data governance, and cost optimization. BigQuery is a fully managed service -- there are no user-installed versions; all projects run against the latest platform release.
 
+**As of December 2026:**
+- Compute: on-demand or editions (Standard, Enterprise, Enterprise Plus). Flat-rate is gone; editions commitments are 1- or 3-year.
+- Renames: BigLake is now Google Cloud Lakehouse (BigLake metastore is the Lakehouse runtime catalog); Data Catalog tasks moved to Knowledge Catalog; Vertex AI docs now say Gemini Enterprise Agent Platform; `tabledata.insertAll` is the Storage Write API (REST) and the gRPC API is Storage Write API (gRPC).
+- Recent: AI functions support Gemini 4 and 3.x models; single-query `VECTOR_SEARCH` GA; cross-cloud connections GA; Pipelines & Connections page GA (replaces the Data transfers and Scheduled queries pages).
+- Deprecations: Storage API v1beta1 (shuts down August 31, 2027); Standard and on-demand billing for graph processing on the allowlist (ends April 26, 2027).
+
 ## How to Approach Tasks
 
 1. **Classify** the request:
@@ -16,7 +22,7 @@ This skill covers Google BigQuery, Google Cloud's serverless, petabyte-scale ent
    - **Configuration/operations** -- Load `references/best-practices.md`
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine the context** -- Ask if unclear. Behavior differs significantly depending on whether the user is using on-demand pricing, editions (Standard/Enterprise/Enterprise Plus), flat-rate reservations, BigQuery Omni, or BigLake.
+2. **Determine the context** -- Ask if unclear. Behavior differs significantly depending on whether the user is using on-demand pricing, editions (Standard/Enterprise/Enterprise Plus), BigQuery Omni, or BigLake.
 
 3. **Analyze** -- Apply BigQuery-specific reasoning. Reference the slot-based execution model, columnar storage layout, partitioning and clustering semantics, cost model (bytes scanned vs slot-hours), and governance implications.
 
@@ -65,29 +71,31 @@ BigQuery offers two fundamental pricing axes: compute and storage.
 
 | Model | How It Works | Best For | Key Details |
 |---|---|---|---|
-| **On-demand** | Pay per TB of data scanned by queries. $6.25/TB (first 1 TB/month free). | Ad hoc analysis, variable workloads, cost-conscious teams with infrequent large queries | No commitment. Query cost is a function of bytes processed, not query complexity. |
-| **BigQuery Editions** | Reserve slot capacity. Three tiers: Standard, Enterprise, Enterprise Plus. Billed per slot-hour. | Predictable workloads, heavy analytics, organizations needing governance features | Supports autoscaling, baseline + burst slots. Commitment options: flex (pay-as-you-go), 1-year, 3-year. |
+| **On-demand** | Pay per TB of data scanned by queries. $6.25/TiB in the US (first 1 TiB/month free). | Ad hoc analysis, variable workloads, cost-conscious teams with infrequent large queries | No commitment. Query cost is a function of bytes processed, not query complexity. |
+| **BigQuery Editions** | Reserve slot capacity. Three tiers: Standard, Enterprise, Enterprise Plus. Billed per slot-hour. | Predictable workloads, heavy analytics, organizations needing governance features | US list per slot-hour: Standard $0.04, Enterprise $0.06, Enterprise Plus $0.10. Autoscaling, plus 1- or 3-year commitments on Enterprise and Enterprise Plus. |
 
 **BigQuery Editions tiers:**
 
 | Feature | Standard | Enterprise | Enterprise Plus |
 |---|---|---|---|
-| Slot pricing | Lowest per-slot cost | Mid-range | Highest |
-| Max reservation slots | Unlimited | Unlimited | Unlimited |
+| Max reservation size | 1,600 slots | Quota | Quota |
 | Autoscaling | Yes | Yes | Yes |
-| Baseline + burst | Yes (baseline 0) | Yes (baseline 0) | Yes (baseline 0) |
+| Baseline slots | No | Yes | Yes |
+| Commitments (1-year / 3-year) | No | Yes | Yes |
+| Idle slot sharing | No | Yes | Yes |
 | BI Engine | No | Yes | Yes |
-| Column-level security | No | Yes | Yes |
-| Row-level access policies | No | Yes | Yes |
-| Dynamic data masking | No | Yes | Yes |
-| CMEK | No | Yes | Yes |
-| Multi-region failover | No | No | Yes |
-| Materialized views with smart tuning | No | Yes | Yes |
-| Commitment discounts | Flex only | 1yr/3yr available | 1yr/3yr available |
+| BigQuery ML | No | Yes | Yes |
+| Materialized views | Query existing only | Create, refresh, smart tuning | Create, refresh, smart tuning |
+| Search/vector index acceleration | No | Yes | Yes |
+| Continuous queries | No | Yes | Yes |
+| BigQuery Omni | No | Yes | No |
+| Managed disaster recovery | No | No | Yes |
+
+Check the editions page for security features (CMEK, column- and row-level security, masking) before quoting their gating.
 
 **Storage pricing:**
-- Active storage: ~$0.02/GB/month
-- Long-term storage: ~$0.01/GB/month
+- Logical storage, US: about $0.023/GiB/month active, $0.016 long-term
+- Physical storage, US: about $0.04/GiB/month active, $0.02 long-term
 - Charged independently of compute model
 
 ### Partitioning
@@ -101,7 +109,7 @@ Partitioning divides a table into segments to reduce the amount of data scanned 
 | **Integer-range** | Partition by an integer column with specified start, end, and interval. | Tables keyed by integer IDs (e.g., customer_id ranges). |
 
 **Partition limits:**
-- Maximum 4,000 partitions per table
+- Partitions per table are capped; check the current limit on the quotas page (https://docs.cloud.google.com/bigquery/quotas)
 - Partition pruning occurs when the query's WHERE clause filters on the partitioning column using literal values or parameterized values
 - Always include a partition filter in queries on large partitioned tables -- enforce this with `require_partition_filter = true`
 
@@ -182,7 +190,7 @@ BigQuery ML enables training and inference of machine learning models directly i
 | AutoML Tables | `AUTOML_CLASSIFIER` / `AUTOML_REGRESSOR` | Automated feature engineering and model selection |
 | TensorFlow imported | `TENSORFLOW` | Import pre-trained TF SavedModels |
 | ONNX imported | `ONNX` | Import ONNX models |
-| Remote models (Vertex AI) | `REMOTE` with `CONNECTION` | Call Vertex AI endpoints, Gemini, or any Cloud AI model |
+| Remote models | `REMOTE WITH CONNECTION` | Call Gemini, partner/open models and endpoints on Gemini Enterprise Agent Platform (formerly Vertex AI) |
 
 **BQML workflow:**
 ```sql
@@ -233,26 +241,28 @@ AS SELECT * FROM project.dataset.customer_features;
 BI Engine is an in-memory analysis service that accelerates SQL queries from any BI tool connected to BigQuery:
 
 - Reserves a specified amount of RAM for caching frequently accessed data
-- Queries served from BI Engine memory are sub-second and do not consume slots or on-demand bytes
+- Queries served from BI Engine memory are typically sub-second
 - Works transparently -- no query changes needed; BigQuery automatically routes eligible queries to BI Engine
-- Available with Enterprise and Enterprise Plus editions
+- Available on-demand and with Enterprise and Enterprise Plus editions (not Standard)
 - Configure per-project memory reservation (1 GB to 250+ GB)
 - Best for dashboards and reports that repeatedly query the same tables/views
 
 ### Streaming Ingestion
 
-BigQuery supports two streaming APIs:
+Both APIs are now branded Storage Write API:
 
-| API | Throughput | Exactly-Once | Cost | Best For |
-|---|---|---|---|---|
-| **Legacy streaming inserts** (`tabledata.insertAll`) | ~500K rows/sec per project | At-least-once (dedup via `insertId` with best-effort) | $0.05/GB ingested | Simple streaming, backward compatibility |
-| **Storage Write API** | Millions of rows/sec | Exactly-once (with committed streams) | $0.025/GB ingested (50% cheaper) | High-volume, transactional, CDC pipelines |
+| API | Delivery | US price | Best For |
+|---|---|---|---|
+| **Storage Write API (REST)**, formerly legacy streaming inserts `tabledata.insertAll` | At-least-once (best-effort dedup via `insertId`) | $0.01 per 200 MiB (1 KB minimum per row) | Simple streaming, existing clients |
+| **Storage Write API (gRPC)** | Exactly-once with committed streams | $0.025 per GiB, first 2 TiB/month free | High-volume, transactional, CDC pipelines |
+
+Use gRPC for new pipelines.
 
 **Storage Write API stream types:**
 - **Committed:** Exactly-once semantics. Data visible immediately after commit. Use for transactional pipelines.
 - **Buffered:** Write to a buffer, flush on demand. Useful for micro-batch patterns.
 - **Pending:** Write, then commit entire stream atomically. Best for bulk loads that need atomicity.
-- **Default stream:** Simplified API, at-least-once semantics, no stream management needed. Good replacement for legacy inserts.
+- **Default stream:** Simplified API, at-least-once semantics, no stream management needed. Good replacement for REST inserts.
 
 ### Materialized Views
 
@@ -312,31 +322,33 @@ FROM VECTOR_SEARCH(
 );
 ```
 
-- Index types: `IVF` (inverted file index for approximate nearest neighbor)
+- Index types: `IVF` and `TREE_AH` (approximate nearest neighbor)
 - Distance metrics: `COSINE`, `EUCLIDEAN`, `DOT_PRODUCT`
-- Integrates with Vertex AI for generating embeddings via remote functions
+- Generate embeddings with BigQuery AI functions or remote embedding models
+- Retiring Gemini versions break remote models: pin a current model and check the model lifecycle page
 
 ### BigQuery Omni (Multi-Cloud)
 
 BigQuery Omni allows running BigQuery analytics on data stored in AWS S3 or Azure Blob Storage without copying data:
 
-- Uses BigLake connections to access cross-cloud data
+- Uses Lakehouse (BigLake) connections to access cross-cloud data
 - Compute runs in the same cloud region as the data (no data movement)
 - Supports CREATE EXTERNAL TABLE with a connection to S3/Azure
 - Cross-cloud transfer tables allow moving results back to BigQuery managed storage
-- Available in Enterprise and Enterprise Plus editions
+- Available on-demand and in Enterprise edition; not in Standard or Enterprise Plus
+- Cross-cloud connections (GA November 2026) offer broader feature support than standard Omni connections
 
-### BigLake
+### Lakehouse (formerly BigLake)
 
-BigLake is a unified storage engine that extends BigQuery governance to external data:
+Google Cloud Lakehouse is a unified storage engine that extends BigQuery governance to external data:
 
 - Create external tables over data in Cloud Storage (Parquet, ORC, Avro, CSV, JSON), S3, or Azure Blob
 - Fine-grained access control (column-level security, row-level filtering) applied to external data
-- BigLake managed tables with Apache Iceberg format support for open table format interoperability
-- BigLake Metastore provides an open-source-compatible metadata catalog (Iceberg REST catalog)
+- Apache Iceberg managed tables for open table format interoperability
+- Lakehouse runtime catalog (formerly BigLake metastore) provides an Iceberg REST catalog
 
 ```sql
--- BigLake external table
+-- Lakehouse (BigLake) external table
 CREATE EXTERNAL TABLE project.dataset.external_events
 WITH CONNECTION `project.region.my_connection`
 OPTIONS (
@@ -344,7 +356,7 @@ OPTIONS (
   uris = ['gs://my-bucket/events/*.parquet']
 );
 
--- BigLake managed table (Iceberg)
+-- Iceberg managed table
 CREATE TABLE project.dataset.managed_events (
   event_id STRING,
   event_date DATE,
@@ -368,80 +380,9 @@ BigQuery Studio provides an integrated development environment within the Google
 - Built-in version control (Git integration)
 - Asset management: organize SQL queries, notebooks, and saved results
 
-### Data Governance
+### Data Governance, Semi-Structured Data, and CDC
 
-**Column-level security:**
-- Apply policy tags to columns via Data Catalog taxonomy
-- IAM policies control who can read/write tagged columns
-- Queries from unauthorized users receive an access denied error for restricted columns
-
-**Row-level access policies:**
-- CREATE ROW ACCESS POLICY grants row-level visibility based on the querying user's identity
-- Multiple policies on a table are combined with OR logic (user sees a row if any policy grants access)
-
-```sql
-CREATE ROW ACCESS POLICY region_filter
-ON project.dataset.sales
-GRANT TO ("user:analyst@company.com", "group:us-team@company.com")
-FILTER USING (region = 'US');
-```
-
-**Dynamic data masking:**
-- Mask column values based on user identity and policy tags
-- Masking rules: default masking (NULL/zero/hash), SHA256, date year extraction, email masking, custom
-- Available with Enterprise and Enterprise Plus editions
-
-**Authorized views and datasets:**
-- Authorized views can query source data without granting users direct access to underlying tables
-- Authorized datasets extend this to all views/routines in a dataset
-- Essential pattern for data sharing while maintaining least-privilege access
-
-### Semi-Structured Data
-
-BigQuery supports semi-structured data natively:
-
-- **JSON type:** Native JSON column type with JSONPath extraction functions (`JSON_VALUE`, `JSON_QUERY`, `JSON_EXTRACT_SCALAR`)
-- **STRUCT:** Named fields with typed values -- ideal for nested records
-- **ARRAY:** Ordered lists of values -- use UNNEST to flatten in queries
-- **RECORD (nested and repeated):** Schema-defined nested structures -- BigQuery stores nested fields in columnar format for efficient querying
-
-```sql
--- JSON column with extraction
-SELECT
-  JSON_VALUE(payload, '$.user.email') AS email,
-  JSON_VALUE(payload, '$.event.type') AS event_type
-FROM project.dataset.raw_events
-WHERE JSON_VALUE(payload, '$.event.type') = 'purchase';
-
--- UNNEST arrays
-SELECT
-  order_id,
-  item.product_id,
-  item.quantity
-FROM project.dataset.orders,
-UNNEST(line_items) AS item
-WHERE item.quantity > 5;
-```
-
-### Change Data Capture (CDC)
-
-BigQuery supports upsert/delete operations for CDC pipelines using the Storage Write API:
-
-- Use the default stream with `UPSERT` or `DELETE` row operations
-- Requires the target table to have a primary key defined
-- Automatically deduplicates and applies changes
-- Integrates with Datastream for real-time CDC from operational databases (MySQL, PostgreSQL, Oracle, SQL Server, AlloyDB) to BigQuery
-
-```sql
--- Table with primary key for CDC
-CREATE TABLE project.dataset.customers (
-  customer_id INT64,
-  name STRING,
-  email STRING,
-  updated_at TIMESTAMP
-)
-PRIMARY KEY (customer_id) NOT ENFORCED;
-```
+See `references/best-practices.md#data-governance` (policy tags, row access policies, masking, authorized views), `#semi-structured-data` (JSON, STRUCT, ARRAY) and `#change-data-capture-cdc` (Storage Write API upsert/delete).
 
 ### Cost Optimization Strategies
 
@@ -482,7 +423,7 @@ PRIMARY KEY (customer_id) NOT ENFORCED;
 1. Check INFORMATION_SCHEMA.STREAMING_TIMELINE for error rates and throughput
 2. Common errors: quota exceeded (per-table, per-project), invalid rows (schema mismatch), table not found
 3. For Storage Write API: check connection errors, stream finalization failures, offset issues in exactly-once mode
-4. Solutions: implement exponential backoff, batch rows to reduce API call overhead, switch from legacy inserts to Storage Write API for higher throughput and lower cost
+4. Solutions: implement exponential backoff, batch rows to reduce API call overhead, switch from REST inserts to Storage Write API (gRPC) for higher throughput and lower cost
 
 ## Official Vendor Sources
 Cite and fetch only these domains for BigQuery; anything else needs owner vetting.

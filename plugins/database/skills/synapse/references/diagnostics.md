@@ -102,10 +102,9 @@ SELECT
     r.total_elapsed_time / 1000.0 AS elapsed_sec,
     r.error_id,
     LEFT(r.command, 300) AS command_preview,
-    e.error_id,
-    e.severity,
-    e.error_state,
-    LEFT(e.message, 500) AS error_message
+    e.source,
+    e.type,
+    LEFT(e.details, 500) AS error_details
 FROM sys.dm_pdw_exec_requests r
 LEFT JOIN sys.dm_pdw_errors e ON r.error_id = e.error_id
 WHERE r.status = 'Failed'
@@ -327,40 +326,53 @@ FROM sys.dm_pdw_nodes
 ORDER BY pdw_node_id;
 ```
 
-#### sys.dm_pdw_node_status -- Node Health
+#### Node Memory
 
 ```sql
--- 19. Node status and resource utilization
+-- 19. Current and target SQL Server memory per node
 SELECT
-    pdw_node_id,
-    node_id,
-    process_id,
-    process_name,
-    allocated_memory,
-    available_memory,
-    process_cpu_usage,
-    total_cpu_usage,
-    active_requests
-FROM sys.dm_pdw_node_status
-ORDER BY pdw_node_id;
+    pc1.pdw_node_id,
+    pc1.cntr_value * 1.0 / 1048576 AS total_server_memory_gb,
+    pc2.cntr_value * 1.0 / 1048576 AS target_server_memory_gb
+FROM sys.dm_pdw_nodes_os_performance_counters AS pc1
+JOIN sys.dm_pdw_nodes_os_performance_counters AS pc2
+    ON pc1.object_name = pc2.object_name AND pc1.pdw_node_id = pc2.pdw_node_id
+WHERE pc1.counter_name = 'Total Server Memory (KB)'
+    AND pc2.counter_name = 'Target Server Memory (KB)'
+ORDER BY pc1.pdw_node_id;
 ```
 
 ```sql
--- 20. Nodes with high CPU or memory pressure
+-- 20. Transaction log used per distribution (160 GB is the point to act)
 SELECT
+    instance_name AS distribution_db,
     pdw_node_id,
-    total_cpu_usage,
-    active_requests,
-    allocated_memory,
-    available_memory,
-    CAST(available_memory * 100.0 / NULLIF(allocated_memory, 0) AS DECIMAL(5,2)) AS memory_free_pct
-FROM sys.dm_pdw_node_status
-WHERE total_cpu_usage > 80
-    OR (available_memory * 100.0 / NULLIF(allocated_memory, 0)) < 20
-ORDER BY total_cpu_usage DESC;
+    cntr_value * 1.0 / 1048576 AS log_used_gb
+FROM sys.dm_pdw_nodes_os_performance_counters
+WHERE instance_name LIKE 'Distribution_%'
+    AND counter_name = 'Log File(s) Used Size (KB)'
+ORDER BY log_used_gb DESC;
 ```
 
 ### Distribution Analysis and Data Skew
+
+Node-level DMVs use physical `object_id` values that do not match `sys.tables`. Map them through `sys.pdw_table_mappings` and `sys.pdw_nodes_tables`. Create this view once; the queries below use it.
+
+```sql
+CREATE VIEW dbo.vDistributionStats AS
+SELECT
+    t.object_id, i.index_id, nt.pdw_node_id, nt.distribution_id,
+    nps.partition_number, nps.row_count, nps.reserved_page_count, nps.used_page_count
+FROM sys.tables t
+JOIN sys.indexes i ON i.object_id = t.object_id AND i.index_id <= 1
+JOIN sys.pdw_table_mappings tm ON tm.object_id = t.object_id
+JOIN sys.pdw_nodes_tables nt ON nt.name = tm.physical_name
+JOIN sys.dm_pdw_nodes_db_partition_stats nps
+    ON nps.object_id = nt.object_id
+    AND nps.pdw_node_id = nt.pdw_node_id
+    AND nps.distribution_id = nt.distribution_id
+    AND nps.index_id = i.index_id;
+```
 
 ```sql
 -- 21. Table space usage across distributions
@@ -368,23 +380,15 @@ DBCC PDW_SHOWSPACEUSED('dbo.fact_sales');
 ```
 
 ```sql
--- 22. Data skew analysis for all hash-distributed tables
+-- 22. Rows and space per distribution for every table
 SELECT
     t.name AS table_name,
     d.distribution_id,
-    d.row_count,
-    d.reserved_space_MB
-FROM (
-    SELECT
-        object_id,
-        distribution_id,
-        SUM(row_count) AS row_count,
-        SUM(reserved_page_count) * 8.0 / 1024 AS reserved_space_MB
-    FROM sys.dm_pdw_nodes_db_partition_stats
-    WHERE index_id <= 1
-    GROUP BY object_id, distribution_id
-) d
+    SUM(d.row_count) AS row_count,
+    SUM(d.reserved_page_count) * 8.0 / 1024 AS reserved_mb
+FROM dbo.vDistributionStats d
 JOIN sys.tables t ON d.object_id = t.object_id
+GROUP BY t.name, d.distribution_id
 ORDER BY t.name, d.distribution_id;
 ```
 
@@ -402,12 +406,8 @@ SELECT
         ELSE CAST(MAX(ps.row_count) * 1.0 / AVG(ps.row_count) AS DECIMAL(10,2))
     END AS skew_factor
 FROM (
-    SELECT
-        object_id,
-        distribution_id,
-        SUM(row_count) AS row_count
-    FROM sys.dm_pdw_nodes_db_partition_stats
-    WHERE index_id <= 1
+    SELECT object_id, distribution_id, SUM(row_count) AS row_count
+    FROM dbo.vDistributionStats
     GROUP BY object_id, distribution_id
 ) ps
 JOIN sys.tables t ON ps.object_id = t.object_id
@@ -427,8 +427,7 @@ SELECT
     SUM(ps.row_count) AS total_rows
 FROM (
     SELECT object_id, distribution_id, SUM(row_count) AS row_count
-    FROM sys.dm_pdw_nodes_db_partition_stats
-    WHERE index_id <= 1
+    FROM dbo.vDistributionStats
     GROUP BY object_id, distribution_id
 ) ps
 JOIN sys.tables t ON ps.object_id = t.object_id
@@ -462,50 +461,45 @@ SELECT
     t.name AS table_name,
     dp.distribution_policy_desc AS distribution,
     i.type_desc AS index_type,
-    SUM(ps.row_count) / 60 AS approx_rows,  -- divide by 60 (counts per distribution)
-    SUM(ps.reserved_page_count) * 8 / 1024 AS reserved_mb,
-    SUM(ps.used_page_count) * 8 / 1024 AS used_mb
-FROM sys.dm_pdw_nodes_db_partition_stats ps
-JOIN sys.tables t ON ps.object_id = t.object_id
+    SUM(d.row_count) AS total_rows,   -- for REPLICATE tables this counts every copy
+    SUM(d.reserved_page_count) * 8 / 1024 AS reserved_mb,
+    SUM(d.used_page_count) * 8 / 1024 AS used_mb
+FROM dbo.vDistributionStats d
+JOIN sys.tables t ON d.object_id = t.object_id
 JOIN sys.schemas s ON t.schema_id = s.schema_id
 JOIN sys.pdw_table_distribution_properties dp ON t.object_id = dp.object_id
-JOIN sys.indexes i ON t.object_id = i.object_id AND ps.index_id = i.index_id
-WHERE ps.index_id <= 1
+JOIN sys.indexes i ON d.object_id = i.object_id AND d.index_id = i.index_id
 GROUP BY s.name, t.name, dp.distribution_policy_desc, i.type_desc
 ORDER BY reserved_mb DESC;
 ```
 
 ```sql
--- 27. Database total size
+-- 27. Total size of user tables
 SELECT
     SUM(reserved_page_count) * 8.0 / 1024 / 1024 AS total_reserved_gb,
     SUM(used_page_count) * 8.0 / 1024 / 1024 AS total_used_gb,
     COUNT(DISTINCT object_id) AS table_count
-FROM sys.dm_pdw_nodes_db_partition_stats
-WHERE index_id <= 1;
+FROM dbo.vDistributionStats;
 ```
 
 ```sql
 -- 28. Partition row counts per table
 SELECT
     t.name AS table_name,
-    p.partition_number,
-    SUM(ps.row_count) / 60 AS approx_rows,
-    SUM(ps.reserved_page_count) * 8 / 1024 AS reserved_mb
-FROM sys.dm_pdw_nodes_db_partition_stats ps
-JOIN sys.tables t ON ps.object_id = t.object_id
-JOIN sys.partitions p ON t.object_id = p.object_id AND ps.partition_number = p.partition_number AND p.index_id <= 1
-WHERE ps.index_id <= 1
-GROUP BY t.name, p.partition_number
-ORDER BY t.name, p.partition_number;
+    d.partition_number,
+    SUM(d.row_count) AS total_rows,
+    SUM(d.reserved_page_count) * 8 / 1024 AS reserved_mb
+FROM dbo.vDistributionStats d
+JOIN sys.tables t ON d.object_id = t.object_id
+GROUP BY t.name, d.partition_number
+ORDER BY t.name, d.partition_number;
 ```
 
 ```sql
 -- 29. Replicated table cache state
 SELECT
     t.name AS table_name,
-    cs.state AS cache_state,
-    cs.is_data_movement_trigger_percentage_met
+    cs.state AS cache_state   -- 'Ready' or 'NotReady'
 FROM sys.tables t
 JOIN sys.pdw_replicated_table_cache_state cs ON t.object_id = cs.object_id
 JOIN sys.pdw_table_distribution_properties dp ON t.object_id = dp.object_id
@@ -514,6 +508,20 @@ ORDER BY t.name;
 ```
 
 ### Columnstore Health
+
+Row group DMVs are node-level too, so map them the same way:
+
+```sql
+CREATE VIEW dbo.vRowGroups AS
+SELECT tm.object_id, rg.pdw_node_id, rg.distribution_id, rg.partition_number,
+       rg.row_group_id, rg.state_desc, rg.total_rows, rg.deleted_rows, rg.trim_reason_desc
+FROM sys.dm_pdw_nodes_db_column_store_row_group_physical_stats rg
+JOIN sys.pdw_nodes_tables nt
+    ON rg.object_id = nt.object_id
+    AND rg.pdw_node_id = nt.pdw_node_id
+    AND rg.distribution_id = nt.distribution_id
+JOIN sys.pdw_table_mappings tm ON nt.name = tm.physical_name;
+```
 
 ```sql
 -- 30. Columnstore row group quality
@@ -525,7 +533,7 @@ SELECT
     AVG(rg.total_rows) AS avg_rows_per_group,
     SUM(CASE WHEN rg.total_rows < 100000 THEN 1 ELSE 0 END) AS small_row_groups,
     SUM(rg.deleted_rows) AS total_deleted_rows
-FROM sys.dm_pdw_nodes_column_store_row_groups rg
+FROM dbo.vRowGroups rg
 JOIN sys.tables t ON rg.object_id = t.object_id
 GROUP BY t.name, rg.state_desc
 ORDER BY t.name, rg.state_desc;
@@ -540,7 +548,7 @@ SELECT
     SUM(CASE WHEN rg.state_desc = 'OPEN' THEN 1 ELSE 0 END) AS open_groups,
     SUM(rg.deleted_rows) AS deleted_rows,
     CAST(SUM(CASE WHEN rg.total_rows < 100000 THEN 1 ELSE 0 END) * 100.0 / COUNT(*) AS DECIMAL(5,2)) AS pct_small_groups
-FROM sys.dm_pdw_nodes_column_store_row_groups rg
+FROM dbo.vRowGroups rg
 JOIN sys.tables t ON rg.object_id = t.object_id
 WHERE rg.state_desc = 'COMPRESSED'
 GROUP BY t.name
@@ -549,21 +557,21 @@ ORDER BY pct_small_groups DESC;
 ```
 
 ```sql
--- 32. Columnstore segment elimination effectiveness
+-- 32. Segment min/max overlap for one column (ordered CCI check)
 SELECT
-    t.name AS table_name,
-    c.name AS column_name,
-    seg.segment_id,
-    seg.min_data_id,
-    seg.max_data_id,
-    seg.row_count,
-    seg.on_disk_size / 1024 AS size_kb
-FROM sys.dm_pdw_nodes_column_store_segments seg
-JOIN sys.tables t ON seg.hobt_id = t.object_id
-JOIN sys.columns c ON t.object_id = c.object_id AND seg.column_id = c.column_id
-WHERE t.name = 'fact_sales'
-    AND c.name = 'sale_date'
-ORDER BY seg.segment_id;
+    o.name AS table_name, pnp.distribution_id, cls.segment_id,
+    cls.row_count, cls.min_data_id, cls.max_data_id
+FROM sys.pdw_nodes_partitions AS pnp
+JOIN sys.pdw_nodes_tables AS nt
+    ON pnp.object_id = nt.object_id AND pnp.pdw_node_id = nt.pdw_node_id
+JOIN sys.pdw_table_mappings AS tm
+    ON nt.name = tm.physical_name AND SUBSTRING(tm.physical_name, 40, 10) = pnp.distribution_id
+JOIN sys.objects AS o ON tm.object_id = o.object_id
+JOIN sys.pdw_nodes_column_store_segments AS cls
+    ON pnp.partition_id = cls.partition_id AND pnp.distribution_id = cls.distribution_id
+JOIN sys.columns AS c ON o.object_id = c.object_id AND cls.column_id = c.column_id
+WHERE o.name = 'fact_sales' AND c.name = 'sale_date'
+ORDER BY pnp.distribution_id, cls.min_data_id;
 ```
 
 ### Materialized View Diagnostics
@@ -602,36 +610,32 @@ GROUP BY product_id;
 ### Workload Management Diagnostics
 
 ```sql
--- 36. Workload group configuration
+-- 36. Workload group configuration and effective values
 SELECT
-    group_id,
-    name,
-    importance,
-    min_percentage_resource,
-    max_percentage_resource,
-    request_min_resource_grant_percent,
-    request_max_resource_grant_percent,
-    cap_percentage_resource,
-    query_execution_timeout_sec,
-    effective_min_percentage_resource,
-    effective_max_percentage_resource,
-    effective_cap_percentage_resource
-FROM sys.workload_management_workload_groups;
+    g.group_id, g.name, g.importance,
+    g.min_percentage_resource,
+    g.cap_percentage_resource,
+    g.request_min_resource_grant_percent,
+    g.request_max_resource_grant_percent,
+    g.query_execution_timeout_sec,
+    s.effective_min_percentage_resource,
+    s.effective_cap_percentage_resource,
+    s.total_queued_request_count
+FROM sys.workload_management_workload_groups g
+LEFT JOIN sys.dm_workload_management_workload_groups_stats s ON g.group_id = s.group_id;
 ```
 
 ```sql
--- 37. Workload classifiers
+-- 37. Workload classifiers and their rules
 SELECT
     c.classifier_id,
     c.name AS classifier_name,
     c.group_name AS workload_group,
     c.importance,
-    c.member_name,
-    c.label,
-    c.context,
-    c.start_time,
-    c.end_time
+    d.classifier_type,    -- membername, wlm_label, wlm_context, start_time, end_time
+    d.classifier_value
 FROM sys.workload_management_workload_classifiers c
+JOIN sys.workload_management_workload_classifier_details d ON c.classifier_id = d.classifier_id
 ORDER BY c.group_name, c.name;
 ```
 
@@ -709,7 +713,7 @@ KILL 'SID12345';
 ### Tempdb and Memory
 
 ```sql
--- 43. Tempdb space usage per node
+-- 43. Temp table counters per node (space: LocalTempDBUsedPercent metric, 399 GB per DW100c)
 SELECT
     pdw_node_id,
     counter_name,
@@ -755,30 +759,22 @@ SELECT
     s.name AS stat_name,
     s.auto_created,
     s.user_created,
-    STATS_DATE(s.object_id, s.stats_id) AS last_updated,
-    sp.rows AS total_rows,
-    sp.rows_sampled,
-    sp.modification_counter
-FROM sys.stats s
-JOIN sys.tables t ON s.object_id = t.object_id
-CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) sp
-ORDER BY sp.modification_counter DESC;
-```
-
-```sql
--- 47. Tables with stale statistics (> 20% row change)
-SELECT
-    t.name AS table_name,
-    s.name AS stat_name,
-    sp.rows AS total_rows,
-    sp.modification_counter,
-    CAST(sp.modification_counter * 100.0 / NULLIF(sp.rows, 0) AS DECIMAL(10,2)) AS pct_modified,
     STATS_DATE(s.object_id, s.stats_id) AS last_updated
 FROM sys.stats s
 JOIN sys.tables t ON s.object_id = t.object_id
-CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) sp
-WHERE sp.modification_counter * 100.0 / NULLIF(sp.rows, 0) > 20
-ORDER BY pct_modified DESC;
+ORDER BY last_updated;
+```
+
+```sql
+-- 47. Statistics not updated in the last 7 days (compare with your load schedule)
+SELECT
+    t.name AS table_name,
+    s.name AS stat_name,
+    STATS_DATE(s.object_id, s.stats_id) AS last_updated
+FROM sys.stats s
+JOIN sys.tables t ON s.object_id = t.object_id
+WHERE STATS_DATE(s.object_id, s.stats_id) < DATEADD(day, -7, GETDATE())
+ORDER BY last_updated;
 ```
 
 ```sql
@@ -848,11 +844,10 @@ SELECT
     sp.name AS policy_name,
     sp.is_enabled,
     sp.is_schema_bound,
-    o.name AS predicate_function,
+    pred.predicate_definition,
     t.name AS protected_table
 FROM sys.security_policies sp
 JOIN sys.security_predicates pred ON sp.object_id = pred.object_id
-JOIN sys.objects o ON pred.predicate_id = o.object_id
 JOIN sys.tables t ON pred.target_object_id = t.object_id;
 ```
 
@@ -887,22 +882,7 @@ GROUP BY t.name, i.name, i.type_desc, dp.distribution_policy_desc
 ORDER BY t.name, i.index_id;
 ```
 
-```sql
--- 55. Missing index recommendations (from query plans)
-SELECT
-    t.name AS table_name,
-    mid.equality_columns,
-    mid.inequality_columns,
-    mid.included_columns,
-    migs.unique_compiles,
-    migs.user_seeks,
-    migs.avg_user_impact
-FROM sys.dm_pdw_nodes_db_missing_index_details mid
-JOIN sys.dm_pdw_nodes_db_missing_index_groups mig ON mid.index_handle = mig.index_handle
-JOIN sys.dm_pdw_nodes_db_missing_index_group_stats migs ON mig.index_group_handle = migs.group_handle
-JOIN sys.tables t ON mid.object_id = t.object_id
-ORDER BY migs.avg_user_impact DESC;
-```
+
 
 ### Query Plan Analysis
 
@@ -917,7 +897,7 @@ GROUP BY c.name;
 ```
 
 ```sql
--- 57. Estimated query plan with distribution info
+-- 57. Query plan with recommendations (can include materialized view candidates)
 EXPLAIN WITH_RECOMMENDATIONS
 SELECT *
 FROM dbo.fact_sales
@@ -958,20 +938,14 @@ ORDER BY start_time DESC;
 ```
 
 ```sql
--- 60. Data processed tracking (cost monitoring)
-SELECT *
-FROM sys.dm_external_data_processed
-ORDER BY start_time DESC;
+-- 60. Data processed today, this week, and this month (cost monitoring)
+SELECT * FROM sys.dm_external_data_processed;
 ```
 
 ```sql
--- 61. Check data processed limits
-SELECT
-    type,
-    limit_tb,
-    current_usage_tb,
-    CAST(current_usage_tb * 100.0 / NULLIF(limit_tb, 0) AS DECIMAL(5,2)) AS pct_used
-FROM sys.dm_data_processed_limits;
+-- 61. Configured data processed limits
+SELECT * FROM sys.configurations
+WHERE name LIKE 'Data processed %';
 ```
 
 ### OPENROWSET Performance
@@ -1009,14 +983,14 @@ ORDER BY r.filepath(1);
 ```
 
 ```sql
--- 65. Delta Lake table history (time travel)
-SELECT *
+-- 65. Read the latest version of a Delta table
+-- Serverless SQL pool has no time travel and supports Delta reader version 1 only.
+-- Deletion vectors are ignored (deleted rows come back), so do not query such tables here.
+SELECT TOP 100 *
 FROM OPENROWSET(
     BULK 'https://datalake.dfs.core.windows.net/container/delta_table/',
     FORMAT = 'DELTA'
-) AS r
--- Add FOR TIMESTAMP AS OF for time travel
-;
+) AS r;
 ```
 
 ### External Objects
@@ -1039,7 +1013,7 @@ SELECT
     serde_method,
     field_terminator,
     string_delimiter,
-    first_row
+    data_compression
 FROM sys.external_file_formats;
 ```
 
@@ -1175,7 +1149,7 @@ az synapse pipeline-run show \
 # 82. List activity runs for a pipeline run
 az synapse activity-run query-by-pipeline-run \
   --workspace-name myworkspace \
-  --pipeline-name mypipeline \
+  --name mypipeline \
   --run-id "run-guid-here" \
   --last-updated-after "2025-04-06T00:00:00Z" \
   --last-updated-before "2025-04-07T00:00:00Z"
@@ -1261,26 +1235,17 @@ az synapse sql pool resume \
   --workspace-name myworkspace \
   --resource-group myrg
 
-# 95. Create a restore point
-az synapse sql pool restore-point create \
-  --name mypool \
-  --workspace-name myworkspace \
-  --resource-group myrg \
-  --restore-point-label "pre-deploy-2025-04-07"
-
-# 96. List restore points
-az synapse sql pool restore-point list \
-  --name mypool \
-  --workspace-name myworkspace \
-  --resource-group myrg \
-  --output table
+# 95-96. User-defined restore points have no az synapse command; use PowerShell:
+#   New-AzSynapseSqlPoolRestorePoint -WorkspaceName myworkspace -Name mypool -RestorePointLabel "pre-deploy"
+#   Get-AzSynapseSqlPoolRestorePoint -WorkspaceName myworkspace -Name mypool
 
 # 97. Set TDE (Transparent Data Encryption)
 az synapse sql pool tde set \
   --name mypool \
   --workspace-name myworkspace \
   --resource-group myrg \
-  --status Enabled
+  --status Enabled \
+  --transparent-data-encryption-name current
 ```
 
 ### Spark Pool Management
@@ -1381,11 +1346,11 @@ az synapse sql audit-policy show \
   --resource-group myrg
 
 # 112. List AD-only auth status
-az synapse sql ad-only-auth get \
+az synapse ad-only-auth get \
   --workspace-name myworkspace \
   --resource-group myrg
 
-# 113. Set Azure AD admin
+# 113. Set Microsoft Entra admin
 az synapse sql ad-admin create \
   --workspace-name myworkspace \
   --resource-group myrg \
@@ -1399,6 +1364,8 @@ az synapse role assignment list \
 ```
 
 ## Azure Monitor and Log Analytics KQL Queries
+
+Requires diagnostic settings that send to Log Analytics. Run `<Table> | getschema` first and adjust column names to what your workspace returns.
 
 ### Dedicated SQL Pool KQL
 
@@ -1459,10 +1426,10 @@ SynapseSqlPoolExecRequests
 ```
 
 ```kql
-// 120. DWU utilization trend
-SynapseSqlPoolDmsPdwNodeStatus
-| where TimeGenerated > ago(7d)
-| summarize AvgCPU = avg(CpuUsage), MaxCPU = max(CpuUsage) by bin(TimeGenerated, 1h)
+// 120. DMS throughput by node
+SynapseSqlPoolDmsWorkers
+| where TimeGenerated > ago(24h)
+| summarize BytesProcessed = sum(BytesProcessed) by PdwNodeId, bin(TimeGenerated, 1h)
 | order by TimeGenerated desc
 ```
 
@@ -1541,32 +1508,15 @@ SynapseBuiltinSqlPoolRequestsEnded
 ### Spark Pool KQL
 
 ```kql
-// 127. Spark application execution history
-SynapseSparkPoolApplications
+// 127. Ended Spark applications (check the table schema for available columns)
+SynapseBigDataPoolApplicationsEnded
 | where TimeGenerated > ago(7d)
-| project TimeGenerated, ApplicationName, State, DurationMs, SubmitterId, SparkPoolName
-| order by TimeGenerated desc
+| take 100
 ```
 
-```kql
-// 128. Spark application failures
-SynapseSparkPoolApplications
-| where TimeGenerated > ago(7d)
-| where State == "Failed"
-| project TimeGenerated, ApplicationName, DurationMs, ErrorInfo, SparkPoolName
-| order by TimeGenerated desc
-```
 
-```kql
-// 129. Spark pool utilization trend
-SynapseSparkPoolNodes
-| where TimeGenerated > ago(7d)
-| summarize
-    AvgNodes = avg(ActiveNodes),
-    MaxNodes = max(ActiveNodes)
-    by SparkPoolName, bin(TimeGenerated, 1h)
-| order by TimeGenerated desc
-```
+
+
 
 ### Pipeline KQL
 
@@ -1626,7 +1576,7 @@ SynapseIntegrationActivityRuns
 union
     (SynapseSqlPoolExecRequests | where TimeGenerated > ago(1h) | summarize DedicatedQueries = count(), DedicatedFailed = countif(Status == "Failed")),
     (SynapseBuiltinSqlPoolRequestsEnded | where TimeGenerated > ago(1h) | summarize ServerlessQueries = count(), ServerlessFailed = countif(Status == "Failed")),
-    (SynapseSparkPoolApplications | where TimeGenerated > ago(1h) | summarize SparkApps = count(), SparkFailed = countif(State == "Failed")),
+    (SynapseBigDataPoolApplicationsEnded | where TimeGenerated > ago(1h) | summarize SparkApps = count()),
     (SynapseIntegrationPipelineRuns | where TimeGenerated > ago(1h) | summarize PipelineRuns = count(), PipelineFailed = countif(Status == "Failed"))
 ```
 
@@ -1709,15 +1659,7 @@ az monitor metrics list \
 
 ## Cost Analysis
 
-```bash
-# 143. Get dedicated SQL pool cost (Azure Cost Management)
-az costmanagement query \
-  --type ActualCost \
-  --scope "subscriptions/{sub}" \
-  --timeframe MonthToDate \
-  --dataset-filter "{\"dimensions\":{\"name\":\"MeterCategory\",\"operator\":\"In\",\"values\":[\"Azure Synapse Analytics\"]}}" \
-  --output table
-```
+Break down Synapse cost by meter in Microsoft Cost Management (portal, scheduled exports, or the Cost Management REST API). `az costmanagement` has no `query` command.
 
 ```sql
 -- 144. Estimate query cost by data movement (dedicated pool)
@@ -1736,14 +1678,12 @@ ORDER BY dms_time_sec DESC;
 ```
 
 ```sql
--- 145. Serverless SQL pool: estimate monthly cost from recent usage
+-- 145. Serverless SQL pool: estimated list cost from data processed per period
 SELECT
-    CAST(SUM(data_processed_mb) AS DECIMAL(18,2)) AS total_mb_last_7d,
-    CAST(SUM(data_processed_mb) / 1024.0 AS DECIMAL(18,2)) AS total_gb_last_7d,
-    CAST(SUM(data_processed_mb) / 1048576.0 * 5.0 AS DECIMAL(18,2)) AS cost_usd_last_7d,
-    CAST(SUM(data_processed_mb) / 1048576.0 * 5.0 * 30.0 / 7.0 AS DECIMAL(18,2)) AS est_monthly_usd
-FROM sys.dm_external_data_processed
-WHERE start_time > DATEADD(day, -7, GETDATE());
+    type,
+    data_processed_mb,
+    CAST(data_processed_mb / 1048576.0 * 5.0 AS DECIMAL(18,2)) AS est_cost_usd  -- $5/TB; check your region's price
+FROM sys.dm_external_data_processed;
 ```
 
 ## Troubleshooting Quick Reference
@@ -1771,8 +1711,7 @@ SELECT
     END AS skew_status
 FROM (
     SELECT object_id, distribution_id, SUM(row_count) AS row_count
-    FROM sys.dm_pdw_nodes_db_partition_stats
-    WHERE index_id <= 1
+    FROM dbo.vDistributionStats
     GROUP BY object_id, distribution_id
 ) ps
 JOIN sys.tables t ON ps.object_id = t.object_id
@@ -1827,17 +1766,20 @@ ORDER BY connection_count DESC;
 ```
 
 ```sql
--- 150. Session with blocking waits
+-- 150. Queued lock waits and the sessions holding a lock on the same object
 SELECT
-    w.session_id AS waiting_session,
-    w.request_id AS waiting_request,
-    w.type AS wait_type,
-    w.object_name,
-    r.session_id AS blocking_session
-FROM sys.dm_pdw_waits w
-LEFT JOIN sys.dm_pdw_exec_requests r ON w.object_name = r.request_id
-WHERE w.state = 'Queued'
-    AND w.type LIKE '%Lock%';
+    q.session_id AS waiting_session,
+    q.request_id AS waiting_request,
+    q.type AS wait_type,
+    q.object_name,
+    g.session_id AS holding_session,
+    g.request_id AS holding_request
+FROM sys.dm_pdw_waits q
+JOIN sys.dm_pdw_waits g
+    ON q.object_name = g.object_name AND q.session_id <> g.session_id
+WHERE q.state = 'Queued'
+    AND g.state = 'Granted'
+    AND q.type LIKE '%Lock%';
 ```
 
 ### Loading Diagnostics
@@ -1870,6 +1812,8 @@ ORDER BY r.total_elapsed_time DESC;
 ```
 
 ### Synapse Link Diagnostics
+
+Synapse Link for Cosmos DB is not supported for new projects; the query below is for existing deployments.
 
 ```sql
 -- 153. Query Cosmos DB via Synapse Link (serverless pool)
@@ -1911,7 +1855,7 @@ SELECT TOP 5
     CAST(MAX(ps.row_count) * 1.0 / NULLIF(AVG(ps.row_count), 0) AS DECIMAL(10,2)) AS skew_factor
 FROM (
     SELECT object_id, distribution_id, SUM(row_count) AS row_count
-    FROM sys.dm_pdw_nodes_db_partition_stats WHERE index_id <= 1
+    FROM dbo.vDistributionStats
     GROUP BY object_id, distribution_id
 ) ps
 JOIN sys.tables t ON ps.object_id = t.object_id
@@ -1919,19 +1863,19 @@ GROUP BY t.name
 HAVING AVG(ps.row_count) > 0
 ORDER BY skew_factor DESC;
 
-PRINT '=== Tables with Stale Stats ===';
+PRINT '=== Oldest Statistics ===';
 SELECT TOP 5
     t.name,
-    CAST(sp.modification_counter * 100.0 / NULLIF(sp.rows, 0) AS DECIMAL(10,2)) AS pct_modified
+    s.name AS stat_name,
+    STATS_DATE(s.object_id, s.stats_id) AS last_updated
 FROM sys.stats s
 JOIN sys.tables t ON s.object_id = t.object_id
-CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) sp
-WHERE sp.modification_counter * 100.0 / NULLIF(sp.rows, 0) > 20
-ORDER BY pct_modified DESC;
+WHERE STATS_DATE(s.object_id, s.stats_id) IS NOT NULL
+ORDER BY last_updated;
 
 PRINT '=== Concurrency Waits ===';
 SELECT COUNT(*) AS concurrency_waits FROM sys.dm_pdw_waits WHERE type = 'Concurrency' AND state = 'Queued';
 
 PRINT '=== Node Health ===';
-SELECT pdw_node_id, total_cpu_usage, active_requests FROM sys.dm_pdw_node_status;
+SELECT pdw_node_id, type, name, is_passive FROM sys.dm_pdw_nodes;
 ```

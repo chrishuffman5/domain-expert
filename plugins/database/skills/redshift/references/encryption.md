@@ -9,8 +9,9 @@
 
 ## Transport encryption
 
-- ACM certificates; ECDHE supported. FIPS mode via `use_fips_ssl`. TLS versions not stated.
-- **`require_SSL` is false by default.** Set it to true in the cluster parameter group (Serverless: workgroup config).
+- ACM certificates; ECDHE supported. FIPS mode via `use_fips_ssl`.
+- **`require_ssl` is `true` by default** for newly created and restored clusters (`default.redshift-2.0`) and new workgroups since January 2025. Existing and custom parameter groups keep their own value.
+- Minimum TLS 1.2 is enforced from October 31, 2026.
 
 ```bash
 aws redshift modify-cluster-parameter-group --parameter-group-name my-pg \
@@ -23,7 +24,7 @@ aws redshift modify-cluster-parameter-group --parameter-group-name my-pg \
 
 ## Actions
 
-1. Set `require_ssl=true` on every cluster and workgroup.
+1. Verify `require_ssl=true` on every cluster and workgroup.
 2. Block decryption of encrypted clusters by policy.
 
 ## Sources
@@ -31,3 +32,4 @@ aws redshift modify-cluster-parameter-group --parameter-group-name my-pg \
 - https://docs.aws.amazon.com/redshift/latest/mgmt/working-with-db-encryption.html
 - https://docs.aws.amazon.com/redshift/latest/mgmt/security-encryption-in-transit.html
 - https://docs.aws.amazon.com/redshift/latest/mgmt/connecting-ssl-support.html
+- https://docs.aws.amazon.com/redshift/latest/mgmt/behavior-changes.html

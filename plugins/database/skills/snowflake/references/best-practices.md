@@ -2,6 +2,8 @@
 
 ## Warehouse Management
 
+New standard warehouses default to Gen2 where available; set `GENERATION` explicitly in infrastructure code. Consider Adaptive warehouses (Enterprise+) for mixed workloads instead of hand-tuning size and cluster counts.
+
 ### Warehouse Sizing Strategy
 
 **Start small, scale up based on evidence:**
@@ -18,7 +20,7 @@
 | Simple BI dashboards | XS-S | Queueing > 5s | Use multi-cluster for concurrency |
 | Complex BI (many joins) | M-L | Spilling, >30s queries | Consider query acceleration |
 | ETL/ELT (dbt, Fivetran) | M-XL | Pipeline SLA breach | Suspend immediately after batch |
-| Data science (Snowpark) | M-L (Snowpark-optimized) | OOM errors in UDFs | 16x more memory per node |
+| Data science (Snowpark) | M-L (Snowpark-optimized) | OOM errors in UDFs | More memory per node |
 | Ad-hoc analyst queries | S-M | Varies | Auto-suspend at 60s |
 | Large data loads (COPY) | L-XL | File throughput | Parallelism scales with size |
 
@@ -157,11 +159,11 @@ WHERE start_time > DATEADD(day, -30, CURRENT_TIMESTAMP())
 GROUP BY day, warehouse_name
 ORDER BY day DESC, credits DESC;
 
--- Serverless feature credit consumption
+-- Credit consumption by service type, including serverless features
 SELECT DATE_TRUNC('day', start_time) AS day,
        service_type,
        SUM(credits_used) AS credits
-FROM SNOWFLAKE.ACCOUNT_USAGE.SERVERLESS_TASK_HISTORY  -- for serverless tasks
+FROM SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY
 WHERE start_time > DATEADD(day, -30, CURRENT_TIMESTAMP())
 GROUP BY day, service_type
 ORDER BY day DESC;
@@ -551,6 +553,7 @@ CREATE USER svc_dbt
   MUST_CHANGE_PASSWORD = FALSE;
 
 -- Key-pair authentication for service accounts (no passwords)
+ALTER USER svc_dbt SET TYPE = SERVICE;
 ALTER USER svc_dbt SET RSA_PUBLIC_KEY = 'MIIBIjANBg...';
 ```
 
@@ -697,7 +700,7 @@ ORDER BY day DESC, credits DESC;
 
 -- 2. Storage growth trend
 SELECT DATE_TRUNC('day', USAGE_DATE) AS day,
-       SUM(AVERAGE_STAGE_BYTES + AVERAGE_DATABASE_BYTES) / POWER(1024, 4) AS total_tb
+       SUM(STORAGE_BYTES + STAGE_BYTES + FAILSAFE_BYTES) / POWER(1024, 4) AS total_tb
 FROM SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE
 WHERE USAGE_DATE > DATEADD(day, -30, CURRENT_DATE())
 GROUP BY day
@@ -789,7 +792,7 @@ my_project:
       type: snowflake
       account: myaccount
       user: svc_dbt
-      authenticator: externalbrowser  # or key-pair
+      # key-pair auth for unattended runs (password-only sign-in is being blocked)
       private_key_path: /path/to/rsa_key.p8
       role: dbt_role
       database: analytics

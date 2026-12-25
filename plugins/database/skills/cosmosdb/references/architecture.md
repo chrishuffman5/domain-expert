@@ -2,7 +2,7 @@
 
 ## Storage Engine: Atom-Record-Sequence (ARS)
 
-All Cosmos DB APIs are built on the same underlying storage engine. Data is internally stored in an atom-record-sequence (ARS) format, which is a highly optimized columnar representation:
+All Cosmos DB APIs are built on the same underlying storage engine. Data is internally stored in an atom-record-sequence (ARS) format, a schema-agnostic representation:
 
 - **Atoms:** Primitive types (strings, numbers, booleans, nulls)
 - **Records:** Ordered sequences of atoms (analogous to rows/documents)
@@ -28,7 +28,7 @@ A physical partition is the underlying unit of storage and compute:
 - Each physical partition is a replica set of 4 replicas (1 leader + 3 followers)
 - Maximum throughput per physical partition: ~10,000 RU/s
 - Maximum storage per physical partition: 50 GB
-- Physical partitions are entirely managed by the platform -- users cannot see or address them directly
+- Physical partitions are managed by the platform; you can observe them through metrics and partition key range IDs
 - Each physical partition hosts one or more logical partitions
 - Physical partition count = MAX(storage_GB / 50, provisioned_RU / 10000), rounded up
 
@@ -43,16 +43,15 @@ Split behavior:
 - Splits are transparent to the application -- no downtime
 - During a split, a brief increase in latency and 429 errors may occur
 - After a split, throughput is redistributed evenly across the new partition set
-- Splits are irreversible -- partitions do not merge automatically
+- Partitions do not merge automatically
 
 ### Partition Merges
 
-Partition merge reduces the number of physical partitions when throughput is scaled down significantly. This reclaims compute resources and can lower costs:
+Merge is not automatic. Scaling RU/s down leaves the physical partition count unchanged until you run a merge:
 
-- Merges are triggered when throughput is reduced to a level that can be served by fewer physical partitions
-- Merges are automatic and transparent
-- During a merge, brief latency increases may occur
-- Merges allow you to scale down without permanent cost of split partitions
+- Preview feature: enable it on the account (`az cosmosdb update --enable-partition-merge true`)
+- Run `az cosmosdb sql container merge` (or `sql database merge`) from the `cosmosdb-preview` CLI extension
+- Check eligibility limits in the merge documentation first
 
 ### Hierarchical Partition Keys
 
@@ -76,15 +75,15 @@ Each physical partition is a replica set running a variant of the Multi-Paxos co
 
 - **4 replicas per partition:** 1 leader (also called the write replica) + 3 followers
 - The leader handles all write operations and coordinates replication
-- Writes are acknowledged after a quorum of replicas (the leader + 1 follower) confirm the write to their persistent log
-- This gives a write quorum of 2 out of 4, providing single-node fault tolerance for writes
+- Writes commit on a local majority: at least three of the four replicas in the region
+- Strong consistency additionally requires a global majority of regions (dynamic quorum can drop slow regions on accounts with three or more)
 
 ### Write Path
 
 1. Client sends a write request to the gateway (or directly to the partition in Direct mode)
 2. The gateway routes the request to the leader replica of the target physical partition
 3. The leader appends the write to its write-ahead log (WAL) and replicates to followers
-4. The leader waits for a quorum acknowledgment (itself + at least 1 follower)
+4. The leader waits for a majority acknowledgment (at least three of four replicas, itself included)
 5. The leader applies the write to the index and storage engine
 6. Acknowledgment is returned to the client
 
@@ -92,9 +91,9 @@ Each physical partition is a replica set running a variant of the Multi-Paxos co
 
 The read path varies by consistency level:
 
-- **Strong:** Read from the leader or require a quorum read. The leader confirms it still holds the leadership lease before responding.
-- **Bounded Staleness:** Read from any replica that is within the staleness window. In multi-region, reads go to local region only if within bounds; otherwise forwarded to write region.
-- **Session:** Read from any replica that has replicated up to the session token provided by the client. The session token is a vector clock tracking per-partition progress.
+- **Strong:** Local minority quorum: two of the four replicas are read.
+- **Bounded Staleness:** Local minority quorum (two replicas), within the configured staleness window.
+- **Session:** Single-replica read from a replica that has replicated up to the session token provided by the client. The session token is a vector clock tracking per-partition progress.
 - **Consistent Prefix:** Read from any replica. Guaranteed that writes are seen in order, but no staleness bound.
 - **Eventual:** Read from any replica. Lowest latency, no ordering guarantee.
 
@@ -110,10 +109,9 @@ Session tokens are critical for Session consistency (the default):
 
 ## Clock Synchronization
 
-Cosmos DB uses TrueTime-style hybrid logical clocks (HLC) for ordering events:
+Cosmos DB uses hybrid logical clocks (HLC) for ordering events:
 
 - Each replica maintains an HLC that combines physical time and a logical counter
-- Physical time is synchronized across replicas and regions using NTP with tight bounds
 - The HLC ensures causal ordering: if event A happens-before event B, HLC(A) < HLC(B)
 - The `_ts` property on each document reflects the server-side timestamp of the last modification
 - In multi-region writes, the HLC is used for conflict detection and last-writer-wins resolution
@@ -128,10 +126,10 @@ A Request Unit (RU) is a normalized measure of the resources consumed by a datab
 |---|---|
 | **Document size** | Larger documents cost more RUs (read + write) proportional to size |
 | **Property count** | More properties to index increases write RU cost |
-| **Index updates** | Each indexed property adds ~6 RUs per write for range index maintenance |
+| **Index updates** | Each additional indexed path increases write RU cost |
 | **Query complexity** | JOINs, aggregations, UDFs, subqueries add CPU-based RU cost |
 | **Partition fan-out** | Cross-partition queries multiply cost by number of partitions touched |
-| **Consistency level** | Strong/Bounded Staleness reads cost 2x due to quorum reads |
+| **Consistency level** | Strong/Bounded Staleness reads cost 2x (two replicas read) |
 | **Result set size** | Returning more data costs more RUs |
 | **Index utilization** | Full scans cost far more than index seeks |
 
@@ -295,14 +293,13 @@ The Cosmos DB integrated cache is an in-memory cache within the dedicated gatewa
 Serverless capacity mode has distinct internal behavior:
 
 - No pre-provisioned throughput -- RUs are consumed on demand
-- Maximum burst throughput: 5,000 RU/s (may vary -- check current limits)
+- Throughput ceiling depends on the physical partition count (check current serverless limits)
 - Single region only (no multi-region replication)
-- Maximum storage: 1 TB per account
+- Storage per container is not capped; 20 GB per logical partition
 - Billed per RU consumed + per GB stored
 - Partition splits still occur based on storage thresholds
-- No SLA for availability (only best-effort)
 - No dedicated gateway or integrated cache support
-- No multi-region writes, continuous backup uses 7-day retention
+- No multi-region writes
 
 ## Throughput Provisioning Internals
 
@@ -313,7 +310,7 @@ Autoscale dynamically adjusts throughput between 10% and 100% of the configured 
 - Scaling decisions are made per physical partition independently
 - Scale-up is instant (within seconds)
 - Scale-down occurs when consumption drops below the threshold for a period
-- Billing is per-second at the highest RU/s reached in each second
+- Billed on the highest RU/s scaled to in each billing interval (see autoscale pricing docs)
 - Minimum configurable max: 1,000 RU/s (so minimum actual: 100 RU/s)
 - Autoscale throughput is distributed evenly across physical partitions, same as provisioned
 
@@ -321,7 +318,7 @@ Autoscale dynamically adjusts throughput between 10% and 100% of the configured 
 
 When throughput is provisioned at the database level:
 - All containers in the database share the pool of RU/s
-- Each container gets a minimum of 100 RU/s (or a proportional minimum based on partition count)
+- Database minimum: 400 RU/s manual or 1,000 max RU/s autoscale, covering the first 25 containers
 - Containers with dedicated throughput within a shared-throughput database are excluded from the pool
 - The system dynamically allocates RU/s to containers based on demand
 - Maximum of 25 containers per shared-throughput database (higher with support request)

@@ -19,21 +19,25 @@ The leader node is always present (even in single-node clusters, the node acts a
 
 Compute nodes store data and execute query plan segments in parallel:
 
-- **Local storage (DC2)** -- Dense compute nodes with NVMe SSD storage. Data is stored locally. Capacity is fixed to node count.
-- **Managed storage (RA3)** -- Nodes use local NVMe SSD as a high-performance cache, backed by Amazon S3 for durable storage (Redshift Managed Storage / RMS). Hot data is cached locally; cold data is transparently fetched from S3. Storage scales to virtually unlimited capacity independent of compute nodes.
-- **DS2 nodes** -- Legacy dense storage nodes with HDD. No longer recommended for new clusters.
+- **Managed storage (RG, RA3)** -- Nodes use local SSD as a high-performance cache, backed by Amazon S3 for durable storage (Redshift Managed Storage / RMS). Hot data is cached locally; cold data is transparently fetched from S3. Storage scales independently of compute.
+- **DC2** -- Legacy local-SSD nodes, no longer listed among provisioned node types. Migrate to RG or RA3.
 
-### Node Types (Current Generation)
+### Node Types (as of December 2026)
 
-| Node Type | vCPU | Memory | Storage | Slices | Use Case |
-|---|---|---|---|---|---|
-| RA3.xlplus | 4 | 32 GB | 32 TB RMS | 2 | Small workloads, dev/test |
-| RA3.4xlarge | 12 | 96 GB | 128 TB RMS | 4 | Production workloads |
-| RA3.16xlarge | 48 | 384 GB | 128 TB RMS | 16 | Large-scale production |
-| DC2.large | 2 | 15 GB | 160 GB SSD | 2 | Small datasets, low latency |
-| DC2.8xlarge | 32 | 244 GB | 2.56 TB SSD | 16 | Compute-intensive, <2.56TB/node |
+| Node type | vCPU | RAM (GiB) | Managed storage per node | Slices per node |
+|---|---|---|---|---|
+| rg.large | 2 | 16 | 1 TB single-node, 8 TB multi-node | 2 |
+| rg.xlarge | 4 | 32 | 32 TB | 2 |
+| rg.4xlarge | 16 | 128 | 128 TB | 8 |
+| rg.12xlarge | 48 | 384 | 128 TB | 16 |
+| ra3.large | 2 | 16 | 1 TB single-node, 8 TB multi-node | 2 |
+| ra3.xlplus | 4 | 32 | 4 TB single-node, 32 TB multi-node | 2 |
+| ra3.4xlarge | 12 | 96 | 128 TB | 4 |
+| ra3.16xlarge | 48 | 384 | 128 TB | 16 |
 
-**Elastic resize** allows adding/removing nodes (changes slice count). **Classic resize** changes node type. RA3 clusters can also use **concurrency scaling** to add transient compute for burst demand.
+RG runs on AWS Graviton and includes an integrated data lake query engine for Iceberg and Parquet. Move from RA3 with elastic resize, classic resize, or snapshot restore. RG and RA3 clusters accept ports 5431-5455 or 8191-8215.
+
+**Resize** can change node type or node count. Elastic resize is the default and keeps the cluster available sooner; use classic resize when elastic resize does not support the target configuration. Clusters can also use **concurrency scaling** to add transient compute for burst demand.
 
 ### Slices
 
@@ -44,7 +48,7 @@ Each compute node is divided into slices. A slice:
 - Receives a subset of table rows based on the table's distribution style.
 - Executes query plan steps (scan, join, aggregate) on its local data.
 
-The total parallelism of a cluster = total number of slices across all compute nodes. For example, a 4-node RA3.4xlarge cluster has 4 * 4 = 16 slices.
+The total parallelism of a cluster = total number of slices across all compute nodes. For example, a 4-node ra3.4xlarge cluster has 4 * 4 = 16 slices by default.
 
 ## Columnar Storage Engine
 
@@ -164,11 +168,11 @@ Redshift caches query results on the leader node:
 - If the same query is resubmitted and underlying data has not changed, results are returned from cache immediately.
 - Result cache is per-cluster, persists across sessions, and is invalidated on data changes.
 - Controlled by `enable_result_cache_for_session` (default ON).
-- Result cache hits show `source_query` in SYS_QUERY_HISTORY pointing to the original execution.
+- In SYS_QUERY_HISTORY, `result_cache_hit` marks a hit and `result_cache_query_id` points to the original execution.
 
 ## Redshift Managed Storage (RMS) Architecture
 
-RA3 nodes use a tiered storage architecture:
+RG and RA3 nodes use a tiered storage architecture:
 
 1. **Local NVMe SSD cache** -- Multi-TB local cache on each compute node. Stores hot blocks (recently and frequently accessed).
 2. **Amazon S3 durable storage** -- All data is durably stored in S3. This is the system of record.
@@ -182,7 +186,7 @@ RA3 nodes use a tiered storage architecture:
 - **Manual snapshots** -- User-initiated, retained until explicitly deleted. Can be copied cross-region.
 - **Restore** -- Creates a new cluster from a snapshot. Can restore to a different node type or count.
 - **Table-level restore** -- Restore individual tables from a snapshot without restoring the entire cluster.
-- **Point-in-time recovery** -- Restore to any second within the retention period (continuous backup).
+- **No point-in-time restore** -- Provisioned clusters restore from snapshots; Serverless restores from snapshots or recovery points.
 
 ## Redshift Serverless Architecture
 
@@ -191,16 +195,16 @@ Redshift Serverless separates compute from storage entirely:
 ### Workgroups and Namespaces
 
 - **Namespace** -- Logical container for databases, schemas, tables, users, and datashares. A namespace has one underlying Redshift Managed Storage. Multiple workgroups can share a single namespace for data sharing.
-- **Workgroup** -- A compute endpoint. Defined by base RPU capacity (8-512 RPUs in increments of 8). Scales automatically up from the base during demand spikes.
-- **RPU (Redshift Processing Unit)** -- Abstract unit of compute capacity. 1 RPU provides approximately the compute of one RA3 slice. Billed per RPU-second of actual usage.
+- **Workgroup** -- A compute endpoint. Defined by base RPU capacity (default 128; 4, or 8 to 512 in steps of 8; up to 1024 in steps of 32 in some Regions). Scales automatically from the base during demand spikes.
+- **RPU (Redshift Processing Unit)** -- Unit of compute capacity. Billed per RPU-second of usage.
 
 ### Auto-Scaling Behavior
 
 1. Query arrives at the workgroup endpoint.
 2. If current RPU allocation is insufficient, Redshift Serverless automatically scales up (within seconds).
 3. After queries complete and demand drops, RPUs scale back down.
-4. You are billed only for RPU-seconds consumed, with a minimum of 60 seconds per query.
-5. The base RPU setting establishes the minimum compute that is always warm (zero cold-start for queries within base capacity).
+4. You are billed per second of RPU usage, with a 60-second minimum charge.
+5. Max capacity and max RPU-hours cap scaling and spend.
 
 ### Cost Controls
 
@@ -210,27 +214,7 @@ Redshift Serverless separates compute from storage entirely:
 
 ## AQUA (Advanced Query Accelerator)
 
-AQUA is a hardware-accelerated distributed cache layer available on RA3 nodes:
-
-### Architecture
-
-- AQUA nodes sit between compute nodes and Redshift Managed Storage (S3).
-- Each AQUA node has custom AWS-designed hardware (Nitro-based) with FPGA-accelerated processing.
-- AQUA pushes scan filtering and aggregation operations down to the storage/cache layer.
-- This reduces the volume of data transferred to compute nodes by orders of magnitude for selective queries.
-
-### Operations Accelerated by AQUA
-
-- Predicate evaluation (WHERE clause filtering) -- especially LIKE, string comparisons, numeric comparisons.
-- Aggregation (SUM, COUNT, MIN, MAX, AVG) on filtered data.
-- Scan-intensive queries on large tables.
-
-### AQUA Behavior
-
-- Automatically enabled on RA3 node types (no user configuration needed).
-- The query optimizer decides whether to route scan/filter operations to AQUA based on cost estimation.
-- Benefits are most visible for queries that scan large amounts of data but return small result sets.
-- AQUA status can be monitored via SYS_QUERY_DETAIL (shows whether AQUA was used for scan steps).
+AQUA pushes scan filtering and aggregation closer to storage. Redshift decides automatically whether to use it; the configuration API and status fields are retired.
 
 ## Concurrency Scaling
 
@@ -245,7 +229,7 @@ Concurrency scaling provides burst compute capacity:
 
 ### Concurrency Scaling Modes
 
-- `auto` (default) -- Redshift automatically uses concurrency scaling when queues back up.
+- `auto` -- Redshift automatically uses concurrency scaling when queues back up.
 - `off` -- Disabled; queries wait in WLM queues.
 
 Enable per-queue via WLM configuration: set `concurrency_scaling` to `auto` on the target WLM queue.
@@ -255,7 +239,7 @@ Enable per-queue via WLM configuration: set `concurrency_scaling` to `auto` on t
 Data sharing uses the Redshift Managed Storage layer for zero-copy access:
 
 - **Producer** -- The cluster/serverless namespace that owns the data and creates the datashare.
-- **Consumer** -- The cluster/serverless workgroup that reads shared data.
+- **Consumer** -- The cluster/serverless workgroup that reads shared data, and writes to it when the producer grants write permissions.
 - **No data movement** -- Consumers query producer data directly via RMS. Data stays in the producer's S3 storage.
 - **Live access** -- Consumers always see the producer's current data (no snapshots or lag).
 - **Isolation** -- Consumer queries execute on consumer compute resources; they do not impact producer performance.
@@ -292,12 +276,12 @@ Supported sources: Amazon Aurora MySQL, Amazon Aurora PostgreSQL, Amazon RDS MyS
 - Redshift clusters run within a VPC.
 - **Enhanced VPC Routing** -- Forces all COPY/UNLOAD traffic through the VPC (instead of public internet routes), enabling VPC flow logs, VPC endpoints, and network ACLs.
 - **VPC endpoints** -- Use interface VPC endpoints (PrivateLink) for private connectivity from other VPCs.
-- **Publicly accessible** -- Optional; assigns a public IP for external tool connectivity. Not recommended for production.
+- **Publicly accessible** -- Off by default. Assigns a public IP for external tool connectivity. Not recommended for production.
 
 ### Encryption
 
-- **At rest** -- AES-256 encryption using AWS KMS (default) or CloudHSM. Encrypts data blocks, system metadata, and snapshots.
-- **In transit** -- SSL/TLS encryption for client connections (enforced via `require_ssl` parameter).
+- **At rest** -- On by default for new provisioned clusters (AWS owned key unless you name a KMS key); CloudHSM Classic is the HSM option. Covers data blocks, system metadata, and snapshots.
+- **In transit** -- SSL/TLS encryption for client connections (enforced via `require_ssl`, `true` by default for new clusters). Minimum TLS 1.2 from October 31, 2026.
 - **Key rotation** -- Automated key rotation supported for KMS-managed keys.
 
 ### Authentication and Authorization

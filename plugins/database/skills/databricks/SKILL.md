@@ -6,7 +6,28 @@ license: MIT
 
 # Databricks
 
-This skill covers Databricks, the unified analytics platform built on lakehouse architecture. It covers Delta Lake (ACID transactions, time travel, OPTIMIZE, Z-ORDER, Liquid Clustering, change data feed, deletion vectors, UniForm), Unity Catalog (3-level namespace, data lineage, row/column-level security), Databricks SQL (serverless warehouses, query federation), Spark SQL optimization, Photon engine, Mosaic AI (model serving, feature store, vector search, AI functions), MLflow, Workflows (jobs, tasks, orchestration), streaming (Structured Streaming, Delta Live Tables), Databricks Connect, and cost optimization (DBUs, spot instances, cluster policies). Databricks is a fully managed service -- there are no user-installed versions; all workspaces run the latest platform release from Databricks (on AWS, Azure, or GCP).
+This skill covers Databricks, the unified analytics platform built on lakehouse architecture. It covers Delta Lake (ACID transactions, time travel, OPTIMIZE, Z-ORDER, Liquid Clustering, change data feed, deletion vectors, UniForm), Unity Catalog (3-level namespace, data lineage, row/column-level security), Databricks SQL (serverless warehouses, query federation), Spark SQL optimization, Photon engine, Mosaic AI (model serving, feature store, vector search, AI functions), MLflow, Lakeflow Jobs (formerly Workflows), streaming (Structured Streaming, Lakeflow Spark Declarative Pipelines), Databricks Connect, and cost optimization (DBUs, spot instances, cluster policies). Databricks is a managed service on AWS, Azure, and GCP. The platform updates continuously, but classic compute runs the Databricks Runtime version you select.
+
+## Current Versions (as of December 2026)
+
+| Databricks Runtime | Apache Spark | Released | End of support |
+|---|---|---|---|
+| 19 (latest, not yet LTS) | 4.3.0 | 2026-07-23 | set when it becomes LTS |
+| 18 LTS | 4.1.0 | 2026-06-10 | 2029-06-10 |
+| 17.3 LTS | 4.0.0 | 2025-10-22 | 2028-10-22 |
+| 16.4 LTS | 3.5.2 | 2025-05-09 | 2028-05-09 |
+| 15.4 LTS | 3.5.0 | 2024-08-19 | 2027-08-19 |
+| 14.3 LTS | 3.5.0 | 2024-02-01 | 2027-02-01 |
+
+Source: https://learn.microsoft.com/en-us/azure/databricks/release-notes/runtime/
+
+- **DBR 19:** JDK 21 only (JDK 17 removed); about 90 preinstalled Python packages removed (including `plotly`, `openai`, `langchain-core`, `psycopg2`, `pyodbc`) -- declare them as dependencies before upgrading; Delta Lake 4.2.0.
+- **DBR 18:** JDK 21 is the default; time travel beyond `delta.deletedFileRetentionDuration` is blocked, and `VACUUM` ignores a `RETAIN` argument other than 0 hours.
+- **Tooling:** Databricks CLI 1.33, Python SDK 0.180, Databricks Connect 19.4. Open source: Delta Lake 4.5.0, MLflow 3.19.0.
+
+**Renames:** Workflows -> Lakeflow Jobs; Delta Live Tables -> Lakeflow pipelines (Spark Declarative Pipelines); Asset Bundles -> Declarative Automation Bundles; Vector Search -> AI Search; Delta Sharing (the product) -> OpenSharing.
+
+**Legacy features:** New Azure Databricks workspaces (since 2026-10-08) have no DBFS root or mounts, no Hive metastore, no no-isolation shared clusters, and no runtime below 13.3 LTS. Azure Standard tier is end of life; remaining Standard workspaces are upgraded to Premium in phases from 2026-10-01.
 
 ## How to Approach Tasks
 
@@ -18,7 +39,7 @@ When you receive a request:
    - **Configuration/operations** -- Load `references/best-practices.md`
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine the context** -- Ask if unclear. Behavior differs significantly depending on whether the user is on AWS, Azure, or GCP; whether they use Unity Catalog or legacy HMS; whether they use classic compute, serverless, or SQL warehouses; and their pricing tier (Standard, Premium, Enterprise).
+2. **Determine the context** -- Ask if unclear. Behavior differs significantly depending on whether the user is on AWS, Azure, or GCP; whether they use Unity Catalog or legacy HMS; whether they use classic compute, serverless, or SQL warehouses; and their pricing tier (Premium or Enterprise; Azure Standard tier is retired).
 
 3. **Analyze** -- Apply Databricks-specific reasoning. Reference the lakehouse model, Delta Lake transaction log, Unity Catalog governance, Spark execution model, Photon engine capabilities, and cost model (DBU pricing per SKU) as relevant.
 
@@ -46,7 +67,7 @@ Delta Lake is the open-source storage layer that brings reliability to data lake
 
 **Core capabilities:**
 - **ACID transactions:** Every write (INSERT, UPDATE, DELETE, MERGE) is atomic and isolated via the Delta transaction log (`_delta_log/`)
-- **Transaction log:** A JSON-based commit log that records every operation. Each commit produces a numbered JSON file; every 10 commits a checkpoint Parquet file is written for fast log replay
+- **Transaction log:** A JSON-based commit log that records every operation. Each commit produces a numbered JSON file; checkpoint Parquet files are written periodically for fast log replay
 - **Schema enforcement:** Writes that do not match the table schema are rejected by default
 - **Schema evolution:** Controlled schema changes via `mergeSchema` or `overwriteSchema` options
 - **Time travel:** Query any historical version of a table by version number or timestamp
@@ -75,9 +96,9 @@ OPTIMIZE my_catalog.my_schema.events;
 OPTIMIZE my_catalog.my_schema.events ZORDER BY (user_id, event_type);
 ```
 
-**Z-ORDER:** Co-locates related data in the same set of files by the specified columns. Dramatically improves data-skipping for queries that filter on those columns. Most effective on high-cardinality columns used frequently in WHERE clauses. Limited to up to 4 columns; diminishing returns beyond 2-3.
+**Z-ORDER:** Co-locates related data in the same set of files by the specified columns. Dramatically improves data-skipping for queries that filter on those columns. Most effective on high-cardinality columns used frequently in WHERE clauses. Effectiveness drops with each added column. Z-ORDER cannot be used on a table that has liquid clustering.
 
-**Liquid Clustering:** The next-generation replacement for Z-ORDER and Hive-style partitioning. Specified at table creation with `CLUSTER BY`:
+**Liquid Clustering:** The replacement for Z-ORDER and Hive-style partitioning (GA from DBR 15.4 LTS). Specify up to four keys with `CLUSTER BY`:
 
 ```sql
 CREATE TABLE my_catalog.my_schema.events (
@@ -93,13 +114,14 @@ CLUSTER BY (event_date, user_id);
 OPTIMIZE my_catalog.my_schema.events;
 ```
 
-- Automatically organizes data using Hilbert curves for multi-dimensional co-location
+- Automatic liquid clustering chooses keys from the query workload (requires predictive optimization)
+- After enabling clustering or changing keys, run `OPTIMIZE <table> FULL` (DBR 16.0+) to recluster existing data
 - Incremental -- `OPTIMIZE` only rewrites files that need re-clustering, unlike Z-ORDER which rewrites all files
 - Clustering columns can be changed after table creation with `ALTER TABLE ... CLUSTER BY`
 - No partition boundaries -- eliminates small-file and partition-skew problems inherent in Hive partitioning
 - Recommended over Z-ORDER and Hive-style partitioning for new tables
 
-**Deletion vectors:** An optimization that marks rows as deleted in a separate file rather than rewriting data files. Dramatically speeds up DELETE, UPDATE, and MERGE operations on large tables. Enabled by default on new tables. Reads automatically apply deletion vectors to filter out soft-deleted rows.
+**Deletion vectors:** An optimization that marks rows as deleted in a separate file rather than rewriting data files. Dramatically speeds up DELETE, UPDATE, and MERGE operations on large tables. Check `delta.enableDeletionVectors` in `DESCRIBE DETAIL`/`SHOW TBLPROPERTIES`; enabling it upgrades the table protocol (reader 3, writer 7). Reads automatically apply deletion vectors to filter out soft-deleted rows.
 
 **Change data feed (CDF):** Records row-level changes (inserts, updates, deletes) in a separate `_change_data/` directory. Enables efficient CDC pipelines downstream:
 
@@ -114,18 +136,23 @@ SELECT * FROM table_changes('my_catalog.my_schema.events', 5, 10);
 SELECT * FROM table_changes('my_catalog.my_schema.events', '2026-04-01', '2026-04-07');
 ```
 
-**UniForm:** Enables a single Delta table to be read by Iceberg and Hudi clients without data duplication. Databricks automatically generates Iceberg metadata alongside Delta metadata:
+On DBR 19+, automatic change data feed computes row-level changes at query time for tables with row tracking enabled.
+
+**UniForm:** Enables a single Delta table to be read by Iceberg and Hudi clients without data duplication. Databricks generates Iceberg metadata alongside Delta metadata. Iceberg reads require column mapping and IcebergCompatV2, and deletion vectors must be disabled:
 
 ```sql
 CREATE TABLE my_catalog.my_schema.events (
   event_id BIGINT, event_date DATE, payload STRING
 )
 TBLPROPERTIES (
+  'delta.enableDeletionVectors' = 'false',
+  'delta.columnMapping.mode' = 'name',
+  'delta.enableIcebergCompatV2' = 'true',
   'delta.universalFormat.enabledFormats' = 'iceberg'
 );
 ```
 
-**VACUUM:** Removes data files no longer referenced by the Delta log (old versions beyond retention). Default retention is 7 days. Never set retention below the longest-running query or streaming checkpoint interval:
+**VACUUM:** Removes data files no longer referenced by the Delta log (old versions beyond retention). Default retention is 7 days. Never set retention below the longest-running query or stream lag. On DBR 18+, change `delta.deletedFileRetentionDuration` rather than passing `RETAIN`:
 
 ```sql
 -- Dry run to see which files would be deleted
@@ -134,7 +161,7 @@ VACUUM my_catalog.my_schema.events DRY RUN;
 -- Delete unreferenced files older than default retention
 VACUUM my_catalog.my_schema.events;
 
--- Custom retention (hours)
+-- Custom retention (hours); DBR 17.3 LTS and earlier
 VACUUM my_catalog.my_schema.events RETAIN 168 HOURS;
 ```
 
@@ -157,11 +184,11 @@ Unity Catalog is the unified governance layer for all data and AI assets in Data
 
 **Security model:**
 ```sql
--- Grant usage on catalog
-GRANT USAGE ON CATALOG analytics TO `data-engineers`;
+-- Grant traversal on catalog
+GRANT USE CATALOG ON CATALOG analytics TO `data-engineers`;
 
 -- Grant access to schema
-GRANT USAGE ON SCHEMA analytics.production TO `data-engineers`;
+GRANT USE SCHEMA ON SCHEMA analytics.production TO `data-engineers`;
 GRANT SELECT ON SCHEMA analytics.production TO `data-analysts`;
 
 -- Table-level grants
@@ -179,14 +206,14 @@ ALTER TABLE analytics.production.customers SET COLUMN MASK security_db.email_mas
 ```sql
 -- Create a row filter function
 CREATE FUNCTION security_db.region_filter(region_val STRING)
-RETURN IF(IS_ACCOUNT_GROUP_MEMBER('global-admins'), true, region_val = current_user_region());
+RETURN IF(IS_ACCOUNT_GROUP_MEMBER('global-admins'), true, region_val = 'US');
 
 -- Create a column mask function
 CREATE FUNCTION security_db.email_mask(email_val STRING)
 RETURN IF(IS_ACCOUNT_GROUP_MEMBER('pii-readers'), email_val, '***@***.***');
 ```
 
-**Delta Sharing:** Open protocol for secure data sharing across organizations without copying data. Recipients can be external (non-Databricks) consumers using any Delta Sharing client:
+**Delta Sharing (product name: OpenSharing):** Open protocol for secure data sharing across organizations without copying data. Recipients can be external (non-Databricks) consumers using any Delta Sharing client:
 
 ```sql
 -- Create a share
@@ -206,7 +233,7 @@ Databricks SQL provides a SQL-native analytics experience with serverless comput
 
 - **SQL warehouses:** Dedicated compute endpoints optimized for SQL queries. Three types:
   - **Serverless:** Instant start, auto-scaling, managed by Databricks. Lowest operational overhead.
-  - **Pro:** User-managed, supports Photon, query federation, predictive optimization.
+  - **Pro:** Runs in your cloud account; supports Photon and query federation.
   - **Classic:** Legacy type, basic SQL execution.
 - **Query federation:** Query external databases (PostgreSQL, MySQL, SQL Server, Redshift, Snowflake, BigQuery, Salesforce) directly from Databricks SQL using foreign catalogs registered in Unity Catalog
 - **Serverless compute:** Databricks manages the infrastructure; clusters start in seconds; charges are per-DBU consumed
@@ -248,36 +275,24 @@ Mosaic AI is Databricks' integrated AI/ML platform:
 **Model serving:**
 - Deploy models (MLflow, custom Python, foundation models) as real-time REST endpoints
 - Serverless GPU inference with auto-scaling from zero
-- Support for foundation model APIs (DBRX, Llama, Mixtral, and external models via AI Gateway)
+- Foundation Model APIs and external models, governed through Unity Gateway; hosted model lineups and retirements change often, so check the current supported-models page
 - Provisioned throughput for predictable latency at scale
 
 **Feature store:**
 - Feature tables are Unity Catalog tables with primary key and timestamp metadata
 - Automatic feature lookup at training and inference time
-- Online store integration (Cosmos DB, DynamoDB) for low-latency serving
+- Publish features to an online store for low-latency serving
 - Feature engineering with declarative feature functions
 
-**Vector search:**
+**AI Search (formerly Vector Search):**
 - Managed vector index on Delta tables for similarity search
 - Supports embedding generation via model serving endpoints
 - Auto-sync from source Delta table to vector index
 - Query via REST API or Python SDK
 
-```sql
--- Create a vector search index (via Python SDK)
--- from databricks.vector_search.client import VectorSearchClient
--- client = VectorSearchClient()
--- index = client.create_delta_sync_index(
---   endpoint_name="my-vs-endpoint",
---   source_table_name="catalog.schema.documents",
---   index_name="catalog.schema.doc_index",
---   primary_key="doc_id",
---   embedding_source_column="text",
---   embedding_model_endpoint_name="embedding-model"
--- )
-```
+Create indexes with the Databricks SDK or the `databricks-vectorsearch` client, and query from SQL with `vector_search()`.
 
-**AI functions:** SQL functions that call LLMs directly from SQL queries:
+**AI functions:** SQL functions that call models from SQL (several newer ones are Beta):
 
 ```sql
 -- Classify text using AI
@@ -285,7 +300,7 @@ SELECT ai_classify(review_text, ARRAY('positive', 'negative', 'neutral')) AS sen
 FROM my_catalog.my_schema.reviews;
 
 -- Generate text
-SELECT ai_generate(CONCAT('Summarize: ', article_text)) AS summary
+SELECT ai_gen(CONCAT('Summarize: ', article_text)) AS summary
 FROM my_catalog.my_schema.articles;
 
 -- Extract structured data
@@ -298,7 +313,7 @@ FROM my_catalog.my_schema.listings;
 MLflow is the open-source ML lifecycle platform deeply integrated into Databricks:
 
 - **Tracking:** Log parameters, metrics, artifacts, and models for every experiment run
-- **Model Registry in Unity Catalog:** Register, version, stage, and govern models as Unity Catalog objects
+- **Model Registry in Unity Catalog:** Register, version, alias, and govern models as Unity Catalog objects (model stages are deprecated)
 - **Model serving:** Deploy registered models to serving endpoints with one click
 - **Experiment management:** Organize runs into experiments; compare runs with built-in UI
 
@@ -309,20 +324,20 @@ mlflow.set_experiment("/Users/user@company.com/my-experiment")
 with mlflow.start_run():
     mlflow.log_param("learning_rate", 0.01)
     mlflow.log_metric("rmse", 0.85)
-    mlflow.sklearn.log_model(model, "model",
+    mlflow.sklearn.log_model(model, name="model",
         registered_model_name="catalog.schema.my_model")
 ```
 
-### Workflows (Jobs)
+### Lakeflow Jobs (formerly Workflows)
 
-Databricks Workflows orchestrate multi-task data pipelines:
+Lakeflow Jobs orchestrates multi-task data pipelines:
 
 - **Jobs:** Named collections of tasks with schedule, triggers, and alerting
-- **Tasks:** Individual units of work -- notebooks, Python scripts, SQL queries, dbt tasks, Delta Live Tables pipelines, JAR tasks, or Spark Submit
+- **Tasks:** Individual units of work -- notebooks, Python scripts, SQL queries, dbt tasks, Lakeflow pipelines, JAR tasks, or Spark Submit
 - **Task dependencies:** DAG-based orchestration with conditional branching (IF/ELSE, FOR EACH)
 - **Triggers:** Schedule (cron), file arrival, continuous, or manual
 - **Compute:** Each task can use a dedicated job cluster, shared job cluster, or serverless compute
-- **Parameters:** Pass parameters between tasks; dynamic value references with `{{task_name.values.output}}`
+- **Parameters:** Pass parameters between tasks; dynamic value references with `{{tasks.<task_key>.values.<name>}}`
 - **Repair and retry:** Automatically retry failed tasks; repair and re-run only failed tasks in a completed run
 
 ### Streaming
@@ -345,12 +360,12 @@ Databricks Workflows orchestrate multi-task data pipelines:
   .toTable("my_catalog.my_schema.raw_events"))
 ```
 
-**Delta Live Tables (DLT):** Declarative ETL framework for building reliable streaming and batch pipelines:
+**Lakeflow Spark Declarative Pipelines (formerly Delta Live Tables):** Declarative ETL for streaming and batch pipelines. Existing `import dlt` code still runs; write new code with `pyspark.pipelines`. Classic pipeline SKU names still begin with `DLT`:
 
 ```python
-import dlt
+from pyspark import pipelines as dp
 
-@dlt.table(comment="Raw events ingested from Kafka")
+@dp.table(comment="Raw events ingested from Kafka")
 def raw_events():
     return (spark.readStream
         .format("kafka")
@@ -358,16 +373,18 @@ def raw_events():
         .option("subscribe", "events")
         .load())
 
-@dlt.table(comment="Cleaned events with quality constraints")
-@dlt.expect_or_drop("valid_event_type", "event_type IS NOT NULL")
-@dlt.expect_or_fail("valid_timestamp", "event_ts > '2020-01-01'")
+@dp.table(comment="Cleaned events with quality constraints")
+@dp.expect_or_drop("valid_key", "event_key IS NOT NULL")
+@dp.expect_or_fail("valid_timestamp", "event_ts > '2020-01-01'")
 def cleaned_events():
-    return dlt.read_stream("raw_events").selectExpr(
+    return spark.readStream.table("raw_events").selectExpr(
         "CAST(value AS STRING) as payload",
         "CAST(key AS STRING) as event_key",
         "timestamp as event_ts"
     )
 ```
+
+`@dp.table` creates streaming tables; use `@dp.materialized_view` for materialized views and `@dp.temporary_view` for views.
 
 - Automatic dependency resolution between tables
 - Data quality expectations (`expect`, `expect_or_drop`, `expect_or_fail`)
@@ -388,22 +405,24 @@ Databricks Connect allows running Spark code from local IDEs (VS Code, IntelliJ,
 
 **DBU (Databricks Unit):** The unit of processing capability per hour billed by Databricks:
 
-| Compute Type | Approximate DBU/hour | Best For |
+DBU consumption and price depend on SKU, instance type, cloud, region, and tier. Read current list prices from `system.billing.list_prices`; do not quote rates from memory.
+
+| Compute Type | Metering | Best For |
 |---|---|---|
-| Jobs Compute (classic) | 0.10-0.40 per VM core | Batch ETL, scheduled jobs |
-| All-Purpose Compute (classic) | 0.22-0.65 per VM core | Interactive development, ad hoc analysis |
-| SQL Serverless | Per-query DBU | SQL analytics, dashboards |
-| Jobs Serverless | Per-task DBU | Automated pipelines |
-| Model Serving | Per-token / per-request | Real-time inference |
+| Jobs Compute (classic) | DBUs per instance type, plus cloud VM cost | Batch ETL, scheduled jobs |
+| All-Purpose Compute (classic) | DBUs per instance type (higher rate), plus cloud VM cost | Interactive development, ad hoc analysis |
+| SQL Serverless | DBUs while the warehouse runs | SQL analytics, dashboards |
+| Jobs Serverless | DBUs consumed by the workload | Automated pipelines |
+| Model Serving | Per-token or provisioned capacity | Real-time inference |
 
 **Cost optimization strategies:**
 1. **Use serverless compute** -- Eliminates idle cluster costs; pay only for queries/tasks executed
 2. **Job clusters over all-purpose clusters** -- Job clusters are significantly cheaper per DBU and auto-terminate
-3. **Spot instances (cloud provider)** -- Up to 60-90% savings for fault-tolerant batch workloads; configure via cluster policies
+3. **Spot instances (cloud provider)** -- Large VM discounts for fault-tolerant batch workloads; configure via cluster policies
 4. **Cluster policies** -- Restrict instance types, max workers, auto-termination, and spot ratio to control costs organizationally
 5. **Auto-termination** -- Set aggressive auto-termination (10-30 minutes) on interactive clusters
 6. **Photon** -- While Photon DBU rate is higher, the wall-clock speedup often results in lower total cost
-7. **Right-size clusters** -- Monitor cluster utilization via Ganglia/Spark UI; reduce over-provisioned workers
+7. **Right-size clusters** -- Monitor cluster utilization via the compute Metrics tab, `system.compute.node_timeline`, and Spark UI; reduce over-provisioned workers
 8. **Predictive optimization** -- Auto-runs OPTIMIZE and VACUUM on managed tables, reducing manual maintenance and improving query performance
 9. **System tables for cost monitoring** -- Query `system.billing.usage` to track DBU consumption by workspace, cluster, user, and SKU
 10. **Delta Lake file management** -- Regular OPTIMIZE and VACUUM keeps file count and size optimal, reducing I/O costs
@@ -415,7 +434,7 @@ Databricks Connect allows running Spark code from local IDEs (VS Code, IntelliJ,
 1. Check execution plan with `EXPLAIN EXTENDED` -- look for full table scans, missing data-skipping, suboptimal join strategies
 2. Check Delta table health: `DESCRIBE DETAIL` for file count and size; `DESCRIBE HISTORY` for recent operations
 3. Run `OPTIMIZE` if file count is high or average file size is small (<100 MB)
-4. Enable Liquid Clustering or add Z-ORDER on frequently filtered columns
+4. Enable Liquid Clustering on frequently filtered columns (Z-ORDER only on tables not using it)
 5. Check if Photon is enabled -- significant speedup for scan and aggregation workloads
 6. Collect table statistics with `ANALYZE TABLE ... COMPUTE STATISTICS` for CBO
 7. Check AQE settings and shuffle partition count in Spark UI
@@ -426,7 +445,7 @@ Databricks Connect allows running Spark code from local IDEs (VS Code, IntelliJ,
 2. Check for `collect()`, `toPandas()`, or broadcast of large tables pulling data to the driver
 3. Solutions: increase driver/worker memory, repartition skewed data, use salting for skew joins, avoid driver-side collection, increase `spark.sql.shuffle.partitions`
 4. For Delta tables: run `OPTIMIZE` to reduce file count and ensure even file sizes
-5. Monitor with Ganglia metrics on the cluster -- check memory utilization trends
+5. Check the compute Metrics tab for memory utilization trends
 
 ### Streaming Lag
 
@@ -434,11 +453,11 @@ Databricks Connect allows running Spark code from local IDEs (VS Code, IntelliJ,
 2. If processing rate < input rate: increase cluster size, reduce trigger interval, optimize transformations
 3. Check for skew in Kafka partitions or Delta change feed
 4. Use `trigger(availableNow=True)` for catch-up processing in batch mode
-5. For DLT: check pipeline event log for backlog and data quality expectation violations
+5. For Lakeflow pipelines: check the pipeline event log for backlog and data quality expectation violations
 
 ### Unity Catalog Permission Errors
 
-1. Check the full privilege chain: metastore > catalog > schema > object. User needs `USAGE` on every level
+1. Check the full privilege chain: metastore > catalog > schema > object. User needs `USE CATALOG` and `USE SCHEMA` plus the object privilege
 2. Check group membership: `SELECT * FROM system.information_schema.catalog_privileges WHERE grantee = 'user@company.com'`
 3. Verify external location permissions for external tables
 4. Check storage credential access for the underlying cloud storage
@@ -456,7 +475,7 @@ Databricks Connect allows running Spark code from local IDEs (VS Code, IntelliJ,
 ## Official Vendor Sources
 Cite and fetch only these domains for Databricks; anything else needs owner vetting.
 - Vendor: Databricks
-- Domains: `docs.databricks.com`
+- Domains: `docs.databricks.com`, `learn.microsoft.com/azure/databricks` (Azure Databricks documentation)
 - Key pages: https://docs.databricks.com/aws/en/security/keys/, https://docs.databricks.com/aws/en/security/keys/encrypt-otw
 
 ## Post-Quantum Cryptography (PQC)

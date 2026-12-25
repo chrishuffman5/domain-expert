@@ -8,6 +8,17 @@ license: MIT
 
 This skill covers Amazon DynamoDB with deep knowledge of NoSQL data modeling, single-table design patterns, Global Secondary Index strategies, capacity planning, DynamoDB Streams, DAX caching, transactions, global tables, and operational tuning. DynamoDB is a fully managed, serverless key-value and document database that delivers single-digit millisecond performance at any scale.
 
+## Current State (as of December 2026)
+
+DynamoDB is a managed service with no engine version to choose. Check [document history](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DocumentHistory.html) for changes. Recent ones that alter advice:
+
+- **Global tables** (version 2019.11.21): eventual consistency (MREC) or strong consistency (MRSC); multi-account replicas (2026, MREC only).
+- **Vector indexes** with the `SearchVectors` API (2026).
+- **Bulk put items** from S3 into an existing table (`StartBulkPutItems`, November 2026); filtered S3 export (October 2026).
+- **GSI multi-attribute keys**, **warm throughput**, resource-based policies, PITR window of 1-35 days.
+- **On-demand prices** were reduced in November 2024; quote current [pricing](https://aws.amazon.com/dynamodb/pricing/), never a remembered figure.
+- **DynamoDB local** 3.3.x for tests; it lacks many control-plane APIs (PITR, backups, global tables, tagging, Contributor Insights).
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -70,7 +81,7 @@ PRODUCT#sku-123     PRODUCT#sku-123         Product      name, price, ...
 - **Inverted index (GSI)** -- Swap PK and SK in a GSI to enable reverse lookups (e.g., find user by order)
 
 **Anti-patterns to avoid:**
-- One table per entity type (defeats single-table advantages -- more network calls, no transactional writes across entities)
+- One table per entity type when the entities are read together (more requests; transactions do span tables, but a single Query cannot)
 - Using scan for any production query pattern
 - Low-cardinality partition keys (e.g., `status` = "active"/"inactive")
 - Unbounded item collections within a partition (no upper limit strategy)
@@ -103,7 +114,8 @@ GSIs provide alternative query patterns on non-primary-key attributes:
   - `KEYS_ONLY` -- Only base table keys projected (smallest, cheapest)
   - `INCLUDE` -- Keys + specified attributes
   - `ALL` -- All attributes projected (largest, most expensive)
-- **Maximum 20 GSIs per table**
+- **20 GSIs per table** by default quota
+- **Multi-attribute keys** -- A GSI partition key and sort key can each combine up to 4 attributes, replacing synthetic `A#B` strings. Query with equality on every partition key attribute; use sort key attributes left to right, with an inequality only last ([pattern](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.DesignPattern.MultiAttributeKeys.html))
 - **GSI back-pressure** -- If a GSI cannot keep up with writes, the base table writes are throttled. Always provision GSI capacity >= base table capacity for attributes that appear in the GSI.
 
 **GSI overloading:**
@@ -135,9 +147,9 @@ LSIs provide alternative sort key access patterns within the same partition key:
 - Pay per request -- no capacity planning required
 - Automatically scales to handle any traffic level
 - Ideal for unpredictable workloads, new applications, or spiky traffic
-- Cost per million read request units (RRU): ~$0.25; write request units (WRU): ~$1.25
-- Instantly accommodates up to double the previous peak traffic. For new tables, up to 40,000 RRU/WRU.
-- Can switch to provisioned mode once per 24 hours
+- Priced per million read and write request units; rates vary by Region and table class
+- Instantly accommodates up to double the previous peak traffic. Read `WarmThroughput` from `describe-table` to see what a table can absorb now, and raise it ahead of launches (it cannot be lowered)
+- Capacity mode switches are rate-limited; check [switching capacity modes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-switching-capacity-modes.html) before automating them
 
 **Provisioned Mode:**
 - You specify read capacity units (RCU) and write capacity units (WCU)
@@ -170,8 +182,9 @@ DynamoDB Streams captures a time-ordered sequence of item-level changes (create,
   - `NEW_AND_OLD_IMAGES` -- Both before and after images
 - **Retention:** 24 hours
 - **Ordering:** Strictly ordered per partition key (changes to the same item are in order)
-- **Exactly-once delivery** per stream record (within the 24-hour window)
+- **Each change appears exactly once** in the stream; Lambda can redeliver a batch, so make consumers idempotent
 - **Lambda triggers** -- The most common integration. Lambda polls the stream and invokes your function with batches of records.
+- **Start position** -- `TRIM_HORIZON`, `LATEST`, a sequence number, or `AT_TIMESTAMP`
 - **Kinesis Data Streams for DynamoDB** -- Alternative to DynamoDB Streams with longer retention (up to 365 days), enhanced fan-out, and integration with Kinesis ecosystem.
 
 **Common use cases:**
@@ -191,15 +204,15 @@ DAX is an in-memory caching layer for DynamoDB that delivers microsecond read la
   - **Item cache** -- Caches results from GetItem and BatchGetItem. TTL configurable (default 5 minutes).
   - **Query cache** -- Caches results from Query and Scan operations based on exact parameter match. TTL configurable (default 5 minutes).
 - **Write-through** -- Writes go through DAX to DynamoDB. DAX updates the item cache (but NOT the query cache) on writes.
-- **Cluster deployment** -- 1 to 11 nodes. Multi-AZ recommended for production (minimum 3 nodes).
-- **Node types** -- dax.r5.large through dax.r5.8xlarge (and T-series for dev/test)
+- **Cluster deployment** -- A single node has no redundancy; run 3 or more across AZs in production.
+- **Node types** -- R5, R7i and T-series (dev/test); check availability in your Region
 - **VPC only** -- DAX clusters run in your VPC. Applications must be in the same VPC (or peered VPC).
 - **Encryption at rest** -- Supported. Encryption in transit supported.
 - **Not suitable for:** Write-heavy workloads, strongly consistent reads (DAX returns eventually consistent data), or workloads with low read repetition.
 
 ### Transactions
 
-DynamoDB transactions provide ACID guarantees across up to 100 items across multiple tables:
+DynamoDB transactions provide ACID guarantees across up to 100 items (4 MB total) in one or more tables in the same account and Region:
 
 **TransactWriteItems:**
 - Up to 100 actions: Put, Update, Delete, ConditionCheck
@@ -267,7 +280,7 @@ DELETE FROM "Users" WHERE PK = 'USER#alice' AND SK = 'PROFILE#alice'
 TTL automatically deletes expired items at no cost (no WCU consumed):
 
 - **TTL attribute** -- A Number attribute containing a Unix epoch timestamp (seconds)
-- **Deletion timing** -- Items are typically deleted within 48 hours of expiration (not instantaneous)
+- **Deletion timing** -- Background process, not instantaneous (can take days); filter expired items out of reads
 - **Stream integration** -- TTL deletions appear in DynamoDB Streams with `eventName: "REMOVE"` and `userIdentity: {"type": "Service", "principalId": "dynamodb.amazonaws.com"}`
 - **No WCU consumed** -- TTL deletions are free
 - **GSI impact** -- Expired items are also removed from GSIs (eventually)
@@ -280,16 +293,21 @@ TTL automatically deletes expired items at no cost (no WCU consumed):
 
 ### Global Tables
 
-Global tables provide fully managed, multi-region, multi-active replication:
+Global tables provide fully managed, multi-Region, multi-active replication. Use version 2019.11.21; 2017.11.29 is legacy. The consistency mode is chosen at creation and cannot change.
 
-- **Multi-active** -- Read and write to any region. All replicas are writable.
-- **Automatic conflict resolution** -- Last-writer-wins based on timestamp
-- **Replication latency** -- Typically under 1 second across regions
-- **Requires DynamoDB Streams** -- Streams must be enabled (NEW_AND_OLD_IMAGES)
-- **On-demand or provisioned** -- Both capacity modes supported. For provisioned, auto-scaling is strongly recommended.
-- **Replicated WCU (rWCU)** -- Writes consume replicated write capacity in each remote region
-- **Strongly consistent reads** -- Available only in the region where the write occurred. Other regions return eventually consistent reads.
-- **Version 2019.11.21** -- Current version. Single table API (add/remove replicas). Previous version (2017.11.29) is deprecated.
+| | MREC (default) | MRSC |
+|---|---|---|
+| Replication | Asynchronous, usually seconds | Synchronous to at least one other Region |
+| Topology | Two or more Regions, add or remove any time | Exactly 3: three replicas, or two plus a witness, within one Region set (US, EU or AP) |
+| Conflicts | Last writer wins, not logged | Write fails with `ReplicatedWriteConflictException`; retry |
+| RPO | Replication delay | Zero |
+| Not supported | -- | Transactions, TTL, LSIs |
+
+- **MRSC creation** -- Only from an empty table.
+- **Multi-account global tables** -- One replica per account and Region, MREC only. Enable PITR on each replica.
+- **Capacity** -- Writes consume replicated write capacity in each replica Region; use auto scaling with provisioned mode.
+
+See [global table design](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-global-table-design.html).
 
 ### Backup and Restore
 
@@ -299,7 +317,7 @@ Global tables provide fully managed, multi-region, multi-active replication:
 - Restore creates a new table (does not overwrite the original)
 
 **Point-in-Time Recovery (PITR):**
-- Continuous backups with 35-day recovery window
+- Continuous backups with a recovery window of 1-35 days (default 35)
 - Restore to any second within the recovery window
 - Must be explicitly enabled per table
 - Restore creates a new table
@@ -307,14 +325,16 @@ Global tables provide fully managed, multi-region, multi-active replication:
 **Export to S3:**
 - Export table data to S3 in DynamoDB JSON or Amazon Ion format
 - Uses PITR data (no impact on table performance)
-- Supports incremental exports
+- Supports incremental and filtered exports
 - Useful for analytics (query with Athena, Redshift Spectrum, or EMR)
 
 **Import from S3:**
 - Import data from S3 (CSV, DynamoDB JSON, or Amazon Ion format) into a new DynamoDB table
-- Creates a new table (cannot import into existing table)
+- `ImportTable` creates a new table; `StartBulkPutItems` loads DynamoDB JSON or Ion from S3 into an existing one
 
 ### Security
+
+**Resource-based policies:** Attach policies to tables and streams (`PutResourcePolicy`) for cross-account access.
 
 **IAM Policies:**
 - Fine-grained access control at the table, item, and attribute level
@@ -322,7 +342,7 @@ Global tables provide fully managed, multi-region, multi-active replication:
 
 **Encryption:**
 - Encryption at rest is always enabled (cannot be disabled)
-- Options: AWS owned key (default, free), AWS managed key (KMS, free), Customer managed key (KMS, you pay for KMS usage)
+- Options: AWS owned key (default, free), AWS managed key (KMS charges apply), Customer managed key (KMS charges apply)
 - Encryption in transit via HTTPS (TLS) -- always enabled for DynamoDB API calls
 
 **VPC Endpoints:**
@@ -344,6 +364,10 @@ Global tables provide fully managed, multi-region, multi-active replication:
 }
 ```
 
+### Vector Indexes
+
+A table can carry vector indexes (distance function `COSINE`, `EUCLIDEAN` or `DOT_PRODUCT`) queried with `SearchVectors`, which returns the top K nearest items. Check current dimensions, quotas and pricing in the developer guide before designing on them.
+
 ### DynamoDB with S3 -- Large Object Pattern
 
 For items that exceed the 400 KB limit or contain large binary data:
@@ -361,9 +385,11 @@ This pattern separates metadata (fast DynamoDB lookup) from bulk data (cheap S3 
 | Maximum item size | 400 KB |
 | Maximum partition key length | 2048 bytes |
 | Maximum sort key length | 1024 bytes |
-| Maximum GSIs per table | 20 |
+| GSIs per table (default quota) | 20 |
+| Attributes per GSI partition key / sort key | 4 / 4 |
 | Maximum LSIs per table | 5 |
-| Maximum attributes in a projection expression | 255 |
+| Non-key attributes projected with INCLUDE, summed over all indexes | 100 |
+| Maximum total size of a transaction | 4 MB |
 | Maximum items in TransactWriteItems | 100 |
 | Maximum items in TransactGetItems | 100 |
 | Maximum items in BatchWriteItem | 25 |
@@ -371,11 +397,11 @@ This pattern separates metadata (fast DynamoDB lookup) from bulk data (cheap S3 
 | Maximum result set size (Query/Scan) | 1 MB |
 | Partition throughput (per partition) | 3,000 RCU + 1,000 WCU |
 | Maximum table size | Unlimited |
-| Maximum number of tables per region | 2,500 (default, can be increased) |
+| Tables per account per Region (soft quota) | 2,500 |
 | LSI item collection size | 10 GB per partition key value |
-| PITR recovery window | 35 days |
+| PITR recovery window | 1-35 days |
 | DynamoDB Streams retention | 24 hours |
-| Global table regions | Any number of supported regions |
+| Global table Regions | MREC: two or more; MRSC: exactly 3 |
 
 ## Quick Reference -- Cost Optimization
 

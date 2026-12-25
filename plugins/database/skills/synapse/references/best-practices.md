@@ -20,7 +20,7 @@ The distribution strategy is the single most impactful design decision for dedic
 - Replicate dimension tables smaller than ~2 GB (approximately 5 million rows or fewer)
 - Replicated tables eliminate BroadcastMove operations for dimension lookups
 - First query after a data change triggers a rebuild of the replicated cache on all compute nodes -- plan for this
-- Monitor replicated table cache status with `sys.dm_pdw_nodes_db_column_store_row_group_physical_stats` and `sys.pdw_replicated_table_cache_state`
+- Monitor replicated table cache status with `sys.pdw_replicated_table_cache_state`
 - Do not replicate tables that change frequently (high rebuild cost)
 
 **Round-robin (staging, unknown patterns):**
@@ -62,7 +62,7 @@ WITH (
 - Keep row groups close to the maximum of 1,048,576 rows for optimal compression and segment elimination
 - Rebuild indexes after large delete operations or many small inserts that create fragmented row groups
 - Use ordered CCI (`ORDER BY`) on columns frequently used in range filters (dates, IDs)
-- Monitor row group quality: `sys.dm_pdw_nodes_column_store_row_groups`
+- Monitor row group quality: `sys.dm_pdw_nodes_db_column_store_row_group_physical_stats`
 
 ```sql
 -- Rebuild columnstore with ordered CCI
@@ -164,7 +164,6 @@ Replace legacy resource classes with workload groups for fine-grained resource c
 CREATE WORKLOAD GROUP wg_analytics
 WITH (
     MIN_PERCENTAGE_RESOURCE = 30,
-    MAX_PERCENTAGE_RESOURCE = 60,
     REQUEST_MIN_RESOURCE_GRANT_PERCENT = 5,
     REQUEST_MAX_RESOURCE_GRANT_PERCENT = 15,
     CAP_PERCENTAGE_RESOURCE = 60,
@@ -175,7 +174,6 @@ WITH (
 CREATE WORKLOAD GROUP wg_etl
 WITH (
     MIN_PERCENTAGE_RESOURCE = 20,
-    MAX_PERCENTAGE_RESOURCE = 40,
     REQUEST_MIN_RESOURCE_GRANT_PERCENT = 10,
     REQUEST_MAX_RESOURCE_GRANT_PERCENT = 20,
     CAP_PERCENTAGE_RESOURCE = 40,
@@ -201,6 +199,7 @@ WITH (
 ```
 
 **Workload management rules:**
+- `CAP_PERCENTAGE_RESOURCE` is the group's ceiling; `REQUEST_MIN_RESOURCE_GRANT_PERCENT` must be a factor of `MIN_PERCENTAGE_RESOURCE` and a multiple of 0.25
 - Total `MIN_PERCENTAGE_RESOURCE` across all groups must not exceed 100%
 - Leave at least 10-20% unallocated for system operations
 - Use `IMPORTANCE` (low, below_normal, normal, above_normal, high) for queue priority
@@ -211,7 +210,7 @@ WITH (
 #### Result Set Caching
 
 ```sql
--- Enable at database level
+-- Enable at database level (run while connected to master)
 ALTER DATABASE mypool SET RESULT_SET_CACHING ON;
 
 -- Disable for a specific session (before loading data)
@@ -255,8 +254,8 @@ GROUP BY product_id;
 **Materialized view guidelines:**
 - Use `COUNT_BIG(*)` instead of `COUNT(*)` (required by Synapse)
 - Distribution of the MV should match common query patterns
-- Only aggregate functions supported: SUM, COUNT_BIG, MIN, MAX, AVG
-- Cannot include: DISTINCT, HAVING, TOP, subqueries, outer joins, CUBE/ROLLUP
+- Aggregates such as SUM, COUNT_BIG, MIN, MAX, AVG, STDEV are supported; COUNT and APPROX_COUNT_DISTINCT are not
+- Restrictions largely match SQL Server indexed views (no DISTINCT, outer joins, or references to other views), and base tables cannot use row-level security or dynamic data masking
 - Monitor overhead: `DBCC PDW_SHOWMATERIALIZEDVIEWOVERHEAD('dbo.mv_sales_daily')`
 
 ### Scaling Best Practices
@@ -327,12 +326,6 @@ SELECT *
 FROM OPENROWSET(
     BULK 'https://datalake.dfs.core.windows.net/data/year=*/month=*/*.parquet',
     FORMAT = 'PARQUET'
-) WITH (
-    year INT,
-    month INT,
-    -- other columns
-    [year] INT '$.year',
-    [month] INT '$.month'
 ) AS r
 WHERE r.filepath(1) = '2025' AND r.filepath(2) = '01';
 ```
@@ -615,7 +608,7 @@ Set up alerts for critical conditions:
 **Symptoms:** Queries fail with "tempdb out of space" errors; overall performance degrades.
 
 **Diagnosis:**
-1. Check tempdb usage: `SELECT * FROM sys.dm_pdw_nodes_os_performance_counters WHERE counter_name LIKE '%tempdb%'`
+1. Check the tempdb utilization metric (`LocalTempDBUsedPercent`). Capacity is 399 GB per DW100c
 2. Find queries using most tempdb: Sort `sys.dm_pdw_exec_requests` by `total_elapsed_time` with active status
 3. Check for hash joins and sorts on very large datasets in the query plan
 

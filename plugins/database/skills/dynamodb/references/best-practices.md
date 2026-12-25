@@ -100,7 +100,7 @@ Single-table design adds complexity. Consider multi-table design when:
 - **Analytics/reporting** requirements (better served by export to S3 + Athena)
 - **Many-to-many relationships** that would require excessive GSI overloading
 
-Alex DeBrie's guidance: "If you have fewer than 4-5 access patterns, single-table design might not be worth the complexity."
+With only a few access patterns, multi-table design is often the simpler choice.
 
 ## Partition Key Selection
 
@@ -176,7 +176,8 @@ PK = "METRIC#cpu-usage#" + floor(timestamp / 3600)  // hourly bucket
 4. **GSI overloading:**
    - Use generic key names (`GSI1PK`, `GSI1SK`) that hold different values per entity type
    - One GSI can serve multiple access patterns for different entity types
-   - Maximum 20 GSIs per table -- overloading reduces the number needed
+   - 20 GSIs per table by default -- overloading reduces the number needed
+   - For composite values, prefer multi-attribute GSI keys (up to 4 per partition or sort key) to concatenated strings
 
 5. **Avoid GSI hot partitions:**
    - Same partition key design principles apply to GSIs
@@ -201,9 +202,10 @@ PK = "METRIC#cpu-usage#" + floor(timestamp / 3600)  // hourly bucket
 
 **Step 1: Calculate item sizes**
 ```
-String: length of UTF-8 encoded value + 3 bytes (attribute name overhead)
+Every attribute: UTF-8 length of the attribute name + size of the value
+String: length of UTF-8 encoded value
 Number: approximately (number of significant digits / 2) + 1 byte
-Binary: length of raw binary + 3 bytes
+Binary: length of raw binary
 Boolean: 1 byte
 Null: 1 byte
 List/Map: sum of nested element sizes + 3 bytes overhead per element + 3 bytes for the attribute
@@ -244,8 +246,8 @@ Writes per second * ceil(item_size_KB / 1) * 2 = WCU (transactional)
 - Reserved capacity applies at the account level per region (not per table)
 
 **3. Table class selection:**
-- Standard: ~$0.25 per GB-month storage
-- Standard-IA: ~$0.10 per GB-month storage, higher per-request cost
+- Standard: higher storage price, lower request price
+- Standard-IA: lower storage price, higher request price (compare current Region prices)
 - Break-even: if read/write costs are < 15-20% of storage costs, Standard-IA saves money
 
 **4. Reduce item sizes:**
@@ -394,6 +396,8 @@ Contributor Insights shows:
 
 ### VPC Endpoint Configuration
 
+Gateway endpoints are free; DynamoDB and Streams also support interface endpoints (AWS PrivateLink).
+
 ```bash
 # Create gateway endpoint for DynamoDB
 aws ec2 create-vpc-endpoint \
@@ -426,14 +430,14 @@ aws ec2 create-vpc-endpoint \
 | Strategy | RPO | Cost | Complexity |
 |---|---|---|---|
 | On-demand backup | Point-in-time (when triggered) | Low | Low |
-| PITR | Any second in last 35 days | Higher (continuous) | Low |
+| PITR | Any second in the configured window (1-35 days) | Higher (continuous) | Low |
 | Export to S3 | Point-in-time (when triggered) | S3 storage costs | Medium |
 | Global tables | Near-real-time (cross-region) | Region replication costs | Medium |
 | Custom (Streams to S3) | Near-real-time | Variable | High |
 
 ### Recommended Backup Strategy
 
-1. **Enable PITR on all production tables** -- 35-day recovery window, protects against accidental deletes
+1. **Enable PITR on all production tables** -- recovery window up to 35 days, protects against accidental deletes
 2. **Schedule daily on-demand backups** for long-term retention (retained until deleted)
 3. **Weekly export to S3** for analytics and cross-account access
 4. **Global tables** for disaster recovery (RPO near zero)
@@ -560,7 +564,7 @@ aws ec2 create-vpc-endpoint \
 **Pre-launch checklist:**
 1. Load test with realistic traffic patterns
 2. Verify auto-scaling is configured with appropriate min/max
-3. Pre-warm the table (if provisioned): set capacity to expected peak 24 hours before launch
+3. Pre-warm: raise warm throughput to the expected peak (`update-table --warm-throughput`; it cannot be lowered), and size provisioned capacity or auto scaling limits to match
 4. Consider on-demand mode for launch day (switch back to provisioned after traffic stabilizes)
 5. Set up CloudWatch alarms for throttling
 6. Enable Contributor Insights

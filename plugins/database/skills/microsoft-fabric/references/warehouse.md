@@ -100,7 +100,7 @@ ALTER TABLE dbo.DimCustomer
 - `spark.databricks.delta.stats.collect=true` on Spark writes improves cardinality estimates.
 - Capture plans with `SHOWPLAN_XML` in SSMS. Test `OPTION (FORCE DISTRIBUTED PLAN)` when you see a "non-scalable operation" warning.
 
-## Data clustering
+## Data clustering (preview)
 
 > Source: https://learn.microsoft.com/en-us/fabric/data-warehouse/data-clustering
 

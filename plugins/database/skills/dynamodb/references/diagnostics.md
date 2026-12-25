@@ -373,7 +373,7 @@ aws dynamodb batch-write-item --request-items '{
 aws dynamodb update-table --table-name MyTable \
   --provisioned-throughput ReadCapacityUnits=500,WriteCapacityUnits=200
 ```
-**Note:** Capacity decreases are limited to 4 per day (with certain exceptions). Increases are unlimited.
+**Note:** Capacity decreases are capped per UTC day (`NumberOfDecreasesToday` in describe-table; current maximum in the service quotas page).
 
 ### 33. Switch to On-Demand Mode
 
@@ -381,7 +381,7 @@ aws dynamodb update-table --table-name MyTable \
 aws dynamodb update-table --table-name MyTable \
   --billing-mode PAY_PER_REQUEST
 ```
-**Note:** Can switch back to provisioned once per 24 hours.
+**Note:** Mode switches are rate-limited; check the current limit before automating.
 
 ### 34. Switch to Provisioned Mode
 
@@ -585,7 +585,7 @@ aws dynamodbstreams describe-stream --stream-arn arn:aws:dynamodb:us-east-1:1234
 ```bash
 aws dynamodbstreams get-shard-iterator \
   --stream-arn arn:aws:dynamodb:us-east-1:123456789012:table/MyTable/stream/2025-03-15T00:00:00.000 \
-  --shard-id shardId-00000001 \
+  --shard-id <shard-id> \
   --shard-iterator-type TRIM_HORIZON
 ```
 **Shard iterator types:**
@@ -593,6 +593,7 @@ aws dynamodbstreams get-shard-iterator \
 - `LATEST` -- Start from newest record
 - `AT_SEQUENCE_NUMBER` -- Start at specific sequence number
 - `AFTER_SEQUENCE_NUMBER` -- Start after specific sequence number
+- `AT_TIMESTAMP` -- Start at a point in time (add `--timestamp`)
 
 ### 52. Get Stream Records
 
@@ -718,6 +719,8 @@ aws dax create-cluster \
 ---
 
 ## Global Tables
+
+Commands 66-68 work only for legacy (2017.11.29) global tables. Use 69-71 for current (2019.11.21) tables.
 
 ### 66. Describe Global Table
 
@@ -855,8 +858,9 @@ aws dynamodb delete-backup --backup-arn arn:aws:dynamodb:us-east-1:123456789012:
 
 ```bash
 aws dynamodb update-continuous-backups --table-name MyTable \
-  --point-in-time-recovery-specification PointInTimeRecoveryEnabled=true
+  --point-in-time-recovery-specification PointInTimeRecoveryEnabled=true,RecoveryPeriodInDays=35
 ```
+`RecoveryPeriodInDays` is 1-35 (default 35); shortening it discards older recovery points.
 
 ### 80. Restore to Point in Time
 
@@ -946,6 +950,17 @@ aws dynamodb import-table \
   }'
 ```
 **Formats:** DYNAMODB_JSON, ION, CSV.
+
+To load into an existing table, use a bulk put operation (needs a current AWS CLI; input DYNAMODB_JSON or ION):
+
+```bash
+aws dynamodb start-bulk-put-items \
+  --table-name MyTable \
+  --input-s3-configuration S3Bucket=my-import-bucket,S3KeyPrefix=load/,InputFormat=DYNAMODB_JSON \
+  --output-s3-configuration S3Bucket=my-import-bucket,S3KeyPrefix=results/
+aws dynamodb list-bulk-operations
+```
+The writes overwrite items with the same key.
 
 ### 86. List Imports
 
@@ -1077,7 +1092,8 @@ aws cloudwatch get-metric-statistics \
   --start-time $(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S) \
   --end-time $(date -u +%Y-%m-%dT%H:%M:%S) \
   --period 60 \
-  --statistics Average p50 p99
+  --statistics Average
+# Percentiles: a separate call with --extended-statistics p50 p99 instead of --statistics
 ```
 **Baseline:** GetItem p99 < 10ms, Query p99 < 20ms for small result sets.
 **Concerning:** p99 > 50ms for GetItem, p99 > 100ms for Query.
@@ -1203,6 +1219,8 @@ aws dynamodb describe-contributor-insights --table-name MyTable
 ```
 **Key output:**
 - `ContributorInsightsStatus` -- ENABLED, DISABLED, ENABLING, DISABLING, FAILED
+- `ContributorInsightsRuleList` -- CloudWatch rule names to use in 109-110
+- `ContributorInsightsMode` -- ACCESSED_AND_THROTTLED_KEYS or THROTTLED_KEYS
 
 ### 105. Describe Contributor Insights for GSI
 
@@ -1239,7 +1257,7 @@ aws dynamodb update-contributor-insights \
 
 ```bash
 aws cloudwatch get-insight-rule-report \
-  --rule-name "DynamoDB-Contributor-Insights-MyTable-PKC" \
+  --rule-name "<rule-name from describe-contributor-insights>" \
   --start-time $(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S) \
   --end-time $(date -u +%Y-%m-%dT%H:%M:%S) \
   --period 300 \
@@ -1251,18 +1269,14 @@ aws cloudwatch get-insight-rule-report \
 
 ```bash
 aws cloudwatch get-insight-rule-report \
-  --rule-name "DynamoDB-Contributor-Insights-MyTable-PKT" \
+  --rule-name "<rule-name from describe-contributor-insights>" \
   --start-time $(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S) \
   --end-time $(date -u +%Y-%m-%dT%H:%M:%S) \
   --period 300 \
   --max-contributor-count 10
 ```
 **Shows:** Top 10 most throttled partition keys. These are the hot keys causing throttling.
-**Rule name convention:**
-- `*-PKC` = Partition Key Capacity (most consumed)
-- `*-PKT` = Partition Key Throttle (most throttled)
-- `*-SKC` = Sort Key Capacity (most consumed)
-- `*-SKT` = Sort Key Throttle (most throttled)
+Take the rule names from `ContributorInsightsRuleList` (command 104); do not construct them.
 
 ---
 
@@ -1509,6 +1523,27 @@ aws dynamodb wait table-exists --table-name MyNewTable
 
 ---
 
+## Warm Throughput and Resource Policies
+
+### Check and Raise Warm Throughput
+
+```bash
+aws dynamodb describe-table --table-name MyTable --query 'Table.WarmThroughput'
+
+# Irreversible: warm throughput cannot be lowered, and raising it is billed
+aws dynamodb update-table --table-name MyTable \
+  --warm-throughput ReadUnitsPerSecond=20000,WriteUnitsPerSecond=10000
+```
+
+### Read a Resource-Based Policy
+
+```bash
+aws dynamodb get-resource-policy \
+  --resource-arn arn:aws:dynamodb:us-east-1:123456789012:table/MyTable
+```
+
+---
+
 ## Cost Analysis
 
 ### 132. Get DynamoDB Cost (AWS Cost Explorer)
@@ -1679,28 +1714,26 @@ echo "Provisioned WCU: $PROV_WCU | Consumed WCU (avg): $CONSUMED_WCU"
 
 ```bash
 #!/bin/bash
-# Identify hot partitions using Contributor Insights
+# Report top keys for every Contributor Insights rule on a table
 TABLE="MyTable"
 START=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S)
 END=$(date -u +%Y-%m-%dT%H:%M:%S)
 
-echo "=== Top Accessed Keys (Last Hour) ==="
-aws cloudwatch get-insight-rule-report \
-  --rule-name "DynamoDB-Contributor-Insights-${TABLE}-PKC" \
-  --start-time "$START" --end-time "$END" \
-  --period 3600 --max-contributor-count 10 \
-  --query 'Contributors[].{Key:Keys[0],Count:ApproximateAggregateValue}' \
-  --output table 2>/dev/null || echo "Contributor Insights not enabled. Enable with:"
-echo "  aws dynamodb update-contributor-insights --table-name $TABLE --contributor-insights-action ENABLE"
-
-echo ""
-echo "=== Top Throttled Keys (Last Hour) ==="
-aws cloudwatch get-insight-rule-report \
-  --rule-name "DynamoDB-Contributor-Insights-${TABLE}-PKT" \
-  --start-time "$START" --end-time "$END" \
-  --period 3600 --max-contributor-count 10 \
-  --query 'Contributors[].{Key:Keys[0],Count:ApproximateAggregateValue}' \
-  --output table 2>/dev/null || echo "Contributor Insights not enabled."
+RULES=$(aws dynamodb describe-contributor-insights --table-name "$TABLE" \
+  --query 'ContributorInsightsRuleList[]' --output text)
+if [ -z "$RULES" ] || [ "$RULES" = "None" ]; then
+  echo "No rules. Enable with:"
+  echo "  aws dynamodb update-contributor-insights --table-name $TABLE --contributor-insights-action ENABLE"
+  exit 0
+fi
+for RULE in $RULES; do
+  echo "=== $RULE ==="
+  aws cloudwatch get-insight-rule-report --rule-name "$RULE" \
+    --start-time "$START" --end-time "$END" \
+    --period 3600 --max-contributor-count 10 \
+    --query 'Contributors[].{Key:Keys[0],Count:ApproximateAggregateValue}' \
+    --output table
+done
 ```
 
 ### 141. GSI Health Check
@@ -1848,7 +1881,7 @@ aws cloudwatch get-metric-statistics --namespace AWS/DynamoDB \
 aws dynamodb update-contributor-insights --table-name MyTable --contributor-insights-action ENABLE
 # Wait 5 minutes, then:
 aws cloudwatch get-insight-rule-report \
-  --rule-name "DynamoDB-Contributor-Insights-MyTable-PKT" \
+  --rule-name "<rule-name from describe-contributor-insights>" \
   --start-time $(date -u -d '30 minutes ago' +%Y-%m-%dT%H:%M:%S) \
   --end-time $(date -u +%Y-%m-%dT%H:%M:%S) --period 300 --max-contributor-count 10
 ```
@@ -1876,7 +1909,7 @@ for OP in GetItem PutItem UpdateItem DeleteItem Query Scan; do
     --dimensions Name=TableName,Value=MyTable Name=Operation,Value=$OP \
     --start-time $(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S) \
     --end-time $(date -u +%Y-%m-%dT%H:%M:%S) --period 300 \
-    --statistics Average p99 --query 'Datapoints | sort_by(@, &Timestamp) | [-1]'
+    --extended-statistics p99 --query 'Datapoints | sort_by(@, &Timestamp) | [-1]'
 done
 ```
 

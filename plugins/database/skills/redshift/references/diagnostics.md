@@ -1,23 +1,22 @@
 # Amazon Redshift Diagnostics Reference
 
+`SYS_` views work on provisioned clusters and Serverless. Most `STL_`, `STV_` and `SVL_` objects below are for provisioned clusters; prefer the `SYS_` equivalent when one exists.
+
 ## Cluster Health and Status
 
-### 1. Current Cluster Configuration
+### 1. Node Storage Capacity
 
 ```sql
-SELECT
-    node_type,
-    node_count,
-    estimated_disk_utilization_pct
-FROM STV_NODE_STORAGE_CAPACITY
-LIMIT 1;
+SELECT * FROM STV_NODE_STORAGE_CAPACITY;
 ```
 
-### 2. Node Status
+### 2. Partition Health
 
 ```sql
-SELECT node, is_diskfull, IS_HEALTHY
-FROM STV_NODE_STORAGE_CAPACITY;
+SELECT owner AS node, diskno, used, capacity
+FROM STV_PARTITIONS
+WHERE part_begin = 0
+ORDER BY used::FLOAT / capacity DESC;
 ```
 
 ### 3. Cluster Version
@@ -26,39 +25,43 @@ FROM STV_NODE_STORAGE_CAPACITY;
 SELECT version();
 ```
 
-### 4. Current Database Connections
+### 4. Current Database Sessions
 
 ```sql
 SELECT
-    usename,
-    COUNT(*) AS connection_count,
-    SUM(CASE WHEN query != '' AND query NOT LIKE 'DEALLOCATE%' THEN 1 ELSE 0 END) AS active_queries
-FROM pg_stat_activity
-GROUP BY usename
-ORDER BY connection_count DESC;
+    TRIM(user_name) AS user_name,
+    TRIM(db_name) AS db_name,
+    COUNT(*) AS session_count
+FROM STV_SESSIONS
+WHERE user_name <> 'rdsdb'
+GROUP BY 1, 2
+ORDER BY session_count DESC;
 ```
 
-### 5. Connection Details
+### 5. Session and Running-Query Details
 
 ```sql
 SELECT
-    pid,
-    usename,
-    datname,
-    client_addr,
-    query_start,
-    DATEDIFF(second, query_start, GETDATE()) AS query_duration_sec,
-    LEFT(query, 100) AS query_preview
-FROM pg_stat_activity
-WHERE usename != 'rdsdb'
-ORDER BY query_start;
+    s.process AS pid,
+    TRIM(s.user_name) AS user_name,
+    TRIM(s.db_name) AS db_name,
+    s.starttime AS session_start,
+    r.starttime AS query_start,
+    TRIM(r.query) AS query_preview
+FROM STV_SESSIONS s
+LEFT JOIN STV_RECENTS r
+    ON s.process = r.pid AND r.status = 'Running'
+WHERE s.user_name <> 'rdsdb'
+ORDER BY s.starttime;
 ```
 
-### 6. Kill a Running Query
+### 6. Cancel a Query or End a Session
+
+Confirm the PID and its owner first.
 
 ```sql
-SELECT pg_cancel_backend(<pid>);   -- Graceful cancel
-SELECT pg_terminate_backend(<pid>); -- Force terminate
+CANCEL <pid>;                       -- Cancel the running query
+SELECT pg_terminate_backend(<pid>); -- End the session; its open transaction rolls back
 ```
 
 ### 7. Disk Space by Node
@@ -173,22 +176,17 @@ LIMIT 20;
 
 ```sql
 SELECT
-    q.query,
-    q.userid,
-    DATEDIFF(second, q.starttime, q.endtime) AS duration_sec,
-    qs.cpu_time / 1000000 AS cpu_sec,
-    qs.blocks_read,
-    qs.run_time / 1000000 AS exec_sec,
+    m.query,
+    m.userid,
+    m.query_cpu_time AS cpu_sec,
+    m.query_blocks_read AS blocks_read_mb,
+    m.query_execution_time AS exec_sec,
     LEFT(q.querytxt, 200) AS query_preview
-FROM STL_QUERY q
-JOIN (
-    SELECT query, SUM(cpu_time) AS cpu_time, SUM(blocks_read) AS blocks_read, SUM(run_time) AS run_time
-    FROM SVL_QUERY_SUMMARY
-    GROUP BY query
-) qs ON q.query = qs.query
+FROM SVL_QUERY_METRICS_SUMMARY m
+JOIN STL_QUERY q ON m.query = q.query
 WHERE q.starttime >= DATEADD(hour, -24, GETDATE())
-  AND q.userid > 1
-ORDER BY qs.cpu_time DESC
+  AND m.userid > 1
+ORDER BY m.query_cpu_time DESC NULLS LAST
 LIMIT 20;
 ```
 
@@ -225,7 +223,9 @@ SELECT
     output_bytes,
     blocks_read,
     blocks_write,
-    label
+    spilled_block_local_disk,
+    spilled_block_remote_disk,
+    alert
 FROM SYS_QUERY_DETAIL
 WHERE query_id = <query_id>
 ORDER BY segment_id, step_id;
@@ -309,11 +309,13 @@ LIMIT 20;
 
 ### 21. Result Cache Hit Ratio
 
+`result_cache_query_id` identifies the query whose cached result was reused.
+
 ```sql
 SELECT
-    COUNT(CASE WHEN source_query IS NOT NULL THEN 1 END) AS cache_hits,
+    SUM(CASE WHEN result_cache_hit THEN 1 ELSE 0 END) AS cache_hits,
     COUNT(*) AS total_queries,
-    ROUND(COUNT(CASE WHEN source_query IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(*), 0) * 100, 2) AS cache_hit_pct
+    ROUND(SUM(CASE WHEN result_cache_hit THEN 1 ELSE 0 END)::FLOAT / NULLIF(COUNT(*), 0) * 100, 2) AS cache_hit_pct
 FROM SYS_QUERY_HISTORY
 WHERE start_time >= DATEADD(hour, -24, GETDATE())
   AND query_type = 'SELECT';
@@ -478,28 +480,13 @@ ORDER BY stats_off DESC;
 
 ### 31. Distribution Key Effectiveness
 
+`diststyle` shows the distribution column, for example `KEY(customer_id)`.
+
 ```sql
-SELECT
-    ti."table",
-    ti.diststyle,
-    ti.skew_rows,
-    ti.tbl_rows,
-    ti.size AS size_mb,
-    c.column_name AS distkey_column,
-    COUNT(DISTINCT t.attval) AS distkey_ndv
-FROM SVV_TABLE_INFO ti
-JOIN (
-    SELECT attrelid::regclass::text AS tablename, attname AS column_name
-    FROM pg_attribute
-    WHERE attisdistkey = 't'
-) c ON ti."table" = c.tablename
-LEFT JOIN (
-    SELECT tablename, attval
-    FROM (SELECT 1 AS attval) -- placeholder; actual NDV requires sampling
-) t ON 1=0
-WHERE ti.diststyle LIKE 'KEY%'
-GROUP BY ti."table", ti.diststyle, ti.skew_rows, ti.tbl_rows, ti.size, c.column_name
-ORDER BY ti.skew_rows DESC;
+SELECT "schema", "table", diststyle, skew_rows, tbl_rows, size AS size_mb
+FROM SVV_TABLE_INFO
+WHERE diststyle LIKE '%KEY%'
+ORDER BY skew_rows DESC;
 ```
 
 ### 32. Identify Tables Missing Sort Keys
@@ -562,16 +549,7 @@ ANALYZE COMPRESSION public.orders;
 ### 36. Automatic Table Optimization Recommendations
 
 ```sql
-SELECT
-    type,
-    database,
-    schema,
-    "table",
-    ranking_info,
-    condition,
-    recommended_action
-FROM SVV_ALTER_TABLE_RECOMMENDATIONS
-ORDER BY ranking_info;
+SELECT * FROM SVV_ALTER_TABLE_RECOMMENDATIONS;
 ```
 
 ### 37. Table Rows vs Storage Efficiency
@@ -601,13 +579,10 @@ LIMIT 30;
 
 ```sql
 SELECT
-    name AS table_name,
-    owner,
-    SUM(num_values) AS total_values,
-    SUM(size) AS total_blocks,
-    SUM(size) AS total_mb
+    TRIM(name) AS table_name,
+    COUNT(*) AS total_mb      -- one row per 1 MB block
 FROM SVV_DISKUSAGE
-GROUP BY name, owner
+GROUP BY name
 ORDER BY total_mb DESC
 LIMIT 30;
 ```
@@ -631,15 +606,13 @@ ORDER BY total_mb DESC;
 ```sql
 SELECT
     TRIM(name) AS table_name,
-    TRIM(col) AS column_name,
-    col AS col_num,
-    SUM(num_values) AS row_count,
-    SUM(size) AS disk_blocks,
-    ROUND(SUM(size)::FLOAT / NULLIF(SUM(num_values), 0) * 1024 * 1024, 2) AS avg_bytes_per_value
+    col AS column_number,
+    SUM(num_values) AS value_count,
+    COUNT(*) AS blocks_mb
 FROM SVV_DISKUSAGE
 WHERE TRIM(name) = 'orders'
 GROUP BY name, col
-ORDER BY disk_blocks DESC;
+ORDER BY blocks_mb DESC;
 ```
 
 ### 41. Tables with Deleted Rows (Need VACUUM DELETE)
@@ -682,7 +655,6 @@ LIMIT 30;
 SELECT
     query,
     tbl,
-    TRIM(tbl_name) AS table_name,
     type,
     rows,
     bytes,
@@ -800,7 +772,7 @@ SELECT
     queue_time / 1000000.0 AS queue_sec,
     exec_time / 1000000.0 AS exec_sec
 FROM STV_WLM_QUERY_STATE
-WHERE state = 'Queued'
+WHERE state = 'QueuedWaiting'
 ORDER BY wlm_start_time;
 ```
 
@@ -816,7 +788,7 @@ SELECT
     queue_time / 1000000.0 AS queue_sec,
     exec_time / 1000000.0 AS exec_sec
 FROM STV_WLM_QUERY_STATE
-WHERE state = 'Executing'
+WHERE state = 'Running'
 ORDER BY exec_time DESC;
 ```
 
@@ -874,15 +846,15 @@ ORDER BY 1 DESC, 2;
 
 ```sql
 SELECT
+    userid,
     query,
     service_class,
-    rule_name,
-    action,
-    LEFT(condition, 200) AS condition_detail,
-    event_time
+    TRIM(rule) AS rule,
+    TRIM(action) AS action,
+    recordtime
 FROM STL_WLM_RULE_ACTION
-WHERE event_time >= DATEADD(day, -7, GETDATE())
-ORDER BY event_time DESC
+WHERE recordtime >= DATEADD(day, -7, GETDATE())
+ORDER BY recordtime DESC
 LIMIT 50;
 ```
 
@@ -892,29 +864,35 @@ LIMIT 50;
 
 ```sql
 SELECT
-    table_id,
-    TRIM(l.lock_owner_name) AS lock_owner,
-    l.lock_mode,
-    l.lock_owner_pid,
-    l.lock_status,
-    TRIM(nsp.nspname || '.' || cls.relname) AS table_name
-FROM STV_LOCKS l
-LEFT JOIN pg_class cls ON l.table_id = cls.oid
-LEFT JOIN pg_namespace nsp ON cls.relnamespace = nsp.oid
-ORDER BY table_id;
+    t.txn_owner,
+    t.txn_db,
+    t.xid,
+    t.pid,
+    t.lock_mode,
+    t.granted,
+    n.nspname || '.' || c.relname AS table_name
+FROM SVV_TRANSACTIONS t
+LEFT JOIN pg_class c ON t.relation = c.oid
+LEFT JOIN pg_namespace n ON c.relnamespace = n.oid
+WHERE t.lockable_object_type = 'relation'
+ORDER BY t.relation, t.granted DESC;
 ```
 
 ### 57. Blocking Sessions
 
 ```sql
 SELECT
-    b.locks_held,
-    b.locks_waited,
-    b.pid AS blocker_pid,
-    b.user_name AS blocker_user,
-    LEFT(a.query, 200) AS blocker_query
-FROM STV_BLOCKERS b
-LEFT JOIN pg_stat_activity a ON b.pid = a.pid;
+    w.pid AS waiting_pid,
+    w.txn_owner AS waiting_user,
+    h.pid AS holding_pid,
+    h.txn_owner AS holding_user,
+    h.lock_mode AS held_mode,
+    w.lock_mode AS wanted_mode,
+    w.relation AS table_id
+FROM SVV_TRANSACTIONS w
+JOIN SVV_TRANSACTIONS h
+    ON w.relation = h.relation AND w.pid <> h.pid
+WHERE NOT w.granted AND h.granted;
 ```
 
 ### 58. Open Transactions
@@ -940,30 +918,22 @@ LIMIT 30;
 SELECT
     t.xid,
     t.pid,
+    t.txn_owner,
     t.txn_start,
     DATEDIFF(minute, t.txn_start, GETDATE()) AS age_min,
-    a.usename,
-    LEFT(a.query, 200) AS current_query
+    TRIM(r.query) AS current_query
 FROM SVV_TRANSACTIONS t
-JOIN pg_stat_activity a ON t.pid = a.pid
+LEFT JOIN STV_RECENTS r ON t.pid = r.pid AND r.status = 'Running'
 WHERE DATEDIFF(minute, t.txn_start, GETDATE()) > 30
 ORDER BY t.txn_start;
 ```
 
-### 60. Deadlock Detection
+### 60. Serializable Isolation Violations
+
+`xact_id` joins to `STL_QUERY.xid` to show the aborted statements.
 
 ```sql
-SELECT
-    query,
-    xid,
-    pid,
-    starttime,
-    LEFT(querytxt, 200) AS query_text
-FROM STL_QUERY
-WHERE aborted = 1
-  AND querytxt LIKE '%deadlock%'
-  AND starttime >= DATEADD(day, -7, GETDATE())
-ORDER BY starttime DESC;
+SELECT * FROM STL_TR_CONFLICT ORDER BY abort_time DESC LIMIT 20;
 ```
 
 ## COPY / Data Loading Diagnostics
@@ -980,8 +950,9 @@ SELECT
     loaded_bytes,
     start_time,
     end_time,
-    elapsed_time / 1000000.0 AS duration_sec,
-    status
+    duration / 1000000.0 AS duration_sec,
+    status,
+    error_count
 FROM SYS_LOAD_HISTORY
 ORDER BY start_time DESC
 LIMIT 30;
@@ -1004,18 +975,12 @@ ORDER BY starttime DESC
 LIMIT 30;
 ```
 
-### 63. COPY Error Detail (Full Raw Lines)
+### 63. COPY Error Detail (Field Level)
 
 ```sql
-SELECT
-    query,
-    starttime,
-    filename,
-    line_number,
-    raw_line
+SELECT *
 FROM STL_LOADERROR_DETAIL
 WHERE query = <query_id>
-ORDER BY line_number
 LIMIT 20;
 ```
 
@@ -1035,18 +1000,12 @@ GROUP BY err_reason, colname, type
 ORDER BY error_count DESC;
 ```
 
-### 65. COPY Performance by File
+### 65. COPY Files Committed
 
 ```sql
-SELECT
-    query,
-    filename,
-    lines_scanned,
-    bytes_scanned,
-    DATEDIFF(microsecond, starttime, endtime) / 1000.0 AS load_ms
+SELECT *
 FROM STL_LOAD_COMMITS
-WHERE query = <query_id>
-ORDER BY load_ms DESC;
+WHERE query = <query_id>;
 ```
 
 ### 66. Successful COPY Operations (Last 7 Days)
@@ -1055,13 +1014,13 @@ ORDER BY load_ms DESC;
 SELECT
     query_id,
     table_name,
-    file_format,
+    data_source,
     loaded_rows,
     ROUND(loaded_bytes / 1024.0 / 1024.0, 2) AS loaded_mb,
-    elapsed_time / 1000000.0 AS duration_sec,
-    ROUND(loaded_rows / NULLIF(elapsed_time / 1000000.0, 0), 0) AS rows_per_sec
+    duration / 1000000.0 AS duration_sec,
+    ROUND(loaded_rows / NULLIF(duration / 1000000.0, 0), 0) AS rows_per_sec
 FROM SYS_LOAD_HISTORY
-WHERE status = 'success'
+WHERE error_count = 0
   AND start_time >= DATEADD(day, -7, GETDATE())
 ORDER BY start_time DESC
 LIMIT 30;
@@ -1075,7 +1034,6 @@ LIMIT 30;
 SELECT
     query,
     segment,
-    assignment,
     elapsed / 1000000.0 AS elapsed_sec,
     s3_scanned_rows,
     s3_scanned_bytes,
@@ -1125,17 +1083,7 @@ LIMIT 20;
 ### 70. Spectrum S3 Request Details
 
 ```sql
-SELECT
-    query,
-    segment,
-    key,
-    status,
-    transfer_size,
-    DATEDIFF(microsecond, starttime, endtime) / 1000.0 AS request_ms
-FROM SVL_S3LOG
-WHERE query = <query_id>
-ORDER BY request_ms DESC
-LIMIT 50;
+SELECT * FROM SVL_S3LOG WHERE query = <query_id> LIMIT 50;
 ```
 
 ### 71. Top Spectrum Queries by Data Scanned
@@ -1175,40 +1123,19 @@ WHERE query = <query_id>;
 ### 73. List All Datashares
 
 ```sql
-SELECT
-    share_id,
-    share_name,
-    share_type,
-    producer_account,
-    producer_namespace,
-    create_date,
-    is_publicaccessible
-FROM SVV_DATASHARES
-ORDER BY create_date DESC;
+SELECT * FROM SVV_DATASHARES;
 ```
 
 ### 74. Datashare Objects
 
 ```sql
-SELECT
-    share_name,
-    object_type,
-    object_name
-FROM SVV_DATASHARE_OBJECTS
-ORDER BY share_name, object_type;
+SELECT * FROM SVV_DATASHARE_OBJECTS;
 ```
 
 ### 75. Datashare Consumers
 
 ```sql
-SELECT
-    share_name,
-    consumer_account,
-    consumer_namespace,
-    consumer_status,
-    consumer_accept_time
-FROM SVV_DATASHARE_CONSUMERS
-ORDER BY share_name;
+SELECT * FROM SVV_DATASHARE_CONSUMERS;
 ```
 
 ### 76. Datashare Usage Query Performance
@@ -1255,33 +1182,35 @@ GROUP BY TRUNC(starttime)
 ORDER BY usage_date DESC;
 ```
 
-### 79. Queries Routed to Concurrency Scaling
+### 79. Queries by Compute Type
+
+`compute_type` shows whether a query ran on the main compute or on scaling compute.
 
 ```sql
 SELECT
-    query_id,
-    user_id,
-    start_time,
-    elapsed_time / 1000000.0 AS duration_sec,
-    LEFT(query_text, 200) AS query_preview
+    compute_type,
+    COUNT(*) AS query_count,
+    SUM(elapsed_time) / 1000000.0 AS total_elapsed_sec
 FROM SYS_QUERY_HISTORY
-WHERE is_concurrency_scaling = 'true'
-  AND start_time >= DATEADD(day, -7, GETDATE())
-ORDER BY start_time DESC
-LIMIT 30;
+WHERE start_time >= DATEADD(day, -7, GETDATE())
+GROUP BY compute_type
+ORDER BY query_count DESC;
 ```
 
 ## Serverless Diagnostics
 
 ### 80. Serverless RPU Usage
 
+Use `charged_seconds` for cost. It is computed after transactions end, so it can be 0 while one runs.
+
 ```sql
 SELECT
     start_time,
     end_time,
+    compute_capacity,
     compute_seconds,
-    data_scanned,
-    compute_type
+    charged_seconds,
+    data_storage AS data_storage_mb
 FROM SYS_SERVERLESS_USAGE
 ORDER BY start_time DESC
 LIMIT 50;
@@ -1293,8 +1222,8 @@ LIMIT 50;
 SELECT
     DATE_TRUNC('hour', start_time) AS hour,
     SUM(compute_seconds) AS total_compute_sec,
-    ROUND(SUM(compute_seconds) / 3600.0, 2) AS compute_hours,
-    SUM(data_scanned) / 1024.0 / 1024.0 / 1024.0 AS data_scanned_gb
+    SUM(charged_seconds) / 3600.0 AS charged_rpu_hours,
+    MAX(compute_capacity) AS max_rpu
 FROM SYS_SERVERLESS_USAGE
 WHERE start_time >= DATEADD(day, -7, GETDATE())
 GROUP BY 1
@@ -1306,10 +1235,9 @@ ORDER BY 1 DESC;
 ```sql
 SELECT
     TRUNC(start_time) AS usage_date,
-    SUM(compute_seconds) AS total_compute_sec,
-    ROUND(SUM(compute_seconds) / 3600.0, 4) AS compute_hours,
-    -- Approximate cost at $0.375/RPU-hour (us-east-1 pricing, adjust per region)
-    ROUND(SUM(compute_seconds) / 3600.0 * 0.375, 2) AS estimated_cost_usd
+    SUM(charged_seconds) / 3600.0 AS charged_rpu_hours,
+    -- Replace <rpu_hour_price> with the current price for your Region
+    SUM(charged_seconds) / 3600.0 * <rpu_hour_price> AS estimated_cost_usd
 FROM SYS_SERVERLESS_USAGE
 WHERE start_time >= DATEADD(day, -30, GETDATE())
 GROUP BY TRUNC(start_time)
@@ -1338,31 +1266,21 @@ LIMIT 30;
 
 ### 84. Materialized View Refresh Status
 
+`state` 1 = incremental refresh, 0 = full recompute, 101 and above = broken by a base-table change.
+
 ```sql
-SELECT
-    mv_name,
-    schema_name,
-    db_name,
-    state,
-    autorefresh,
-    is_stale
-FROM STV_MV_INFO
-ORDER BY mv_name;
+SELECT database_name, schema_name, name, state, autorefresh, autorewrite, is_stale
+FROM SVV_MV_INFO
+ORDER BY schema_name, name;
 ```
 
 ### 85. Materialized View Refresh History
 
 ```sql
-SELECT
-    query_id,
-    user_id,
-    start_time,
-    elapsed_time / 1000000.0 AS duration_sec,
-    status,
-    LEFT(query_text, 200) AS query_preview
-FROM SYS_QUERY_HISTORY
-WHERE query_type = 'REFRESH'
-  AND start_time >= DATEADD(day, -7, GETDATE())
+SELECT database_name, schema_name, mv_name, status, start_time, end_time,
+       DATEDIFF(ms, start_time, end_time) / 1000.0 AS duration_sec
+FROM SYS_MV_REFRESH_HISTORY
+WHERE start_time >= DATEADD(day, -7, GETDATE())
 ORDER BY start_time DESC
 LIMIT 30;
 ```
@@ -1370,15 +1288,10 @@ LIMIT 30;
 ### 86. Materialized Views Eligible for Query Rewriting
 
 ```sql
-SELECT
-    schema_name,
-    mv_name,
-    state,
-    autorefresh,
-    is_stale
-FROM STV_MV_INFO
-WHERE state = 'Active'
-  AND is_stale = 0;
+SELECT schema_name, name, state, autorefresh, is_stale
+FROM SVV_MV_INFO
+WHERE autorewrite = 't'
+  AND is_stale = 'f';
 ```
 
 ### 87. Queries Rewritten to Use Materialized Views
@@ -1616,49 +1529,38 @@ WHERE start_time >= DATEADD(day, -1, GETDATE())
 ### 101. Streaming Ingestion Status
 
 ```sql
-SELECT
-    mv_name,
-    schema_name,
-    state,
-    autorefresh,
-    is_stale
-FROM STV_MV_INFO
-WHERE autorefresh = 1
-ORDER BY mv_name;
+SELECT schema_name, name, state, autorefresh, is_stale
+FROM SVV_MV_INFO
+WHERE autorefresh = 't'
+ORDER BY name;
 ```
 
 ### 102. Streaming MV Refresh Latency
 
 ```sql
-SELECT
-    query_id,
-    start_time,
-    end_time,
-    elapsed_time / 1000000.0 AS refresh_sec,
-    LEFT(query_text, 200) AS mv_query
-FROM SYS_QUERY_HISTORY
-WHERE query_type = 'REFRESH'
-  AND query_text LIKE '%kinesis%' OR query_text LIKE '%kafka%'
-  AND start_time >= DATEADD(day, -1, GETDATE())
+SELECT mv_name, status, start_time, end_time,
+       DATEDIFF(ms, start_time, end_time) / 1000.0 AS refresh_sec
+FROM SYS_MV_REFRESH_HISTORY
+WHERE start_time >= DATEADD(day, -1, GETDATE())
+  AND mv_name = '<streaming_mv_name>'
 ORDER BY start_time DESC
 LIMIT 30;
 ```
 
 ## VACUUM and Maintenance Diagnostics
 
-### 103. VACUUM History
+### 103. Manual VACUUM History
 
 ```sql
 SELECT
     query_id,
-    table_name,
     start_time,
     end_time,
     elapsed_time / 1000000.0 AS duration_sec,
     status,
-    LEFT(query_text, 200) AS vacuum_type
+    LEFT(query_text, 200) AS statement
 FROM SYS_QUERY_HISTORY
-WHERE query_type = 'VACUUM'
+WHERE query_text ILIKE 'vacuum%'
   AND start_time >= DATEADD(day, -7, GETDATE())
 ORDER BY start_time DESC
 LIMIT 30;
@@ -1684,17 +1586,13 @@ WHERE unsorted > 5 OR stats_off > 5
 ORDER BY unsorted DESC, stats_off DESC;
 ```
 
-### 105. Auto VACUUM Progress
+### 105. Running Manual VACUUM
 
 ```sql
-SELECT
-    query_id,
-    start_time,
-    elapsed_time / 1000000.0 AS running_sec,
-    status,
-    LEFT(query_text, 200) AS query_preview
+SELECT query_id, start_time, elapsed_time / 1000000.0 AS running_sec, status,
+       LEFT(query_text, 200) AS statement
 FROM SYS_QUERY_HISTORY
-WHERE query_type = 'VACUUM'
+WHERE query_text ILIKE 'vacuum%'
   AND status = 'running'
 ORDER BY start_time;
 ```
@@ -1867,17 +1765,8 @@ LIMIT 100;
 ### 117. ML Model Status
 
 ```sql
-SELECT
-    schema_name,
-    model_name,
-    model_state,
-    model_type,
-    creation_time,
-    training_data,
-    target_column,
-    function_name
-FROM STLL_MODELINFO
-ORDER BY creation_time DESC;
+SHOW MODEL ALL;
+SHOW MODEL <model_name>;
 ```
 
 ### 118. ML Model Prediction Performance
@@ -1960,7 +1849,7 @@ SELECT
     SUM(rows) AS total_rows_moved,
     SUM(bytes) AS total_bytes_moved
 FROM SVL_QUERY_SUMMARY
-WHERE label LIKE 'DS_DIST%'
+WHERE (label LIKE 'dist%' OR label LIKE 'bcast%')
   AND query IN (
       SELECT query FROM STL_QUERY
       WHERE starttime >= DATEADD(day, -1, GETDATE())
@@ -1974,12 +1863,13 @@ ORDER BY total_bytes_moved DESC;
 
 ```sql
 SELECT
-    query,
+    xid,
     startqueue,
     startwork,
     DATEDIFF(microsecond, startqueue, startwork) / 1000.0 AS queue_wait_ms
 FROM STL_COMMIT_STATS
-WHERE startqueue >= DATEADD(hour, -24, GETDATE())
+WHERE node = -1  -- Leader node
+  AND startqueue >= DATEADD(hour, -24, GETDATE())
 ORDER BY queue_wait_ms DESC
 LIMIT 30;
 ```
@@ -2013,7 +1903,7 @@ SELECT
 FROM SYS_LOAD_HISTORY lh
 JOIN SVV_TABLE_INFO ti ON LOWER(lh.table_name) = LOWER(ti."table")
 WHERE lh.start_time >= DATEADD(day, -7, GETDATE())
-  AND lh.status = 'success'
+  AND lh.error_count = 0
 GROUP BY lh.table_name, ti.size, ti.tbl_rows
 ORDER BY mb_loaded_7d DESC
 LIMIT 20;
@@ -2030,27 +1920,21 @@ FROM SVV_TABLE_INFO
 ORDER BY size DESC
 LIMIT 20;
 
--- Check temp table usage
-SELECT
-    query,
-    slot_count,
-    start_time,
-    is_diskbased,
-    workmem
+-- Queries currently holding WLM slots
+SELECT query, service_class, slot_count, wlm_start_time, state
 FROM STV_WLM_QUERY_STATE
-WHERE is_diskbased = 't';
+ORDER BY wlm_start_time;
 ```
 
 ### 127. Emergency: Cluster Unresponsive -- Identify Culprit
 
 ```sql
--- Find running queries consuming most resources
 SELECT
     pid,
-    usename,
+    TRIM(user_name) AS user_name,
     starttime,
     DATEDIFF(second, starttime, GETDATE()) AS running_sec,
-    LEFT(query, 200) AS query_preview
+    TRIM(query) AS query_preview
 FROM STV_RECENTS
 WHERE status = 'Running'
 ORDER BY starttime;
@@ -2059,23 +1943,15 @@ ORDER BY starttime;
 ### 128. Diagnose Slow COPY Performance
 
 ```sql
--- Check file count and sizes
-SELECT
-    query,
-    filename,
-    lines_scanned,
-    bytes_scanned,
-    DATEDIFF(microsecond, starttime, endtime) / 1000.0 AS load_ms
-FROM STL_LOAD_COMMITS
-WHERE query = <query_id>
-ORDER BY load_ms DESC;
+-- Load duration, file counts and bytes per COPY
+SELECT query_id, table_name, duration / 1000000.0 AS duration_sec,
+       source_file_count, source_file_bytes, loaded_rows, error_count
+FROM SYS_LOAD_HISTORY
+ORDER BY start_time DESC
+LIMIT 20;
 
--- Check if files are split evenly across slices
-SELECT
-    slice,
-    COUNT(*) AS files_loaded,
-    SUM(lines_scanned) AS total_lines,
-    SUM(bytes_scanned) AS total_bytes
+-- Files committed per slice (check for uneven splits)
+SELECT slice, COUNT(*) AS files_loaded, SUM(lines_scanned) AS total_lines
 FROM STL_LOAD_COMMITS
 WHERE query = <query_id>
 GROUP BY slice
@@ -2098,7 +1974,7 @@ FROM SVL_QUERY_SUMMARY WHERE query = <query_id> AND is_diskbased = 't';
 
 -- Step 4: Check for heavy redistribution
 SELECT step, label, rows, bytes
-FROM SVL_QUERY_SUMMARY WHERE query = <query_id> AND label LIKE 'DS_DIST%';
+FROM SVL_QUERY_SUMMARY WHERE query = <query_id> AND (label LIKE 'dist%' OR label LIKE 'bcast%');
 
 -- Step 5: Check slice-level skew
 SELECT seg, step, label, MIN(rows) AS min_rows, MAX(rows) AS max_rows,
@@ -2116,34 +1992,27 @@ FROM SVL_COMPILE WHERE query = <query_id>;
 
 ```sql
 SELECT
-    b.pid AS blocker_pid,
-    b.user_name AS blocker_user,
-    a.pid AS blocked_pid,
-    a.usename AS blocked_user,
-    l.table_id,
-    TRIM(nsp.nspname || '.' || cls.relname) AS locked_table,
-    l.lock_mode,
-    LEFT(blocker.query, 200) AS blocker_query,
-    LEFT(a.query, 200) AS blocked_query
-FROM STV_BLOCKERS b
-JOIN pg_stat_activity a ON a.pid != b.pid
-JOIN STV_LOCKS l ON l.lock_owner_pid = b.pid
-LEFT JOIN pg_class cls ON l.table_id = cls.oid
-LEFT JOIN pg_namespace nsp ON cls.relnamespace = nsp.oid
-LEFT JOIN pg_stat_activity blocker ON b.pid = blocker.pid;
+    h.pid AS blocker_pid,
+    h.txn_owner AS blocker_user,
+    w.pid AS blocked_pid,
+    w.txn_owner AS blocked_user,
+    n.nspname || '.' || c.relname AS locked_table,
+    h.lock_mode,
+    TRIM(r.query) AS blocker_running_query
+FROM SVV_TRANSACTIONS w
+JOIN SVV_TRANSACTIONS h
+    ON w.relation = h.relation AND w.pid <> h.pid
+LEFT JOIN pg_class c ON w.relation = c.oid
+LEFT JOIN pg_namespace n ON c.relnamespace = n.oid
+LEFT JOIN STV_RECENTS r ON r.pid = h.pid AND r.status = 'Running'
+WHERE NOT w.granted AND h.granted;
 ```
 
 ### 131. Zero-ETL Integration Status
 
-```sql
--- Check integration-replicated tables
-SELECT
-    schemaname,
-    tablename,
-    tableowner
-FROM pg_tables
-WHERE schemaname LIKE '%integration%'
-ORDER BY tablename;
+```bash
+aws redshift describe-integrations
+aws redshift describe-inbound-integrations
 ```
 
 ### 132. Identify Queries Not Using Sort Keys Effectively
@@ -2210,9 +2079,9 @@ SELECT
     returned_rows,
     LEFT(query_text, 200) AS query_preview
 FROM SYS_QUERY_HISTORY
-WHERE query_text LIKE '%SUPER%'
-   OR query_text LIKE '%JSON_PARSE%'
-   OR query_text LIKE '%json_extract%'
+WHERE (query_text ILIKE '%SUPER%'
+   OR query_text ILIKE '%JSON_PARSE%'
+   OR query_text ILIKE '%json_extract%')
   AND start_time >= DATEADD(day, -7, GETDATE())
 ORDER BY elapsed_time DESC
 LIMIT 20;

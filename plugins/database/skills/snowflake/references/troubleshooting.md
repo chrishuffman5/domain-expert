@@ -68,7 +68,7 @@ GROUP BY user_name, warehouse_name ORDER BY total_exec_sec DESC;
 SELECT * FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
     TABLE_NAME => 'target_table',
     START_TIME => DATEADD(hours, -24, CURRENT_TIMESTAMP())
-)) WHERE status = 'LOAD_FAILED';
+)) WHERE status ILIKE 'load%failed';
 
 -- Validate file before loading
 COPY INTO target_table FROM @my_stage

@@ -29,9 +29,10 @@ SHOW PARAMETERS LIKE 'STATEMENT_TIMEOUT%' IN ACCOUNT;
 SHOW PARAMETERS LIKE 'NETWORK_POLICY' IN ACCOUNT;
 ```
 
-### 3. Account Edition and Features
+### 3. Platform Network Information
 
 ```sql
+-- Returns cloud network identifiers (e.g. subnet/VNet IDs); it does not report edition
 SELECT SYSTEM$GET_SNOWFLAKE_PLATFORM_INFO();
 ```
 
@@ -336,15 +337,15 @@ LIMIT 20;
 ### 26. Query Acceleration Eligibility
 
 ```sql
-SELECT query_id, SUBSTR(query_text, 1, 200) AS query_preview,
-       warehouse_name,
-       execution_time / 1000 AS exec_sec,
-       eligible_query_acceleration_time / 1000 AS eligible_accel_sec,
-       ROUND(eligible_query_acceleration_time::FLOAT / NULLIF(execution_time, 0) * 100, 2) AS accel_potential_pct
-FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
-WHERE start_time > DATEADD(day, -7, CURRENT_TIMESTAMP())
-  AND eligible_query_acceleration_time > 0
-ORDER BY eligible_query_acceleration_time DESC
+SELECT query_id, SUBSTR(q.query_text, 1, 200) AS query_preview,
+       q.warehouse_name,
+       q.execution_time / 1000 AS exec_sec,
+       e.eligible_query_acceleration_time AS eligible_accel_sec,
+       e.upper_limit_scale_factor
+FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_ELIGIBLE e
+JOIN SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY q USING (query_id)
+WHERE e.start_time > DATEADD(day, -7, CURRENT_TIMESTAMP())
+ORDER BY e.eligible_query_acceleration_time DESC
 LIMIT 25;
 ```
 
@@ -353,9 +354,7 @@ LIMIT 25;
 ```sql
 SELECT DATE_TRUNC('day', start_time) AS day,
        warehouse_name,
-       SUM(credits_used) AS accel_credits,
-       COUNT(*) AS accelerated_queries,
-       SUM(num_files_scanned) AS total_files_scanned
+       SUM(credits_used) AS accel_credits
 FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_HISTORY
 WHERE start_time > DATEADD(day, -30, CURRENT_TIMESTAMP())
 GROUP BY day, warehouse_name
@@ -446,7 +445,7 @@ SELECT TABLE_CATALOG, TABLE_SCHEMA, TABLE_NAME,
        TIME_TRAVEL_BYTES / POWER(1024, 3) AS time_travel_gb,
        FAILSAFE_BYTES / POWER(1024, 3) AS failsafe_gb,
        (ACTIVE_BYTES + TIME_TRAVEL_BYTES + FAILSAFE_BYTES) / POWER(1024, 3) AS total_gb,
-       CLONE_BYTES / POWER(1024, 3) AS clone_gb
+       RETAINED_FOR_CLONE_BYTES / POWER(1024, 3) AS retained_for_clone_gb
 FROM SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS
 WHERE ACTIVE_BYTES > 0
 ORDER BY total_gb DESC
@@ -485,7 +484,7 @@ ORDER BY total_tb DESC;
 
 ```sql
 SELECT DATE_TRUNC('day', USAGE_DATE) AS day,
-       AVERAGE_STAGE_BYTES / POWER(1024, 3) AS stage_gb
+       STAGE_BYTES / POWER(1024, 3) AS stage_gb
 FROM SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE
 WHERE USAGE_DATE > DATEADD(day, -30, CURRENT_DATE())
 ORDER BY day DESC;
@@ -621,7 +620,7 @@ SELECT TABLE_NAME, FILE_NAME, STATUS,
        FIRST_ERROR_COLUMN_NAME,
        last_load_time
 FROM SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY
-WHERE STATUS = 'LOAD_FAILED'
+WHERE STATUS ILIKE 'load%failed'
   AND last_load_time > DATEADD(day, -7, CURRENT_TIMESTAMP())
 ORDER BY last_load_time DESC
 LIMIT 50;
@@ -637,7 +636,7 @@ SELECT DATE_TRUNC('day', last_load_time) AS day,
        SUM(FILE_SIZE) / POWER(1024, 3) AS total_gb
 FROM SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY
 WHERE last_load_time > DATEADD(day, -30, CURRENT_TIMESTAMP())
-  AND STATUS = 'LOADED'
+  AND STATUS ILIKE 'loaded'
 GROUP BY day, TABLE_NAME
 ORDER BY day DESC, total_gb DESC;
 ```
@@ -710,7 +709,7 @@ FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
     TABLE_NAME => 'target_table',
     START_TIME => DATEADD(hours, -24, CURRENT_TIMESTAMP())
 ))
-WHERE STATUS = 'LOAD_FAILED'
+WHERE STATUS ILIKE 'load%failed'
 ORDER BY last_load_time DESC;
 ```
 
@@ -742,8 +741,8 @@ SHOW STREAMS IN DATABASE my_database;
 ### 58. Stream Details and Offset
 
 ```sql
-SELECT * FROM INFORMATION_SCHEMA.STREAMS
-WHERE STREAM_SCHEMA = 'PUBLIC';
+SHOW STREAMS IN SCHEMA my_database.public;
+DESCRIBE STREAM my_database.public.my_stream;
 ```
 
 ### 59. Preview Stream Contents
@@ -817,10 +816,8 @@ SHOW TASKS IN DATABASE my_database;
 ### 65. Task Dependencies (DAG)
 
 ```sql
-SELECT name, database_name, schema_name, schedule, predecessors, state
-FROM INFORMATION_SCHEMA.TASKS
-WHERE TASK_SCHEMA = 'PUBLIC'
-ORDER BY name;
+-- schedule, predecessors and state columns show the graph
+SHOW TASKS IN SCHEMA my_database.public;
 ```
 
 ### 66. Serverless Task Credit Usage
@@ -917,7 +914,7 @@ SHOW GRANTS TO ROLE analyst_role;
 SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES
 WHERE deleted_on IS NULL
   AND granted_on = 'ROLE'
-ORDER BY role, name;
+ORDER BY grantee_name, name;  -- name = granted role, grantee_name = parent role
 ```
 
 ### 73. Network Policies
@@ -943,10 +940,9 @@ SELECT * FROM TABLE(INFORMATION_SCHEMA.POLICY_REFERENCES(
 ```sql
 -- All masking policy references
 SELECT policy_name, policy_kind, ref_database_name, ref_schema_name,
-       ref_entity_name, ref_column_name
+       ref_entity_name, ref_column_name, policy_status
 FROM SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES
-WHERE policy_kind = 'MASKING_POLICY'
-  AND deleted IS NULL;
+WHERE policy_kind = 'MASKING_POLICY';
 ```
 
 ### 75. Row Access Policy References
@@ -955,8 +951,7 @@ WHERE policy_kind = 'MASKING_POLICY'
 SELECT policy_name, policy_kind, ref_database_name, ref_schema_name,
        ref_entity_name, ref_column_name
 FROM SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES
-WHERE policy_kind = 'ROW_ACCESS_POLICY'
-  AND deleted IS NULL;
+WHERE policy_kind = 'ROW_ACCESS_POLICY';
 ```
 
 ### 76. User List and Configuration
@@ -967,7 +962,7 @@ SHOW USERS;
 
 ```sql
 -- Detailed user info from ACCOUNT_USAGE
-SELECT name, login_name, display_name, email,
+SELECT name, login_name, display_name, email, type, has_password, has_mfa,
        default_warehouse, default_namespace, default_role,
        created_on, last_success_login, disabled, locked,
        has_rsa_public_key, ext_authn_duo, ext_authn_uid
@@ -1032,7 +1027,6 @@ ORDER BY start_time DESC;
 SELECT DATE_TRUNC('day', start_time) AS day,
        table_name,
        SUM(credits_used) AS credits,
-       SUM(num_bytes_reclustered) / POWER(1024, 3) AS gb_refreshed,
        COUNT(*) AS refresh_count
 FROM SNOWFLAKE.ACCOUNT_USAGE.MATERIALIZED_VIEW_REFRESH_HISTORY
 WHERE start_time > DATEADD(day, -30, CURRENT_TIMESTAMP())
@@ -1355,11 +1349,8 @@ SHOW REPLICATION DATABASES;
 ```
 
 ```sql
--- Check replication lag
-SELECT database_name, snowflake_region, created_on, is_primary,
-       replication_allowed_to_accounts
-FROM SNOWFLAKE.ACCOUNT_USAGE.DATABASES
-WHERE is_primary = FALSE;
+-- Refresh history per secondary database
+SELECT * FROM TABLE(INFORMATION_SCHEMA.DATABASE_REFRESH_HISTORY('my_database'));
 ```
 
 ### 107. Failover Group Status
@@ -1387,11 +1378,10 @@ ORDER BY start_time DESC;
 ### 110. Share Access History
 
 ```sql
-SELECT listing_name, query_date, provider_account,
-       SUM(credits_used) AS credits
-FROM SNOWFLAKE.DATA_SHARING_USAGE.LISTING_USAGE_HISTORY
+-- Provider side: consumer query access to your listings
+SELECT *
+FROM SNOWFLAKE.DATA_SHARING_USAGE.LISTING_ACCESS_HISTORY
 WHERE query_date > DATEADD(day, -30, CURRENT_DATE())
-GROUP BY listing_name, query_date, provider_account
 ORDER BY query_date DESC;
 ```
 
@@ -1459,7 +1449,7 @@ SELECT 'FAILED LOADS (24h)',
        COUNT(*)::VARCHAR
 FROM SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY
 WHERE last_load_time > DATEADD(day, -1, CURRENT_TIMESTAMP())
-  AND STATUS = 'LOAD_FAILED';
+  AND STATUS ILIKE 'load%failed';
 ```
 
 ### 112. Warehouse Sizing Recommendation
@@ -1485,12 +1475,11 @@ ORDER BY avg_remote_spill_gb DESC;
 -- Warehouses with very low utilization
 SELECT wh.warehouse_name,
        wh.credits AS total_credits_7d,
-       wh.query_count,
-       ROUND(wh.credits / NULLIF(wh.query_count, 0), 4) AS credits_per_query
+       qh.qc AS query_count,
+       ROUND(wh.credits / NULLIF(qh.qc, 0), 4) AS credits_per_query
 FROM (
     SELECT warehouse_name,
-           SUM(credits_used) AS credits,
-           0 AS query_count
+           SUM(credits_used) AS credits
     FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
     WHERE start_time > DATEADD(day, -7, CURRENT_TIMESTAMP())
     GROUP BY warehouse_name
@@ -1552,13 +1541,13 @@ ORDER BY auto_suspend_seconds DESC NULLS FIRST;
 ### 116. Security Audit: Users Without MFA
 
 ```sql
-SELECT name, login_name, email, created_on, last_success_login,
-       ext_authn_duo, has_rsa_public_key
+SELECT name, login_name, email, type, created_on, last_success_login,
+       has_password, has_mfa, has_rsa_public_key
 FROM SNOWFLAKE.ACCOUNT_USAGE.USERS
 WHERE deleted_on IS NULL
-  AND ext_authn_duo = FALSE
-  AND has_rsa_public_key = FALSE
-  AND name NOT LIKE 'SVC_%'  -- exclude service accounts
+  AND has_password = TRUE
+  AND has_mfa = FALSE
+  AND COALESCE(type, 'PERSON') = 'PERSON'  -- unset TYPE counts as human
 ORDER BY last_success_login DESC NULLS LAST;
 ```
 
@@ -1584,9 +1573,10 @@ WHERE role = 'ACCOUNTADMIN' AND deleted_on IS NULL
 
 UNION ALL
 
-SELECT grantee_name, role, granted_by, created_on
+SELECT grantee_name, name AS role, granted_by, created_on
 FROM SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES
-WHERE role = 'ACCOUNTADMIN' AND deleted_on IS NULL;
+WHERE granted_on = 'ROLE' AND privilege = 'USAGE'
+  AND name = 'ACCOUNTADMIN' AND deleted_on IS NULL;
 ```
 
 ### 119. Query Tag Analysis (for Cost Attribution)
@@ -1618,12 +1608,12 @@ SHOW NOTIFICATION INTEGRATIONS;
 
 ```sql
 SELECT TABLE_CATALOG, TABLE_SCHEMA, TABLE_NAME,
-       CLONE_BYTES / POWER(1024, 3) AS clone_gb,
+       RETAINED_FOR_CLONE_BYTES / POWER(1024, 3) AS retained_for_clone_gb,
        ACTIVE_BYTES / POWER(1024, 3) AS active_gb,
-       ROUND(CLONE_BYTES::FLOAT / NULLIF(ACTIVE_BYTES, 0) * 100, 2) AS clone_pct_of_active
+       ROUND(RETAINED_FOR_CLONE_BYTES::FLOAT / NULLIF(ACTIVE_BYTES, 0) * 100, 2) AS clone_pct_of_active
 FROM SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS
-WHERE CLONE_BYTES > 0
-ORDER BY CLONE_BYTES DESC
+WHERE RETAINED_FOR_CLONE_BYTES > 0
+ORDER BY RETAINED_FOR_CLONE_BYTES DESC
 LIMIT 25;
 ```
 
@@ -1633,7 +1623,7 @@ LIMIT 25;
 SELECT pipe_catalog_name, pipe_schema_name, pipe_name,
        DATE_TRUNC('hour', last_load_time) AS hour,
        COUNT(*) AS files_loaded,
-       AVG(DATEDIFF(second, stage_location, last_load_time)) AS avg_latency_sec,
+       AVG(DATEDIFF(second, pipe_received_time, last_load_time)) AS avg_latency_sec,
        SUM(row_count) AS total_rows
 FROM SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY
 WHERE last_load_time > DATEADD(day, -7, CURRENT_TIMESTAMP())
@@ -1647,7 +1637,6 @@ ORDER BY hour DESC;
 ```sql
 SELECT table_name,
        SUM(credits_used) AS total_credits,
-       SUM(num_bytes_persisted) / POWER(1024, 3) AS gb_persisted,
        COUNT(*) AS maintenance_events
 FROM SNOWFLAKE.ACCOUNT_USAGE.SEARCH_OPTIMIZATION_HISTORY
 WHERE start_time > DATEADD(day, -30, CURRENT_TIMESTAMP())
@@ -1673,14 +1662,19 @@ ORDER BY day DESC, gb_transferred DESC;
 ### 125. Cortex AI/ML Usage
 
 ```sql
--- Track Cortex function usage through query history
+-- Credit usage for AI functions
+SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_FUNCTIONS_USAGE_HISTORY
+LIMIT 100;
+
+-- Find AI function calls in query history
 SELECT SUBSTR(query_text, 1, 200) AS query_preview,
        user_name, warehouse_name,
        execution_time / 1000 AS exec_sec,
        start_time
 FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
 WHERE start_time > DATEADD(day, -7, CURRENT_TIMESTAMP())
-  AND (query_text ILIKE '%SNOWFLAKE.CORTEX.COMPLETE%'
+  AND (query_text ILIKE '%AI\\_%(%' ESCAPE '\\'
+    OR query_text ILIKE '%SNOWFLAKE.CORTEX.COMPLETE%'
     OR query_text ILIKE '%SNOWFLAKE.CORTEX.SENTIMENT%'
     OR query_text ILIKE '%SNOWFLAKE.CORTEX.SUMMARIZE%'
     OR query_text ILIKE '%SNOWFLAKE.CORTEX.TRANSLATE%'
@@ -1688,21 +1682,15 @@ WHERE start_time > DATEADD(day, -7, CURRENT_TIMESTAMP())
 ORDER BY start_time DESC;
 ```
 
-### 126. Session Variable and Parameter Check
+### 126. Session Parameter Check
 
 ```sql
--- Check all non-default session parameters
+-- "level" shows where a non-default value was set
 SHOW PARAMETERS IN SESSION;
 ```
 
 ```sql
--- Check specific commonly-tuned parameters
-SELECT $1 AS parameter_name, $2 AS value
-FROM (VALUES
-    ('TIMEZONE', CURRENT_TIMESTAMP()::VARCHAR),
-    ('QUERY_TAG', ''),
-    ('USE_CACHED_RESULT', 'true')
-);
+SHOW PARAMETERS LIKE 'USE_CACHED_RESULT' IN SESSION;
 ```
 
 ### 127. Long-Running Transactions

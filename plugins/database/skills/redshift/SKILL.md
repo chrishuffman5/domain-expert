@@ -6,7 +6,17 @@ license: MIT
 
 # Amazon Redshift
 
-This skill covers Amazon Redshift, the fully managed cloud data warehouse. It covers Redshift internals -- MPP columnar architecture, distribution styles, sort keys, compression encodings, query compilation, Redshift Serverless, Spectrum, data sharing, concurrency scaling, AQUA, WLM, Redshift ML, streaming ingestion, zero-ETL integrations, and the SUPER semi-structured data type. As a managed service, Redshift does not follow traditional versioning; features are rolled out continuously by AWS.
+This skill covers Amazon Redshift, the fully managed cloud data warehouse. It covers Redshift internals -- MPP columnar architecture, distribution styles, sort keys, compression encodings, query compilation, Redshift Serverless, Spectrum, Apache Iceberg, data sharing, concurrency scaling, WLM, Redshift ML, streaming ingestion, zero-ETL integrations, and the SUPER semi-structured data type. Redshift ships as numbered patches (cluster versions) on a CURRENT and a TRAILING track.
+
+## Current State (as of December 2026)
+
+- **Latest patch:** 207 on the CURRENT track (cluster versions 1.0.608197 and 1.0.608249, released December 7, 2026). `SELECT version();` shows yours; check [cluster versions](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html).
+- **Node types:** RG (AWS Graviton, launched May 2026) and RA3. DC2 is no longer listed among provisioned node types; do not choose it for new clusters.
+- **Python UDFs:** end of support after June 30, 2026, enforced in phases. Use Lambda UDFs.
+- **TLS:** minimum TLS 1.2 from October 31, 2026.
+- **ODBC 1.x driver:** support ends December 31, 2026. Move to ODBC 2.x.
+- **New-cluster defaults (since January 2025):** not publicly accessible, encrypted, `require_ssl=true` (`default.redshift-2.0` parameter group).
+- **Recent features:** `UPDATE`/`DELETE`/`MERGE` and `ALTER TABLE` on Iceberg tables, Iceberg time travel (`AS OF TIMESTAMP`), Serverless with express configuration.
 
 ## How to Approach Tasks
 
@@ -18,7 +28,7 @@ When you receive a request:
    - **Operational guidance / best practices** -- Load `references/best-practices.md`
    - **Comparison with other warehouses** -- see the `overview` skill
 
-2. **Determine deployment model** -- Ask whether the user is on Redshift Provisioned (RA3, DC2, DS2 node types) or Redshift Serverless. Many system tables, billing models, and tuning levers differ between the two.
+2. **Determine deployment model** -- Ask whether the user is on Redshift Provisioned (RG or RA3 nodes; DC2 is legacy) or Redshift Serverless. Many system tables, billing models, and tuning levers differ between the two.
 
 3. **Analyze** -- Apply Redshift-specific reasoning. Reference columnar storage, distribution/sort key choices, zone maps, late materialization, query compilation/caching, and slice-level parallelism as relevant.
 
@@ -33,11 +43,11 @@ When you receive a request:
 Amazon Redshift is a massively parallel processing (MPP), columnar, shared-nothing data warehouse:
 
 - **Leader node** -- Receives client connections, parses SQL, generates optimized query plans, coordinates compute nodes, and aggregates final results. Does not store user data.
-- **Compute nodes** -- Store data in columnar format across local or managed storage (RA3). Each compute node is divided into **slices**; each slice is an independent unit of parallel execution with its own memory and disk.
-- **Slices** -- The fundamental unit of parallelism. An RA3.xlplus node has 2 slices; RA3.4xlarge has 4; RA3.16xlarge has 16. Data distribution maps rows to slices.
+- **Compute nodes** -- Store data in columnar format in Redshift Managed Storage (RG and RA3). Each compute node is divided into **slices**; each slice is an independent unit of parallel execution with its own memory and disk.
+- **Slices** -- The fundamental unit of parallelism. An ra3.xlplus or rg.xlarge node has 2 slices; ra3.4xlarge has 4; rg.4xlarge has 8; ra3.16xlarge has 16. Data distribution maps rows to slices.
 - **Columnar storage** -- Each column is stored independently in 1 MB blocks on disk. Only columns referenced in the query are read.
 - **Zone maps** -- Automatic in-memory min/max metadata per 1 MB block. The query executor skips blocks whose zone map range does not overlap the filter predicate. This is why sort keys are critical.
-- **Redshift Managed Storage (RMS)** -- RA3 nodes use a tiered storage architecture: local NVMe SSD cache backed by S3. Hot data stays local; cold data is transparently fetched from S3. Storage scales independently of compute.
+- **Redshift Managed Storage (RMS)** -- RG and RA3 nodes use a tiered storage architecture: local NVMe SSD cache backed by S3. Hot data stays local; cold data is transparently fetched from S3. Storage scales independently of compute.
 
 ### Distribution Styles
 
@@ -128,7 +138,8 @@ Redshift Serverless eliminates cluster management. Key concepts:
 
 - **Workgroup** -- A compute endpoint with configurable base RPU capacity (measured in Redshift Processing Units). RPUs scale automatically from the base capacity.
 - **Namespace** -- A logical container for databases, schemas, tables, and users. Multiple workgroups can share a namespace.
-- **RPU (Redshift Processing Unit)** -- Unit of compute. Base capacity ranges from 8 to 512 RPUs. You are billed per RPU-second of actual compute usage.
+- **RPU (Redshift Processing Unit)** -- Unit of compute. Base capacity defaults to 128 RPUs and ranges from 4 to 512 (4, then steps of 8), or up to 1024 in some Regions. You are billed per RPU-second of compute usage.
+- **AI-driven scaling** -- A price-performance target (Balanced by default on new workgroups) guides scaling.
 - **Usage limits** -- Set RPU-hour limits per day/week/month with actions (log, alert, turn off) to control costs.
 - **Snapshots** -- Managed snapshots with configurable retention for point-in-time recovery.
 - **Cross-account data sharing** -- Serverless workgroups can both produce and consume data shares.
@@ -179,6 +190,11 @@ GROUP BY 1;
 - Push predicates into Spectrum: filter on partition columns and within-file column predicates.
 - Use the Glue Data Catalog as the shared metastore.
 - Monitor Spectrum queries via SVL_S3QUERY_SUMMARY and SVL_S3PARTITION.
+- RG nodes query Iceberg and Parquet data on the cluster nodes with an integrated engine, without Spectrum per-TB scan charges.
+
+### Apache Iceberg
+
+Redshift reads and writes Iceberg tables: `INSERT`, `UPDATE`, `DELETE`, `MERGE` and `ALTER TABLE`, plus time travel with `FROM <table> AS OF TIMESTAMP ...`. Iceberg DDL cannot run inside a transaction block (patch 206 and later). Check the [Iceberg write syntax](https://docs.aws.amazon.com/redshift/latest/dg/iceberg-writes-sql-syntax.html) before generating DML.
 
 ### Data Sharing
 
@@ -186,7 +202,7 @@ Cross-cluster and cross-account data sharing without data movement:
 
 ```sql
 -- On the PRODUCER cluster
-CREATE DATASHARE my_share SET PUBLICACCESSIBLE = TRUE;
+CREATE DATASHARE my_share;
 ALTER DATASHARE my_share ADD SCHEMA public;
 ALTER DATASHARE my_share ADD TABLE public.orders;
 ALTER DATASHARE my_share ADD TABLE public.customers;
@@ -202,7 +218,7 @@ CREATE DATABASE shared_db FROM DATASHARE my_share OF NAMESPACE 'producer-namespa
 SELECT * FROM shared_db.public.orders WHERE order_date > '2026-01-01';
 ```
 
-Data sharing provides live, read-only access to producer data. No data copying or ETL required.
+Data sharing provides live access to producer data with no copying. Consumers read by default; the producer can also grant write permissions so other warehouses write to shared objects ([supported statements](https://docs.aws.amazon.com/redshift/latest/dg/multi-warehouse-writes-sql-statements.html)).
 
 ### Materialized Views
 
@@ -223,6 +239,8 @@ ALTER MATERIALIZED VIEW mv_daily_sales AUTO REFRESH YES;
 -- Manual refresh
 REFRESH MATERIALIZED VIEW mv_daily_sales;
 ```
+
+On provisioned clusters on the CURRENT track (patch 198 and later), auto refresh runs as a user query at the same priority as other queries; size WLM for it.
 
 Materialized views can be created on local tables, external (Spectrum) tables, data shares, and other materialized views. The query optimizer automatically rewrites queries to use materialized views when beneficial (automatic query rewriting).
 
@@ -286,6 +304,8 @@ Zero-ETL replicates data from operational databases to Redshift with near real-t
 - **Amazon DynamoDB to Redshift** -- Table-level replication.
 - **Amazon RDS (MySQL/PostgreSQL) to Redshift** -- Same CDC mechanism as Aurora.
 
+More sources exist; check the current zero-ETL source list before ruling one out.
+
 Setup is via the AWS Console or CLI. Replicated data lands in Redshift as queryable tables.
 
 ### Redshift ML
@@ -315,10 +335,7 @@ WHERE fn_predict_churn(tenure_months, monthly_spend, support_tickets) > 0.8;
 
 ### AQUA (Advanced Query Accelerator)
 
-AQUA is a hardware-accelerated cache layer for RA3 nodes that pushes filtering and aggregation down to the storage layer, reducing data movement between storage and compute. AQUA is automatically enabled on RA3 node types. It benefits:
-- Large table scans with selective predicates (LIKE, comparison operators)
-- Aggregations (COUNT, SUM, MIN, MAX, AVG)
-- Queries scanning cold data that would otherwise require fetching from S3
+Redshift decides automatically whether to use AQUA. There is nothing to configure: `ModifyAquaConfiguration` and the AQUA status fields are retired.
 
 ### Automatic Table Optimization (ATO)
 
@@ -391,9 +408,9 @@ ORDER BY distance_km;
 | **Table design** | SVV_TABLE_INFO, SVV_ALTER_TABLE_RECOMMENDATIONS, SVV_DISKUSAGE |
 | **WLM** | STL_WLM_QUERY, STV_WLM_QUERY_STATE, STV_WLM_SERVICE_CLASS_CONFIG |
 | **COPY/load** | STL_LOAD_ERRORS, STL_LOADERROR_DETAIL, SYS_LOAD_HISTORY |
-| **Locks** | STV_LOCKS, STV_BLOCKERS, SVV_TRANSACTIONS |
+| **Locks** | SVV_TRANSACTIONS, STL_TR_CONFLICT |
 | **Spectrum** | SVL_S3QUERY_SUMMARY, SVL_S3PARTITION, SVL_S3LOG |
-| **Serverless** | SYS_SERVERLESS_USAGE, SYS_QUERY_HISTORY (includes RPU usage) |
+| **Serverless** | SYS_SERVERLESS_USAGE (RPU usage), SYS_QUERY_HISTORY |
 | **Data sharing** | SVV_DATASHARES, SVV_DATASHARE_OBJECTS, SVV_DATASHARE_CONSUMERS |
 | **Concurrency scaling** | STL_CONCURRENCY_SCALING_USAGE |
 | **Compilation** | SVL_COMPILE |
@@ -406,8 +423,8 @@ Cite and fetch only these domains for Amazon Redshift; anything else needs owner
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** Not listed on AWS's PQ readiness page. `require_SSL` is false by default.
+**Status (vendor docs, 2026-12-04):** Not listed on AWS's PQ readiness page. `require_ssl` is `true` by default on new clusters and workgroups since January 2025; existing and custom parameter groups keep their own value.
 
-- Set `require_ssl=true` on every cluster and workgroup.
+- Verify `require_ssl=true` on every cluster and workgroup.
 
 Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
