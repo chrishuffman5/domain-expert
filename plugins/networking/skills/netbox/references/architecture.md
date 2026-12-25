@@ -142,10 +142,11 @@ IP Address (10.1.1.10/24)
   ├── Tenant: Network Operations
   ├── assigned_object_type: dcim.interface
   ├── assigned_object_id: 42 (GigabitEthernet0/1 on core-rtr-01)
-  └── role: (blank, secondary, anycast, VIP, VRRP, HSRP, GLBP, CARP)
+  └── role: (blank, loopback, secondary, anycast, VIP, VRRP, HSRP, GLBP, CARP)
 ```
 
 Special IP roles:
+- `loopback`: Loopback interface address
 - `secondary`: Secondary IP on an interface
 - `anycast`: Anycast IP (same IP on multiple devices)
 - `vip`: Virtual IP for load balancing
@@ -216,7 +217,7 @@ Endpoint: `POST /graphql/`
 **Advantages over REST:**
 - Single request for complex queries (device + interfaces + IPs in one call)
 - Client specifies exactly which fields to return (no over-fetching)
-- Cursor-based pagination for large datasets (v4.5.2+)
+- Cursor-style pagination for large datasets: `pagination: {start: N, limit: M}` (v4.5.2+)
 
 **Limitations:**
 - Read-only (use REST for write operations)
@@ -225,17 +226,16 @@ Endpoint: `POST /graphql/`
 
 ### Webhook Architecture
 
-NetBox sends HTTP POST to external URLs on object create/update/delete:
+Event rules send an HTTP request (webhook), run a script or raise a notification when objects change:
 ```
-Event (device created) → Webhook → External system (Ansible Tower, ServiceNow, Slack)
+Event (device created) → Event rule → Webhook → External system (AAP/AWX, ServiceNow, Slack)
 ```
 
-Configure via Admin > Webhooks:
-- Trigger on: create, update, delete
-- Content types: specify which object types trigger the webhook
-- Payload: JSON with object data
-- Headers: custom headers for authentication to the receiver
-- SSL verification: configurable
+Define the webhook (URL, headers, body template, SSL verification) and then an event rule that selects object types, event types and conditions and points to that webhook.
+
+- Webhooks are queued in Redis and sent by the `rqworker` process.
+- Templates and custom headers accept user-supplied code; grant webhook create/change permission only to trusted users.
+- On 4.7+, conditions can compare pre- and post-change snapshots (for example, fire only when status changes to active).
 
 **Use cases:**
 - Trigger Ansible job when new device added to NetBox
@@ -288,7 +288,7 @@ JSON data blobs attached to devices, roles, sites, or platforms:
 ```json
 // Config context on site "NYC-DC1"
 {
-  "ntp_servers": ["10.0.0.100", "10.0.0.101"],
+  "ntp_servers": [{"server": "10.0.0.100"}, {"server": "10.0.0.101"}],
   "syslog_servers": ["10.0.0.200"],
   "dns_servers": ["10.0.0.50", "10.0.0.51"],
   "snmp_community": "public_nyc"
@@ -297,7 +297,7 @@ JSON data blobs attached to devices, roles, sites, or platforms:
 
 In Ansible:
 ```yaml
-# Available as hostvars when config_context: true in inventory plugin
+# Needs config_context: true and flatten_config_context: true in the inventory plugin
 - name: Configure NTP
   cisco.ios.ios_ntp_global:
     config:

@@ -22,7 +22,7 @@ Key exchange (IPsec, OpenVPN, WireGuard) is the urgent part: anyone recording WA
 ## Vendor PQC status
 
 - **OPNsense itself:** 26.7.4 (2026-09-15) release notes: "ipsec: add some hybrid post-quantum variants as additional key exchange"; the GUI "now offers a small recommended set of post-quantum key exchanges". No broader PQC roadmap found.
-- **IPsec (strongSwan):** strongSwan supports RFC 9370 additional key exchanges with ML-KEM. Proposals use `ke1_` to `ke7_` prefixes with the keywords `mlkem512`, `mlkem768` and `mlkem1024`, and ML-KEM comes from the `ml` plugin (strongSwan proposals doc). strongSwan 6.0 is the first release with ML-KEM [UNVERIFIED]. OPNsense 26.7.4+ ships strongSwan 6.1.0 and the GUI lists the recommended hybrid PQ key exchanges (exact GUI labels [UNVERIFIED]). Check with `swanctl --version` and `swanctl --list-algs`.
+- **IPsec (strongSwan):** strongSwan supports RFC 9370 additional key exchanges with ML-KEM. Proposals use `ke1_` to `ke7_` prefixes with the keywords `mlkem512`, `mlkem768` and `mlkem1024`, and ML-KEM comes from the `ml` plugin (strongSwan proposals doc). strongSwan 6.0.0 is the first release with ML-KEM. OPNsense 26.7.4 shipped strongSwan 6.1.0, 26.7.11 ships 6.2.0, and the GUI lists the recommended hybrid PQ key exchanges (exact GUI labels [UNVERIFIED]). Check with `swanctl --version` and `swanctl --list-algs`.
 - **OpenVPN:** the key exchange group comes from the linked OpenSSL. OpenSSL 3.5+ implements `X25519MLKEM768`. OpenSSL 3.0.x does not. OPNsense 26.7 moved from OpenSSL 3.0 to 3.5 (3.5.10 in 26.7.10); 26.1 and older cannot negotiate ML-KEM. Confirm with `openssl version`. OpenVPN's `tls-groups` option sets the group list. Hybrid groups also need TLS 1.3 on both ends.
 - **WireGuard:** no ML-KEM. The only PQ measure is the optional per-peer pre-shared key. See the `wireguard` skill.
 - **Web GUI:** depends on lighttpd's OpenSSL. No GUI setting for TLS groups is documented. [UNVERIFIED]
@@ -90,7 +90,7 @@ openssl s_client -connect fw.example:443 -tls1_3 -groups X25519MLKEM768 </dev/nu
 
 ## Gaps and roadmap
 
-- Release mapping (resolved 2026-12-05): 26.7 = OpenSSL 3.5; 26.7.4 = strongSwan 6.1.0 with GUI PQ key exchanges. Exact GUI proposal labels: [UNVERIFIED].
+- Release mapping (resolved 2026-12-05): 26.7 = OpenSSL 3.5; 26.7.4 = strongSwan 6.1.0 with GUI PQ key exchanges; 26.7.11 = strongSwan 6.2.0. Exact GUI proposal labels: [UNVERIFIED].
 - The ML-KEM transform IDs (35/36/37) come from draft-ietf-ipsecme-ikev2-mlkem, which is not yet an RFC (see the `ipsec` skill).
 - No PQ certificate support in the built-in CA. [UNVERIFIED]
 

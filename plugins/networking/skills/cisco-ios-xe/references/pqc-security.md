@@ -104,7 +104,7 @@ The `openssl s_client` check needs an OpenSSL 3.5+ client; run the same against 
 
 ## Gaps and roadmap
 
-- SSH PQC shipped in 26.1 for Cisco 8000 Secure Routers (also documented for IR1800/ESR6300); Catalyst 9000 switching support not confirmed. TLS PQC remains a roadmap item "by 2026 Dec". [UNVERIFIED for Catalyst 9000 SSH and for TLS]
+- SSH PQC shipped in 26.1 for Cisco 8000 Secure Routers (also documented for IR1800/ESR6300); Catalyst 9000 switching support not confirmed. MACsec PQC (ML-KEM in the TLS 1.3 handshake) is listed for Catalyst 9300 in 26.2.1 (https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/26-2/release_notes/ol-26-2-x-9300.html). General TLS PQC remains a roadmap item "by 2026 Dec". [UNVERIFIED for Catalyst 9000 SSH and for TLS]
 - ML-KEM transform IDs in IKEv2 come from an Internet-Draft; re-check interop when the RFC publishes.
 - No public statement located on PQ image signing (LMS/ML-DSA) for IOS XE images or SUDI certificates. [UNVERIFIED]
 

@@ -60,7 +60,7 @@ Rules:
 ## Verification
 
 - `wg show wg0 preshared-keys` -- lists the PSK per peer (`(none)` means no PQ hedge on that peer). Treat the output as secret.
-- `wg show wg0 latest-handshakes` -- handshakes continue every ~2 minutes; with Rosenpass, the PSK value should change about every two minutes (compare hashes, never log the key).
+- `wg show wg0 latest-handshakes` -- an active tunnel re-handshakes about every 2 minutes; with Rosenpass, the PSK value should change about every two minutes (compare hashes, never log the key).
 - `wg showconf wg0 | grep -c PresharedKey` against the peer count to find peers without PSKs.
 - Rosenpass daemon logs / `journalctl -u rosenpass*` for key-exchange success and timeouts.
 

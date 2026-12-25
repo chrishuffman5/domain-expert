@@ -6,11 +6,22 @@ license: MIT
 
 # Azure VNet
 
-This skill covers Azure Virtual Network (VNet) networking. Areas of expertise include:
+This skill covers Azure Virtual Network (VNet) networking.
+
+## Current Packaging and Lifecycle (as of December 2026)
+
+- **Azure Firewall**: Basic, Standard, Premium.
+- **VPN Gateway**: Basic (dev/test) and VpnGw1AZ-5AZ for new gateways. Non-AZ VpnGw1-5 cannot be created since 1 November 2025 and were scheduled for deprecation after September 2026 (move to the AZ SKU). Legacy Standard/HighPerformance were scheduled for deprecation on 30 June 2026.
+- **ExpressRoute gateway**: Standard, HighPerformance, UltraPerformance, ErGw1Az-3Az, ErGwScale.
+- **Basic SKU public IP** addresses were retired on 30 September 2025. Use Standard.
+- **Default outbound access**: with API versions released after 31 March 2026, subnets in new VNets are private by default (`defaultOutboundAccess = false`). Give VMs explicit outbound (NAT Gateway, load balancer outbound rules, public IP, or a firewall/NVA route). Existing VNets and older API versions keep the previous behavior.
+- **NSG flow logs** retire on 30 September 2027 and no new ones can be created. Use VNet flow logs.
+
+Areas of expertise include:
 
 - VNet design, address space planning, and subnet architecture
 - Network Security Groups (NSGs) and Application Security Groups (ASGs)
-- Azure Firewall (Standard and Premium) with TLS inspection and IDPS
+- Azure Firewall (Basic, Standard, Premium) with TLS inspection and IDPS
 - Virtual WAN (vWAN) hub-and-spoke at scale
 - ExpressRoute (circuits, peering, Global Reach, FastPath)
 - VPN Gateway (S2S, P2S, VNet-to-VNet)
@@ -27,7 +38,7 @@ This skill covers Azure Virtual Network (VNet) networking. Areas of expertise in
    - **Design** -- Load `references/architecture.md` for VNet patterns, vWAN design, ExpressRoute topology
    - **Security** -- Apply NSG, ASG, and Azure Firewall guidance below
    - **Connectivity** -- Determine if intra-VNet, inter-VNet, hybrid, or internet and apply relevant guidance
-   - **Troubleshooting** -- Use NSG Flow Logs, Network Watcher, effective routes, effective NSG rules
+   - **Troubleshooting** -- Use VNet flow logs, Network Watcher, effective routes, effective NSG rules
    - **Automation** -- Apply Azure CLI, PowerShell, ARM template, Bicep, or Terraform guidance
 
 2. **Gather context** -- Number of VNets, regions, subscriptions, traffic patterns, compliance requirements, existing ExpressRoute or VPN
@@ -36,7 +47,7 @@ This skill covers Azure Virtual Network (VNet) networking. Areas of expertise in
 
 4. **Recommend** -- Provide actionable guidance with Azure CLI examples, portal paths, or IaC snippets
 
-5. **Verify** -- Suggest validation steps (Network Watcher, NSG Flow Logs, effective routes)
+5. **Verify** -- Suggest validation steps (Network Watcher, VNet flow logs, effective routes)
 
 ## VNet Design
 
@@ -44,7 +55,7 @@ This skill covers Azure Virtual Network (VNet) networking. Areas of expertise in
 
 - VNets support one or more IPv4/IPv6 address spaces
 - Subnets subdivide the VNet address space -- cannot overlap
-- Azure reserves 5 IPs per subnet (.0, .1, .2, .3, .255)
+- Azure reserves 5 IPs per subnet (the first four addresses and the last)
 - Non-overlapping CIDRs required for VNet peering
 
 ### Dedicated Subnets
@@ -56,7 +67,7 @@ Azure requires dedicated subnets for certain services:
 | Azure Firewall | AzureFirewallSubnet | /26 |
 | VPN Gateway | GatewaySubnet | /27 (recommended /26) |
 | Azure Bastion | AzureBastionSubnet | /26 |
-| Azure Route Server | RouteServerSubnet | /27 |
+| Azure Route Server | RouteServerSubnet | /26 |
 | Azure Application Gateway | Dedicated (any name) | /24 recommended |
 
 ### Subnet Architecture
@@ -128,17 +139,20 @@ NSG Rule: Deny * -> DBServers:*
 
 ## Azure Firewall
 
-### Standard vs Premium
+### SKU Comparison
 
-| Feature | Standard | Premium |
-|---|---|---|
-| L3/L4 filtering | Yes | Yes |
-| FQDN filtering | Yes (HTTP/S) | Yes |
-| Threat intelligence | Alert only | Alert + Deny |
-| TLS inspection | No | Yes (MITM with CA cert) |
-| IDPS | No | Yes (58,000+ signatures) |
-| URL filtering | No (FQDN only) | Yes (full URL path) |
-| Web categories | No | Yes (content filtering) |
+| Feature | Basic | Standard | Premium |
+|---|---|---|---|
+| L3/L4 stateful filtering | Yes | Yes | Yes |
+| Application FQDN filtering (HTTPS SNI, SQL) | Yes | Yes | Yes |
+| Network-level FQDN filtering, DNS proxy | No | Yes | Yes |
+| Threat intelligence | Alert only | Alert and Deny | Alert and Deny |
+| Web categories | No | Yes | Yes |
+| URL filtering (full path), outbound TLS inspection | No | No | Yes |
+| IDPS (67,000+ signatures) | No | No | Yes |
+| Throughput | Up to 250 Mbps | Up to 30 Gbps | Up to 100 Gbps |
+
+Inbound TLS termination is done with Application Gateway, not the firewall.
 
 ### Deployment Pattern
 
@@ -163,7 +177,7 @@ Spoke VNets:
 - **Alert mode**: Log matching signatures, do not block
 - **Alert and Deny mode**: Block matching traffic and log
 - Private IP ranges: Configure which source CIDRs are considered internal
-- Signature management: enable/disable individual signatures, import custom signatures
+- Signature management: override the mode of individual signatures (Disabled, Alert, Alert and Deny)
 
 ## Virtual WAN (vWAN)
 
@@ -214,16 +228,17 @@ Force all traffic (private and/or internet) through Azure Firewall or NVA:
 ### Circuit and Peering
 
 - **Circuit**: Ordered through connectivity provider (AT&T, Equinix, etc.)
-- **Bandwidth**: 50 Mbps to 100 Gbps
+- **Bandwidth**: 50 Mbps to 10 Gbps through providers; up to 400 Gbps with ExpressRoute Direct
 - **Peering types**: Azure Private (VNets), Microsoft Peering (M365, Dynamics)
 - **ExpressRoute Gateway**: Deployed in GatewaySubnet; connects VNet to circuit
-- **Gateway SKUs**: Standard, HighPerformance, UltraPerformance, ErGw1-3AZ (zone-redundant)
+- **Gateway SKUs**: Standard, HighPerformance, UltraPerformance, ErGw1-3Az (zone-redundant), ErGwScale (scale units)
 
 ### FastPath
 
 - Bypasses ExpressRoute Gateway for data plane traffic
 - Traffic goes directly from circuit to VNet (lower latency, higher throughput)
-- Requires UltraPerformance or ErGw3AZ gateway SKU
+- Requires UltraPerformance, ErGw3Az, or ErGwScale with at least 10 scale units (Virtual WAN: ExpressRoute gateway with at least 5 scale units)
+- Provider circuits support FastPath to the hub VNet for IPv4; peering, UDR and Private Link over FastPath need ExpressRoute Direct
 - Control plane still uses the gateway
 
 ### Global Reach
@@ -239,7 +254,7 @@ Force all traffic (private and/or internet) through Azure Firewall or NVA:
 
 - NIC with private IP in your VNet pointing to a PaaS service
 - Supported services: Storage, SQL Database, Key Vault, Cosmos DB, App Service, ACR, etc.
-- Disables public access to the PaaS resource when private endpoint is configured
+- Does not necessarily restrict public network access: disable it or restrict it on the PaaS resource explicitly
 - DNS: Private DNS Zone maps service FQDN to private endpoint IP
 
 ### DNS Configuration
@@ -254,7 +269,7 @@ Private DNS Zone: privatelink.blob.core.windows.net
 ```
 
 - Link Private DNS Zone to VNets that need to resolve private endpoint
-- On-premises DNS: configure conditional forwarder for `privatelink.*.core.windows.net` to Azure DNS (168.63.129.16) via DNS proxy in Azure
+- On-premises DNS: conditionally forward the public zone (`blob.core.windows.net`, not the `privatelink.` zone) to Azure DNS Private Resolver or a DNS forwarder in Azure, which queries 168.63.129.16
 
 ### Private Link Service
 
@@ -269,7 +284,7 @@ Private DNS Zone: privatelink.blob.core.windows.net
 - NVA advertises routes to Route Server; Route Server injects them into VNet effective routes
 - Eliminates manual UDR management for dynamic routing scenarios
 - Supports branch-to-branch via NVA with ECMP
-- Deployed in RouteServerSubnet (/27)
+- Deployed in RouteServerSubnet (/26 or larger); up to 16 BGP peers, 4,000 routes per peer (exceeding it drops the session)
 
 ## Troubleshooting Tools
 
@@ -291,18 +306,18 @@ az network nic show-effective-route-table --resource-group <rg> --name <nic-name
 az network nic list-effective-nsg --resource-group <rg> --name <nic-name>
 ```
 
-### NSG Flow Logs
+### VNet Flow Logs
 
 ```bash
-# Enable NSG Flow Logs
 az network watcher flow-log create \
+  --location <region> \
   --resource-group <rg> \
-  --nsg <nsg-name> \
-  --storage-account <storage-id> \
-  --enabled true \
-  --format JSON \
-  --log-version 2
+  --name <flow-log-name> \
+  --vnet <vnet-name> \
+  --storage-account <storage-id>
 ```
+
+Add `--traffic-analytics true --workspace <workspace>` for Traffic Analytics. Migrate existing NSG flow logs before 30 September 2027.
 
 ## Common Pitfalls
 
@@ -312,11 +327,11 @@ az network watcher flow-log create \
 
 3. **Private DNS Zone not linked** -- Creating a Private Endpoint without linking the Private DNS Zone to the consumer VNet causes DNS resolution to return the public IP instead of the private endpoint IP.
 
-4. **Azure Firewall Premium in vWAN** -- Secured Virtual Hubs support Azure Firewall Standard but not Premium. For Firewall Premium, deploy in a spoke VNet connected to the hub.
+4. **Secured hub firewall SKU change** -- A secured virtual hub can run Azure Firewall Premium. Upgrading from Standard causes some downtime, so plan a maintenance window.
 
 5. **VNet peering non-transitivity** -- VNet-A peered to Hub and VNet-B peered to Hub does not mean A can reach B. Enable "Allow Gateway Transit" on hub and "Use Remote Gateway" on spokes, with UDRs pointing to the hub NVA/Firewall.
 
-6. **ExpressRoute Gateway bottleneck** -- Standard and HighPerformance gateway SKUs have limited throughput. Use ErGw3AZ for high-throughput workloads and enable FastPath to bypass the gateway for data plane traffic.
+6. **ExpressRoute Gateway bottleneck** -- Standard and HighPerformance gateway SKUs have limited throughput. Use ErGw3Az or ErGwScale for high-throughput workloads and enable FastPath to bypass the gateway for data plane traffic.
 
 7. **Service Endpoint vs Private Endpoint confusion** -- Service Endpoints route traffic to PaaS over the Azure backbone but the PaaS resource still has a public IP. Private Endpoints give PaaS a private IP in your VNet. For security-sensitive workloads, use Private Endpoints.
 

@@ -14,7 +14,7 @@ Ansible is agentless: what it stores lives on the controller (or AWX/AAP), not o
 
 - **network_cli** (SSH): `ssh_type` choices `libssh`, `paramiko`, `auto` (default). `auto` uses ansible-pylibssh if installed, otherwise Paramiko. The `paramiko` choice is deprecated "and will be removed in a release after 2028-02-01". Set with `ansible_network_cli_ssh_type`, `ANSIBLE_NETWORK_CLI_SSH_TYPE` or `[persistent_connection] ssh_type`. The page exposes no KEX/cipher options: the SSH library's defaults and the device's offer decide.
 - **Host key checking**: `host_key_checking` defaults to `true`. Never set it to false outside a lab.
-- **netconf**: SSH (port 830) through ncclient, which uses Paramiko.
+- **netconf**: SSH (port 830) through ncclient, which uses Paramiko by default; `ansible_netconf_libssh: true` selects libssh.
 - **httpapi**: HTTPS when `ansible_httpapi_use_ssl: true`; otherwise plaintext HTTP. Keep `ansible_httpapi_validate_certs` true in production; TLS is negotiated by the controller's Python/OpenSSL build.
 - AWX/AAP controller-to-node and API channels are covered by the `ansible` skill (devops plugin).
 

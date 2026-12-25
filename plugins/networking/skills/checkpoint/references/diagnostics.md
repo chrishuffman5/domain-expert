@@ -6,7 +6,7 @@
 Default shell on Gaia OS. Provides structured commands for OS-level configuration and status. Prompt: `hostname>`
 
 ### Expert Mode (Bash)
-Enter via `expert` command from clish. Full Linux bash shell for advanced commands (cpstat, fw, fwaccel, etc.). Prompt: `[Expert@hostname]#`
+Enter via `expert` command from clish. Full Linux bash shell for advanced commands (cpstat, fw, fwaccel, etc.). R82.20 deprecates Expert mode: make configuration changes through Gaia Portal, Clish or the REST API. Prompt: `[Expert@hostname]#`
 
 ## cpstat -- Component Status
 
@@ -198,10 +198,10 @@ POST /web_api/logout               # End session
 
 ### API Best Practices
 - Always publish before install-policy
-- Use `"version": "1.8"` in payload for API version pinning
+- Pin the API version in the URL path (`/web_api/v<version>/<command>`)
 - Batch operations with `payload` arrays for efficiency
 - Use `task-id` for async operations (install-policy returns task-id)
-- Swagger spec: `https://<mgmt-ip>/api/swagger.json`
+- API reference: `https://sc1.checkpoint.com/documents/latest/APIs/`
 
 ## System-Level Diagnostics
 

@@ -12,14 +12,14 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 | ESP (AES-GCM, ChaCha20-Poly1305) | Symmetric | Grover only; AES-256 keeps 128-bit PQ margin | Use 256-bit keys |
 | IKEv1 | DH, no extension mechanism | HNDL with no PQ path | Retire |
 
-## Standards status (as of 2026-12-04)
+## Standards status (as of December 2026)
 
 | Mechanism | Document | Status | What it does |
 |---|---|---|---|
 | Post-quantum preshared keys (PPK) | RFC 8784 (2020) | Proposed Standard | Mixes an out-of-band symmetric PPK into SKEYSEED derivation; quantum-resistant if PPK is high-entropy; no new KEM needed |
 | IKE_INTERMEDIATE exchange | RFC 9242 (2022) | Proposed Standard | Extra exchange between IKE_SA_INIT and IKE_AUTH so large PQ payloads can use IKE fragmentation (RFC 7383) |
 | Multiple key exchanges | RFC 9370 (2023) | Proposed Standard | Up to 7 "Additional Key Exchange" transforms (ADDKE1..ADDKE7) negotiated alongside the classical group; key material is chained, so the result is at least as strong as the strongest exchange |
-| ML-KEM for IKEv2 | draft-ietf-ipsecme-ikev2-mlkem-09 (July 2026) | Internet-Draft, **not yet an RFC** | Defines Transform Type 4 IDs **35 = ML-KEM-512, 36 = ML-KEM-768, 37 = ML-KEM-1024**; ML-KEM-768/1024 SHOULD NOT be in IKE_SA_INIT over UDP (no fragmentation there), so carry them as additional key exchanges in IKE_INTERMEDIATE; standalone ML-KEM allowed in CREATE_CHILD_SA rekeys |
+| ML-KEM for IKEv2 | draft-ietf-ipsecme-ikev2-mlkem-09 (July 2026) | Internet-Draft in the RFC Editor queue, **no RFC number yet** | Defines Transform Type 4 IDs **35 = ML-KEM-512, 36 = ML-KEM-768, 37 = ML-KEM-1024**; ML-KEM-768/1024 SHOULD NOT be in IKE_SA_INIT over UDP (no fragmentation there), so carry them as additional key exchanges in IKE_INTERMEDIATE; standalone ML-KEM allowed in CREATE_CHILD_SA rekeys |
 | ML-DSA / SLH-DSA IKEv2 authentication | IETF drafts using RFC 7427 signature auth | Draft | PQ signatures for IKE_AUTH |
 | NIST FIPS 203 / 204 / 205 | ML-KEM / ML-DSA / SLH-DSA | Final (Aug 2024) | Algorithm standards |
 | NSA CNSA 2.0 | ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 | Policy | VPN/network equipment: support and prefer CNSA 2.0 by 2026, exclusively by 2030 |
@@ -36,7 +36,8 @@ Drift corrected in this skill: the earlier "CNSA 2.0 by 2033" date does not appl
 | PAN-OS | 11.1+ | 11.2+ (up to 7 rounds) | Not documented | See `panos` skill |
 | FortiOS | `ppk` option | 7.6.1+ (`addke1`..`addke7`) | ML-DSA/SLH-DSA 8.0 | See `fortios` skill |
 | Check Point, Sophos and others | -- | -- | -- | Outside this skill's platform scope: see the `checkpoint` and `sophos-firewall` skills |
-| strongSwan | Yes (`ppk_id`, `ppk_required` in swanctl.conf) [UNVERIFIED keyword spelling] | 6.0+ (the `ml` ML-KEM plugin is new in 6.0; the OpenSSL backend supports ML-KEM since 6.0.2): up to seven `keX_` prefixed proposals (X = 1..7, e.g. `x25519-ke1_mlkem768`), keywords `mlkem512`/`mlkem768`/`mlkem1024` (IANA 35/36/37) | -- | ML-KEM from the `ml` plugin or the Botan, wolfSSL, OpenSSL/AWS-LC plugins; `keX_none` makes a round optional |
+| strongSwan | Yes (`ppk_id`, `ppk_required` in swanctl.conf; `secrets.ppk<suffix>`) | 6.0+ (the `ml` ML-KEM plugin is new in 6.0; the OpenSSL backend supports ML-KEM since 6.0.2): up to seven `keX_` prefixed proposals (X = 1..7, e.g. `x25519-ke1_mlkem768`), keywords `mlkem512`/`mlkem768`/`mlkem1024` (IANA 35/36/37) | ML-DSA via plugins in 6.2.0 | ML-KEM from the `ml` plugin or the Botan, wolfSSL, OpenSSL/AWS-LC plugins; `keX_none` makes a round optional |
+| libreswan | Yes | 5.4+ (ML-KEM-768 in IKE_SA_INIT and IKE_INTERMEDIATE) | -- | Use 5.4.2 or later (CVE-2026-115846) |
 
 ## Configuration
 
@@ -112,7 +113,7 @@ PAN-OS, FortiOS, Check Point, ASA/FTD: see the vendor skills; each has its own `
 
 ## Gaps and roadmap
 
-- ML-KEM IKEv2 transform IDs 35/36/37 come from the Internet-Draft; re-check when the RFC is published.
+- ML-KEM IKEv2 transform IDs 35/36/37 come from the draft awaiting RFC publication.
 - PQ signature authentication for IKEv2 remains draft; vendor support is sparse (IOS XE 26.2, FortiOS 8.0).
 - Vendors that shipped Kyber before FIPS 203 (e.g. FortiOS `kyber*` values; Check Point: see the `checkpoint` skill) do not interoperate with ML-KEM peers.
 
@@ -124,6 +125,7 @@ PAN-OS, FortiOS, Check Point, ASA/FTD: see the vendor skills; each has its own `
 - https://docs.fortinet.com/document/fortigate/8.0.0/new-features/316673 (fetched 2026-12-04)
 - https://docs.strongswan.org/docs/latest/config/proposals.html (fetched 2026-12-05)
 - https://docs.strongswan.org/docs/6.0/news/whatsNew.html (fetched 2026-12-05)
+- https://github.com/strongswan/strongswan/blob/6.2.0/NEWS , https://github.com/libreswan/libreswan/blob/v5.4.2/CHANGES (checked 2026-12-25)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (fetched 2026-12-04)
 - https://www.rfc-editor.org/rfc/rfc8784 , https://www.rfc-editor.org/rfc/rfc9242 , https://www.rfc-editor.org/rfc/rfc9370 (IETF)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)

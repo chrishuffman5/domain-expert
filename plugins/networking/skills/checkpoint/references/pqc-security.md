@@ -23,7 +23,8 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 | PQC-only mode (drop tunnel if peer will not do PQC) | R82, via Management API | Default is hybrid with classical fallback |
 | PPK (RFC 8784) | Not documented | No vendor statement found |
 | Hybrid `X25519MLKEM768` in HTTPS Inspection | R82.10 | Per R82.10 What's New (fetched 2026-12-05); which leg(s) (client, server or both) not stated |
-| PQC in SIC, management TLS | Not documented in the R82/R82.10 release notes | No vendor statement found |
+| Post-quantum key exchange for SIC | R82.20 | Established SIC relationships, backward compatible; algorithm not named |
+| PQC in management TLS (Portal, API) | Not documented | No vendor statement found |
 | ML-DSA / SLH-DSA certificates | Not documented | No vendor statement found as of 2026-12-04 |
 
 Drift note: earlier text in this skill described R82 PQC as "NIST-certified Kyber". Kyber is the pre-standard round-3 algorithm; the NIST standard is ML-KEM (FIPS 203), which Check Point added in R82 JHF Take 41. Prefer ML-KEM.
@@ -73,10 +74,12 @@ See sk184080 for gateway compatibility and behaviour in mixed Kyber/ML-KEM envir
 ## Gaps and roadmap
 
 - No PPK (RFC 8784) or PQ signature (ML-DSA) support documented for IKE.
-- Remote Access VPN clients and management-plane PQC are not documented in R82/R82.10 release notes as of 2026-12-05. HTTPS Inspection gained hybrid `X25519MLKEM768` in R82.10 (corrected 2026-12-05; earlier text said undocumented).
+- Remote Access VPN client and management TLS PQC are not documented as of December 2026. SIC gains post-quantum key exchange in R82.20; HTTPS Inspection gained hybrid `X25519MLKEM768` in R82.10.
 - ML-KEM for IKEv2 is an IETF draft (draft-ietf-ipsecme-ikev2-mlkem-09), not yet an RFC.
 
 ## Sources
+
+- https://sc1.checkpoint.com/documents/R82.20/WebAdminGuides/EN/CP_R82.20_RN/CP_R82.20_ReleaseNotes.pdf (fetched 2026-12-25; PQ key exchange for SIC)
 
 - https://sc1.checkpoint.com/documents/R82/WebAdminGuides/EN/CP_R82_SitetoSiteVPN_AdminGuide/Content/Topics-VPNSG/Quantum-Safe-Key-Exchange.htm (fetched 2026-12-04)
 - https://sc1.checkpoint.com/documents/R82.10/WebAdminGuides/EN/CP_R82.10_RN/Content/Topics-RN/Whats-New.htm (fetched 2026-12-05; HTTPS Inspection X25519MLKEM768, S2S ML-KEM, ICA RSA 3072 default)

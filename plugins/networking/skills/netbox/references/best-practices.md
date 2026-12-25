@@ -120,31 +120,34 @@ Before creating custom fields, consider:
 ```yaml
 plugin: netbox.netbox.nb_inventory
 api_endpoint: https://netbox.example.com
-token: "{{ lookup('env', 'NETBOX_TOKEN') }}"
+token:
+  type: Bearer
+  value: "{{ lookup('env', 'NETBOX_TOKEN') }}"
 config_context: true
+flatten_config_context: true
 group_by:
-  - device_roles       # Groups: router, switch, firewall
-  - sites              # Groups: NYC-DC1, LAX-OFFICE
-  - platforms          # Groups: cisco_ios, arista_eos
-  - regions            # Groups: Americas, EMEA
+  - device_roles       # Groups: device_roles_router, ...
+  - sites              # Groups: sites_nyc_dc1, ...
+  - platforms          # Groups: platforms_ios_xe, ...
+  - region             # Groups named by region slug
 query_filters:
   - status: active
   - has_primary_ip: true
 compose:
-  ansible_host: primary_ip4.address | ansible.utils.ipaddr('address')
   ansible_network_os: >-
-    {%- if platform.slug == 'ios-xe' -%}cisco.ios.ios
-    {%- elif platform.slug == 'nxos' -%}cisco.nxos.nxos
-    {%- elif platform.slug == 'eos' -%}arista.eos.eos
-    {%- elif platform.slug == 'junos' -%}junipernetworks.junos.junos
-    {%- endif -%}
+    {{ {'ios-xe': 'cisco.ios.ios',
+        'nxos': 'cisco.nxos.nxos',
+        'eos': 'arista.eos.eos',
+        'junos': 'junipernetworks.junos.junos'}.get(platforms[0] | default(''), '') }}
 ```
 
 **Key points:**
-- `config_context: true` exposes NetBox config contexts as host variables
-- `compose` maps NetBox fields to Ansible variables
+- The plugin sets `ansible_host` from the primary IP, and `primary_ip4` is already a bare address string
+- With the default `plurals: true`, `platforms`, `sites` and `device_roles` are one-element lists of slugs
+- Without `flatten_config_context`, config context is exposed as `config_context[0]`
 - `group_by` creates Ansible groups from NetBox attributes
-- Platform slug maps to `ansible_network_os` for connection plugin selection
+- The NetBox platform model has no `napalm_driver` field; map the platform slug instead
+- `junipernetworks.junos` is no longer part of the Ansible package from version 14; install it explicitly or use `juniper.device` (see the `ansible-network` skill)
 
 ### NetBox as Terraform Data Source
 
@@ -152,7 +155,7 @@ compose:
 data "http" "netbox_prefixes" {
   url = "${var.netbox_url}/api/ipam/prefixes/?site=NYC&role=server"
   request_headers = {
-    Authorization = "Token ${var.netbox_token}"
+    Authorization = "Bearer ${var.netbox_token}"
   }
 }
 
@@ -164,7 +167,7 @@ locals {
 # Create ACI bridge domains from NetBox prefix data
 resource "aci_bridge_domain" "server_bds" {
   for_each  = local.prefix_map
-  tenant_dn = aci_tenant.prod.id
+  parent_dn = aci_tenant.prod.id
   name      = "${replace(each.key, "/", "_")}_BD"
 }
 ```
@@ -177,7 +180,7 @@ Periodically compare NetBox data against actual device state:
 import pynetbox
 from netmiko import ConnectHandler
 
-nb = pynetbox.api("https://netbox.example.com", token="token")
+nb = pynetbox.api("https://netbox.example.com", token="nbt_<key>.<token>")
 
 # Get devices from NetBox
 devices = nb.dcim.devices.filter(site="nyc", status="active", role="switch")

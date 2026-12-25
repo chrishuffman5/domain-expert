@@ -28,6 +28,8 @@ Azure DNS uses a globally distributed anycast network:
 | SRV | Service locator | No alias |
 | TXT | Text (SPF, DKIM, verification) | No alias |
 | CAA | Certificate authority authorization | No alias |
+| NAPTR | Naming authority pointer | No alias |
+| DS, TLSA | DNSSEC-signed zones only | No alias |
 
 ### Alias Records
 
@@ -40,7 +42,7 @@ Azure DNS uses a globally distributed anycast network:
 ```
 
 Supported alias targets:
-- Azure Public IP (A/AAAA)
+- Azure Public IP, Standard SKU (A/AAAA)
 - Azure Traffic Manager profile (A/AAAA/CNAME)
 - Azure CDN endpoint (A/AAAA/CNAME)
 - Azure Front Door (A/AAAA/CNAME)
@@ -49,8 +51,9 @@ Supported alias targets:
 Key properties:
 - Zone apex support (solves CNAME-at-apex limitation)
 - Auto-updating: IP changes on target resource reflected automatically
-- No TTL override: TTL inherited from target resource
-- Free queries to Azure resource targets (no per-query charge for alias)
+- TTL is the one set on the DNS record set
+- No additional billing for alias records
+- For new Traffic Manager configurations, prefer Traffic Manager Linked Records (no `trafficmanager.net` hop, TTL from the profile, works with DNSSEC)
 
 ### DNSSEC
 
@@ -86,7 +89,7 @@ Zone ──► Azure DNSSEC Signing ──► Signed responses
 ```
 
 - A private zone can be linked to multiple VNets
-- Auto-registration creates A records for VMs automatically (one VNet per zone max)
+- Auto-registration creates A records for VMs automatically (a VNet registers into only one zone; a zone accepts up to 100 registration links)
 - Resolution-only links allow DNS queries without auto-registration
 - Cross-subscription linking supported (with appropriate RBAC)
 
@@ -94,9 +97,10 @@ Zone ──► Azure DNSSEC Signing ──► Signed responses
 
 When enabled on a VNet link:
 - New VMs: A record created automatically (`vm-name.zone-name`)
-- Deleted VMs: A record removed automatically
+- Stopped or deleted VMs: A record removed automatically
 - NIC IP changes: A record updated automatically
 - Only one auto-registration link per VNet
+- Virtual machines only; no PTR records
 
 ### Private Endpoint DNS Integration
 
@@ -157,7 +161,6 @@ Without private DNS zone, the public IP is returned instead.
 - On-prem DNS servers conditionally forward specific zones to this IP
 - Resolves using Azure Private DNS zones linked to the resolver's VNet
 - Supports up to 10,000 queries per second per endpoint
-- High availability: zone-redundant deployment
 
 ### Outbound Endpoint
 
@@ -170,8 +173,11 @@ Without private DNS zone, the public IP is returned instead.
 
 - Container for forwarding rules
 - Each rule: domain name pattern → target DNS server IP(s)
-- Up to 1,000 rules per ruleset
-- Up to 2 rulesets per outbound endpoint
+- Up to 1,000 rules per ruleset, 6 target DNS servers per rule
+- Up to 2 rulesets per outbound endpoint, 2 outbound endpoints per ruleset
+- Up to 500 VNet links per ruleset (same region); a VNet links to one ruleset
+- Limits per subscription/resolver: 15 resolvers per subscription, 1 per VNet, 5 inbound and 5 outbound endpoints
+- Does not support ExpressRoute FastPath
 - Ruleset can be linked to multiple VNets
 - Most specific domain match wins
 
@@ -180,7 +186,7 @@ Without private DNS zone, the public IP is returned instead.
 **Pattern 1: On-Premises to Azure Private Endpoints**
 ```
 On-prem client → On-prem DNS
-  → Conditional forwarder: *.privatelink.database.windows.net → 10.0.1.4
+  → Conditional forwarder: database.windows.net (public zone) → 10.0.1.4
   → Inbound Endpoint resolves via linked Private DNS zone
   → Returns: 10.0.1.5 (private endpoint IP)
 ```
@@ -228,7 +234,7 @@ Traffic Manager is DNS-only -- no data plane proxy. Client connects directly to 
 - Use case: canary deployments, gradual migration
 
 **Performance:**
-- Route to closest endpoint (measured by DNS resolution latency)
+- Route to the lowest-latency endpoint, using an Internet Latency Table keyed on the recursive resolver's source IP
 - Azure maintains latency tables for client IP ranges
 - Use case: multi-region low-latency
 
@@ -241,17 +247,17 @@ Traffic Manager is DNS-only -- no data plane proxy. Client connects directly to 
 - Use case: enterprise network-based routing
 
 **Multivalue:**
-- Return up to 8 healthy endpoint IPs
+- Return healthy endpoint IPs, up to a configured maximum (at most 10); endpoints must be external IPv4/IPv6 addresses
 - Client performs random selection
 - Use case: simple client-side load balancing
 
 ### Health Probes
 
-- HTTP/HTTPS: check status code (200) and optional body content match
+- HTTP/HTTPS: GET request; 200 by default or configured expected status code ranges
 - TCP: check port connectivity
-- Custom headers supported for host-based routing
-- Probe interval: 10-30 seconds
-- Tolerated failures: 0-9 consecutive failures before marking unhealthy
+- Custom headers (up to 8) supported for host-based routing
+- Probe interval: 30 seconds (default) or 10 seconds (fast)
+- Tolerated failures: 0-9 (default 3)
 - Nested profiles: child profile health aggregated into parent
 
 ### Nesting
@@ -286,10 +292,7 @@ Azure VM ──► Azure Firewall (DNS Proxy) ──► Custom DNS / Azure DNS
 
 ### FQDN-Based Rules
 
-DNS proxy is **required** for:
-- Network rules with FQDN targets (e.g., allow TCP 443 to `*.database.windows.net`)
-- Application rules with FQDN targets
-- Without DNS proxy, Azure Firewall cannot resolve FQDNs in rules
+DNS proxy is **required** for FQDN targets in network rules (e.g., allow TCP 1433 to `myserver.database.windows.net`). Without it, FQDN filtering in network rules is unavailable.
 
 ### DNS Logging
 

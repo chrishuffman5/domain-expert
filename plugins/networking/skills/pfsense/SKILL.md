@@ -6,7 +6,13 @@ license: MIT
 
 # pfSense
 
-This skill covers pfSense (Plus and CE) across all supported versions (CE 2.7.x/2.8.x, Plus 24.x/25.x). Areas of expertise include:
+This skill covers pfSense Plus and pfSense CE.
+
+As of December 2026 the current releases are pfSense Plus 26.07.2 and pfSense CE 2.9.2 (both 2026-11-19). Plus 26.03.x and earlier and CE 2.8.x and earlier are listed as unsupported. 26.10 has published release notes but is listed as a future release; confirm its status on the [versions page](https://docs.netgate.com/pfsense/en/latest/releases/versions.html) before quoting it as available.
+
+**IKEv1 is deprecated** and Netgate states it will be removed within the next year; tunnels still using it then (including Xauth and L2TP/IPsec mobile) will stop working. Migrate to IKEv2.
+
+Areas of expertise:
 
 - FreeBSD base OS and pf (packet filter) firewall engine
 - WebGUI administration, dashboard customization, diagnostics
@@ -16,7 +22,7 @@ This skill covers pfSense (Plus and CE) across all supported versions (CE 2.7.x/
 - NAT (port forward, outbound, 1:1, reflection)
 - CARP high availability with pfsync state synchronization
 - VPN (OpenVPN, WireGuard, IPsec with strongSwan)
-- Package ecosystem (pfBlockerNG, Suricata, Snort, HAProxy, Squid)
+- Package ecosystem (pfBlockerNG, Suricata, Snort, HAProxy, FRR, WireGuard; Squid is deprecated)
 - Traffic shaping (ALTQ, limiters/dummynet)
 - VLAN trunking and inter-VLAN routing
 - Netgate hardware platforms
@@ -30,7 +36,7 @@ This skill covers pfSense (Plus and CE) across all supported versions (CE 2.7.x/
    - **VPN** -- OpenVPN, WireGuard, or IPsec configuration
    - **Package configuration** -- pfBlockerNG, Suricata, Snort, HAProxy
 
-2. **Identify edition and version** -- pfSense Plus vs CE matters. Plus gets features first, runs on Netgate hardware, has commercial support. CE is community-supported.
+2. **Identify edition and version** -- pfSense Plus vs CE matters. Plus uses year.month numbers (26.07), ships on Netgate appliances and has commercial support; CE (2.9.x) is community-supported.
 
 3. **Load context** -- Read the reference file for deep knowledge.
 
@@ -58,7 +64,7 @@ pfSense builds on FreeBSD, using **pf (packet filter)** as the underlying firewa
 - Each interface tab shows only rules for that interface
 
 ### Rule Components
-- **Source/Destination** -- Single host, alias (group), network, FQDN (resolved at rule load)
+- **Source/Destination** -- Single host, alias (group), network; FQDNs go in aliases and are re-resolved periodically
 - **Aliases** -- Named groups of IPs, networks, or ports; single alias reference in rules; updated via WebGUI, API, or URL table import
 - **Service/Port** -- Individual port, port range, or alias
 - **Schedule** -- Apply rules during defined time windows
@@ -94,8 +100,8 @@ Four modes:
 
 ### NAT Reflection
 - Allows internal hosts to reach port forwards using the external IP/FQDN
-- Modes: NAT+proxy, Pure NAT (pf), Disabled
-- NAT+proxy is most compatible; Pure NAT is more efficient
+- Modes: Pure NAT (pf only; TCP, UDP and other protocols), NAT+Proxy (proxy daemon; TCP only, ranges under 500 ports), Disabled
+- Prefer Pure NAT, or split DNS; use NAT+Proxy only when Pure NAT fails
 
 ## VPN
 
@@ -107,13 +113,13 @@ Four modes:
 - IPv4/IPv6 dual-stack tunnels
 
 ### WireGuard
-- Built into pfSense Plus; modern crypto (Curve25519, ChaCha20-Poly1305, BLAKE2s)
+- Installed as a package on Plus and CE; modern crypto (Curve25519, ChaCha20-Poly1305, BLAKE2s)
 - Site-to-site and road warrior modes
 - Lower CPU overhead and faster handshake than OpenVPN
-- GUI and API managed; peers treated as firewall aliases
+- Configured under VPN > WireGuard
 
 ### IPsec (strongSwan)
-- IKEv1 (aggressive/main mode) and IKEv2
+- IKEv2 (IKEv1 is deprecated; do not build new IKEv1 tunnels)
 - PSK or certificate (EAP, RSA) authentication
 - Phase 1 / Phase 2 fully configurable from WebGUI
 - Mobile IPsec for iOS/Android/Windows native clients
@@ -151,33 +157,31 @@ Four modes:
 - Customizable block page; Python-based v3 with performance improvements
 
 ### Suricata
-- Full IDS/IPS; inline mode (blocks) or IDS mode (alerts)
-- Rules: Emerging Threats, Snort Community, custom
+- IDS (alerts) or blocking; inline IPS mode depends on NIC driver support
+- Rules: Emerging Threats, Snort rulesets, custom
 - EVE JSON logging for SIEM integration
-- Per-interface assignment; multiple instances
+- Per-interface instances
 
 ### Snort
-- Alternative IDS/IPS; NFQUEUE inline or promiscuous mode
-- Older but widely supported rule ecosystem
+- Alternative IDS/IPS; alert only, or block offending hosts
+- Rulesets: Snort GPLv2 Community, Snort Subscriber, Emerging Threats
 
 ### HAProxy
 - L7 load balancer and reverse proxy
 - SSL termination, ACL-based routing, health checks, sticky sessions
 - Common for publishing internal services with TLS
 
-### Squid
-- HTTP/HTTPS caching proxy
-- SSL inspection (bump) for HTTPS visibility
-- SquidGuard for URL categorization
-- WCCP for transparent proxy
+### Squid, SquidGuard, Lightsquid (deprecated)
+- Deprecated on Plus and CE because of unfixed upstream vulnerabilities; they will stop working in future major releases
+- Never deploy them anew; recommend uninstalling and moving proxy or URL filtering elsewhere
 
 ## Traffic Shaping
 
 ### ALTQ (Legacy)
 - BSD-native queuing: HFSC, PRIQ, CBQ, FAIRQ
 - Per-interface; flow classification via firewall rules with assigned queues
-- **Limitation**: Does not work with multi-queue NICs or LAGG
-- Best for simple QoS on single-queue interfaces
+- **Limitation**: needs a NIC driver with ALTQ support (also VLAN and IPsec interfaces)
+- Use limiters where the driver lacks ALTQ
 
 ### Limiters (dummynet)
 - Per-connection or per-IP bandwidth caps
@@ -195,15 +199,13 @@ Four modes:
 
 ## Netgate Hardware
 
-| Model | Target | Key Specs |
-|---|---|---|
-| 1100 / 2100 | SOHO/Branch | ARM-based; fanless |
-| 4100 | SMB | Intel; 2.5 GbE ports |
-| 6100 | Mid-range | Intel; 10 GbE SFP+ |
-| 7100 / 8200 | Enterprise | Multi-core x86; SFP+ |
-| 1537 / 1541 | DC edge | Dual PSU; up to 25 GbE |
+| Status (December 2026) | Models |
+|---|---|
+| Sold | 1100, 2100 (Base/MAX), 4200 MAX, 5200, 6100, 8200 MAX, 8300 |
+| Past end-of-sale, end-of-life 2027-06-15 | 1537, 1541 |
+| End-of-life | 3100, 4100 (2026-12-14), 5100, 7100 |
 
-All ship pre-loaded with pfSense Plus; Netgate Global Support available.
+Check the [product lifecycle page](https://www.netgate.com/support/product-lifecycle) and the Netgate store for ports and current status. Appliances ship with pfSense Plus.
 
 ## Diagnostics
 
@@ -238,13 +240,13 @@ All ship pre-loaded with pfSense Plus; Netgate Global Support available.
 
 1. **Rules on wrong interface** -- pf evaluates rules on the interface where traffic enters. Inbound internet traffic matches WAN rules, not LAN rules.
 
-2. **Alias not updating** -- FQDN aliases resolve at rule load time. URL table aliases update on schedule. If IP changed, force alias update or use URL table.
+2. **Alias not updating** -- FQDN aliases are re-resolved on an interval and URL table aliases update on schedule. If an IP changed, force an alias update or check the resolver.
 
-3. **NAT reflection not working** -- Must be enabled per port forward AND system-wide (System > Advanced > Firewall & NAT). Use NAT+proxy mode for broadest compatibility.
+3. **NAT reflection not working** -- Enable it under System > Advanced > Firewall & NAT. Use Pure NAT (with automatic outbound NAT for reflection when client and server share a subnet), or split DNS.
 
 4. **CARP without dedicated sync interface** -- pfsync over production interfaces causes state corruption risk. Always use a dedicated crossover cable or VLAN.
 
-5. **ALTQ on multi-queue NIC** -- ALTQ does not work with multi-queue NICs. Use limiters (dummynet) instead, or disable multi-queue in NIC settings.
+5. **ALTQ on an unsupported NIC** -- ALTQ needs driver support. Use limiters (dummynet) instead.
 
 6. **Package conflicts** -- Running both Suricata and Snort on the same interface causes conflicts. Choose one IDS/IPS per interface.
 
@@ -256,12 +258,12 @@ All ship pre-loaded with pfSense Plus; Netgate Global Support available.
 Cite and fetch only these domains for pfSense; anything else needs owner vetting.
 - Vendor: Netgate (pfSense Plus and pfSense CE)
 - Domains: `docs.netgate.com`, `www.netgate.com`
-- Key pages: https://docs.netgate.com/pfsense/en/latest/vpn/ipsec/configure-p1.html , https://docs.netgate.com/pfsense/en/latest/releases/2-9-0.html
+- Key pages: https://docs.netgate.com/pfsense/en/latest/releases/versions.html , https://docs.netgate.com/pfsense/en/latest/releases/26-07.html , https://docs.netgate.com/pfsense/en/latest/releases/2-9-0.html , https://docs.netgate.com/pfsense/en/latest/vpn/ipsec/configure-p1.html
 - Embedded IKE daemon vendor: strongSwan (`docs.strongswan.org`)
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Netgate has published no PQC statement for pfSense Plus or CE. The IPsec GUI offers classical DH groups only, as far as verified. strongSwan itself supports ML-KEM via `ke1_mlkem768` proposals, but pfSense regenerates `swanctl.conf` from `config.xml`, so there is no supported way to add them. OpenVPN can negotiate `X25519MLKEM768` only with OpenSSL 3.5+ (pfSense CE 2.9.0 ships OpenSSL 3.5.7 and OpenSSH 10.3p1). WireGuard has PSKs only.
+As of December 2026: the 26.10 release notes add ML-KEM post-quantum key exchange methods for IPsec (26.10 was still listed as a future release). In Plus 26.07.x and CE 2.9.x, plan on classical IPsec DH groups unless the Phase 1 GUI on the box shows ML-KEM; pfSense regenerates `swanctl.conf` from `config.xml`, so hand edits do not persist. OpenVPN can negotiate `X25519MLKEM768` only with OpenSSL 3.5+ (CE 2.9.0 ships OpenSSL 3.5.7 and OpenSSH 10.3p1). WireGuard has PSKs only.
 
 - Always check `swanctl --list-algs | grep -i mlkem` and `openssl version` before claiming any PQ capability. Never hand-edit `/var/etc/ipsec/swanctl.conf`.
 - Always set the WireGuard peer **Pre-shared Key** and enable OpenVPN `tls-crypt`. These symmetric layers are the only harvest-now-decrypt-later protection available in the GUI today.

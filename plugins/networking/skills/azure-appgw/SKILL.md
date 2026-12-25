@@ -6,7 +6,18 @@ license: MIT
 
 # Azure Application Gateway V2
 
-This skill covers Azure Application Gateway V2 and WAF v2. Areas of expertise include:
+This skill covers Azure Application Gateway V2 and WAF v2.
+
+## Current Product State (as of December 2026)
+
+- **SKUs**: Standard_v2 and WAF_v2; Basic is in preview. V1 retired on 28 April 2026 and is unsupported.
+- **Deployment tiers**: Standard, Network Isolated (no public IP required), Accelerated (preview; no WAF or Private Link yet).
+- **WAF rule sets**: DRS 2.2 is the latest (February 2026); DRS 2.1 and CRS 3.2 are supported. CRS 3.1/3.0 support ends 26 February 2027. Bot Manager 1.1 and HTTP DDoS Ruleset 1.0 are current.
+- **TLS**: 1.2 minimum for clients and backends since 31 August 2025.
+- **Preview features**: HTTP/3, JWT validation, user authentication.
+- **Kubernetes**: consider Application Gateway for Containers as well as AGIC.
+
+Areas of expertise include:
 
 - V2 architecture: Autoscaling, zone-redundant deployment, static VIP, Key Vault integration
 - Routing: URL path-based routing, multi-site hosting, URL rewrite, HTTP-to-HTTPS redirect
@@ -16,7 +27,7 @@ This skill covers Azure Application Gateway V2 and WAF v2. Areas of expertise in
 - Backend pools: VM, VMSS, App Service, AKS, IP-based backends
 - Rewrite rules: Header rewrite, URL path/query rewrite, server variable access
 - Health probes: Custom probes, default probes, probe matching conditions
-- V1 EOL: Migration from V1 (EOL April 28, 2026), AzAppGWMigration tooling
+- V1 retirement: migration of remaining V1 gateways (retired April 28, 2026), cloning scripts
 - IaC: ARM templates, Bicep, Terraform (azurerm_application_gateway), Azure CLI
 
 ## How to Approach Tasks
@@ -26,15 +37,15 @@ This skill covers Azure Application Gateway V2 and WAF v2. Areas of expertise in
    - **Routing** -- Listener + rule + URL path map configuration
    - **WAF** -- Rule set selection, custom rules, exclusions, per-site policies, bot protection
    - **SSL/TLS** -- Certificate management, Key Vault integration, cipher policy, mTLS
-   - **Migration** -- V1 to V2 migration planning, AzAppGWMigration script
+   - **Migration** -- V1 to V2 migration, AzureAppGWClone script
    - **Troubleshooting** -- Health probe failures, WAF false positives, routing issues
    - **IaC** -- Bicep, Terraform, ARM template configuration
 
-2. **Confirm V2** -- All new deployments should use V2. If V1 is mentioned, prioritize migration guidance (V1 EOL: April 28, 2026).
+2. **Confirm V2** -- All new deployments should use V2. If V1 is mentioned, prioritize migration guidance (V1 retired April 28, 2026).
 
 3. **Load context** -- Read `references/architecture.md` for deep V2 and WAF knowledge.
 
-4. **Analyze** -- Apply Azure-specific reasoning. Consider subnet sizing (/24 minimum for V2), WAF CU-based pricing, and Azure networking constraints.
+4. **Analyze** -- Apply Azure-specific reasoning. Consider subnet sizing (/24 recommended for V2), WAF CU-based pricing, and Azure networking constraints.
 
 5. **Recommend** -- Provide actionable guidance with Azure CLI, Bicep, or Terraform templates.
 
@@ -46,21 +57,20 @@ This skill covers Azure Application Gateway V2 and WAF v2. Areas of expertise in
 
 | Capability | V1 | V2 |
 |---|---|---|
-| **Autoscaling** | Manual instance count | Automatic (0-125 instances) |
+| **Autoscaling** | Manual instance count | Automatic (minimum 0-100, maximum up to 125 instances) |
 | **Zone redundancy** | No | Yes (spans multiple AZs) |
 | **Static VIP** | VIP could change on restart | Stable frontend IP |
 | **Key Vault** | Manual cert upload | Automatic cert rotation from Key Vault |
-| **HTTP/2** | Limited | Full end-to-end support |
+| **HTTP/2** | Yes | Yes |
 | **Performance** | Fixed capacity | Scale to handle traffic spikes |
 | **Header rewrite** | No | Yes (request and response) |
 | **Custom error pages** | No | Yes (4xx/5xx) |
 
 ### Subnet Requirements
 
-- V2 requires a **dedicated subnet** with minimum size **/24** (recommended /24)
+- V2 requires a **dedicated subnet**; size it **/24** (highly recommended, not strictly required) so it can scale to 125 instances and absorb upgrades
 - No other resources can be deployed in the App Gateway subnet
-- Network Security Group (NSG) must allow: GatewayManager service tag, inbound 65200-65535 (management)
-- V1 used smaller subnets; migration requires subnet change
+- Network Security Group (NSG) must allow inbound 65200-65535 from the GatewayManager service tag and must not deny AzureLoadBalancer (not required for private deployments)
 
 ## Routing
 
@@ -97,7 +107,7 @@ Rewrite rules modify request/response before forwarding:
 - **URL path rewrite** -- Change `/old-api/v1/*` to `/api/v1/*`
 - **Query string rewrite** -- Add, modify, or remove query parameters
 - **Header rewrite** -- Add/remove/modify request and response headers
-- **Server variables** -- Access `var_host`, `var_uri`, `var_request_query` in rewrite expressions
+- **Server variables** -- Access `var_host`, `var_uri_path`, `var_request_uri`, `var_request_query` in rewrite expressions
 
 ### Redirect
 
@@ -135,8 +145,9 @@ Client ---[HTTPS]--> App Gateway ---[HTTPS]--> Backend Pool
 
 - TLS certificates stored in Azure Key Vault
 - App Gateway automatically fetches certificate on creation
-- **Automatic rotation**: App Gateway polls Key Vault every 4 hours; rotates certificate when new version detected
-- Managed identity required for Key Vault access (system-assigned or user-assigned)
+- **Automatic rotation**: App Gateway polls Key Vault every 4 hours; reference the secret ID without a version so new versions are picked up
+- Use a user-assigned managed identity with the `Key Vault Secrets User` role (RBAC) or secret `Get` (access policy)
+- Only software-protected certificates with exportable private keys work; HSM-protected certificates are not supported
 
 ### TLS Policy
 
@@ -150,7 +161,7 @@ Client ---[HTTPS]--> App Gateway ---[HTTPS]--> Backend Pool
 
 - Client certificate validation at the App Gateway
 - Upload trusted client CA certificate
-- Client cert info forwarded to backend via headers
+- Forward client cert details to the backend with rewrite rules that use the `client_certificate_*` server variables
 - Use cases: Zero Trust, B2B API authentication
 
 ## WAF v2
@@ -159,10 +170,11 @@ Client ---[HTTPS]--> App Gateway ---[HTTPS]--> Backend Pool
 
 | Rule Set | Base | Status |
 |---|---|---|
-| **DRS 2.1** | OWASP CRS 3.3 + Microsoft additions | Recommended (current default) |
-| **DRS 2.2** | OWASP CRS 3.3.4 + refinements | Latest available |
-| **CRS 3.2** | OWASP CRS 3.2 | Legacy (still supported) |
-| **CRS 3.1 / 2.2.9** | Older OWASP | Deprecated for new policies |
+| **DRS 2.2** | OWASP CRS 3.3.4 + Microsoft rules | Latest, recommended |
+| **DRS 2.1** | OWASP CRS 3.3.2 + Microsoft rules | Supported |
+| **CRS 3.2** | OWASP CRS 3.2 | Supported; ends one year after the first DRS newer than 2.2 |
+| **CRS 3.1 / 3.0** | Older OWASP | No new policies since June 1, 2026; support ends February 26, 2027 |
+| **CRS 2.2.9** | Older OWASP | Unsupported since March 15, 2025 |
 
 ### WAF Policy Model
 
@@ -178,7 +190,7 @@ Client ---[HTTPS]--> App Gateway ---[HTTPS]--> Backend Pool
 | **Detection** | Log violations but do not block (learning mode) |
 | **Prevention** | Block requests matching rules (enforcement mode) |
 
-**Best practice**: Deploy in Detection mode for 2-4 weeks, analyze logs, create exclusions for false positives, then switch to Prevention mode.
+**Best practice**: Start in Detection mode, analyze logs, create exclusions for false positives, then switch to Prevention mode.
 
 ### Custom Rules
 
@@ -191,7 +203,7 @@ Custom rules evaluate **before** managed rule sets:
   "ruleType": "MatchRule",
   "matchConditions": [
     {
-      "matchVariable": "RemoteAddr",
+      "matchVariables": [{ "variableName": "RemoteAddr" }],
       "operator": "IPMatch",
       "matchValues": ["203.0.113.0/24", "198.51.100.0/24"]
     }
@@ -212,24 +224,25 @@ Custom rules evaluate **before** managed rule sets:
 | `RequestCookies` | Cookie values |
 | `QueryString` | URL query string |
 | `PostArgs` | POST form parameters |
-| `GeoLocation` | Client country code |
+
+Match on client country with the `GeoMatch` operator on `RemoteAddr`.
 
 ### Bot Protection
 
-- **Bot Manager Rule Set** -- Microsoft-maintained bot classification
-- **Bad bots**: Scrapers, attackers -> Block
-- **Good bots**: Googlebot, Bingbot -> Allow
-- **Unknown bots**: Configurable (Log, Block)
-- Requires DRS 3.2+ or Bot Manager 1.0+
-- Available in both Prevention and Detection modes
+- **Bot Manager Rule Set** (1.0, 1.1) -- Microsoft-maintained bot classification
+- **Bad bots**: malicious IPs or falsified identities -> blocked by default
+- **Good bots**: verified search engine crawlers and other trusted agents -> allowed by default
+- **Unknown bots**: logged by default
+- Actions can be set to Allow, Block or Log
 
 ### Exclusion Lists
 
 Prevent false positives by excluding specific request attributes from WAF inspection:
 
 - **Scope**: Per rule group or per individual rule ID
-- **Variables**: Request header, cookie, query string argument, request body field
-- **Match type**: Equals, starts with, ends with, contains
+- **Variables**: Request header, cookie, or request argument (keys, names or values)
+- **Match type**: Equals, starts with, ends with, contains, equals any
+- Exclusions can also be global
 
 ```json
 {
@@ -305,46 +318,45 @@ If no custom probe is configured, App Gateway sends default probes:
 - Supports: path-based routing, SSL termination, WAF, health probes
 - Deployed as AKS add-on or Helm chart
 
-## V1 End of Life
+## V1 Retirement
 
-**Azure Application Gateway V1 EOL: April 28, 2026.**
+**Application Gateway V1 retired on April 28, 2026.** Remaining V1 resources have no SLA, and Microsoft blocks the data path and deletes them. Migrate immediately.
 
-### Migration Planning
+### Migration Steps
 
 1. **Assess V1 configuration** -- Document listeners, rules, backend pools, WAF config, SSL certs
-2. **Provision V2 subnet** -- V2 requires /24 dedicated subnet (V1 used smaller)
-3. **Run AzAppGWMigration** -- PowerShell module for automated migration
-4. **Test V2 configuration** -- Verify routing, WAF behavior, SSL, health probes
-5. **Update DNS/Traffic Manager** -- Point traffic to new V2 VIP
-6. **Decommission V1** -- Remove V1 after validation period
+2. **Plan a new V2 subnet** -- /24 recommended; it cannot be the V1 subnet
+3. **Run the enhanced cloning script** `AzureAppGWClone.ps1` (PowerShell Gallery)
+4. **Test V2** -- Routing, WAF behavior, SSL, health probes
+5. **Move traffic** -- Update DNS/Traffic Manager to the V2 VIP
+6. **Decommission V1**
 
 ### Key Migration Differences
 
 | Aspect | V1 | V2 |
 |---|---|---|
-| **Subnet** | Smaller subnets OK | /24 minimum required |
+| **Subnet** | Smaller subnets common | /24 recommended |
 | **Pricing** | Fixed size tiers | CU-based (consumption) |
 | **WAF** | Embedded WAF config | Standalone WAF Policy resource |
 | **VIP** | Could change | Static VIP |
 | **Autoscale** | Manual | Automatic |
 
-### AzAppGWMigration PowerShell
+### Cloning Script
 
 ```powershell
-Install-Module -Name AzureAppGWMigration
-Import-Module AzureAppGWMigration
-
-# Validate V1 gateway
-Test-AzAppGWMigration -AppGatewayName "v1-appgw" -ResourceGroupName "rg-network"
-
-# Migrate
-Start-AzAppGWMigration -AppGatewayName "v1-appgw" -ResourceGroupName "rg-network" `
-  -SubnetId "/subscriptions/.../subnets/appgw-v2-subnet"
+./AzureAppGWClone.ps1 `
+  -resourceId <V1 application gateway resource ID> `
+  -subnetAddressRange <new V2 subnet CIDR>
 ```
+
+- The script clones configuration only; move client traffic separately
+- It relaxes backend TLS validation on HTTPS backends by default: upload trusted root certificates and re-enable validation afterwards
+- Cloned WAF policies may use CRS 3.0: upgrade to DRS 2.2
+- The legacy script `AzureAppGWMigration.ps1` needs certificates as input and cannot build private-only gateways
 
 ## Common Pitfalls
 
-1. **Subnet too small** -- V2 requires /24 minimum. Deploying in a smaller subnet causes provisioning failures or scaling limitations.
+1. **Subnet too small** -- A subnet smaller than /24 can limit autoscaling and maintenance upgrades.
 
 2. **NSG blocking management traffic** -- V2 requires inbound access on ports 65200-65535 from GatewayManager service tag. Missing this rule causes App Gateway health degradation.
 
@@ -352,9 +364,9 @@ Start-AzAppGWMigration -AppGatewayName "v1-appgw" -ResourceGroupName "rg-network
 
 4. **Default health probe on complex apps** -- Default probe hits `/` which may redirect, require auth, or timeout. Always configure custom health probes.
 
-5. **Key Vault access denied** -- App Gateway managed identity must have `Get` and `List` permissions on Key Vault secrets and certificates. Missing permissions cause certificate fetch failures.
+5. **Key Vault access denied** -- App Gateway managed identity needs `Get` on secrets (access policy) or the `Key Vault Secrets User` role. Missing permissions cause certificate fetch failures.
 
-6. **Ignoring V1 EOL** -- V1 gateways will be retired after April 28, 2026. Start migration planning immediately if running V1.
+6. **Still running V1** -- V1 retired on April 28, 2026 and is unsupported. Migrate now.
 
 7. **Per-site WAF policy not applied** -- WAF policies must be explicitly associated with listeners or the App Gateway. An unassociated policy has no effect.
 

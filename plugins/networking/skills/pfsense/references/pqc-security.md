@@ -19,7 +19,7 @@ Research note (2026-12-05): the Netgate Phase 1 settings page and the pfSense CE
 
 ## Vendor PQC status
 
-- **Netgate/pfSense:** no Netgate PQC statement or roadmap. The Phase 1 settings page and the CE 2.9.0 release notes (fetched 2026-12-05) do not mention ML-KEM; the 2.9.0 notes say only that the SSH changes include "post-quantum key exchange algorithms".
+- **Netgate/pfSense:** the 26.10 release notes list "ML-KEM Post-Quantum Key Exchange Methods for IPsec" as added; 26.10 was listed as a future release as of 2026-12-25, and the notes do not say which parameter sets are offered. For 26.07.x and 2.9.x, the Phase 1 settings page and the CE 2.9.0 release notes (fetched 2026-12-05) do not mention ML-KEM; the 2.9.0 notes say only that the SSH changes include "post-quantum key exchange algorithms".
 - **IPsec:** strongSwan supports RFC 9370 additional key exchanges with ML-KEM. The syntax is `ke1_`..`ke7_` plus `mlkem512`/`mlkem768`/`mlkem1024`, provided by the `ml` plugin (strongSwan proposals doc). pfSense CE 2.9.0 ships strongSwan 6.0.3 (release notes), but the Netgate Phase 1 settings page lists no ML-KEM or additional key-exchange option (fetched 2026-12-05), and whether the `ml` plugin is built in is [UNVERIFIED]; check `swanctl --list-algs`. The GUI offers only the listed DH groups, and pfSense regenerates `swanctl.conf` from `config.xml`, so manual edits are overwritten.
 - **OpenVPN:** OpenSSL decides the key exchange group. ML-KEM hybrids need OpenSSL 3.5+. pfSense CE 2.9.0 ships OpenSSL 3.5.7 (release notes), whose default group list includes `X25519MLKEM768`; the OpenSSL version in each pfSense Plus release is [UNVERIFIED], so check `openssl version`. OpenVPN's `tls-groups` sets the group list.
 - **WireGuard:** no ML-KEM. Use a per-peer pre-shared key (see the `wireguard` skill).
@@ -79,7 +79,7 @@ For IPsec, Status > IPsec and the IPsec log show the negotiated proposal. A PQ t
 
 ## Gaps and roadmap
 
-- Netgate has not published an ML-KEM IPsec GUI option (absent from the Phase 1 settings page, 2026-12-05). A PQC roadmap was not found [UNVERIFIED].
+- ML-KEM for IPsec is announced in the 26.10 release notes. Parameter sets and GUI labels are not stated there [UNVERIFIED].
 - CE 2.9.0 versions are verified (strongSwan 6.0.3, OpenSSL 3.5.7, OpenSSH 10.3p1). The pfSense Plus and older CE version mapping is [UNVERIFIED].
 - The ML-KEM IKEv2 transform IDs come from draft-ietf-ipsecme-ikev2-mlkem, which is not yet an RFC.
 
@@ -90,4 +90,5 @@ For IPsec, Status > IPsec and the IPsec log show the negotiated proposal. A PQ t
 - https://www.rfc-editor.org/rfc/rfc9370 , https://www.rfc-editor.org/rfc/rfc8784 (IETF)
 - https://docs.netgate.com/pfsense/en/latest/vpn/ipsec/configure-p1.html (fetched 2026-12-05)
 - https://docs.netgate.com/pfsense/en/latest/releases/2-9-0.html (fetched 2026-12-05)
+- https://docs.netgate.com/pfsense/en/latest/releases/26-10.html (checked 2026-12-25)
 - Standards primer: see the `pki` and `overview` skills in the security plugin.

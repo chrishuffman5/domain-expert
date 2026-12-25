@@ -6,7 +6,17 @@ license: MIT
 
 # Azure DNS
 
-This skill covers Azure DNS -- Microsoft's managed DNS platform spanning public authoritative DNS, private DNS zones, hybrid resolution, and DNS-based traffic routing. Areas of expertise include:
+This skill covers Azure DNS -- Microsoft's managed DNS platform spanning public authoritative DNS, private DNS zones, hybrid resolution, and DNS-based traffic routing.
+
+## Current Product State (as of December 2026)
+
+The service family is Azure DNS (public zones), Azure Private DNS, Azure DNS Private Resolver, DNS resolver policy, and Azure Traffic Manager. Recent capabilities to consider:
+
+- **DNS resolver policy** -- allow, alert or block and log DNS queries per VNet, with a Microsoft threat intelligence domain list
+- **Traffic Manager Linked Records** -- record sets that return Traffic Manager endpoint answers directly; prefer them over alias records for new Traffic Manager configurations
+- **Fallback to internet** (`NxDomainRedirect`) on Private Link zone VNet links
+
+Areas of expertise include:
 
 - Public zones on Azure's anycast nameserver infrastructure (ns1-0x.azure-dns.com)
 - Private zones for VNet-internal resolution with auto-registration
@@ -39,7 +49,7 @@ This skill covers Azure DNS -- Microsoft's managed DNS platform spanning public 
 Azure DNS hosts public authoritative zones on globally distributed anycast nameserver infrastructure:
 
 - Four NS records per zone (ns1-0x through ns4-0x across azure-dns.com/.net/.org/.info)
-- Supported record types: A, AAAA, CNAME, MX, NS, PTR, SOA, SRV, TXT, CAA
+- Supported record types: A, AAAA, CNAME, MX, NS, PTR, SOA, SRV, TXT, CAA, NAPTR; DS and TLSA in DNSSEC-signed zones
 - Delegation: update NS records at domain registrar to point to Azure nameservers
 - 100% SLA for valid DNS queries
 
@@ -74,7 +84,7 @@ az network dns dnssec-config show -g MyRG -z example.com
 
 Azure-specific DNS records pointing to Azure resources:
 
-- Supported targets: Azure Public IP, Traffic Manager, CDN, Front Door
+- Supported targets: Standard SKU public IP, Traffic Manager, CDN endpoint, Front Door endpoint, another record set in the same zone
 - **Zone apex support**: alias records can exist at the zone root (unlike CNAME)
 - **Auto-updating**: target IP changes propagate automatically
 - Supported for A, AAAA, CNAME record types
@@ -111,7 +121,7 @@ az network private-dns link vnet create -g MyRG -z internal.example.com \
 
 - **VNet links**: associate private zone with VNets
 - **Auto-registration**: VMs in linked VNet get DNS records automatically (VM-name.zone)
-- Same record types as public zones (no DNSSEC)
+- Record types: A, AAAA, CNAME, MX, PTR, SOA, SRV, TXT (no DNSSEC)
 - Use case: private endpoint resolution, internal service names
 
 ### Private Endpoint DNS
@@ -126,6 +136,8 @@ Private endpoints require DNS resolution to return the private IP:
 ```
 
 Required private DNS zone: `privatelink.database.windows.net` (varies by service).
+
+If a Private Link zone returns NXDOMAIN for a resource that has no private endpoint in it, set `resolutionPolicy: NxDomainRedirect` on the VNet link (API 2024-06-01 or later; "Enable fallback to internet" in the portal).
 
 ## Azure DNS Private Resolver
 
@@ -183,13 +195,13 @@ az dns-resolver vnet-link create -g MyRG --ruleset-name myRuleset \
     -n mylink --id "/subscriptions/.../virtualNetworks/myVNet"
 ```
 
-Up to 1,000 forwarding rules per ruleset. Ruleset linkable to multiple VNets.
+Up to 1,000 forwarding rules per ruleset, 6 target servers per rule, and 500 VNet links per ruleset (same region). Do not link a ruleset to the inbound endpoint's VNet if a rule forwards to that endpoint (resolution loop).
 
 ### Hybrid DNS Flows
 
 **On-prem to Azure (private endpoint resolution):**
 ```
-On-prem DNS ──► conditional forward *.privatelink.database.windows.net
+On-prem DNS ──► conditional forward database.windows.net (public zone name)
     ──► Inbound Endpoint (10.0.1.4)
     ──► Azure Private DNS zone
     ──► Returns private endpoint IP (10.0.1.5)
@@ -216,7 +228,7 @@ DNS-based global traffic routing:
 | Performance | Lowest latency | Azure region per endpoint |
 | Geographic | Country/region-based | Geographic mapping |
 | Subnet | Client IP-based | CIDR ranges |
-| Multivalue | Client-side load balancing | Up to 8 healthy endpoints |
+| Multivalue | Client-side load balancing | External IP endpoints; configurable maximum, up to 10 |
 
 ```bash
 # Create profile
@@ -231,6 +243,14 @@ az network traffic-manager endpoint create -g MyRG --profile-name myProfile \
 
 Health probes: HTTP/HTTPS/TCP checks per endpoint. Nesting: profiles can be nested for complex routing.
 
+## DNS Resolver Policy
+
+Associate a policy with VNets to filter and log their DNS queries (public and private):
+
+- Rules allow, alert or block by priority and domain list
+- Threat intelligence feed blocks known malicious domains
+- Logs go to Log Analytics, Storage or Event Hubs
+
 ## Azure Firewall DNS Proxy
 
 ```bash
@@ -242,17 +262,17 @@ az network firewall update -g MyRG -n myFW --enable-dns-proxy true \
 - VNet DNS servers point to Azure Firewall private IP
 - Firewall forwards queries to configured DNS servers
 - Enables DNS logging through Azure Firewall diagnostic logs
-- **Required** for FQDN-based network rules and application rules
+- **Required** for FQDN filtering in network rules; point clients at the firewall so both resolve the same answers
 - DNS proxy chain: Azure Firewall -> custom DNS -> Azure DNS
 
 ## Common Pitfalls
 
 1. **Private zone not linked to VNet** -- Private DNS zones must be explicitly linked to each VNet. VNet peering does NOT automatically share DNS. VMs in unlinked VNets cannot resolve private zone records.
 2. **Auto-registration conflict** -- A VNet can only have auto-registration enabled for one private DNS zone. Attempting to link with auto-registration to a second zone fails.
-3. **Private Resolver subnet requirements** -- Inbound and outbound endpoints require dedicated subnets (minimum /28). These subnets cannot contain other resources.
+3. **Private Resolver subnet requirements** -- Each inbound and outbound endpoint needs its own subnet (/28 to /24) delegated to `Microsoft.Network/dnsResolvers`. IPv6-enabled subnets are not supported.
 4. **DNSSEC DS record at registrar** -- After enabling DNSSEC on a public zone, the DS record must be manually published at the domain registrar. Without it, DNSSEC validation fails for resolvers.
-5. **Traffic Manager TTL** -- Traffic Manager DNS TTL (default 60s) affects failover speed. Lower TTL = faster failover but more DNS queries. Do not set below 10s.
-6. **Azure Firewall DNS proxy required for FQDN rules** -- FQDN-based network rules in Azure Firewall only work when DNS proxy is enabled. Without it, FQDN resolution fails silently.
+5. **Traffic Manager TTL** -- The profile TTL affects failover speed. Lower TTL = faster failover but more DNS queries.
+6. **Azure Firewall DNS proxy required for FQDN network rules** -- Enable DNS proxy and set clients to use the firewall for DNS.
 7. **Private endpoint DNS zone naming** -- Each Azure service has a specific private DNS zone name (e.g., `privatelink.database.windows.net` for SQL, `privatelink.blob.core.windows.net` for Blob). Using the wrong zone name breaks resolution.
 
 ## Official Vendor Sources

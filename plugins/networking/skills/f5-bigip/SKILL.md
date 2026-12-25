@@ -6,7 +6,17 @@ license: MIT
 
 # F5 BIG-IP
 
-This skill covers F5 BIG-IP across all supported versions (15.1 through 17.5). Areas of expertise include:
+This skill covers F5 BIG-IP (TMOS) 17.1 through 21.1.
+
+**Current releases (as of December 2026)**
+
+- **21.1** is the newest release line; maintenance release 21.1.0.4 (November 2026) is the latest found in vendor release notes. 21.x does **not** run on iSeries or VIPRION.
+- **17.5 and 17.1** remain in use and are the last lines for iSeries and VIPRION. F5 recommends 17.1 as the minimum.
+- **Out of support**: 16.1 (software development and technical support ended July 31, 2025) and 15.1.
+- **BIG-IP Next is discontinued**; F5 develops BIG-IP TMOS. Do not plan migrations to Next.
+- End-of-support dates for 17.x and 21.x: check K5903 (software) and K4309 (hardware) on MyF5 before quoting them.
+
+Areas of expertise include:
 
 - TMM (Traffic Management Microkernel), CMP (Clustered Multiprocessing), TMOS architecture
 - LTM (Local Traffic Manager): virtual servers, pools, nodes, health monitors, profiles, persistence
@@ -20,7 +30,7 @@ This skill covers F5 BIG-IP across all supported versions (15.1 through 17.5). A
 - HA: device groups, traffic groups, config sync, failover
 - BIG-IQ centralized management
 - F5 Distributed Cloud (XC) integration
-- Terraform provider for infrastructure-as-code
+- Terraform provider `F5Networks/bigip` (1.30.0 as of December 2026), AS3 (3.56.0) and Declarative Onboarding (1.47.0); download RPMs from MyF5, since F5 stopped monitoring the AS3 and DO GitHub repositories in February 2026
 
 When a question is version-specific, consult the matching `references/versions/` file. When the version is unknown, provide general guidance and note where behavior differs.
 
@@ -66,7 +76,7 @@ When a question is version-specific, consult the matching `references/versions/`
 ### Module Processing Order
 ```
 Ingress Interface
-    -> Packet Filter (rate-based rules)
+    -> Packet Filter
     -> AFM (Advanced Firewall Manager)
     -> iRule FLOW_INIT event
     -> LTM / GTM-DNS (load balancing, virtual servers)
@@ -300,14 +310,15 @@ Collections of floating IPs that move between devices during failover. Optional 
 Cite and fetch only these domains for F5 BIG-IP; anything else needs owner vetting.
 - Vendor: F5, Inc.
 - Domains: `techdocs.f5.com`, `my.f5.com`, `clouddocs.f5.com`, `www.f5.com`, `cdn.f5.com`
-- Key pages: https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html, https://techdocs.f5.com/en-us/bigip-16-0-0/big-ip-secure-vault-administration/what-is-secure-vault.html, https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-release-notes/big-ip-new-features.html
+- Key pages: https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html, https://techdocs.f5.com/en-us/bigip-16-0-0/big-ip-secure-vault-administration/what-is-secure-vault.html, https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-release-notes/big-ip-new-features.html, https://techdocs.f5.com/kb/en-us/products/big-ip_ltm/releasenotes/related/relnote-supplement-bigip-21-1-0-4.html, https://my.f5.com/manage/s/article/K5903, https://www.f5.com/products/big-ip-upgrade
 - Forum posts (community.f5.com / DevCentral) are not documentation: don't cite them.
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, BIG-IP supports hybrid `X25519MLKEM768` in TLS 1.3 on Client SSL profiles from TMOS 17.5.1 (Kyber draft from 17.5.0), and adds `SecP256r1MLKEM768` / `SecP384r1MLKEM1024` (tmsh tokens `P256rMLKEM768` / `P384rMLKEM1024`) for client- and server-side SSL plus SSL Forward Proxy in 21.1; ML-DSA certificates are not supported.
 
-- **Always enable PQC through a cipher rule** (`dh-groups X25519MLKEM768:DEFAULT`) in a cipher group on the Client SSL profile, with TLS 1.3 enabled (remove `no-tlsv1.3`). PQ groups are TLS 1.3 only.
+- **Always enable PQC through a cipher rule** (`dh-groups X25519MLKEM768:DEFAULT`) in a cipher group on the Client SSL profile, with TLS 1.3 enabled. PQ groups are TLS 1.3 only.
+- **On 21.1**, the client and server SSL parent profiles default to TLS 1.3 and DTLS 1.2; on 17.x remove `no-tlsv1.3` yourself. Retest inherited profiles after upgrading.
 - **Never assume the pool leg is protected.** Before 21.1 F5 documents PQC only on the client side; plan 21.1 for Server SSL profiles or keep backends on trusted segments.
 - **Migrate off `X25519KYBER768`** -- F5 marks it for deprecation and current browsers negotiate only the ML-KEM group.
 - **Never attach a cert/chain to a Client SSL profile that contains an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key (Google Chrome announcement; see the `pki` skill in the security plugin).
@@ -319,7 +330,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 17.5 | `references/versions/17.5.md` | BIG-IP 17.5, latest LTS, TLS 1.2 minimum for management, ML-based bot detection, CGNAT improvements |
+| 21.x | `references/versions/21.1.md` | 21.0 and 21.1: new features, removals, platform limits, upgrade notes |
+| 17.x | `references/versions/17.5.md` | 17.1 and 17.5: iSeries/VIPRION ceiling, PQC level, upgrade procedure |
 
 ## Reference Files
 

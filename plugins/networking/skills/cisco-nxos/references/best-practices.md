@@ -85,6 +85,7 @@ NX-OS uses 5-tuple hashing. VXLAN outer src UDP port varies per inner flow for e
 ```
 no feature telnet
 feature ssh
+feature tacacs+
 ssh key rsa 2048
 
 ip access-list MGMT-ACCESS
@@ -103,16 +104,18 @@ CoPP is enabled by default on Nexus 9000. Verify with `show policy-map system ty
 ## Upgrade Procedures
 
 ### Pre-Upgrade
+Pick the target from Cisco's recommended list for the hardware (10.6(4)M in this example) and match the image file to the platform.
+
 ```
 checkpoint PRE-UPGRADE
 copy running-config scp://server/backups/hostname-pre.cfg
-show incompatibility nxos bootflash:nxos64-cs.10.5.5.M.bin
-show install all impact nxos bootflash:nxos64-cs.10.5.5.M.bin
+show incompatibility nxos bootflash:nxos64-cs.10.6.4.M.bin
+show install all impact nxos bootflash:nxos64-cs.10.6.4.M.bin
 ```
 
 ### ISSU
 ```
-install all nxos bootflash:nxos64-cs.10.5.5.M.bin
+install all nxos bootflash:nxos64-cs.10.6.4.M.bin
 show install all status
 ```
 

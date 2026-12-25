@@ -12,6 +12,7 @@ Non-Stop Forwarding: hardware continues forwarding when control processes restar
 
 ```
 feature bgp
+feature interface-vlan
 feature nv overlay
 feature vn-segment-vlan-based
 nv overlay evpn
@@ -32,6 +33,7 @@ interface nve1
   host-reachability protocol bgp
   source-interface loopback0
   member vni 10100
+    suppress-arp
     ingress-replication protocol bgp
   member vni 50001 associate-vrf
 
@@ -39,7 +41,6 @@ interface Vlan100
   vrf member TENANT-A
   ip address 10.100.0.1/24
   fabric forwarding mode anycast-gateway
-  ip arp suppression
 
 router bgp 65001
   address-family l2vpn evpn
@@ -75,9 +76,13 @@ Enable: `feature nxapi`, `nxapi https port 443`, `nxapi sandbox` (dev UI)
 
 ## Nexus Dashboard Services
 
-NDFC: fabric provisioning (Day-0 discovery, Day-1 VLAN/VNI/VRF, Day-2 compliance)
-NDI: telemetry analytics, anomaly detection
-NDO: multi-site policy orchestration
+Nexus Dashboard 4.1 and later unifies what were separate services:
+
+- Fabric controller (formerly NDFC): fabric provisioning (Day-0 discovery, Day-1 VLAN/VNI/VRF, Day-2 compliance)
+- Insights (formerly NDI): telemetry analytics, anomaly detection
+- Orchestrator (formerly NDO): multi-site policy orchestration
+
+Check which generation is deployed before quoting API paths; NDFC 12.x and unified Nexus Dashboard differ.
 
 ## Streaming Telemetry
 
@@ -102,4 +107,4 @@ VDCs partition a physical chassis into multiple logical devices. Nexus 9000 does
 
 ## FEX (Fabric Extender)
 
-FEX extends parent switch to satellite ToR units. FEX ports appear as local ports. No local switching on FEX. Supported on Nexus 5600/7000 and select 9300 models.
+FEX extends parent switch to satellite ToR units. FEX ports appear as local ports. No local switching on FEX. Parent-switch and FEX model support is release-specific: 10.6(3)F drops several Nexus 2000 and B22 models, so check the release notes before an upgrade.

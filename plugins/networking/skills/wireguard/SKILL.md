@@ -6,7 +6,11 @@ license: MIT
 
 # WireGuard
 
-This skill covers WireGuard VPN. Areas of expertise include:
+This skill covers WireGuard VPN.
+
+As of December 2026 the latest releases of the official components are: wireguard-tools (`wg`, `wg-quick`) 1.0.20260223, WireGuard for Windows 1.1.1, wireguard-go 0.0.20250522, Android app 1.0.20260315. The protocol itself has no version negotiation, and the Linux kernel module ships with the kernel (5.6+). Distribution packages can lag these tags; check with `wg --version`.
+
+Areas of expertise include:
 
 - Noise Protocol Framework (Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s)
 - Cryptokey Routing (public key -> AllowedIPs mapping)
@@ -55,7 +59,7 @@ No negotiation. All primitives are hardcoded:
 - **Encryption**: ChaCha20-Poly1305 (AEAD)
 - **Hashing**: BLAKE2s
 - **KDF**: HKDF
-- **Session key rotation**: Every 180 seconds automatically (forward secrecy)
+- **Session key rotation**: new handshake after 120 seconds of use; keys are rejected after 180 seconds (forward secrecy)
 
 ## Configuration
 
@@ -72,7 +76,7 @@ wg genpsk > preshared.key              # PSK: post-quantum hedge, see PQC sectio
 Address = 10.0.0.1/24
 ListenPort = 51820
 PrivateKey = <server_private>
-MTU = 1420
+MTU = 1420                 # optional; wg-quick derives it if omitted
 
 PostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
 PostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
@@ -100,12 +104,13 @@ PersistentKeepalive = 25               # Required behind NAT
 ```
 
 ### MTU Calculation
-WireGuard overhead: ~60 bytes (20 IP + 8 UDP + 32 WG header + 16 Poly1305 tag)
+Data-packet overhead: outer IP + 8 UDP + 16 WireGuard header + 16 Poly1305 tag = 60 bytes over IPv4, 80 over IPv6.
 ```
-Standard Ethernet: 1500 - 60 = 1420 (recommended default)
-PPPoE (1492): 1492 - 60 = 1432
-Safe for IPv6: 1280
+Ethernet 1500: 1420 (safe for IPv4 or IPv6 endpoints), 1440 for IPv4-only
+PPPoE 1492: 1412 (1432 for IPv4-only)
+Minimum for IPv6 inside the tunnel: 1280
 ```
+`wg-quick` sets MTU to the MTU toward the endpoint minus 80 unless `MTU =` is given.
 
 ## Operations
 
@@ -136,18 +141,18 @@ Direct peer-to-peer using Tailscale, Headscale, Netmaker, or NetBird. These hand
 
 | Platform | Key Feature | License |
 |---|---|---|
-| **Tailscale** | Managed mesh VPN; MagicDNS; ACL policies; DERP relay | Proprietary (free tier) |
-| **Headscale** | Self-hosted Tailscale-compatible coordination server | Open source |
-| **Netmaker** | Kernel-space WireGuard mesh; REST API; ~8 Gbps | Open source |
-| **Firezone** | Web UI; SSO (OIDC/SAML); per-user policies | Open source |
-| **NetBird** | Zero-config mesh; STUN/TURN NAT traversal; SSO | Open source |
+| **Tailscale** | Managed mesh VPN; MagicDNS; ACL policies; DERP relay | Proprietary service (free tier) |
+| **Headscale** | Self-hosted Tailscale-compatible coordination server | BSD-3-Clause |
+| **Netmaker** | Kernel WireGuard mesh automation; admin UI and API | Apache-2.0, with a separately licensed `pro/` directory |
+| **Firezone** | WireGuard-based remote access with SSO and policies | Apache-2.0; `elixir/` control plane under Elastic License 2.0 |
+| **NetBird** | WireGuard overlay mesh; NAT traversal with relay fallback; SSO | BSD-3-Clause; management, signal, relay and combined are AGPLv3 |
 
 ## Common Pitfalls
 
-1. **AllowedIPs overlap**: Two peers cannot have overlapping AllowedIPs -- WireGuard cannot route to both. Ensure each peer has unique IP ranges.
+1. **AllowedIPs collision**: one exact prefix belongs to only one peer; adding it to a second peer moves it. Nested prefixes are allowed and the longest prefix wins, which can silently steer traffic. Keep ranges distinct unless that is intended.
 2. **Forgetting PersistentKeepalive**: Behind NAT, without keepalive, the NAT mapping expires and the peer becomes unreachable. Set to 25 seconds.
 3. **Full tunnel DNS leak**: With AllowedIPs = 0.0.0.0/0, DNS must also route through VPN. Set DNS in [Interface] section.
-4. **MTU issues**: Symptoms: connections stall after handshake, large transfers fail. Set MTU to 1420 (or lower for PPPoE/double-encapsulation).
+4. **MTU issues**: Symptoms: connections stall after handshake, large transfers fail. Set MTU to 1420 or lower (PPPoE, double encapsulation).
 5. **No built-in logging**: WireGuard is intentionally silent. Monitor at the OS level (iptables LOG, tcpdump).
 6. **Key distribution at scale**: Without orchestration, manual key exchange becomes unmanageable beyond ~20 peers. Use Tailscale, Netmaker, or config management.
 7. **UDP blocking**: Some networks block UDP. WireGuard has no TCP fallback. Use udp2raw or wstunnel for TCP tunneling, or Tailscale DERP relay.
@@ -166,7 +171,7 @@ Direct peer-to-peer using Tailscale, Headscale, Netmaker, or NetBird. These hand
 ## Official Vendor Sources
 Cite and fetch only these domains for WireGuard; anything else needs owner vetting.
 - Vendor: WireGuard project
-- Domains: `www.wireguard.com`, `wireguard.com`, `git.zx2c4.com`
+- Domains: `www.wireguard.com`, `wireguard.com`, `git.zx2c4.com`, `github.com/WireGuard`
 - Key pages: https://www.wireguard.com/protocol/, https://www.wireguard.com/papers/wireguard.pdf
 
 ## Post-Quantum Cryptography (PQC)

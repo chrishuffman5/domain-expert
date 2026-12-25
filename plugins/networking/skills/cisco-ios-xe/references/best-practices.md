@@ -11,7 +11,7 @@
 ### SD-Access Fabric
 - Deployment stages: Discovery, Design, Policy, Provision, Assurance
 - Border node types: Default (Internet), External (WAN/DC), Internal (fusion/other fabric)
-- Requires Catalyst Center + DNA Advantage licensing
+- Requires Catalyst Center + Advantage-level (DNA Advantage) licensing
 
 ## Spanning Tree Configuration
 
@@ -91,7 +91,7 @@ interface range GigabitEthernet1/0/25 - 48
 ## Upgrade Procedures
 
 ### Pre-Upgrade Checklist
-1. Review release notes and field notices
+1. Review release notes and field notices; on 26.x also remove insecure protocol commands (see `versions/26.1.md`)
 2. `show version` -- current version
 3. `dir flash:` -- verify storage space
 4. Backup config to TFTP/SCP

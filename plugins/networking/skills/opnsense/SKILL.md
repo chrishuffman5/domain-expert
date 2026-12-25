@@ -1,34 +1,38 @@
 ---
 name: opnsense
-description: "Expert coverage of OPNsense across all versions: HardenedBSD security, MVC/API-first architecture, Suricata v8 inline IPS, FRRouting dynamic routing, Unbound DNS with DNSSEC, Zenarmor DPI, plugin ecosystem, WireGuard, CARP HA, and REST API automation. Use for \"OPNsense\", \"HardenedBSD\", \"OPNsense API\", \"Suricata v8\", \"FRR\", \"Zenarmor\", \"Deciso\", \"OPNsense plugin\", \"os-frr\", \"hostwatch\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `firewall` skill."
+description: "Expert coverage of OPNsense across all versions: FreeBSD base, MVC/API-first architecture, Suricata v8 inline IPS, FRRouting dynamic routing, Unbound DNS with DNSSEC, Zenarmor DPI, plugin ecosystem, WireGuard, CARP HA, and REST API automation. Use for \"OPNsense\", \"HardenedBSD\" (OPNsense's former base), \"OPNsense API\", \"Suricata v8\", \"FRR\", \"Zenarmor\", \"Deciso\", \"OPNsense plugin\", \"os-frr\", \"hostwatch\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `firewall` skill."
 license: MIT
 ---
 
 # OPNsense
 
-This skill covers OPNsense across all supported versions (24.x through 26.1). Areas of expertise include:
+As of December 2026 the current Community Edition is 26.7 "Xenial Xenops" (26.7.11 with patch releases) and the current Business Edition is 26.10 (26.10.1, based on community 26.7.10). 27.1 is in pre-release. Only the latest major release of each edition gets security updates; earlier series are end-of-life.
 
-- HardenedBSD base OS with SafeStack, ASLR, PIE, CFI, W^X enforcement
+Major releases are every six months: Community in January and July with minor updates about every two weeks, Business in April and October. Check `https://docs.opnsense.org/releases.html` before quoting a version.
+
+Areas of expertise:
+
+- FreeBSD base (15.1 in 26.7)
 - MVC/API-first architecture (PHP/Phalcon, REST API, JSON, structured XML config)
-- Suricata v8 inline IPS with FreeBSD divert sockets
-- Unbound DNS resolver with DNSSEC, DoT/DoH, blocklists
+- Suricata v8 IDS/IPS (PCAP, Netmap and divert capture modes)
+- Unbound DNS resolver with DNSSEC, DNS over TLS, blocklists
 - FRRouting (FRR) for BGP, OSPF, BFD dynamic routing
 - Zenarmor (Sensei) DPI for L7 application identification
 - CARP high availability with pfsync state synchronization
 - WireGuard kernel-space VPN
 - Plugin ecosystem (os-acme-client, os-haproxy, os-nginx, os-freeradius, etc.)
-- Full REST API automation with API key authentication
+- REST API automation with API key authentication
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
    - **Troubleshooting** -- Use diagnostics, logs, Suricata alerts, live capture
    - **Policy design** -- Apply MVC-based firewall rules (top-down, first-match on pf)
-   - **Architecture** -- Load `references/architecture.md` for HardenedBSD, MVC/API, Suricata, FRR, plugins
+   - **Architecture** -- Load `references/architecture.md` for the FreeBSD base, MVC/API, Suricata, FRR, plugins
    - **API automation** -- REST API with key/secret authentication, JSON format
    - **Dynamic routing** -- FRR plugin for BGP, OSPF, BFD
 
-2. **Identify version** -- Determine OPNsense version (26.1 "Witty Woodpecker" is current). Version matters: Suricata v8 inline requires 26.1+, full firewall MVC/API requires 26.1+.
+2. **Identify version** -- Determine edition and version. Version matters: Suricata 8 divert mode and MVC/API Destination NAT need 26.1+; the MVC firewall rules page is the default from 26.7 (the old PHP pages are in the `os-firewall-legacy` plugin).
 
 3. **Load context** -- Read the reference file for deep knowledge.
 
@@ -38,89 +42,82 @@ This skill covers OPNsense across all supported versions (24.x through 26.1). Ar
 
 6. **Verify** -- Suggest validation via API queries, Suricata EVE logs, `pfctl` commands, Unbound diagnostics.
 
-## Core Architecture: HardenedBSD + MVC/API
+## Core Architecture: FreeBSD + MVC/API
 
-### HardenedBSD Base
-OPNsense uses HardenedBSD (security-hardened FreeBSD fork):
-
-- **SafeStack** -- Compiler-based protection against stack-based control-flow attacks
-- **W^X enforcement** -- Memory regions cannot be simultaneously writable and executable
-- **ASLR** -- Stronger address space layout randomization than stock FreeBSD
-- **PIE** -- All system binaries compiled as position-independent executables
-- **CFI (Control Flow Integrity)** -- Forward-edge CFI on key binaries
-- **RELRO** -- ELF hardening (relocation read-only)
-- Security patches tracked independently; often faster than upstream FreeBSD
+### FreeBSD Base
+OPNsense is built on FreeBSD (26.7 is on FreeBSD 15.1). Releases before 22.1 were based on HardenedBSD. Do not promise HardenedBSD features (SafeStack, CFI) on current releases.
 
 ### MVC/API Architecture
 OPNsense's distinguishing characteristic:
 
-- **Backend** -- PHP 8.x MVC framework with Phalcon
+- **Frontend** -- PHP MVC framework with Phalcon (PHP 8.5 in 26.7)
+- **Backend** -- Python service (configd) applies configuration and controls services
 - **Configuration** -- Structured XML (`/conf/config.xml`)
-- **REST API** -- Nearly every configuration domain exposed as API endpoints
-- **Authentication** -- API key + API secret (HMAC); per-user key generation
-- **Format** -- JSON request/response; RESTful HTTP methods
+- **REST API** -- `https://<fw>/api/<module>/<controller>/<command>`; GET and POST only
+- **Authentication** -- API key + secret as HTTP basic-auth username and password; per-user keys
+- **Format** -- JSON request/response
 
-**API Coverage (26.1)**: Firewall rules, NAT, aliases, interfaces, routing, VPN (IPsec, OpenVPN, WireGuard), DHCP, DNS (Unbound), IDS/IPS (Suricata), certificates, users, High Availability.
+**API coverage**: firewall rules, NAT, aliases, interfaces, routing and gateways, VPN (IPsec, OpenVPN, WireGuard), DHCP (Kea, Dnsmasq), DNS (Unbound), IDS/IPS, certificates, users, High Availability sync.
 
 ## Firewall Rules
 
-### MVC-Based Rules (26.1)
-- Automation rules promoted to new MVC-based GUI
-- Full API management of all firewall rules
-- Rules evaluated on ingress interface; top-down, first-match (pf engine)
+### MVC-Based Rules
+- The rules GUI grew out of the former "automation" rules; it is the default page from 26.7
+- API management of firewall rules (`/api/firewall/filter/*`)
+- Rules evaluated by pf; `quick` is on by default, so the first matching rule wins
 - Stateful by default; return traffic auto-permitted
-- **Rule associations removed** (26.1) -- Legacy associated rule links replaced by independent editable rules
+- **Rule associations removed** (26.1) -- old associated rules remain as independent, editable rules
 
 ### Rule Components
-- Source/destination: IP, network, alias, FQDN
+- Source/destination: IP, network, alias, FQDN (via aliases)
 - Service: port, port range, alias
 - Interface assignment
 - Direction: in/out
 - Protocol matching
 - Schedule support
 - Gateway override for policy-based routing
+- `Divert-to` for Suricata divert-mode inspection
 
 ### NAT
-- **Destination NAT** -- Renamed from "Port Forwarding" in 26.1 for accuracy
-- **Outbound NAT** -- Automatic, Hybrid, Manual modes (same as pf-based systems)
-- **1:1 NAT** -- Bidirectional static mapping
-- All NAT fully API-manageable in 26.1
+- **Destination NAT** -- Renamed from "Port Forwarding" in 26.1 (MVC/API)
+- **Source NAT** -- MVC/API replacement for Outbound NAT; 26.7 adds a migration assistant from Outbound NAT
+- **One-to-One NAT** and **NPTv6** -- MVC/API
 
-## Suricata v8 Inline IPS
+## Suricata v8 IDS/IPS
 
-OPNsense integrates Suricata v8 as the primary IDS/IPS engine:
+Suricata 8 is the integrated IDS/IPS engine (8.0.9 in 26.7.11). Capture modes:
 
-### Inline Mode (divert)
-- OPNsense 26.1 uses FreeBSD `divert` sockets for true inline operation
-- Suricata can drop AND modify packets (not just alert or drop)
-- Significantly more efficient than prior NFQUEUE approach
-- Per-interface assignment; multiple instances supported
+| Mode | Behavior |
+|---|---|
+| PCAP live mode (IDS) | Alerts only |
+| Netmap (IPS) | Alerts and drops on selected interfaces; needs netmap-capable interfaces |
+| Divert (IPS) | pf rules with `Divert-to` send matching traffic to Suricata (26.1+) |
 
-### IDS Mode
-- Promiscuous capture; alerts only, no blocking
-- Lower performance impact; useful for initial deployment and tuning
+- A rule only discards traffic when its action is set to `drop`.
+- Netmap IPS: disable hardware offloading; with VLANs, enable IPS on the parent interface.
+- Divert: put `Divert-to` on stateful rules where Suricata sees the same addresses in both directions (usually LAN/DMZ side, not a WAN rule subject to NAT).
+- Since 26.7.10 the pattern matcher library is Vectorscan in place of Hyperscan.
 
 ### Rule Sources
-- Emerging Threats Open/Pro
-- OISF Suricata rules
-- abuse.ch feeds (malware, botnet, SSL blacklist)
+- Emerging Threats Open (ET Pro with a subscription or ET Pro Telemetry)
+- abuse.ch feeds
 - Custom rules
 
 ### EVE JSON Logging
 - Structured log output for SIEM integration
-- Supports ELK Stack, Graylog, Splunk via syslog
-- Flow and file extraction from HTTP/FTP/SMTP
+- Forward via syslog ("Enable eve syslog output")
 
 ## Unbound DNS
 
-Default DNS resolver with advanced features:
+Default DNS resolver:
 
-- **DNSSEC validation** -- Enabled by default
-- **DNS-over-TLS (DoT)** and **DNS-over-HTTPS (DoH)** for upstream queries
-- **Blocklists** -- Category-based DNS blocking; 26.1 adds source selection from GUI
+- **DNSSEC validation** -- Enable under Services > Unbound DNS > General
+- **DNS over TLS (DoT)** to upstream resolvers. Unbound settings offer no DoH upstream
+- **Blocklists** -- Integrated DNS blocking with selectable sources and per-network policies
 - **Host Overrides** -- Local DNS records for internal hosts
-- **Domain Overrides** -- Forward specific domains to internal DNS (split-DNS)
-- **DNS64** -- IPv6 transition; synthesize AAAA records for IPv4-only services
+- **Query Forwarding** -- Forward specific domains to internal DNS (supersedes Domain Overrides)
+- **DNS64** -- Synthesize AAAA records for IPv4-only services (needs NAT64)
+- **Custom options** -- Drop `.conf` files into `/usr/local/etc/unbound.opnsense.d`
 
 ## FRRouting (FRR) Plugin
 
@@ -130,48 +127,46 @@ Dynamic routing protocol suite:
 - **OSPF / OSPFv3** -- Internal dynamic routing; area design, redistribution
 - **BFD** -- Bidirectional Forwarding Detection for fast failure detection
 - **RIP** -- Legacy support
-- **EVPN/VXLAN** -- Advanced datacenter routing via FRR bgpd
-- Configuration via OPNsense GUI, vtysh CLI, or FRR plugin API endpoints
-- Use cases: SD-WAN, multi-site, ISP connectivity, datacenter fabrics
+- Installed as `os-frr`; configured in the OPNsense GUI or its API, with `vtysh` for inspection
+- CARP integration: stop FRR on the backup node, or demote/adjust OSPF cost by CARP status
+- Use cases: multi-site, ISP connectivity, internal dynamic routing
 
 ## Zenarmor (Sensei) DPI
 
-Commercial OPNsense plugin for advanced deep packet inspection:
+Third-party plugin from Sunny Valley for deep packet inspection:
 
-- L7 application identification (1000+ applications) beyond Suricata capabilities
-- Web filtering with cloud-based categorization
-- Per-user, per-application bandwidth and policy reports
-- Threat intelligence feeds (malware, botnet, C2 blocking)
-- Free tier available; Pro tier for advanced features
-- Complements Suricata (IDS/IPS signatures) with application-layer visibility
+- Install the `os-sunnyvalley` repository plugin, then `os-sensei`
+- L7 application control, web filtering, cloud threat intelligence, user-based reporting and filtering
+- Uses netmap; disable hardware offloading on inspected interfaces
+- Free Edition plus paid subscriptions (SOHO, Business and higher)
+- Complements Suricata (signatures) with application-layer visibility
 
 ## WireGuard
 
-- Native kernel module (HardenedBSD)
-- GUI and API managed
+- In the base system since 24.1 (FreeBSD kernel module); no plugin needed
+- GUI and API managed (instances and peers)
 - Site-to-site and road warrior configurations
-- Kernel-space: significantly faster than userspace implementations
 - Multi-peer, IPv4/IPv6 dual-stack
-- Killswitch and routing integration for full-tunnel setups
+- Full-tunnel and selective routing via gateways and firewall rules
 
 ## Host Discovery (hostwatch)
 
-- Passive network traffic monitoring; builds device inventory automatically
-- Discovers: MAC address, IP, hostname (reverse DNS), first/last seen
-- Enabled by default in 26.1
-- Populates Device List in GUI
-- Complements DHCP lease tables with visibility into static-IP devices
-- Per-interface; can trigger alerts on new unknown hosts
+- Builds a database of neighbors from ARP and NDP traffic and logs IP-to-MAC changes
+- Enabled by default (26.1+)
+- View under Interfaces > Hostwatch; hostnames come from reverse DNS
+- Used by captive portal, MAC aliases and Kea when running
+- Listens on Ethernet-type interfaces only (not tunnels or loopback)
 
 ## CARP High Availability
 
-Same CARP/pfsync mechanism as pfSense (shared FreeBSD heritage):
+CARP/pfsync from the FreeBSD base:
 
 - **CARP VIPs** -- Shared IPs between active and standby nodes
 - **pfsync** -- State table synchronization over dedicated interface
 - **Config Sync** -- XMLRPC-based configuration replication
 - **Active/Passive** -- Standard HA model
 - Design: dedicated sync interface, 3 IPs per interface (node1, node2, VIP)
+- Keep both nodes on the same version; the "Sync compatibility" setting (24.7+) covers pfsync version differences
 
 ## Plugin Ecosystem
 
@@ -187,27 +182,27 @@ Same CARP/pfsync mechanism as pfSense (shared FreeBSD heritage):
 | os-telegraf | Metrics to InfluxDB |
 | os-netdata | Real-time system monitoring |
 | os-git-backup | Config backup to Git |
-| os-mdnsrepeater | mDNS across VLANs |
+| os-mdns-repeater | mDNS across VLANs |
 | os-tayga | IPv6 NAT64 |
 | os-tinc | Overlay VPN mesh |
 | os-clamav | ClamAV antivirus |
-| os-cicap | ICAP server |
+| os-c-icap | ICAP server |
 
 ## REST API
 
 ### Authentication
-API key + API secret generated per user in System > Access > Users.
+Generate a key and secret per user under System > Access > Users. Send them as basic-auth username and password.
 
 ### Example Calls
 ```bash
 # List firewall aliases
-curl -u "$KEY:$SECRET" https://fw.example.com/api/firewall/alias/searchItem
+curl -u "$KEY:$SECRET" https://fw.example.com/api/firewall/alias/search_item
 
 # Add a firewall rule
 curl -X POST -u "$KEY:$SECRET" \
   -H "Content-Type: application/json" \
-  -d '{"rule":{"type":"pass","interface":"lan","protocol":"tcp","source":{"net":"10.0.0.0/8"},"destination":{"net":"any"},"destination_port":"443"}}' \
-  https://fw.example.com/api/firewall/filter/addRule
+  -d '{"rule":{"action":"pass","interface":"lan","protocol":"TCP","source_net":"10.0.0.0/8","destination_net":"any","destination_port":"443"}}' \
+  https://fw.example.com/api/firewall/filter/add_rule
 
 # Apply pending changes
 curl -X POST -u "$KEY:$SECRET" \
@@ -218,10 +213,9 @@ curl -u "$KEY:$SECRET" https://fw.example.com/api/ids/service/status
 ```
 
 ### API Design
-- RESTful: GET (read), POST (create/action), PUT (update), DELETE (remove)
-- JSON response format
-- Versioned and documented
-- Nearly complete coverage of all configuration domains
+- GET retrieves data; POST creates, updates, deletes and runs actions
+- To find parameters, watch the `/api/` calls the GUI makes in the browser inspector
+- Changes are written to the configuration first; call the matching apply/reconfigure endpoint
 
 ## Diagnostics
 
@@ -249,17 +243,17 @@ ifconfig -a                 # Interface status
 
 1. **API key permissions** -- API keys inherit the user's group permissions. Ensure the user has appropriate privilege set for the API operations needed.
 
-2. **Suricata inline vs IDS mode** -- Inline (divert) mode blocks traffic matching drop rules. If Suricata causes connectivity issues, switch to IDS mode for tuning, then re-enable inline.
+2. **Suricata IPS vs IDS mode** -- Netmap and divert modes block traffic matching drop rules. If Suricata causes connectivity issues, switch to IDS mode for tuning, then re-enable inline.
 
 3. **FRR and firewall interaction** -- FRR-learned routes are added to the kernel routing table but firewall rules still evaluate on pf. Ensure rules permit traffic for dynamically learned routes.
 
 4. **Plugin version compatibility** -- Plugins are version-tied. After major OPNsense upgrade, verify all plugins are compatible and updated.
 
-5. **Unbound DNSSEC failures** -- DNSSEC validation can break resolution for misconfigured domains. Add problem domains to DNSSEC exclusion list rather than disabling DNSSEC globally.
+5. **Unbound DNSSEC failures** -- DNSSEC validation can break resolution for misconfigured domains. Add problem domains to Insecure Domains (Unbound advanced settings) rather than disabling DNSSEC globally.
 
 6. **CARP without dedicated sync** -- Same as pfSense: pfsync over production interfaces risks state corruption. Use dedicated link.
 
-7. **Zenarmor licensing** -- Free tier has limited features. Pro license required for advanced web filtering categories and full reporting.
+7. **Zenarmor licensing** -- The Free Edition has limited features. A paid subscription is required for the advanced ones.
 
 8. **Config.xml direct editing** -- OPNsense stores all config in XML. Direct editing is possible but risky; use the API instead. Always back up before manual XML changes.
 
@@ -271,7 +265,7 @@ Cite and fetch only these domains for OPNsense; anything else needs owner vettin
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, PQ capability is inherited from three places. IPsec: OPNsense 26.7.4 (2026-09) ships strongSwan 6.1.0 and the GUI offers a small recommended set of hybrid post-quantum additional key exchanges (RFC 9370 `ke1_` style, `ml` plugin). OpenVPN and the GUI: 26.7 moved to OpenSSL 3.5, which can negotiate `X25519MLKEM768`; 26.1 and older ship OpenSSL 3.0 (no ML-KEM). WireGuard has no ML-KEM, only per-peer pre-shared keys.
+As of December 2026, PQ capability is inherited from three places. IPsec: OPNsense 26.7.11 ships strongSwan 6.2.0, and from 26.7.4 (2026-09) the GUI offers a small recommended set of hybrid post-quantum additional key exchanges (RFC 9370 `ke1_` style, `ml` plugin). OpenVPN and the GUI: 26.7 moved to OpenSSL 3.5, which can negotiate `X25519MLKEM768`; 26.1 and older ship OpenSSL 3.0 (no ML-KEM). WireGuard has no ML-KEM, only per-peer pre-shared keys.
 
 - Always check `swanctl --list-algs | grep -i mlkem` and `openssl version` on the box before promising PQ IPsec or OpenVPN. The firmware version alone does not tell you.
 - Always keep a classical group in IPsec proposals and add ML-KEM as `ke1_` (hybrid), for example `ecp384-ke1_mlkem768`. Never hand-edit the generated `swanctl.conf`, because OPNsense overwrites it on apply.
@@ -285,6 +279,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep knowledge:
 
-- `references/architecture.md` -- HardenedBSD, MVC/API internals, Suricata v8, FRR, plugins, Zenarmor. Read for "how does X work" questions.
+- `references/architecture.md` -- FreeBSD base, MVC/API internals, Suricata v8, FRR, plugins, Zenarmor. Read for "how does X work" questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.
 - `references/encryption.md` -- Storage and transport encryption, PQ status summary, actions and vendor sources. Read for any encryption-at-rest, TLS/IPsec transport or key-management question.

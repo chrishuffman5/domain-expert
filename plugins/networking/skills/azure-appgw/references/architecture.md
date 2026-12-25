@@ -2,7 +2,7 @@
 
 ## Overview
 
-Azure Application Gateway is Microsoft's managed L7 load balancer and WAF. **V2** is the current generation with autoscaling, zone-redundant deployment, and static VIP. **V1 reaches End of Life on April 28, 2026** -- all V1 gateways must be migrated to V2 before this date.
+Azure Application Gateway is Microsoft's managed L7 load balancer and WAF. **V2** is the current generation with autoscaling, zone-redundant deployment, and static VIP. **V1 retired on April 28, 2026** and is unsupported -- migrate any remaining V1 gateway.
 
 ---
 
@@ -19,8 +19,8 @@ Azure Application Gateway V2
     |     +-- Both (dual-frontend)
     |
     +-- Gateway Instances (auto-scaled)
-    |     +-- Min instances: 0 (scale to zero)
-    |     +-- Max instances: 125
+    |     +-- Min instances: 0-100 (0 = no reserved capacity)
+    |     +-- Max instances: up to 125
     |     +-- Each instance handles traffic independently
     |     +-- Spread across configured AZs
     |
@@ -34,7 +34,7 @@ V2 pricing is based on Capacity Units consumed:
 
 | CU Dimension | Measurement |
 |---|---|
-| **Compute** | ~50 connections/second with TLS (RSA 2048-bit) |
+| **Compute** | Standard_v2: ~50 TLS connections/second (RSA 2048); WAF_v2: ~10 concurrent requests/second |
 | **Persistent connections** | ~2,500 concurrent connections |
 | **Throughput** | ~2.22 Mbps |
 
@@ -44,16 +44,15 @@ The CU count is the **maximum** of compute, persistent connections, and throughp
 
 - Scales out when any CU dimension exceeds current capacity
 - Scales in during low-traffic periods (down to minimum instance count)
-- **Minimum instances**: Set to ensure baseline capacity (recommended: 2+ for production)
+- **Minimum instances**: Set to ensure baseline capacity; each instance is about 10 capacity units
 - **Maximum instances**: Cap to control costs (max 125)
-- Scale-out takes 1-2 minutes; plan for traffic spikes with adequate minimum instances
+- Scale-out takes about 3-5 minutes (Standard and Network Isolated tiers); plan for traffic spikes with adequate minimum instances
 
 ### Zone Redundancy
 
-- V2 can span **multiple Availability Zones** within a region
+- V2 spans **multiple Availability Zones** by default where the region has them
 - Survives single AZ failure without service interruption
-- Zone-redundant deployment requires public IP with Standard SKU and zone configuration
-- **Zonal deployment**: Pin to specific AZ (less resilient but may reduce latency)
+- V2 public frontends use Standard SKU public IPs
 
 ---
 
@@ -64,10 +63,10 @@ The CU count is the **maximum** of compute, persistent connections, and throughp
 ```
 Virtual Network
     |
-    +-- Application Gateway Subnet (/24 minimum)
+    +-- Application Gateway Subnet (/24 recommended)
     |     +-- Must be dedicated (no other resources)
     |     +-- NSG must allow GatewayManager (65200-65535 inbound)
-    |     +-- NSG must allow AzureLoadBalancer
+    |     +-- NSG must not deny AzureLoadBalancer
     |     +-- NSG must allow inbound traffic (80, 443, etc.)
     |     +-- UDR supported (with limitations)
     |
@@ -105,7 +104,7 @@ Client request arrives at Frontend IP
 [WAF Policy] -- If associated (Detection or Prevention mode)
     |
     +-- Custom rules evaluated first (priority-ordered)
-    +-- Managed rule set evaluation (DRS 2.1/2.2)
+    +-- Managed rule set evaluation (DRS 2.2/2.1)
     +-- Bot Manager evaluation (if enabled)
     +-- Exclusions applied (skip specific fields)
     |
@@ -147,7 +146,6 @@ Client request arrives at Frontend IP
     v
 [Response Path]
     +-- Response rewrite rules
-    +-- WAF response inspection
     +-- Return to client
 ```
 
@@ -166,7 +164,7 @@ WAF Policy
     |     +-- Rule 3: Geo-block specific countries
     |
     +-- Managed Rules (evaluated SECOND)
-    |     +-- DRS 2.1 or DRS 2.2
+    |     +-- DRS 2.2 (CRS-style groups shown; DRS also adds MS-ThreatIntel groups)
     |     |     +-- REQUEST-911-METHOD-ENFORCEMENT
     |     |     +-- REQUEST-913-SCANNER-DETECTION
     |     |     +-- REQUEST-920-PROTOCOL-ENFORCEMENT
@@ -194,11 +192,12 @@ WAF Policy
 
 | Aspect | DRS 2.1 | DRS 2.2 |
 |---|---|---|
-| **Base** | OWASP CRS 3.3 | OWASP CRS 3.3.4 |
-| **Microsoft additions** | Yes | Yes (refined) |
-| **False positive rate** | Low | Lower (improved rules) |
-| **New protections** | N/A | Additional patterns for modern attacks |
-| **Recommendation** | Current default | Evaluate for new deployments |
+| **Base** | OWASP CRS 3.3.2 | OWASP CRS 3.3.4 |
+| **Rule groups** | 17 | 18 |
+| **Changes in 2.2** | -- | Content-type mismatch detection, enhanced RCE detection, more Microsoft Threat Intelligence rules |
+| **Recommendation** | Upgrade | Use for all new and existing policies |
+
+Paranoia level 2 rules in DRS 2.2 are disabled by default.
 
 ### Per-Site WAF Policy
 
@@ -228,7 +227,7 @@ App Gateway
   "rateLimitThreshold": 100,
   "matchConditions": [
     {
-      "matchVariable": "RequestUri",
+      "matchVariables": [{ "variableName": "RequestUri" }],
       "operator": "Contains",
       "matchValues": ["/api/"]
     }
@@ -280,8 +279,9 @@ properties.details.line
 ```
 App Gateway (Managed Identity)
     |
-    +-- System-assigned or User-assigned managed identity
-    +-- Key Vault access policy: Get + List on Secrets and Certificates
+    +-- User-assigned managed identity
+    +-- Secret Get (access policy) or Key Vault Secrets User role (RBAC)
+    +-- HSM-protected certificates not supported
     +-- Polling interval: 4 hours
     +-- On new certificate version: automatic rotation
     +-- Certificate format: PFX (PKCS#12) stored as Key Vault secret
@@ -303,11 +303,12 @@ Client Certificate Authentication:
 1. Upload trusted client root CA to App Gateway
 2. Enable client certificate verification on listener
 3. App Gateway validates client certificate against trusted CA
-4. Certificate info forwarded to backend via headers:
-   - X-Client-Cert-Subject
-   - X-Client-Cert-Issuer
-   - X-Client-Cert-Serial
-   - X-Client-Cert-Fingerprint
+4. To pass certificate details to the backend, set request headers in rewrite rules from server variables:
+   - client_certificate_subject
+   - client_certificate_issuer
+   - client_certificate_serial
+   - client_certificate_fingerprint
+   - client_certificate_verification
 ```
 
 ---
@@ -330,15 +331,16 @@ Routing Rule -> Rewrite Rule Set
 
 | Variable | Description |
 |---|---|
-| `var_host` | Request Host header |
-| `var_uri` | Request URI (path + query) |
-| `var_request_query` | Query string |
+| `var_host` | Request host name |
+| `var_request_uri` | Full original request URI with arguments |
+| `var_uri_path` | URI path (without query) |
+| `var_request_query` | Arguments in the request line |
+| `var_query_string` | Query string name/value list |
 | `var_client_ip` | Client IP address |
 | `var_client_port` | Client port |
 | `var_server_port` | Server port |
 | `var_http_status` | Response status code |
-| `var_uri_path` | URI path (without query) |
-| `add_x_forwarded_for_proxy` | Client IP + existing X-Forwarded-For |
+| `var_add_x_forwarded_for_proxy` | X-Forwarded-For with client IP appended (no port) |
 
 ### Rewrite Examples
 
@@ -377,7 +379,7 @@ Action: Set URL path to /new-app/{var_uri_path_1}
 When no custom probe is configured:
 
 - Protocol: Same as backend HTTP setting
-- Host: IP of backend server (or FQDN if configured)
+- Host: 127.0.0.1 unless the backend setting specifies a host name
 - Path: `/`
 - Interval: 30 seconds
 - Timeout: 30 seconds
@@ -450,12 +452,6 @@ AKS Cluster
 - Supports Ingress resources and custom annotations
 - Single App Gateway shared across multiple AKS namespaces
 
-### App Gateway + Application Insights
-
-- Enable Application Insights integration for distributed tracing
-- Correlate App Gateway latency with backend application performance
-- Transaction search across App Gateway -> Backend -> Dependencies
-
 ---
 
 ## V1 to V2 Migration Details
@@ -464,31 +460,25 @@ AKS Cluster
 
 | Method | Description |
 |---|---|
-| **AzAppGWMigration** | PowerShell module for automated migration |
+| **AzureAppGWClone.ps1** | Enhanced cloning script (recommended); no manual certificate input, supports private-only V2 |
+| **AzureAppGWMigration.ps1** | Legacy cloning script; certificates supplied by you, no private-only V2 |
 | **Manual** | Create new V2, replicate config, switch traffic |
-| **Blue-green** | Run V1 and V2 simultaneously; gradual traffic shift |
 
-### AzAppGWMigration Steps
+### Cloning Script Parameters and Steps
 
 ```
-1. Test-AzAppGWMigration
-   - Validates V1 configuration
-   - Identifies unsupported features
-   - Reports required manual steps
+AzureAppGWClone.ps1
+  -resourceId            (required) V1 gateway resource ID
+  -subnetAddressRange    (required) CIDR for the new V2 subnet
+  -appGwName, -appGwResourceGroupName, -privateIpAddress,
+  -publicIpResourceId, -wafPolicyName, -disableAutoscale,
+  -validateBackendHealth (optional)
 
-2. Start-AzAppGWMigration
-   - Creates V2 App Gateway in specified subnet
-   - Copies: listeners, rules, backend pools, HTTP settings, probes
-   - Copies: SSL certificates, WAF configuration
-   - Creates new static VIP
-
-3. Post-migration manual steps:
-   - Update DNS to new V2 VIP
-   - Recreate unsupported features (if any)
-   - Configure autoscaling parameters
-   - Update NSG rules for V2 requirements
-   - Test all routing paths
-   - Decommission V1 after validation
+After the script:
+  - Re-enable backend TLS validation (relaxed by the script)
+  - Upgrade the WAF rule set to DRS 2.2
+  - Check NSG and UDR requirements for the V2 subnet
+  - Test by IP, then move DNS/traffic and decommission V1
 ```
 
 ### V1 Features Not in V2
@@ -500,7 +490,7 @@ Most V1 features are available in V2 with improved implementations. Key differen
 | WAF embedded config | Standalone WAF Policy (more flexible) |
 | Fixed instance count | Autoscaling (set min/max) |
 | Dynamic VIP | Static VIP (improvement) |
-| Smaller subnet | /24 required (plan ahead) |
+| Smaller subnet | /24 recommended (plan ahead) |
 
 ---
 
@@ -528,7 +518,7 @@ Most V1 features are available in V2 with improved implementations. Key differen
 | Log Category | Contents |
 |---|---|
 | `ApplicationGatewayAccessLog` | Per-request access log (client IP, URI, status, latency) |
-| `ApplicationGatewayPerformanceLog` | Performance metrics per instance |
+| `ApplicationGatewayPerformanceLog` | V1 only; on V2 use metrics |
 | `ApplicationGatewayFirewallLog` | WAF rule match details |
 
 ### KQL Queries for Troubleshooting
@@ -545,7 +535,7 @@ AzureDiagnostics
 // Backend health over time
 AzureDiagnostics
 | where Category == "ApplicationGatewayAccessLog"
-| summarize avg(timeTaken_d) by bin(TimeGenerated, 5m), backendPool_s
+| summarize avg(timeTaken_d) by bin(TimeGenerated, 5m), backendPoolName_s
 | render timechart
 
 // 5xx errors by backend

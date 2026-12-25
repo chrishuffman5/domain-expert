@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        IOS-XE device health bundle - version, CPU/memory, environment, recent logs in one SSH pass
-# Applies to:     Cisco IOS-XE 17.x (SSH exec; read-only show commands, privilege 1 suffices for most)
+# Applies to:     Cisco IOS-XE 17.x and 26.x (SSH exec; read-only show commands, privilege 1 suffices for most)
 # Read-only:      yes
 # Inputs:         __DEVICE__ and __USER__
 # Interpretation: CPU 'five minutes' over ~70% sustained = investigate the top process (IOSd high = control plane churn,

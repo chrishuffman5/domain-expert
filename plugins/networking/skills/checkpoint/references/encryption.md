@@ -23,7 +23,8 @@
 
 - Site-to-site VPN: Quantum Safe Key Exchange (RFC 9370 over RFC 9242, IKEv2, Simplified Mode only) from R82; Kyber at R82 GA, standard ML-KEM from R82 JHF Take 41 and listed in R82.10 What's New. Hybrid with classical fallback by default; PQC-only via Management API.
 - HTTPS Inspection: hybrid `X25519MLKEM768` added in R82.10 (corrected 2026-12-05; earlier skill text said not documented).
-- SIC, management TLS, Remote Access VPN, PPK and ML-DSA certificates: not documented. Details: `pqc-security.md`.
+- SIC: R82.20 adds post-quantum key exchange for established SIC relationships (algorithm not named in the release notes).
+- Management TLS, Remote Access VPN, PPK and ML-DSA certificates: not documented. Details: `pqc-security.md`.
 
 ## Actions
 
@@ -42,6 +43,7 @@
 ## Sources
 
 - https://sc1.checkpoint.com/documents/R82.10/WebAdminGuides/EN/CP_R82.10_RN/Content/Topics-RN/Whats-New.htm (fetched 2026-12-05)
+- https://sc1.checkpoint.com/documents/R82.20/WebAdminGuides/EN/CP_R82.20_RN/CP_R82.20_ReleaseNotes.pdf (fetched 2026-12-25)
 - https://sc1.checkpoint.com/documents/R82/WebAdminGuides/EN/CP_R82_SitetoSiteVPN_AdminGuide/Content/Topics-VPNSG/Quantum-Safe-Key-Exchange.htm (fetched 2026-12-04)
 - https://sc1.checkpoint.com/documents/Check_Point_Gateway_and_Management_Hardening/Content/CP-Hardening/Gaia-OS-Hardening.htm (located via search 2026-12-05, not fetched)
 - https://sc1.checkpoint.com/documents/R82/WebAdminGuides/EN/CP_R82_Gaia_AdminGuide/Content/Topics-GAG/Password-Policy-Gaia-Portal.htm (located via search 2026-12-05, not fetched)
