@@ -22,7 +22,7 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 - "Configure FlexConnect on C9800" --> the `cisco-wireless` skill
 - "Aruba AirMatch tuning for 6 GHz" --> the `aruba-wireless` skill
 - "Mist SLE threshold adjustment" --> the `juniper-mist` skill
-- "IOS-XE 17.15 Wi-Fi 7 MLO config" --> the `cisco-wireless` skill's `references/versions/17.15.md`
+- "IOS-XE 17.18 Wi-Fi 7 MLO config" --> the `cisco-wireless` skill's `references/versions/17.18.md`
 
 ## How to Approach Tasks
 
@@ -48,13 +48,22 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 | 802.11ac Wave 2 | Wi-Fi 5 | 5 GHz | 3.5 Gbps | MU-MIMO (DL only), 160 MHz channels |
 | 802.11ax | Wi-Fi 6 | 2.4/5 GHz | 9.6 Gbps | OFDMA, UL MU-MIMO, BSS Coloring, TWT, 1024-QAM |
 | 802.11ax | Wi-Fi 6E | 2.4/5/6 GHz | 9.6 Gbps | Same as Wi-Fi 6, extended to 6 GHz (1.2 GHz new spectrum) |
-| 802.11be | Wi-Fi 7 | 2.4/5/6 GHz | 46 Gbps | MLO, 320 MHz channels, 4096-QAM, 16x16 MU-MIMO |
+| 802.11be-2024 (published July 2025) | Wi-Fi 7 | 2.4/5/6 GHz | 46 Gbps (theoretical) | MLO, 320 MHz channels, 4096-QAM, preamble puncturing |
+| 802.11bn (draft) | Wi-Fi 8 | -- | -- | Ultra High Reliability; still in draft, approval projected for 2028 |
 
 **Key insight:** Wi-Fi 6E and Wi-Fi 7 require 6 GHz capable clients. As of 2026, client adoption of 6 GHz is growing but not universal. Design for dual-band (5 + 6 GHz) operation; do not abandon 5 GHz yet.
 
-**Security escalation:** 6 GHz band requires WPA3 -- no legacy WPA2 permitted. Wi-Fi 7 certified deployments also mandate WPA3. Plan WPA3 migration before deploying 6E/7 SSIDs.
+**Security escalation:** 6 GHz requires WPA3 or OWE with PMF -- no WPA2. Wi-Fi 7 operation has the same requirement. Plan WPA3 migration before deploying 6E/7 SSIDs.
 
 ## Platform Comparison
+
+### Current Releases (as of December 2026)
+
+| Platform | Newest | Recommended and notes |
+|---|---|---|
+| Cisco Catalyst 9800 | IOS XE 26.2.1 | 17.18.4a with APSP2 for most controllers and CW917x APs |
+| HPE Aruba AOS 10 | 10.8.1.0 (May 2026) | Check HPE release notes and lifecycle notices |
+| HPE Mist Networking | SaaS | No customer-selected cloud version |
 
 ### Cisco Catalyst 9800 + Catalyst APs
 
@@ -63,9 +72,9 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 - Multiple deployment modes: centralized, FlexConnect, SD-Access fabric, embedded WLC
 - Mature RRM with DCA, TPC, CHD, CleanAir, and Flexible Radio Assignment
 - Radioactive tracing for deep per-client troubleshooting without broad debug impact
-- Deep Cisco ecosystem integration (Catalyst Center, DNA Spaces, ISE, SD-Access)
+- Deep Cisco ecosystem integration (Catalyst Center, Cisco Spaces, ISE, SD-Access)
 - Rolling AP upgrades (upgrade APs without WLC downtime)
-- Wi-Fi 7 support with CW9170/9178 APs on IOS-XE 17.15+
+- Wi-Fi 7 with the CW9172 to CW9179F APs (IOS XE 17.15+; minimum release differs by model)
 
 **Considerations:**
 - Requires WLC hardware or VM (not fully cloud-native management plane)
@@ -78,38 +87,37 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 ### HPE Aruba Networking (AOS 10 + Central)
 
 **Strengths:**
-- Cloud-first architecture: Aruba Central manages APs with no on-premises controller required
+- Cloud-first architecture: Aruba Central manages APs with no on-premises controller required (an on-premises edition of Central also exists)
 - AirMatch provides AI-driven global RF optimization computed in the cloud
 - ClearPass NAC integration for authentication, profiling, posture, BYOD onboarding
 - Dynamic segmentation enforces consistent policy across wired and wireless
 - Gateway model integrates SD-WAN, ZTNA, and stateful firewall on-premises
-- Wi-Fi 7 support with AP 730 series
+- Wi-Fi 7 with the 7xx AP series (720/720H, 730, 740, 750, 760)
 - Micro-branch deployment: AP with embedded gateway functions for small sites
 
 **Considerations:**
-- Cloud dependency for management plane (though APs continue forwarding during cloud outage)
+- Dependency on Central for the management plane (APs continue forwarding during an outage)
 - AOS 10 is a departure from AOS 8 on-prem controller model; migration requires planning
 - ClearPass is a separate product with its own licensing and operational overhead
 - Gateway required for full security feature set (firewall, SD-WAN, ZTNA)
 
 **Best for:** Organizations wanting cloud-managed wireless with strong NAC (ClearPass), dynamic segmentation, and converged SD-WAN/security at the edge.
 
-### Juniper Mist (AI-Driven Cloud)
+### HPE Mist Networking (formerly branded Juniper Mist)
 
 **Strengths:**
 - AI-native architecture: Mist AI provides proactive anomaly detection and root-cause analysis
-- Marvis conversational AI assistant for natural-language troubleshooting
-- Marvis Minis virtual network sensors proactively test connectivity before users are affected
+- Marvis AI assistant for natural-language troubleshooting
+- Marvis Minis synthetic tests check connectivity before users are affected (Marvis VNA subscription)
 - Service Level Expectations (SLEs) provide measurable wireless KPIs with root-cause classifiers
-- Unified wired (EX switch) + wireless + WAN (SSR) management in single cloud dashboard
+- Unified wired (EX switch) + wireless + WAN (SSR, SRX) management in a single cloud dashboard
+- Wi-Fi 7 APs: AP17, AP27, AP36, AP37, AP47, AP66, AP-723H
 - BLE-integrated APs for asset tracking, wayfinding, and proximity services (vBLE patented)
 - Zero-touch provisioning for APs and switches
 
 **Considerations:**
-- Fully cloud-dependent management (Mist Edge available for on-premises data plane only)
-- Smaller enterprise wireless market share than Cisco or Aruba
-- Mist Edge required for tunnel termination, ZTNA, guest isolation in sensitive environments
-- Wi-Fi 7 AP portfolio still expanding as of 2026
+- Cloud-dependent management (Mist Edge provides on-premises data path and RADIUS proxy only)
+- Mist Edge needed for tunnel termination and anchored guest isolation
 
 **Best for:** Organizations prioritizing AI-driven operations (AIOps), proactive monitoring, unified wired/wireless/WAN management, and indoor location services.
 
@@ -119,13 +127,13 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 - APs tunnel all traffic to WLC via CAPWAP/GRE
 - WLC handles authentication, policy enforcement, RF management centrally
 - Best for: campus deployments with reliable, low-latency LAN
-- Example: Cisco 9800 Local Mode, Aruba AOS 8 with Mobility Controller
+- Example: Cisco 9800 Local Mode, Aruba AOS 8 with Mobility Controller (legacy)
 
 ### Cloud-Managed
 - Management plane in cloud; APs forward data locally
 - Cloud handles provisioning, monitoring, firmware, RF optimization
 - Best for: distributed sites, MSPs, organizations wanting OpEx model
-- Example: Aruba Central AOS 10, Juniper Mist, Cisco Meraki
+- Example: Aruba Central AOS 10, HPE Mist, Cisco Meraki
 
 ### Hybrid (FlexConnect / Local Switching)
 - Control tunnel to controller; data switched locally at AP
@@ -166,7 +174,7 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 | 5 GHz (UNII-1) | 36, 40, 44, 48 | 20/40/80 MHz | No DFS; preferred for reliability |
 | 5 GHz (UNII-2/2e) | 52-64, 100-144 | 20/40/80 MHz | DFS required; radar events cause channel changes |
 | 5 GHz (UNII-3) | 149-165 | 20/40/80 MHz | No DFS; good outdoor channels |
-| 6 GHz | 1-233 (up to 59 channels at 20 MHz) | 20/40/80/160/320 MHz | No DFS; AFC for standard power; WPA3 required |
+| 6 GHz | 1-233 (up to 59 channels at 20 MHz) | 20/40/80/160/320 MHz | No DFS; AFC for standard power; WPA3 or OWE required |
 
 ## Common Pitfalls
 
@@ -176,7 +184,7 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 
 3. **Ignoring client capabilities** -- The AP advertises Wi-Fi 6E/7, but if clients only support Wi-Fi 5/6, those features provide no benefit. Survey your client device fleet before designing.
 
-4. **Deploying 6 GHz without WPA3 readiness** -- 6 GHz requires WPA3. If your RADIUS/NAC infrastructure does not support WPA3 (SAE for Personal; 802.1X with PMF, optionally 192-bit mode, for Enterprise), 6 GHz SSIDs will not function.
+4. **Deploying 6 GHz without WPA3 readiness** -- 6 GHz requires WPA3 (or OWE for open access). If your RADIUS/NAC infrastructure does not support WPA3 (SAE for Personal; 802.1X with PMF, optionally 192-bit mode, for Enterprise), 6 GHz SSIDs will not function.
 
 5. **Over-relying on RRM/AirMatch without baseline** -- Automated RF management works best with a proper initial design. Poor AP placement cannot be fixed by software alone.
 
@@ -190,16 +198,17 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 
 | Request Pattern | Route To |
 |---|---|
-| Cisco 9800, C9800, FlexConnect, Catalyst AP, DNA Spaces, IOS-XE wireless | the `cisco-wireless` skill (see `references/versions/17.15.md` for version specifics) |
-| Aruba, AOS 10, Aruba Central, ClearPass, AirMatch, dynamic segmentation | the `aruba-wireless` skill (see `references/versions/10.7.md` for version specifics) |
-| Juniper Mist, Marvis, Mist AI, SLE, Mist Edge, vBLE, Wired Assurance | the `juniper-mist` skill |
+| Cisco 9800, C9800, FlexConnect, Catalyst AP, Cisco Spaces, IOS-XE wireless | the `cisco-wireless` skill (`references/versions/`: `26.2.md`, `17.18.md`, `17.15.md`) |
+| Aruba, AOS 10, Aruba Central, ClearPass, AirMatch, dynamic segmentation | the `aruba-wireless` skill (`references/versions/`: `10.8.md`, `10.7.md`) |
+| HPE Mist / Juniper Mist, Marvis, Mist AI, SLE, Mist Edge, vBLE, Wired Assurance | the `juniper-mist` skill |
+| Meraki MR access points | the `meraki` skill |
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no IEEE 802.11 post-quantum AKM is standardised [UNVERIFIED]. Cisco's roadmap promises over-the-air PQC options from early 2027 (`cisco-wireless`). Aruba and Mist have published nothing (`aruba-wireless`, `juniper-mist`).
+As of 2026-12, no IEEE 802.11 post-quantum AKM is standardised [UNVERIFIED]. Cisco's roadmap promises over-the-air PQC options from early 2027 (`cisco-wireless`). No Aruba or Mist PQC roadmap was found (`aruba-wireless`, `juniper-mist`).
 
 - Prioritise 802.1X/EAP-TLS. A recorded EAP exchange plus 4-way handshake lets a future quantum attacker derive the PMK and decrypt the captured session. The EAP key exchange is negotiated between the RADIUS server and the supplicant (Windows hybrid groups are off by default), not the AP.
 - Never call WPA3-SAE quantum-safe. It is an elliptic-curve PAKE, and recordings become offline-guessable once discrete logs fall. WPA2/WPA3 data ciphers (CCMP/GCMP-256) are symmetric and only need 256-bit keys for margin.

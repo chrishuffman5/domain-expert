@@ -23,7 +23,8 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 | ACI SSH (rescue user access) PQC | Roadmap "By 2026 Dec" | Cisco Quantum-Safe Communications Roadmap (updated 2026-11-04) |
 | ACI TLS for HTTPS/API PQC | Roadmap "By 2026 Dec" | Same roadmap |
 | Nexus Dashboard SSH PQC | Roadmap "By 2026 Dec" | Same roadmap |
-| NX-OS (standalone) SSH and MACsec PQC | Roadmap "By 2026 Dec"; ACI-mode switch support not stated | Same roadmap |
+| NX-OS (standalone) SSH PQC | Shipped in NX-OS 10.7(1)F (see the `cisco-nxos` skill); ACI-mode switch support not stated | NX-OS 10.7(1)F release notes |
+| NX-OS (standalone) MACsec PQC | Roadmap "By 2026 Dec"; ACI-mode switch support not stated | Same roadmap |
 | APIC release number, TLS group names, SSH KEX names | Not stated | [UNVERIFIED] |
 | PQ certificates (ML-DSA) for APIC / user certificate auth | Not stated | [UNVERIFIED] |
 

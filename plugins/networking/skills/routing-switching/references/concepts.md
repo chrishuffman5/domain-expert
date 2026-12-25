@@ -29,7 +29,7 @@ BGP selects the best path using these attributes in order (first match wins):
 | Next-hop behavior | Changes to self | Preserved (must set `next-hop-self` or use RR) |
 | AS-path loop prevention | Rejects routes with own AS in path | No AS-path filtering (uses other mechanisms) |
 | Full mesh requirement | No | Yes, unless Route Reflectors or Confederations used |
-| Admin distance | 20 | 200 |
+| Admin distance (Cisco defaults) | 20 | 200 |
 
 ### BGP Communities
 
@@ -47,8 +47,7 @@ Communities are 32-bit tags attached to routes for policy signaling:
 
 Route Reflectors (RR) eliminate the iBGP full-mesh requirement:
 - RR reflects routes from one iBGP client to another
-- Cluster-ID prevents loops within a cluster
-- Originator-ID prevents loops between clusters
+- The ORIGINATOR_ID and CLUSTER_LIST attributes (RFC 4456) prevent reflection loops
 - RR does NOT modify routes (no next-hop change, no AS-path modification)
 - Deploy at least 2 RRs per cluster for redundancy
 - In DC fabrics, spines commonly serve as RRs for EVPN overlay

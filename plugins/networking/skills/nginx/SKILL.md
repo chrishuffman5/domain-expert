@@ -32,7 +32,7 @@ Areas of expertise include:
 - Session persistence (`sticky`; open source since 1.29.6)
 - NGINX Ingress Controller for Kubernetes (VirtualServer CRD, annotations)
 - Configuration patterns for microservices, API gateways, and web applications
-- F5 WAF for NGINX (formerly NGINX F5 WAF for NGINX) for Plus deployments
+- F5 WAF for NGINX (formerly NGINX App Protect) for Plus deployments
 
 When a question is version-specific, consult the matching `references/versions/` file. When the version is unknown, provide general guidance and note OSS vs Plus differences.
 

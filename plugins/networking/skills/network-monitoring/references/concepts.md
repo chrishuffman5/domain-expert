@@ -17,8 +17,8 @@
 
 ### SNMPv3 Security Levels
 - **noAuthNoPriv** -- Username only; no authentication or encryption
-- **authNoPriv** -- Username + authentication (MD5/SHA); no encryption
-- **authPriv** -- Username + authentication + encryption (DES/AES-128/AES-256)
+- **authNoPriv** -- Username + authentication (MD5/SHA; prefer SHA-2, RFC 7860); no encryption
+- **authPriv** -- Username + authentication + encryption (AES preferred; avoid DES). AES-128 is the RFC 3826 standard; AES-192/256 are vendor extensions, so confirm both ends match
 
 ### Key OIDs
 | OID | Description |
@@ -43,7 +43,7 @@
 - **Bulk walks**: Use GET-BULK for tables; dramatically reduces polling time
 - **64-bit counters**: Use ifXTable (ifHCInOctets/ifHCOutOctets) for high-speed interfaces (1 Gbps+); 32-bit counters wrap too quickly
 - **Timeout and retry**: 2-5 second timeout, 1-3 retries; excessive retries increase load
-- **SNMP scalability**: A single NMS poller typically handles 500-2,000 devices depending on OID count and interval
+- **SNMP scalability**: Poller capacity depends on element count, OID count and interval; follow the platform's current sizing guidance
 
 ## Flow Protocols
 
@@ -57,7 +57,7 @@
 - Template-based; flexible record format
 - Supports IPv6, MPLS labels, BGP AS numbers
 - Templates define field types and lengths; collector must decode via template
-- Cisco proprietary but widely supported
+- Cisco-defined (informational RFC 3954) and widely supported
 
 ### IPFIX (IP Flow Information Export)
 - IETF standard (RFC 7011); evolved from NetFlow v9
@@ -75,7 +75,8 @@
 ### VPC Flow Logs
 - Cloud-native flow records from AWS, Azure, GCP virtual networks
 - Similar fields to NetFlow (src/dst IP, port, protocol, action, bytes)
-- Cloud-specific metadata: VPC ID, subnet, security group, ENI
+- Cloud-specific metadata such as VPC/VNet, subnet and network interface
+- On Azure use VNet flow logs; NSG flow logs retire on 30 September 2027
 - Published to cloud storage or streaming services
 
 ### Flow Collection Architecture
@@ -229,12 +230,12 @@ Tier 3: Page team lead + manager
 - **Cold storage** (1-2+ years): Highly aggregated; compliance archive; object storage
 
 ### Capacity Planning Metrics
-| Metric | Small (<500 devices) | Medium (500-5,000) | Large (5,000+) |
-|---|---|---|---|
-| Polling interval | 60s availability, 5m metrics | Same | Same (with distributed pollers) |
-| Pollers | 1 | 1-3 | 5+ distributed |
-| Flow records/day | <100M | 100M-1B | 1B+ |
-| Storage (1 year) | <1 TB | 1-10 TB | 10-100+ TB |
+| Metric | What to size from |
+|---|---|
+| Polling interval | 60s availability, 5m metrics at any size; add distributed pollers when a poller cannot finish a cycle |
+| Pollers | Element and OID count, site topology, the platform's sizing guide |
+| Flow records/day | Measured export rate and sampling ratio |
+| Storage | Retention period, resolution tiers, the platform's sizing guide |
 
 ## Integration Patterns
 

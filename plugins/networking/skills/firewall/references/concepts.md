@@ -29,7 +29,7 @@ Stateful firewalls maintain a **session table** (connection table) that tracks t
 | Management | All-in-one GUI | Centralized management platforms |
 | Examples | FortiGate (historically), Sophos | Palo Alto PA, FortiGate (modern), Cisco FTD |
 
-**Note:** The UTM/NGFW distinction has blurred. Modern FortiGate is both UTM and NGFW. Palo Alto coined "NGFW" to differentiate from traditional UTM by emphasizing application identification as the policy foundation rather than port numbers.
+**Note:** The UTM/NGFW distinction has blurred. Modern FortiGate is both UTM and NGFW. The NGFW emphasis is application identification as the policy foundation rather than port numbers.
 
 ## Zone-Based Design Theory
 
@@ -105,7 +105,7 @@ On FortiOS and FTD/ASA: NAT operates on the same lookup but the interaction diff
 - Use cases: Environments with asymmetric routing or when single-device throughput is insufficient
 
 ### Clustering
-- Multiple devices (2-16) act as a single logical firewall
+- Multiple devices act as a single logical firewall (Cisco ASA/FTD: up to 16 nodes, platform-dependent)
 - Load balanced via spanned EtherChannel (Cisco) or ECMP routing (FortiOS FGSP)
 - Control/master node handles management; data nodes process traffic
 - Session state shared across all nodes

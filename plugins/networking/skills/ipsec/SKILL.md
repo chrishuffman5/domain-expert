@@ -108,9 +108,9 @@ Central hub with per-spoke tunnels. Spoke-to-spoke via hub unless shortcuts.
 
 ### DMVPN (Cisco)
 mGRE + IPsec + NHRP + dynamic routing:
-- Phase 1: All traffic via hub
-- Phase 2: Spoke-to-spoke shortcuts via NHRP redirect
-- Phase 3: NHRP shortcut routing; direct spoke-to-spoke after discovery
+- Phase 1: mGRE on the hub only, static spoke tunnels; all traffic via hub
+- Phase 2: mGRE on every site; dynamic spoke-to-spoke tunnels, no summarization toward the spokes
+- Phase 3: NHRP redirect and shortcut switching; direct spoke-to-spoke tunnels with summarized routes. Requires `ip nhrp redirect` on the hub and `ip nhrp shortcut` on the spokes
 - Scales to thousands of spokes
 
 ### ADVPN (Fortinet/Juniper)

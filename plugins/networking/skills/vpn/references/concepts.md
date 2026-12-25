@@ -56,11 +56,11 @@ Provides: confidentiality (encryption), authentication, integrity, anti-replay.
 | Group | Algorithm | Key Size | Status |
 |---|---|---|---|
 | 14 | MODP-2048 | 2048-bit | Acceptable (transition) |
-| 19 | ECP-256 (P-256) | 256-bit | CNSA 1.0 minimum |
-| 20 | ECP-384 (P-384) | 384-bit | CNSA 1.0 preferred; classical half of CNSA 2.0 hybrid |
+| 19 | ECP-256 (P-256) | 256-bit | Acceptable outside CNSA; not CNSA-compliant |
+| 20 | ECP-384 (P-384) | 384-bit | CNSA 1.0 elliptic curve (RFC 9206); classical half of CNSA 2.0 hybrid |
 | 21 | ECP-521 (P-521) | 521-bit | Highest classic security |
-| 31 | Curve25519 | 256-bit | Widely used; not NSA Suite B |
-| 35 | ML-KEM-512 | Post-quantum KEM | Draft IDs (draft-ietf-ipsecme-ikev2-mlkem); use as RFC 9370 additional key exchange |
+| 31 | Curve25519 | 256-bit | Widely used; not in CNSA |
+| 35 | ML-KEM-512 | Post-quantum KEM | IDs from draft-ietf-ipsecme-ikev2-mlkem (RFC Editor queue); use as RFC 9370 additional key exchange |
 | 36 | ML-KEM-768 | Post-quantum KEM | Common commercial choice; hybrid with group 19/20/31 |
 | 37 | ML-KEM-1024 | Post-quantum KEM | CNSA 2.0 requirement; hybrid with group 20 |
 
@@ -91,7 +91,7 @@ Compromise of long-term keys does not compromise past session keys:
 
 ## Anti-Replay
 
-- Default window: 64 packets (sequence number range)
+- Default window varies by platform (strongSwan: 32 packets); check yours
 - High-throughput/asymmetric routing: increase to 512 or 1024
 - ESN (Extended Sequence Numbers): for >2^32 packet tunnels
 
@@ -107,7 +107,7 @@ Compromise of long-term keys does not compromise past session keys:
 - Proposal mismatch (no overlapping crypto)
 - Authentication failure (PSK mismatch, cert not trusted, wrong identity)
 - Reachability (UDP/500 or UDP/4500 blocked)
-- Clock skew (certificate validation >5 min)
+- Clock skew (certificate validity checks fail)
 
 ### Phase 2 (Child SA)
 - PFS mismatch (one side requires, other disables)
@@ -127,4 +127,7 @@ Compromise of long-term keys does not compromise past session keys:
 - RFC 4303 -- ESP
 - RFC 3948 -- NAT-T (UDP encapsulation of ESP)
 - RFC 9206 -- CNSA Suite for IPsec
+- RFC 9242 / RFC 9370 -- IKE_INTERMEDIATE and additional key exchanges
+- RFC 8784 -- Post-quantum preshared keys for IKEv2
+- RFC 9395 -- Deprecation of IKEv1
 - NIST SP 800-77r1 -- Guide to IPsec VPNs

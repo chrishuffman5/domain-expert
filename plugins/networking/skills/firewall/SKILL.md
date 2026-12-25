@@ -59,49 +59,63 @@ This skill covers all firewall and next-generation firewall technologies, provid
 
 ## Platform Comparison
 
+### Current Releases (as of December 2026)
+
+| Platform | Newest | Recommended and lifecycle notes |
+|---|---|---|
+| PAN-OS | 12.2 | 12.1, 11.2, 11.1 still supported; 10.2 Extended Support only |
+| FortiOS | 8.0.3 (also 7.6.9, 7.4.14) | Check the Mature/Feature tag per build |
+| Cisco FTD | 10.1.0 | Cisco suggests 7.6.6 |
+| Cisco ASA | 9.24(15) | Check the gold-star release per platform |
+| Check Point | R82.20 | R81.20 support ends May 2027; R81.10 is out of support |
+| Sophos Firewall | 23.0 GA | XG and SG Series are not supported on 23.0 |
+| pfSense | Plus 26.07.2, CE 2.9.2 | See the `pfsense` skill |
+| OPNsense | CE 26.7.11, Business 26.10.1 | See the `opnsense` skill |
+
+Apply each vendor's first fixed security release before anything else; the floors are in the technology skills.
+
 ### Palo Alto Networks (PAN-OS)
 
 **Strengths:**
-- App-ID is the gold standard for application identification -- continuous reclassification, not just first-packet detection
+- App-ID application identification with continuous reclassification, not just first-packet detection
 - Single-pass parallel processing (SP3) -- all inspection in one pass, hardware-separated data and management planes
 - Panorama provides mature centralized management with device groups, templates, and template variables
-- WildFire is the most comprehensive cloud sandbox with phishing verdict support
+- WildFire cloud sandbox with phishing verdicts
 - Content-ID provides unified threat inspection (AV + IPS + URL + file blocking)
-- Best Practice Assessment (BPA) and IronSkillet provide prescriptive baselines
+- Best Practice Assessment (in Strata Cloud Manager) provides prescriptive guidance; IronSkillet baselines stop at PAN-OS 10.2
 
 **Considerations:**
-- Higher cost per unit (hardware and licensing)
 - Subscription-heavy model (Advanced Threat Prevention, Advanced URL Filtering, WildFire, DNS Security are all separate)
-- Panorama required for multi-device management (no on-box multi-device)
+- Multi-device management needs a separate management product (Panorama or Strata Cloud Manager)
 
-**Best for:** Organizations that prioritize application visibility, security depth, and are willing to invest in the subscription model. Strong in regulated industries.
+**Best for:** Organizations that prioritize application visibility and security depth and accept a subscription model.
 
 ### Fortinet (FortiOS)
 
 **Strengths:**
-- FortiASIC hardware acceleration (NP7, SP5) delivers high throughput at lower price points
+- FortiASIC hardware acceleration (NP7, and NP7Lite inside SoC5/SP5)
 - Security Fabric integrates FortiGate with FortiSwitch, FortiAP, FortiClient EMS, FortiSandbox, FortiManager, FortiAnalyzer
 - SD-WAN is built into FortiOS -- no separate license or appliance for branch SD-WAN
 - ZTNA built into the platform (access proxy + FortiClient EMS tags)
 - FortiManager + FortiAnalyzer provide centralized management and SOC capabilities
-- Strong price/performance ratio, especially mid-range and branch platforms
 - Per-policy inspection mode (flow-based or proxy-based) allows tuning throughput vs. inspection depth
 
 **Considerations:**
 - Flow-based vs proxy-based inspection creates confusion -- flow-based is less thorough for some content types
 - NP offloading restrictions (proxy-mode, ALGs, PPPoE traffic cannot be hardware-accelerated)
-- Frequent firmware releases require careful version selection; community guidance often diverges from official recommendations
+- Frequent firmware releases require careful version selection
+- SSL VPN tunnel mode is removed from 7.6.3; plan IPsec or ZTNA for remote access
 
-**Best for:** Organizations looking for converged networking + security (NGFW + SD-WAN + LAN/WLAN) at competitive price points. Strong in distributed branch deployments.
+**Best for:** Organizations looking for converged networking + security (NGFW + SD-WAN + LAN/WLAN), including distributed branch deployments.
 
 ### Cisco Secure Firewall (FTD)
 
 **Strengths:**
-- Snort 3 IPS engine with Talos threat intelligence -- one of the deepest IPS signature sets
+- Snort 3 IPS engine with Talos threat intelligence (7.6 is the last release that supports Snort 2)
 - SnortML (7.6+) provides machine learning-based zero-day exploit detection
 - Dual-engine architecture (LINA + Snort) gives strong L3/L4 performance with deep L7 inspection
 - FMC provides centralized management with deep event correlation
-- CDO/cdFMC offers cloud-delivered management with no on-premises FMC required
+- Cloud-delivered FMC (cdFMC) in Security Cloud Control (formerly CDO) needs no on-premises FMC
 - Prefilter policy allows hardware-speed trusted traffic bypass while still inspecting everything else
 - Cisco ecosystem integration (ISE, Secure Client, Umbrella, XDR)
 
@@ -111,22 +125,22 @@ This skill covers all firewall and next-generation firewall technologies, provid
 - FMC is a single point of management failure (unless HA FMC or cdFMC)
 - No multi-context support (ASA is required for virtual firewalls)
 
-**Best for:** Organizations deep in the Cisco ecosystem, or those needing best-in-class IPS with Talos intelligence. Strong for environments requiring ML-based threat detection.
+**Best for:** Organizations invested in the Cisco ecosystem or wanting Snort/Talos IPS, including ML-based detection (SnortML).
 
 ### Cisco ASA
 
 **Strengths:**
 - Multiple security contexts (virtual firewalls) -- FTD does not support this
 - Mature, well-understood platform with decades of operational knowledge
-- Strong VPN concentrator (site-to-site and AnyConnect/Secure Client)
+- VPN concentrator (site-to-site and AnyConnect/Secure Client)
 - Simpler operational model than FTD for VPN-only or firewall-only use cases
-- Distributed site-to-site VPN in clustering mode (9.20+)
+- Distributed IKEv2 site-to-site VPN in clustering on some platforms (Secure Firewall 4200 from 9.23(1), inter-site from 9.24(10))
 
 **Considerations:**
 - No Snort, no application identification, no URL filtering, no IPS (beyond basic MPF inspection)
-- ASA 9.x is in sustaining engineering mode -- no new features, security patches only
-- All new Cisco firewall hardware runs FTD; ASA only on existing/legacy hardware
-- ASDM (GUI) requires Java and is increasingly problematic on modern operating systems
+- ASA is still developed (9.23 and 9.24 added features and Secure Firewall 200, 1200 and 6100 support), but NGFW features are in FTD
+- Clientless SSL VPN was removed in 9.17(1)
+- ASDM (GUI) is a Java application; ASDM 7.24 needs JDK 11
 
 **Best for:** Multi-tenant environments requiring security contexts, VPN concentrators where NGFW features are not needed, and legacy environments where migration risk outweighs benefit.
 
@@ -149,7 +163,7 @@ Zones are the foundational construct for firewall policy. Every firewall platfor
 ### Design Rules
 
 1. **One interface per zone** -- An interface belongs to exactly one zone
-2. **Intrazone default allow** -- Traffic within a zone is typically permitted (PAN-OS default; FortiOS implicit)
+2. **Check intrazone behavior** -- PAN-OS permits intrazone traffic by default; on FortiOS set the zone's `intrazone allow|deny` explicitly
 3. **Interzone default deny** -- Traffic between zones is denied unless explicitly permitted
 4. **Policy references pre-NAT addresses** -- On PAN-OS, security policy uses pre-NAT IPs but post-NAT zones (critical for DNAT scenarios)
 5. **Minimize zone sprawl** -- More zones = more policy complexity. 5-8 zones covers most deployments.
@@ -181,7 +195,7 @@ Zones are the foundational construct for firewall policy. Every firewall platfor
 |---|---|---|---|
 | Active/Passive | All platforms | Most production deployments | Low |
 | Active/Active | PAN-OS, FortiOS (FGCP AA), ASA (multi-context) | Load sharing, asymmetric routing | High |
-| Clustering | FTD (4100/9300, 3100, 4200), ASA (4100/9300), FortiOS (FGSP) | Scale-out performance | High |
+| Clustering | FTD and ASA (Firepower 4100/9300, Secure Firewall 3100 except 3105, 4200), FortiOS (FGSP) | Scale-out performance | High |
 
 ### HA Best Practices (All Platforms)
 
@@ -196,15 +210,15 @@ Zones are the foundational construct for firewall policy. Every firewall platfor
 
 ### ASA to FTD Migration
 
-1. Use the **Firepower Migration Tool (FMT)** -- imports `show running-config`, converts ACLs, NAT, objects automatically
-2. **Manual work required:** VPN (crypto maps to VTI/route-based), dynamic routing, HA, clientless WebVPN (no FTD equivalent), security contexts (no FTD equivalent)
+1. Use the **Cisco Secure Firewall migration tool** (formerly Firepower Migration Tool) -- imports `show running-config`, converts ACLs, NAT, objects automatically
+2. **Manual work required:** VPN (crypto maps to VTI/route-based), dynamic routing, HA, clientless WebVPN (removed from ASA in 9.17(1); consider FTD clientless Zero Trust Access, 7.4+), security contexts (no FTD equivalent)
 3. Each ASA context becomes a separate FTD device
 4. VPN load balancing not supported on FTD -- evaluate alternatives
 
 ### Cross-Platform Migration (PAN-OS <-> FortiOS <-> FTD)
 
 1. Export source config and document all rules, objects, NAT, VPN, routing
-2. Re-create objects and rules manually or use vendor migration tools (Palo Alto Expedition, Fortinet FortiConverter)
+2. Re-create objects and rules manually or use vendor migration tools where available (for example Fortinet FortiConverter); check the tool is still supported
 3. Map feature differences: App-IDs to FortiGuard app signatures, PAN-OS zones to FortiOS interfaces/zones, etc.
 4. Test in parallel (tap mode or secondary path) before cutover
 5. Validate rule hit counts for 30+ days post-migration to confirm policy completeness
@@ -213,10 +227,14 @@ Zones are the foundational construct for firewall policy. Every firewall platfor
 
 | Request Pattern | Route To |
 |---|---|
-| PAN-OS, App-ID, Content-ID, Panorama, WildFire, GlobalProtect | the `panos` skill (see its `references/versions/` files for version specifics) |
-| FortiOS, FortiGate, Security Fabric, FortiManager, VDOM, SD-WAN | the `fortios` skill (see its `references/versions/` files for version specifics) |
-| Cisco FTD, Secure Firewall, Snort 3, FMC, CDO, Prefilter | the `cisco-ftd` skill (see `references/versions/7.6.md` for version specifics) |
+| PAN-OS, App-ID, Content-ID, Panorama, WildFire, GlobalProtect | the `panos` skill (`references/versions/`: `12.2.md`, `12.1.md`, `11.2.md`, `11.1.md`, `10.2.md`) |
+| FortiOS, FortiGate, Security Fabric, FortiManager, VDOM, SD-WAN | the `fortios` skill (`references/versions/`: `8.0.md`, `7.6.md`, `7.4.md`) |
+| Cisco FTD, Secure Firewall, Snort 3, FMC, Security Cloud Control, Prefilter | the `cisco-ftd` skill (`references/versions/`: `10.md`, `7.7.md`, `7.6.md`) |
 | Cisco ASA, ASDM, security contexts, MPF, ASA VPN | the `cisco-asa` skill |
+| Check Point, SmartConsole, Maestro | the `checkpoint` skill (`references/versions/`: `r82.20.md`, `r82.md`, `r81.20.md`) |
+| Sophos Firewall, XGS, Xstream | the `sophos-firewall` skill |
+| pfSense | the `pfsense` skill |
+| OPNsense | the `opnsense` skill |
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.

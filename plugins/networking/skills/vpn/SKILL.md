@@ -22,6 +22,10 @@ This skill covers all VPN technologies, providing cross-platform expertise in IP
 - "WireGuard AllowedIPs routing" --> the `wireguard` skill
 - "Cisco Secure Client SAML authentication" --> the `cisco-secure-client` skill
 
+**Current releases (as of December 2026):** strongSwan 6.2.0 (IKEv1 disabled by default since 6.1.0), libreswan 5.4.2 (fixes CVE-2026-115846), wireguard-tools 1.0.20260223, WireGuard for Windows 1.1.1, Cisco Secure Client 5.1.20.333. Check the technology skill before quoting a build.
+
+**Browser and SSL VPN removals:** FortiOS removed SSL VPN tunnel mode in 7.6.3 (including 8.0); web mode continues as Agentless VPN on supported models. Cisco ASA removed clientless SSL VPN in 9.17(1). Never design new access on either; check the vendor release notes before any upgrade that crosses these versions.
+
 ## How to Approach Tasks
 
 1. **Classify** the request:
@@ -58,9 +62,9 @@ This skill covers all VPN technologies, providing cross-platform expertise in IP
 ### WireGuard
 
 **Strengths:**
-- Simplest configuration of any VPN technology (~4,000 lines of kernel code)
-- Highest performance (kernel-space, ChaCha20-Poly1305, near-wire-speed)
-- 1-RTT handshake (<100ms connection establishment)
+- Simple configuration and a small code base
+- High performance (kernel data path on Linux, ChaCha20-Poly1305); benchmark on your own hardware
+- 1-RTT handshake
 - Fixed cryptography (no negotiation = no downgrade attacks)
 - Built into Linux kernel 5.6+; cross-platform support
 
@@ -68,10 +72,10 @@ This skill covers all VPN technologies, providing cross-platform expertise in IP
 - No built-in user authentication (key-based only; needs external layer for SSO)
 - No built-in key distribution (manual or external orchestration required)
 - UDP only (can be blocked; no native TCP fallback)
-- No dynamic IP updates without external tooling
+- No built-in tunnel address assignment (needs static configuration or external tooling)
 - No enterprise management features natively (no centralized management, no logging)
 
-**Best for:** Linux-to-Linux site-to-site, developer/IT team VPNs, container networking (Calico/Flannel), mesh VPN (Tailscale/Headscale/Netmaker), simple road warrior setups.
+**Best for:** Linux-to-Linux site-to-site, developer/IT team VPNs, container networking (Calico/Flannel), mesh VPN (Tailscale/Headscale/Netmaker/NetBird), simple road warrior setups.
 
 ### Cisco Secure Client (AnyConnect)
 
@@ -86,7 +90,7 @@ This skill covers all VPN technologies, providing cross-platform expertise in IP
 **Considerations:**
 - Requires Cisco headend (ASA or FTD)
 - Client software required on endpoints
-- Complex licensing model (Advantage, Premier, Secure Access tiers)
+- Licensed separately (Advantage, Premier, or VPN Only)
 - Primarily remote access (not site-to-site)
 
 **Best for:** Enterprise remote access with full endpoint compliance, organizations deep in the Cisco ecosystem, environments requiring per-session dynamic access control.
@@ -102,17 +106,17 @@ This skill covers all VPN technologies, providing cross-platform expertise in IP
 | Scale | Hundreds of tunnels per hub | Thousands of concurrent users |
 | Topology | Point-to-point, hub-spoke, mesh | Hub-spoke (client to gateway) |
 
-## Crypto Algorithm Selection (2025/2026)
+## Crypto Algorithm Selection (2026)
 
 ### Current Recommended (CNSA 1.0)
 | Component | Algorithm | Notes |
 |---|---|---|
-| IKE Encryption | AES-256-GCM or AES-256-CBC | GCM preferred (AEAD) |
-| IKE Integrity | SHA-384 | With GCM, use explicit PRF instead |
-| PRF | PRF_HMAC_SHA2_384 | Required with AEAD encryption |
-| DH Group | Group 20 (ECP-384/P-384) | Group 19 (P-256) minimum |
+| IKE Encryption | AES-256-GCM | CNSA (RFC 9206) requires GCM; AES-256-CBC only where a non-CNSA peer lacks GCM |
+| IKE Integrity | None with GCM; SHA-384 with CBC | GCM is AEAD |
+| PRF | PRF_HMAC_SHA2_384 or SHA2_512 | Must be set explicitly with AEAD encryption |
+| DH Group | Group 20 (ECP-384/P-384) | CNSA also allows MODP 3072/4096; Group 19 (P-256) is acceptable only outside CNSA |
 | IPsec Encryption | AES-256-GCM-16 | AEAD, no separate integrity needed |
-| IPsec Integrity | SHA-256 or SHA-384 (with CBC) | Not used with GCM |
+| IPsec Integrity | SHA-384 (with CBC; SHA-256 outside CNSA) | Not used with GCM |
 | PFS | Group 20 (ECP-384) | Always enable PFS on Child SAs |
 
 ### Post-Quantum Transition (CNSA 2.0: VPNs support/prefer by 2026, exclusive by 2030)
@@ -126,7 +130,7 @@ This skill covers all VPN technologies, providing cross-platform expertise in IP
 - DH Groups 1, 2, 5, 22, 23, 24 (all weak/broken)
 - MD5 or SHA-1 for integrity/PRF
 - DES or 3DES encryption
-- IKEv1 (disable where possible)
+- IKEv1 (deprecated by RFC 9395; disable it)
 
 ## VPN Architecture Patterns
 
@@ -137,7 +141,7 @@ Two gateways with fixed peer IPs. Route-based (VTI) preferred over policy-based 
 Central hub with multiple spokes. Spoke-to-spoke traffic traverses hub unless shortcuts configured (DMVPN Phase 3, ADVPN).
 
 ### Dynamic Mesh (DMVPN / ADVPN)
-- **DMVPN (Cisco)**: mGRE + IPsec + NHRP + dynamic routing. Scales to thousands of spokes.
+- **DMVPN (Cisco)**: mGRE + IPsec + NHRP + dynamic routing.
 - **ADVPN (Fortinet)**: IKEv2 extensions for automatic spoke-to-spoke shortcuts.
 - Both allow direct spoke-to-spoke tunnels on demand while hub facilitates initial contact.
 
@@ -147,18 +151,18 @@ Every site connected to every other site. Scales as O(n^2). Only practical for <
 ## Common Pitfalls
 
 1. **Proposal mismatch**: The most common IPsec failure. Both sides must have at least one overlapping set of encryption, integrity, DH group, and PRF algorithms.
-2. **PFS mismatch**: One side requires PFS with specific DH group; other has PFS disabled. Fails silently or with TS_UNACCEPTABLE.
+2. **PFS mismatch**: One side requires PFS with specific DH group; other has PFS disabled. Often surfaces only at the first Child SA rekey.
 3. **Traffic selector mismatch**: Initiator proposes 10.1.0.0/24 but responder expects 10.0.0.0/8. Check both sides.
 4. **NAT-T not enabled**: IPsec fails when NAT device is between peers. Enable NAT-T (UDP/4500) on all configurations.
-5. **Clock skew with certificates**: Certificate validation fails if time differs >5 minutes. NTP is critical.
-6. **WireGuard key management at scale**: Without orchestration (Tailscale, Netmaker, Ansible), manual key distribution becomes unmanageable beyond ~20 peers.
+5. **Clock skew with certificates**: Certificate validity checks fail when clocks are wrong. NTP is critical.
+6. **WireGuard key management at scale**: Without orchestration (Tailscale, Netmaker, Ansible), manual key distribution quickly becomes unmanageable as peers grow.
 
 ## Technology Routing
 
 | Request Pattern | Route To |
 |---|---|
 | IPsec, IKEv2, site-to-site, crypto proposals, DMVPN, VTI | the `ipsec` skill |
-| WireGuard, wg-quick, AllowedIPs, Tailscale, Netmaker | the `wireguard` skill |
+| WireGuard, wg-quick, AllowedIPs, Tailscale, Headscale, Netmaker | the `wireguard` skill |
 | Cisco Secure Client, AnyConnect, DTLS, DAP, TND, posture | the `cisco-secure-client` skill |
 
 ## Official Vendor Sources
@@ -166,7 +170,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, quantum-resistant VPN key exchange is shipping per protocol: IPsec via RFC 9370 hybrid ML-KEM (IETF draft IDs) or RFC 8784 PPK, WireGuard only via its optional PSK (or Rosenpass-style PSK rotation), and TLS/DTLS remote-access clients largely not yet (Cisco Secure Client roadmap: headend 11.0).
+As of 2026-12, quantum-resistant VPN key exchange is shipping per protocol: IPsec via RFC 9370 hybrid ML-KEM (transform IDs from a draft in the RFC Editor queue) or RFC 8784 PPK, WireGuard only via its optional PSK (or Rosenpass-style PSK rotation), and TLS/DTLS remote-access clients largely not yet (Cisco Secure Client roadmap: headend 11.0).
 
 - Always prioritise key exchange over signatures: recorded VPN traffic is harvest-now-decrypt-later exposed today, while certificate forgery needs a live quantum computer.
 - Always choose hybrid (classical + ML-KEM), never PQ-only, for interop and defence in depth, and confirm both ends actually negotiate it; "optional" PQ settings fall back silently.

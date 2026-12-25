@@ -23,7 +23,10 @@ This skill covers all network automation technologies, providing cross-tool expe
 - "Write an Ansible playbook for Cisco IOS VLAN config" --> the `ansible-network` skill
 - "Terraform state management for ACI" --> the `terraform-network` skill
 - "NetBox IPAM design and custom fields" --> the `netbox` skill
-- "Ansible 2.18 resource module changes" --> the `ansible-network` skill's `references/versions/2.18.md`
+- "What changed in ansible-core 2.22?" --> the `ansible-network` skill's `references/versions/2.22.md`
+- "Build a multi-vendor lab topology" --> the `containerlab` skill
+
+**Current releases (as of December 2026):** ansible-core 2.22.1 (supported: 2.20-2.22) and Ansible package 15.1.0; Terraform 1.17.3; NetBox 4.7.8; containerlab 0.83.0. Check the technology skill for collection and provider versions.
 
 ## How to Approach Tasks
 
@@ -64,7 +67,7 @@ Infrastructure as Code applied to networking means:
 
 **Strengths:**
 - Agentless: connects via SSH/NETCONF/API to network devices -- no software installed on devices
-- Rich network module ecosystem: vendor-specific collections (cisco.ios, arista.eos, junipernetworks.junos, paloaltonetworks.panos)
+- Rich network module ecosystem: vendor-specific collections (cisco.ios, arista.eos, juniper.device, paloaltonetworks.panos; `junipernetworks.junos` is no longer in the Ansible package)
 - Resource modules: declarative, idempotent management of specific resources (VLANs, interfaces, OSPF, BGP)
 - Low barrier to entry for network engineers (YAML-based, sequential playbook execution)
 - Jinja2 templating for config generation from data models
@@ -224,7 +227,7 @@ Always use idempotent operations (resource modules, Terraform resources) over ra
 
 3. **No dry-run in production pipeline** -- Always run `--check` / `plan` before applying. Network changes have immediate production impact -- there is no staging network.
 
-4. **Ignoring rollback** -- Every automation workflow needs a rollback procedure. For Ansible: keep backup configs and have a "restore" playbook. For Terraform: `terraform plan -destroy` on the failed resource.
+4. **Ignoring rollback** -- Every automation workflow needs a rollback procedure. For Ansible: keep backup configs and a tested restore path that uses the platform's replace or rollback feature (merging a backup does not remove added lines). For Terraform: revert the change in Git, review `terraform plan`, then apply (`plan -destroy` previews deleting everything, not a rollback).
 
 5. **Treating network automation like server automation** -- Network devices are stateful, have limited APIs, and cannot be destroyed/recreated. "Cattle not pets" does not apply to production routers and switches.
 
@@ -238,9 +241,10 @@ Always use idempotent operations (resource modules, Terraform resources) over ra
 
 | Request Pattern | Route To |
 |---|---|
-| Ansible, playbook, collection, network_cli, resource module, Jinja2, inventory | the `ansible-network` skill (see `references/versions/2.18.md` for version specifics) |
+| Ansible, playbook, collection, network_cli, resource module, Jinja2, inventory | the `ansible-network` skill (versions: `references/versions/2.18.md`, `2.20.md`, `2.21.md`, `2.22.md`) |
 | Terraform, HCL, provider, state, plan, apply, ACI/Meraki/PAN-OS/FortiOS/F5 Terraform | the `terraform-network` skill |
-| NetBox, IPAM, DCIM, source of truth, pynetbox, nb_inventory | the `netbox` skill (see `references/versions/4.5.md` for version specifics) |
+| NetBox, IPAM, DCIM, source of truth, pynetbox, nb_inventory | the `netbox` skill (versions: `references/versions/4.5.md`, `4.6.md`, `4.7.md`) |
+| Containerlab, network lab topology, cEOS, SR Linux | the `containerlab` skill |
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.

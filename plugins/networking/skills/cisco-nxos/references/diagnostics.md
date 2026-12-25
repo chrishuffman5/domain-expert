@@ -34,11 +34,12 @@ show nve vni 10100 detail                  # Specific VNI details
 ## EVPN
 
 ```
-show evpn evi                              # EVPN instances
-show evpn evi vni 10100 detail             # Specific EVI
-show evpn mac evi 10100                    # MAC table for EVI
-show evpn mac ip evi 10100                 # MAC+IP bindings
-show mac address-table vni 10100           # MAC table by VNI
+show bgp l2vpn evpn summary                # EVPN neighbor state
+show bgp l2vpn evpn                        # EVPN routes
+show l2route topology                      # L2 topologies (VLAN to VNI)
+show l2route evpn mac all                  # MACs, local and learned over EVPN
+show l2route evpn mac-ip all detail        # MAC+IP bindings
+show l2route evpn imet all                 # Inclusive multicast (BUM) routes
 show ip arp suppression-cache detail       # ARP suppression cache
 ```
 

@@ -45,7 +45,7 @@ The physical network infrastructure that provides IP connectivity between VTEPs 
 - Layer 3 routed fabric using eBGP, OSPF, or IS-IS
 - Responsible for: IP reachability between leaf loopbacks, ECMP load balancing, fast convergence
 - Does not carry tenant traffic directly -- only encapsulated overlay traffic
-- MTU must accommodate overlay encapsulation overhead (minimum 9214 bytes)
+- MTU must accommodate overlay encapsulation overhead (jumbo frames, commonly 9214-9216 bytes)
 
 **Underlay protocol selection:**
 
@@ -80,7 +80,7 @@ Virtual networks tunneled over the underlay using VXLAN or Geneve encapsulation:
 
 ### Geneve Encapsulation (NSX)
 
-NSX 3.0+ replaced VXLAN with Geneve (Generic Network Virtualization Encapsulation):
+NSX uses Geneve (Generic Network Virtualization Encapsulation) instead of VXLAN:
 - Variable-length options field for carrying metadata (security tags, flow IDs)
 - Same basic structure as VXLAN but extensible
 - Used exclusively by NSX; not interoperable with VXLAN VTEPs without gateway translation
@@ -162,7 +162,7 @@ The recommended forwarding model for VXLAN EVPN fabrics:
 
 ### ACI Multi-Site (NDO)
 
-- Separate APIC clusters per site, centrally orchestrated by Nexus Dashboard Orchestrator (NDO)
+- Separate APIC clusters per site, centrally orchestrated by Nexus Dashboard Orchestration (formerly NDO; part of Nexus Dashboard 4.x)
 - Inter-site connectivity via VXLAN over BGP EVPN on Inter-Site Network (ISN)
 - Stretched schemas and templates push EPGs, BDs, VRFs, and contracts to multiple sites
 - Independent failure domains -- one site's APIC outage does not affect others
@@ -173,7 +173,7 @@ The recommended forwarding model for VXLAN EVPN fabrics:
 - Global Manager provides centralized policy across multiple sites
 - Local Managers (per-site NSX Manager clusters) execute policy locally
 - Stretched segments, groups, and gateway firewall policies across sites
-- T0 VRF configuration at Global Manager level (NSX 4.2.1+)
+- T0 VRF configuration at Global Manager level (later 4.2.x releases)
 - Use case: multi-DC NSX deployments requiring consistent security policy
 
 ### Open EVPN Multi-Site

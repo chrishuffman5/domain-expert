@@ -54,7 +54,7 @@ line vty 0 15
   login local
   access-class MGMT-ACL in
 ip ssh version 2
-ip ssh dh-min-size 2048
+ip ssh dh min size 2048
 ```
 
 ### AAA

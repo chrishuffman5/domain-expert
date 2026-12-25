@@ -105,7 +105,7 @@ Source: https://www.cisco.com/c/en/us/td/docs/security/asa/roadmap/asa_new_featu
 | File/malware inspection | No | Yes (AMP) |
 | User identity policy | No | Yes (ISE, AD, Azure AD) |
 | ZTNA | No | Yes (7.4+) |
-| Clientless WebVPN | Release-dependent | No (clientless Zero Trust Access instead) |
+| Clientless WebVPN | No (removed in 9.17(1)) | No (clientless Zero Trust Access instead) |
 | VPN load balancing | Yes | No |
 | Distributed S2S VPN | Yes (cluster, IKEv2) | Yes on Secure Firewall 4200 clusters (10.0+) |
 | New hardware support | Includes Secure Firewall 200, 1200, 3100, 4200, 6100 models | Same families; check the compatibility guide |

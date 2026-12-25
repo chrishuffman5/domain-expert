@@ -77,18 +77,17 @@ Characteristics:
 
 ### Imperative Approach
 
-Tools: Ansible `cli_command` / `ios_command`, raw SSH scripts, expect scripts
+Tools: Ansible `cli_command` / `cli_config` / `ios_config`, raw SSH scripts, expect scripts
 
 ```yaml
-# Imperative: "Run these commands"
+# Imperative: "Send these configuration lines"
+# (ios_command cannot run configuration mode; use ios_config)
 - name: Add VLAN 10
-  cisco.ios.ios_command:
-    commands:
-      - configure terminal
-      - vlan 10
+  cisco.ios.ios_config:
+    parents: vlan 10
+    lines:
       - name MGMT
       - state active
-      - exit
 ```
 
 Characteristics:
@@ -168,7 +167,7 @@ GitOps applies software development practices to network operations:
 8. Merge to main triggers CD pipeline:
    a. Deploy:
       - ansible-playbook (no --check, actual deployment)
-      - terraform apply -auto-approve (from approved plan)
+      - terraform apply tfplan (the saved, approved plan)
    b. Post-deployment validation:
       - Connectivity tests (ping, traceroute)
       - Config diff (verify applied vs intended)
@@ -213,7 +212,7 @@ For network automation, this typically means:
 
 ### NetBox as Network Source of Truth
 
-NetBox is the most common network-specific source of truth:
+NetBox is a widely used network-specific source of truth:
 
 **What NetBox stores:**
 - Site hierarchy (regions, sites, locations, racks)
@@ -276,9 +275,9 @@ Desired State (Git/NetBox)     Actual State (Device)
 # Ansible: backup and compare
 - name: Backup running config
   cisco.ios.ios_config:
-    backup: yes
+    backup: true
     backup_options:
-      filename: "{{ inventory_hostname }}_{{ ansible_date_time.date }}.cfg"
+      filename: "{{ inventory_hostname }}_{{ lookup('pipe', 'date +%F') }}.cfg"
       dir_path: /backups/
 
 # Compare with previous backup using diff tool
@@ -371,8 +370,8 @@ resource "aci_tenant" "prod" {
   failed_when: false
 
 - cisco.ios.ios_config:
+    parents: vlan 10
     lines:
-      - vlan 10
       - name MGMT
   when: "'not found' in vlan_check.stdout[0]"
 ```
@@ -421,7 +420,7 @@ resource "aci_tenant" "prod" {
 - Event-driven automation (triggered by monitoring alerts)
 
 ### Adoption Path
-Most organizations are at Level 1-2. The recommended path:
+The recommended path:
 1. Start with Level 2: automate config backups and read-only data collection
 2. Move to Level 3: adopt Ansible for standardized changes, deploy NetBox for inventory
 3. Progress to Level 4: implement CI/CD pipeline, enforce Git-based change process

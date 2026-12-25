@@ -49,21 +49,21 @@ This skill covers cloud networking technologies across AWS, Azure, and GCP, prov
 | **Scope** | Regional | Regional | Global |
 | **Subnets** | AZ-scoped | Regional (AZ-aware) | Regional |
 | **Reserved IPs** | 5 per subnet | 5 per subnet | 4 per subnet |
-| **Max CIDRs** | 5 per VPC (secondary) | Multiple address spaces | Multiple subnets per VPC |
+| **Address ranges** | Primary CIDR plus secondary CIDRs (quota) | Multiple address spaces | No VPC-wide CIDR; ranges are per subnet |
 | **IPv6** | Dual-stack supported | Dual-stack supported | Dual-stack supported |
 | **Default isolation** | VPC is isolated | VNet is isolated | VPC is isolated |
-| **Cross-region** | Requires peering/TGW | Requires peering/vWAN | Native (global VPC) |
+| **Cross-region** | Requires peering/TGW/Cloud WAN | Requires global peering/vWAN | Native (global VPC) |
 
 ### Security Controls
 
 | Aspect | AWS | Azure | GCP |
 |---|---|---|---|
-| **Instance-level** | Security Groups (stateful) | NSGs at NIC + subnet (stateful) | VPC Firewall Rules (stateful) |
+| **Instance-level** | Security Groups (stateful, allow only) | NSGs on NIC (stateful, allow/deny) | VPC firewall rules (stateful, allow/deny) |
 | **Subnet-level** | NACLs (stateless) | NSGs at subnet | VPC Firewall Rules (tag-based) |
 | **Organization-level** | AWS Firewall Manager | Azure Policy + Firewall Manager | Hierarchical Firewall Policies |
-| **Managed firewall** | AWS Network Firewall | Azure Firewall (Standard/Premium) | Cloud Armor (L7) |
+| **Managed firewall** | AWS Network Firewall | Azure Firewall (Basic/Standard/Premium) | Network firewall policies (FQDN, threat intelligence) |
 | **WAF** | AWS WAF | Azure WAF (AFD/AppGW) | Cloud Armor |
-| **DDoS** | Shield Standard/Advanced | DDoS Protection Standard | Cloud Armor (always-on) |
+| **DDoS** | Shield Standard/Advanced | DDoS Network Protection / IP Protection | Cloud Armor |
 | **Group abstraction** | SG references | Application Security Groups | Network tags / Service accounts |
 
 ### Transit Architecture
@@ -71,32 +71,32 @@ This skill covers cloud networking technologies across AWS, Azure, and GCP, prov
 | Aspect | AWS | Azure | GCP |
 |---|---|---|---|
 | **Hub service** | Transit Gateway (TGW) | Virtual WAN (vWAN) | Network Connectivity Center (NCC) |
-| **Max attachments** | 5,000 per TGW | Varies by hub type | Hub + spokes model |
+| **Scale** | Quota-bound (check TGW quotas) | Varies by hub type | Hub + spokes model (quota-bound) |
 | **Routing** | TGW route tables | vWAN routing policies | NCC route tables |
-| **Segmentation** | Multiple route tables | Routing intent policies | Export filters per spoke |
+| **Segmentation** | Multiple route tables | Hub route tables; routing intent for firewall steering | Star/mesh topologies and export filters |
 | **Cross-region** | TGW peering (non-transitive) | Multi-hub vWAN | Native (global VPC) |
-| **Firewall integration** | TGW + Network Firewall | Secured Virtual Hub | NCC + Cloud Armor |
+| **Firewall integration** | Native Network Firewall attachment or inspection VPC | Secured Virtual Hub | `hybrid-inspection` topology with appliances |
 
 ### Hybrid Connectivity
 
 | Aspect | AWS | Azure | GCP |
 |---|---|---|---|
-| **Dedicated line** | Direct Connect (1/10/100G) | ExpressRoute (50M-100G) | Cloud Interconnect (10/100G) |
-| **VPN** | Site-to-site VPN (~1.25 Gbps) | VPN Gateway (1-10 Gbps) | HA VPN (3 Gbps per tunnel) |
-| **SD-WAN integration** | TGW Connect | vWAN NVA | NCC SD-WAN spoke |
+| **Dedicated line** | Direct Connect (dedicated up to 400G; hosted up to 25G) | ExpressRoute (50M-10G via provider; Direct up to 400G) | Cloud Interconnect (10/100/400G dedicated; Partner from 50M) |
+| **VPN** | Site-to-Site VPN (1.25 Gbps per tunnel; 5 Gbps `large` on TGW/Cloud WAN) | VPN Gateway (aggregate up to 10 Gbps, SKU-dependent) | HA VPN (per-tunnel limit: check quotas) |
+| **SD-WAN integration** | TGW Connect | vWAN NVA | NCC router appliance spoke |
 | **Private service access** | PrivateLink | Private Link | Private Service Connect |
 
 ### Cost Considerations
 
 | Cost Factor | AWS | Azure | GCP |
 |---|---|---|---|
-| **Inter-AZ traffic** | Charged | Free (same region) | Free (same region) |
+| **Inter-AZ/zone traffic** | Charged | Free | Charged |
 | **Inter-region traffic** | Charged | Charged | Charged |
-| **NAT Gateway** | Per-hour + per-GB | Included in Azure Firewall | Per-hour + per-GB |
+| **Managed NAT** | NAT Gateway: per-hour + per-GB | NAT Gateway: separately priced | Cloud NAT: per-hour + per-GB |
 | **Transit hub** | Per-attachment + per-GB | Per-hub + per-GB | Per-spoke + per-GB |
 | **VPN** | Per-hour + per-GB | Per-hour + per-GB | Per-hour + per-GB |
 
-**Key cost insight**: AWS charges for inter-AZ data transfer ($0.01/GB each direction). This significantly impacts architectures that spread services across AZs. Azure and GCP do not charge for intra-region cross-AZ traffic.
+**Key cost insight**: AWS ($0.01/GB each direction) and GCP ($0.01/GiB between zones in a region) charge for cross-zone VM traffic; Azure does not charge for transfer between availability zones in a region. AWS also bills every public IPv4 address.
 
 ## Design Principles
 
@@ -129,14 +129,14 @@ Use transit hubs (TGW, vWAN, NCC) as central interconnection points:
 Prefer PrivateLink / Private Link / PSC over VPC peering for service exposure:
 - Reduces blast radius (no full network connectivity)
 - Consumer sees only a private endpoint IP, not the provider's network
-- Cross-account and cross-region supported on all providers
+- Cross-account and cross-region patterns exist on all providers
 - Provider controls access via approval workflows
 
 ### Egress Control
 
 Centralize internet egress through managed NAT/firewall services:
-- AWS: NAT Gateway per AZ + optional AWS Network Firewall
-- Azure: Azure Firewall (force-tunnel all subnets via UDR)
+- AWS: regional NAT gateway, or one zonal NAT gateway per AZ, + optional AWS Network Firewall
+- Azure: Azure Firewall (force-tunnel all subnets via UDR) or NAT Gateway; give VMs explicit outbound, since new VNets default to private subnets (API versions after 31 March 2026)
 - GCP: Cloud NAT per region
 - Enables consistent logging, URL filtering, and threat detection on outbound traffic
 
@@ -172,6 +172,7 @@ Managed multi-cloud connectivity:
 - Megaport, Equinix Fabric, or similar cloud exchange services
 - Virtual cross-connects between cloud providers without physical colo presence
 - Pay-per-use pricing with flexible bandwidth
+- Provider-managed options also exist: AWS Interconnect - multicloud and GCP Cross-Cloud Interconnect (check supported providers and regions)
 - Use case: Agile multi-cloud connectivity without long-term infrastructure commitment
 
 ## Technology Routing
@@ -181,12 +182,13 @@ Managed multi-cloud connectivity:
 | AWS VPC, Security Groups, TGW, Direct Connect, PrivateLink | the `aws-vpc` skill |
 | Azure VNet, NSGs, Azure Firewall, vWAN, ExpressRoute | the `azure-vnet` skill |
 | GCP VPC, Firewall Rules, Cloud NAT, Cloud Armor, NCC | the `gcp-vpc` skill |
+| Azure DNS / Route 53 specifics | the `azure-dns` / `route53` skills |
 
 ## Common Pitfalls
 
 1. **Overlapping CIDRs** -- The most common multi-cloud networking mistake. Plan CIDR allocation before deploying the first VPC. Remediation after the fact requires network address translation or re-IP'ing workloads.
 
-2. **Ignoring inter-AZ data transfer costs (AWS)** -- Applications that chatty-communicate across AZs in AWS incur significant data transfer charges. Place tightly coupled services in the same AZ or use placement groups.
+2. **Ignoring cross-zone data transfer costs (AWS, GCP)** -- Chatty applications spread across zones incur data transfer charges. Keep tightly coupled traffic zone-local where availability requirements allow.
 
 3. **Confusing stateful vs stateless security** -- Security Groups (AWS/Azure NSG) are stateful; NACLs (AWS) are stateless. Mixing up these models leads to puzzling connectivity issues where return traffic is blocked.
 
@@ -194,7 +196,7 @@ Managed multi-cloud connectivity:
 
 5. **Exposed management ports** -- SSH (22) and RDP (3389) open to 0.0.0.0/0 is the most exploited misconfiguration in cloud networking. Use bastion hosts, SSM Session Manager, or Azure Bastion instead.
 
-6. **NAT Gateway as bottleneck** -- A single NAT Gateway in one AZ creates a single point of failure and potential bandwidth bottleneck. Deploy one per AZ for HA.
+6. **Single zonal NAT gateway** -- On AWS, one zonal NAT gateway is a single point of failure for other AZs. Use a regional NAT gateway or one per AZ.
 
 7. **GCP global VPC misconception** -- GCP VPC is global, but subnets are regional. Resources in different regions can communicate within the same VPC without peering, but firewall rules and NAT are still regional.
 
@@ -203,9 +205,9 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, none of the three providers' managed site-to-site VPNs (AWS Site-to-Site VPN, Azure VPN Gateway, GCP Cloud VPN) document ML-KEM, RFC 9370 or RFC 8784 PPK; PQ key exchange in cloud networking comes from the L7 edges and API endpoints (AWS ELB `-PQ-` policies and CloudFront, Azure Front Door, GCP load balancers by default, AWS/Google API endpoints).
+As of 2026-12, AWS Site-to-Site VPN supports opt-in hybrid ML-KEM for IKEv2 tunnels (RFC 9370, since 19 November 2026); Azure VPN Gateway and GCP Cloud VPN document no ML-KEM, RFC 9370 or RFC 8784 PPK. PQ key exchange otherwise comes from the L7 edges and API endpoints (AWS ELB `-PQ-` policies and CloudFront, Azure Front Door, GCP load balancers by default, AWS/Google API endpoints).
 
-- **Always treat managed cloud VPN and cross-cloud tunnels as classical.** Recorded tunnels are harvest-now-decrypt-later exposed. Carry long-lived sensitive data inside PQ TLS, or terminate IPsec on PQC-capable NVAs you run.
+- **Always treat managed cloud VPN and cross-cloud tunnels as classical unless an ML-KEM round is configured and negotiated** (AWS only, with a peer that supports it). Recorded tunnels are harvest-now-decrypt-later exposed. Carry long-lived sensitive data inside PQ TLS, or terminate IPsec on PQC-capable NVAs you run.
 - **Private connectivity (PrivateLink, Private Endpoints, PSC, Interconnect/ExpressRoute/DX) is not encryption.** PQC still depends on the TLS endpoint and the client stack. Add MACsec on private circuits where offered.
 - **Never assume PQ is on by default at the edge.** AWS ELB (in IaC) is opt-in; GCP load balancers and Azure Front Door are on by default, but a GCP SSL policy can defer it (`post-quantum-key-exchange: DEFERRED`, until October 2027), so verify.
 

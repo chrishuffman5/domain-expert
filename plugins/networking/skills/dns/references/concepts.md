@@ -7,7 +7,7 @@
 ```
 Client (stub resolver)
   └── Recursive Resolver (ISP, enterprise, 1.1.1.1, 8.8.8.8)
-       └── Root Nameservers (. zone, 13 root server clusters)
+       └── Root Nameservers (. zone, 13 root server identities, a-m, each anycast)
             └── TLD Nameservers (.com, .net, .org, etc.)
                  └── Authoritative Nameservers (example.com)
                       └── Response returned to client
@@ -65,7 +65,7 @@ Client (stub resolver)
 | DS | Delegation Signer (DNSSEC) | Links parent zone to child zone trust chain |
 | DNSKEY | Public key (DNSSEC) | KSK or ZSK for signature verification |
 | RRSIG | Record signature (DNSSEC) | Digital signature for a DNS record set |
-| NSEC/NSEC3 | Authenticated denial of existence | Proves a name does not exist (NSEC3 prevents zone walking) |
+| NSEC/NSEC3 | Authenticated denial of existence | Proves a name does not exist (NSEC3 hinders zone walking) |
 
 ## Zone Transfers
 
@@ -99,9 +99,9 @@ DNSSEC adds cryptographic signatures to DNS records, creating a chain of trust f
 
 ```
 Root Zone (.)
-  └── Signs .com TLD with root KSK --> DS record at root points to .com KSK
-       └── .com TLD signs example.com NS with .com KSK
-            └── DS record at .com points to example.com KSK
+  └── Root KSK signs the root DNSKEY set; root ZSK signs the DS record for .com
+       └── DS record at root identifies the .com KSK
+            └── .com ZSK signs the DS record for example.com, which identifies its KSK
                  └── example.com signs its records with ZSK
                       └── KSK signs the DNSKEY RRset (ZSK + KSK)
 ```
@@ -137,9 +137,9 @@ The DS record is the trust anchor linking parent to child:
 ### Validation Process
 
 1. Resolver has trust anchor for root zone (built-in)
-2. Queries root for `.com` NS -- gets RRSIG, validates with root DNSKEY
+2. Queries root -- gets the referral to `.com` with its signed DS record, validates the DS with the root DNSKEY (delegation NS records are not signed)
 3. Follows DS record for `.com` -- validates `.com` DNSKEY
-4. Queries `.com` for `example.com` NS -- validates with `.com` DNSKEY
+4. Queries `.com` -- gets the referral to `example.com` with its signed DS record, validates with `.com` DNSKEY
 5. Follows DS record for `example.com` -- validates `example.com` DNSKEY
 6. Queries `example.com` for `www.example.com` A -- validates RRSIG with ZSK
 
@@ -156,7 +156,7 @@ The DS record is the trust anchor linking parent to child:
 ### NSEC vs NSEC3
 
 - **NSEC**: Proves non-existence by listing the next existing name. Allows zone enumeration (walking).
-- **NSEC3**: Uses hashed owner names to prove non-existence. Prevents zone walking. RFC 9276 recommends iterations=0, salt-length=0.
+- **NSEC3**: Uses hashed owner names to prove non-existence. Makes zone walking harder. RFC 9276 recommends iterations=0, salt-length=0.
 
 ## Encrypted DNS Protocols
 
@@ -176,7 +176,7 @@ The DS record is the trust anchor linking parent to child:
 - DNS over QUIC transport (port 853)
 - 0-RTT connection establishment; lower latency than DoT
 - Standard: RFC 9250
-- Emerging; supported by Cloudflare 1.1.1.1
+- Emerging; check resolver and client support before relying on it
 
 ### Comparison
 
@@ -220,7 +220,7 @@ Split-horizon (split-brain) DNS returns different answers based on the source of
 1. **Separate servers**: Internal DNS servers for internal clients; external DNS for public
 2. **Views (BIND)**: Single server with `view "internal"` and `view "external"` matching on client ACL
 3. **DNS Policies + Zone Scopes (Windows)**: Single server with zone scopes returning different records per client subnet
-4. **Separate zones (Cloud)**: Private hosted zone (Route 53) + public hosted zone
+4. **Separate zones (Cloud)**: Private hosted zone (Route 53, Azure Private DNS, Cloudflare Internal DNS) + public zone
 
 ### Design Rules
 
@@ -253,7 +253,8 @@ Redirect known-malicious domains to a controlled sinkhole server:
 ### DNS Firewall (Cloud)
 
 Cloud DNS firewalls filter outbound DNS queries:
-- Route 53 DNS Firewall: per-VPC, managed + custom domain lists, ALLOW/ALERT/BLOCK
+- Route 53 DNS Firewall: per-VPC, managed + custom domain lists and advanced threat detectors, ALLOW/ALERT/BLOCK
+- Azure DNS resolver policy: per-VNet allow, alert or block, with a threat intelligence domain list
 - Cloudflare Gateway: per-user/device policy, integrates with Zero Trust
 - Primary defense against DNS-based data exfiltration
 

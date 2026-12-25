@@ -1,6 +1,6 @@
 ---
 name: opnsense
-description: "Expert coverage of OPNsense across all versions: FreeBSD base, MVC/API-first architecture, Suricata v8 inline IPS, FRRouting dynamic routing, Unbound DNS with DNSSEC, Zenarmor DPI, plugin ecosystem, WireGuard, CARP HA, and REST API automation. Use for \"OPNsense\", \"HardenedBSD\" (OPNsense's former base), \"OPNsense API\", \"Suricata v8\", \"FRR\", \"Zenarmor\", \"Deciso\", \"OPNsense plugin\", \"os-frr\", \"hostwatch\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `firewall` skill."
+description: "Expert coverage of OPNsense across all versions: FreeBSD base, MVC/API-first architecture, Suricata v8 inline IPS, FRRouting dynamic routing, Unbound DNS with DNSSEC, Zenarmor DPI, plugin ecosystem, WireGuard, CARP HA, and REST API automation. Use for \"OPNsense\", \"OPNsense API\", \"Suricata v8\", \"FRR\", \"Zenarmor\", \"Deciso\", \"OPNsense plugin\", \"os-frr\", \"hostwatch\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `firewall` skill."
 license: MIT
 ---
 

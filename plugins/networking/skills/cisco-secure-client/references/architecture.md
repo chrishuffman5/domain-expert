@@ -174,8 +174,8 @@ msiexec /package cisco-secure-client-*-isecposture-predeploy-k9.msi /quiet /nore
 | Tier | Covers |
 |---|---|
 | Advantage | VPN, IKEv2, TND, Always-On, SBL, basic endpoint context, 802.1X supplicant, FIPS |
-| Premier | Advantage plus NVM, posture, clientless VPN, Suite B, SAML |
-| VPN Only (perpetual) | VPN, clientless VPN termination on ASA, FIPS, Suite B, SAML; no Umbrella, ISE Posture, NVM or NAM |
+| Premier | Advantage plus NVM, posture, clientless VPN (ASA 9.16 and earlier), Suite B, SAML |
+| VPN Only (perpetual) | VPN, clientless VPN termination on ASA (9.16 and earlier), FIPS, Suite B, SAML; no Umbrella, ISE Posture, NVM or NAM |
 
 Zero Trust Access is licensed through Cisco Secure Access.
 

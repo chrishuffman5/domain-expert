@@ -88,8 +88,8 @@ vPC enables two Nexus switches to present a single logical port-channel to downs
 - vPC domain: shared identifier tying two peers together
 
 **Essential settings:**
-- `peer-gateway` -- proxy ARP for peer's MAC
-- `layer3 peer-router` -- route through peer (avoids orphan port issues)
+- `peer-gateway` -- forward packets addressed to the peer's router MAC locally instead of across the peer-link
+- `layer3 peer-router` -- allow routing adjacencies over the vPC; configure on both peers, after `peer-gateway`
 - `auto-recovery reload-delay 300` -- wait 5 min before auto-recovery
 - `delay restore 150` -- prevent routing black-holes during reload
 - `ip arp synchronize` -- sync ARP tables between peers

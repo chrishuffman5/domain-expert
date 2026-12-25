@@ -62,7 +62,7 @@ interface port-channel 100
 | Practice | Rationale |
 |---|---|
 | Dedicated management keepalive | Prevents false peer-failure detection |
-| Enable `peer-gateway` | Allows routing through peer MAC |
+| Enable `peer-gateway` | Forwards traffic sent to the peer's router MAC locally |
 | Enable `auto-recovery` | Restores vPC if peer unreachable after reload |
 | Set `delay restore 150` | Prevents routing black-holes during reload |
 | Match STP priorities | vPC peer-switch presents one STP identity |

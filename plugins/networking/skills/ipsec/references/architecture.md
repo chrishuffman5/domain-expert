@@ -180,8 +180,8 @@ secrets {
 
 ### DMVPN (Cisco)
 - mGRE + IPsec + NHRP + dynamic routing
-- Phase 3: NHRP shortcut routing; direct spoke-to-spoke
-- `crypto ikev2 profile` replaces ISAKMP for Phase 3
+- Phase 3: `ip nhrp redirect` on the hub and `ip nhrp shortcut` on the spokes; direct spoke-to-spoke with summarized routes
+- Use `crypto ikev2 profile` for IKEv2; the IKE version is independent of the DMVPN phase
 
 ### ADVPN (Fortinet)
 - Hub: `set auto-discovery-sender enable`

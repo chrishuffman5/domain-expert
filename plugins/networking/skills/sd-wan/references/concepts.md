@@ -62,7 +62,7 @@ Active probes measure the real-time quality of each overlay tunnel:
 - **Packet Loss**: Percentage of probe packets not returned
 - **MOS (Mean Opinion Score)**: Calculated score for voice quality (Fortinet)
 
-Probe types: ICMP echo, TCP echo, UDP echo, HTTP/HTTPS GET, DNS query, TWAMP
+Probe types vary by platform: ICMP echo, TCP echo or connect, UDP echo, HTTP/HTTPS GET, DNS query, FTP, TWAMP
 
 Probe intervals typically range from 100ms (critical apps) to 10 seconds (best-effort). Shorter intervals detect path degradation faster but consume more bandwidth.
 
@@ -100,7 +100,7 @@ The AAR engine combines classification, measurement, and SLA to select the optim
 | Best quality | Dynamically select path with best metric (lowest latency, jitter, or loss) | Video conferencing |
 | Load balance | Distribute across all SLA-compliant paths | Bulk data, maximize aggregate throughput |
 | Lowest cost | Use cheapest transport that meets SLA | Cost-conscious general traffic |
-| Minimum SLA (stability) | Stay on current path unless SLA violated | Avoid unnecessary reroutes |
+| Stability (hold-down) | Stay on the current path unless its SLA is violated | Avoid unnecessary reroutes |
 
 ## Zero-Touch Provisioning (ZTP)
 
@@ -172,8 +172,8 @@ Fortinet SD-WAN embeds all control functions in the FortiGate:
 Rule of thumb for SD-WAN circuit sizing:
 - **Primary transport**: Match existing MPLS bandwidth or size for peak application demand
 - **Secondary transport**: 50-75% of primary for meaningful redundancy
-- **IPsec overhead**: ~10-15% overhead for encryption headers; size accordingly
-- **BFD/probe traffic**: Minimal (< 100 kbps per tunnel) but scales with number of tunnels
+- **IPsec overhead**: encryption headers add overhead, proportionally more for small packets; size accordingly
+- **BFD/probe traffic**: small per tunnel, but scales with the number of tunnels
 
 ### Transport Pairing
 
@@ -209,7 +209,7 @@ DIA allows branch traffic destined for the internet to exit locally rather than 
 
 All SD-WAN overlay traffic is encrypted:
 - **IPsec ESP**: Standard encryption for all tunnels (AES-256-GCM typical)
-- **Key management**: Centralized key distribution and rotation via controller/orchestrator
+- **Key management**: Cisco distributes keys via the controller by default (optional IKEv2 keying from 26.2.1); Fortinet overlays negotiate keys with IKE
 - **Certificate-based authentication**: X.509 certificates for device identity (preferred over PSK)
 
 ### Segmentation

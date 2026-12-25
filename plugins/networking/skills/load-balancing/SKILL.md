@@ -24,6 +24,9 @@ This skill covers all load balancing and application delivery controller (ADC) t
 - "NGINX upstream connection timeout tuning" --> the `nginx` skill
 - "HAProxy stick table rate limiting" --> the `haproxy` skill
 - "BIG-IP 17.5 GTM topology records" --> the `f5-bigip` skill's `references/versions/17.5.md`
+- "Caddyfile reverse_proxy health checks" --> the `caddy` skill
+
+**Current releases (as of December 2026):** F5 BIG-IP 21.1 (BIG-IP Next is discontinued); NGINX Open Source 1.30.9 stable / 1.31.11 mainline and NGINX Plus PLS.37; HAProxy 3.5.2 newest, 3.4 newest LTS; NetScaler 14.1 (13.1 is past end of maintenance); Envoy 1.40.2 and Envoy Gateway 1.10.1; Caddy 2.11.9. AWS ELB and Azure Application Gateway V2 are managed services (Application Gateway V1 is retired). Confirm patch levels and security builds in the technology skill.
 
 ## How to Approach Tasks
 
@@ -225,16 +228,16 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 **Type**: Full-proxy ADC (hardware and virtual)
 
 **Strengths:**
-- Deepest feature set: LTM, GTM/DNS, ASM/WAF, APM, AFM in one platform
+- Broad feature set: LTM, BIG-IP DNS (GTM), Advanced WAF (ASM), APM, AFM in one platform
 - TMM (Traffic Management Microkernel) provides custom high-performance data plane
 - iRules give unlimited programmatic traffic control
 - Enterprise HA with traffic groups and config sync
-- GTM provides DNS-based GSLB across data centers
+- BIG-IP DNS provides DNS-based GSLB across data centers
 - iControl REST API for full automation
 - BIG-IQ for centralized fleet management
 
 **Considerations:**
-- Highest cost (hardware, licensing, support contracts)
+- Significant cost (hardware, licensing, support contracts)
 - Complex licensing model (per-module, per-throughput)
 - Operational complexity (many features = steep learning curve)
 - Hardware appliances have long procurement cycles
@@ -247,16 +250,16 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 
 **Strengths:**
 - Extremely efficient event-driven architecture (handles massive concurrency)
-- NGINX Plus adds active health checks, session persistence, live API, JWT auth
-- NGINX Ingress Controller is the leading Kubernetes ingress solution
+- NGINX Plus adds active health checks, live API, JWT auth (`sticky` session persistence is in open source since 1.29.6)
+- F5 NGINX Ingress Controller and NGINX Gateway Fabric (Gateway API) for Kubernetes; the separate community ingress-nginx project is retired (maintenance ended March 2026)
 - Configuration-as-code model fits DevOps/GitOps workflows
 - Low resource footprint (runs on minimal VMs/containers)
 - Excellent for HTTP/HTTPS reverse proxying and caching
 
 **Considerations:**
-- OSS version lacks active health checks and session persistence
+- OSS version lacks active health checks
 - No built-in GSLB (requires separate DNS solution)
-- No built-in WAF in OSS (NGINX App Protect requires Plus subscription)
+- No built-in WAF in OSS (F5 WAF for NGINX, formerly NGINX App Protect, is a commercial add-on for NGINX Plus)
 - Limited L4 features compared to dedicated L4 load balancers
 - Configuration reload required for upstream changes (no runtime API in OSS)
 
@@ -267,7 +270,7 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 **Type**: Software TCP/HTTP load balancer (OSS and commercial Enterprise)
 
 **Strengths:**
-- Exceptional raw performance (highest connections/second of any software LB)
+- High connection and request throughput
 - Powerful ACL system for complex routing decisions
 - Stick tables for stateful rate limiting and abuse detection
 - Runtime API for live configuration changes without reload
@@ -276,11 +279,10 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 - Strong community and extensive documentation
 
 **Considerations:**
-- No built-in caching (unlike NGINX)
+- Built-in cache is for small objects, not a full disk-backed HTTP cache like NGINX's
 - No built-in WAF (requires HAProxy Enterprise or external WAF)
-- No native GSLB (requires external DNS solution)
-- Less common in Kubernetes compared to NGINX Ingress
-- Limited SSL offload performance compared to hardware ADCs
+- No GSLB in the community edition (use an external DNS solution)
+- Kubernetes support comes through HAProxy Technologies' Ingress Controller
 
 **Best for:** High-performance TCP/HTTP load balancing, rate limiting, environments requiring runtime configurability, teams that value operational transparency.
 
@@ -288,13 +290,13 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 
 | Factor | F5 BIG-IP | NGINX | HAProxy | NetScaler | Envoy | AWS ALB/NLB | Azure App GW |
 |---|---|---|---|---|---|---|---|
-| Performance (L7) | High (TMM) | Very High | Highest | High (HW ASICs) | Very High | Managed | Managed |
+| Performance (L7) | High (TMM) | Very High | Very High | High (SSL ASICs on MPX) | Very High | Managed | Managed |
 | Feature breadth | Deepest | Moderate (Plus) | Moderate | Deep (ADC) | Extensible (filters) | AWS-integrated | Azure-integrated |
-| Kubernetes native | BIG-IP CIS | NGINX Ingress | HAProxy Ingress | CPX / CIC | Envoy Gateway | ALB Controller | AGIC |
+| Kubernetes native | BIG-IP CIS | NGINX Ingress, Gateway Fabric | HAProxy Ingress Controller | Ingress and Gateway Controllers | Envoy Gateway | AWS Load Balancer Controller | AGIC, App Gateway for Containers |
 | GSLB | Built-in (GTM) | No | No | Built-in (MEP) | No | Route 53 | Traffic Manager |
-| WAF | Built-in (ASM) | App Protect (Plus) | Enterprise only | AppFW | ext_authz filter | AWS WAF | WAF v2 (built-in) |
-| Cost | Highest | Medium (OSS free) | Low (OSS free) | High (license) | Free (OSS) | Consumption | Consumption |
-| Service mesh | No | No | No | CPX sidecar | Core data plane | No | No |
+| WAF | Advanced WAF (ASM) | F5 WAF for NGINX (Plus) | Enterprise only | AppFW | External (ext_authz, Wasm) | AWS WAF | WAF v2 (built-in) |
+| Cost | High | Medium (OSS free) | Low (OSS free) | High (license) | Free (OSS) | Consumption | Consumption |
+| Service mesh | No | No | No | CPX service mesh lite | Core data plane | No | No |
 | Configuration model | Object (TMSH) | Declarative | Declarative | Object (CLI/API) | xDS / YAML | Console/IaC | Console/IaC |
 
 ## Kubernetes Load Balancing
@@ -304,10 +306,15 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 | Solution | Backing Technology | Best For |
 |---|---|---|
 | NGINX Ingress Controller | NGINX / NGINX Plus | General-purpose L7 ingress, CRD-based routing |
+| NGINX Gateway Fabric | NGINX / NGINX Plus | Gateway API |
+| Envoy Gateway | Envoy | Gateway API |
+| NetScaler Ingress / Gateway Controller | NetScaler | Environments with existing NetScaler |
 | HAProxy Ingress | HAProxy | High-performance TCP/HTTP ingress |
 | F5 BIG-IP CIS | F5 BIG-IP | Enterprise environments with existing F5 |
 | Cloud LB (ALB/NLB) | Cloud provider | Simple cloud-native deployments |
 | Istio / Envoy | Envoy proxy | Service mesh with advanced traffic management |
+
+The community ingress-nginx controller is retired (maintenance ended March 2026); migrate off it. Prefer the Gateway API for new designs.
 
 ### Ingress vs Service Mesh
 
@@ -333,20 +340,21 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 |---|---|---|
 | iRules | lua-nginx-module / njs | ACLs + http-request rules |
 | GTM (GSLB) | External DNS (no built-in) | External DNS (no built-in) |
-| ASM (WAF) | App Protect (Plus) | Enterprise WAF |
+| Advanced WAF (ASM) | F5 WAF for NGINX (Plus) | Enterprise WAF |
 | APM (Auth) | auth_jwt (Plus) / auth_request | External auth (haproxy-lua) |
-| Persistence (cookie) | sticky (Plus) | cookie insert/prefix |
+| Persistence (cookie) | sticky (OSS 1.29.6+) | cookie insert/prefix |
 | One-Connect | keepalive (upstream) | http-reuse |
 
 ## Technology Routing
 
 | Request Pattern | Route To |
 |---|---|
-| F5, BIG-IP, LTM, GTM, iRules, ASM, APM, AFM, TMOS, TMM | the `f5-bigip` skill (see `references/versions/17.5.md` for version specifics) |
-| NGINX, nginx.conf, upstream, proxy_pass, Ingress Controller, NGINX Plus | the `nginx` skill (see `references/versions/plus-r35.md` for version specifics) |
-| HAProxy, haproxy.cfg, frontend, backend, stick table, ACL | the `haproxy` skill (see `references/versions/3.2.md` for version specifics) |
+| F5, BIG-IP, LTM, GTM, iRules, ASM, APM, AFM, TMOS, TMM | the `f5-bigip` skill (versions: `references/versions/17.5.md`, `21.1.md`) |
+| NGINX, nginx.conf, upstream, proxy_pass, Ingress Controller, NGINX Plus | the `nginx` skill (versions: `references/versions/1.30.md`, `1.31.md`, `pls-37.md`, `plus-r36.md`, `plus-r35.md`) |
+| HAProxy, haproxy.cfg, frontend, backend, stick table, ACL | the `haproxy` skill (versions: `references/versions/2.6.md`, `2.8.md`, `3.0.md`, `3.2.md`, `3.3.md`, `3.4.md`, `3.5.md`) |
 | NetScaler, Citrix ADC, MPX, VPX, CPX, SDX, AppExpert, GSLB, NITRO | the `netscaler` skill |
 | Envoy, Envoy Proxy, xDS, Envoy Gateway, WASM, service mesh proxy | the `envoy` skill |
+| Caddy, Caddyfile, automatic HTTPS, reverse_proxy (versions: `references/versions/2.11.md`) | the `caddy` skill |
 | AWS ALB, NLB, GWLB, ELB, target group, AWS load balancer | the `aws-lb` skill |
 | Azure Application Gateway, App Gateway, Azure WAF, WAF v2, V1 EOL | the `azure-appgw` skill |
 
@@ -355,7 +363,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-Load balancers are the main place to deploy hybrid ML-KEM key exchange, because they terminate most client TLS. As of 2026-12, hybrid `X25519MLKEM768` (TLS 1.3 only) is available on NGINX/HAProxy/Envoy (via OpenSSL 3.5+, AWS-LC or BoringSSL), F5 BIG-IP 17.5.1+, and AWS ALB/NLB `*-PQ-*` policies; PQC certificates (ML-DSA) are not yet deployable on any of them.
+Load balancers are the main place to deploy hybrid ML-KEM key exchange, because they terminate most client TLS. As of 2026-12, hybrid `X25519MLKEM768` (TLS 1.3 only) is available on NGINX/HAProxy/Envoy (via OpenSSL 3.5+, AWS-LC or BoringSSL), F5 BIG-IP 17.5.1+, NetScaler 14.1/13.1 (front end only), Caddy, and AWS ALB/NLB `*-PQ-*` policies; Azure Application Gateway documents no PQC support. Do not plan on PQC certificates (ML-DSA) on any of them. Envoy 1.40 caps upstream (client) TLS at 1.2 by default, so its backend leg needs TLS 1.3 set explicitly for PQ.
 
 - **Always treat both legs separately.** Client-side and LB-to-backend TLS are independent handshakes; a PQ front end with a classical backend leg still leaves harvest-now-decrypt-later exposure.
 - **Always keep classical fallback groups** (`X25519`, `P-256`) after the PQ hybrid for internet-facing listeners; PQ-only (or CNSA 2.0 `SecP384r1MLKEM1024`-only) configs break older clients.
@@ -363,7 +371,7 @@ Load balancers are the main place to deploy hybrid ML-KEM key exchange, because 
 - **Never let a certificate on any TLS terminator chain to an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then (full-page interstitial); inventory every listener's chain now. This concerns CA keys, not the `P-256` key-exchange group (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Prioritise key exchange over signatures**: certificates can follow the CA/browser roadmap; recorded traffic cannot be re-protected later.
 
-Per-platform status, directives and verification live in each technology skill's PQC section: see the `nginx`, `haproxy`, `envoy`, `f5-bigip`, `netscaler`, `aws-lb` and `azure-appgw` skills.
+Per-platform status, directives and verification live in each technology skill's PQC section: see the `nginx`, `haproxy`, `envoy`, `f5-bigip`, `netscaler`, `caddy`, `aws-lb` and `azure-appgw` skills.
 
 ## Reference Files
 

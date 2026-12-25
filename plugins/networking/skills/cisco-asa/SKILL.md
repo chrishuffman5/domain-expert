@@ -48,7 +48,7 @@ Areas of expertise include:
 | Legacy hardware (ASA 5500-X) | Cannot run FTD 7.1+ |
 | Complex multi-tenant | ASA contexts provide full per-tenant isolation |
 | VPN-only use case | ASA CLI is simpler for VPN concentrator deployments |
-| Clientless (browser) VPN | ASA-side feature; confirm it exists in the target release |
+| Clientless (browser) VPN | Not a reason to stay on ASA: removed in 9.17(1) |
 | Regulatory/change freeze | Stable environment where FTD migration adds risk |
 | VPN load balancing | Not supported on FTD |
 
@@ -172,8 +172,8 @@ Dynamically adjusts access based on endpoint posture and group membership:
 - More granular than static group policy assignment
 
 ### WebVPN (Clientless)
-- Browser-based VPN without client software
-- Availability and scope have narrowed across releases; confirm in the release notes and configuration guide for the target version before designing around it
+- Browser-based VPN without client software, available only on ASA 9.16 and earlier: [9.17(1) removed it](https://www.cisco.com/c/en/us/td/docs/security/asa/asa917/release/notes/asarn917.html)
+- Move users to Secure Client or another access method before upgrading to 9.17 or later
 - FTD alternative: clientless Zero Trust Access (7.4+)
 
 ## Common Pitfalls
