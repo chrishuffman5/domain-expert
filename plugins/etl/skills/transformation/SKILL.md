@@ -33,12 +33,12 @@ This skill helps determine which data transformation technology best matches a g
 |---|---|---|---|---|
 | **Language** | SQL + Jinja2 | SQL + Jinja2 + Python models | Python, Scala, Java, SQL | SQL |
 | **Execution** | Compiles SQL, warehouse executes | Managed runtime, warehouse executes | Distributed cluster | In-process, single node |
-| **Scale** | Warehouse-limited (TB-scale typical) | Warehouse-limited | Petabyte-scale | Single-machine (~200 GB) |
+| **Scale** | Warehouse-limited (TB-scale typical) | Warehouse-limited | Petabyte-scale | One machine; larger-than-memory steps spill to disk |
 | **Cost** | Free (OSS) + warehouse compute | Per-seat license + warehouse compute | Cluster compute (Databricks, EMR, Dataproc) | Free |
 | **Testing** | Built-in (unique, not_null, relationships, custom) | Built-in + CI/CD integration | Manual (pytest, chispa, deequ) | Standard SQL assertions |
 | **Lineage** | Auto-generated DAG, docs | Enhanced lineage, Explorer UI | Manual (OpenLineage, SparkListener) | None built-in |
 | **Best For** | Analytics engineering, warehouse-native ELT | Managed dbt for teams, scheduling + IDE | Large-scale ETL, ML pipelines, lakehouse | Local dev, CI testing, small-scale ETL |
-| **Version** | 1.11 (current) | Managed (tracks Core releases) | 3.5 LTS, 4.0, 4.2 (current) | Cross-ref: the database plugin's `duckdb` skill |
+| **Version** | 1.11 (current) | Managed (tracks Core releases) | 3.5 LTS, 4.0, 4.2 (current) | 2.0 LTS (2.0.1) |
 
 ### When to Pick Which
 
@@ -60,7 +60,7 @@ This skill helps determine which data transformation technology best matches a g
 - Databricks is the primary platform (see the database plugin's `databricks` skill)
 
 **Choose DuckDB when:**
-- Data fits on one machine (< 200 GB)
+- The largest single step fits one machine, including disk space for spilling
 - Local development or CI testing of transformation logic
 - File-based ETL (Parquet/CSV transformations without a warehouse)
 - Cost-sensitive workloads where warehouse compute is overkill

@@ -34,7 +34,7 @@ Every path below is rooted at `${CLAUDE_PLUGIN_ROOT}`, which resolves to this pl
 | `dbt-core` | `${CLAUDE_PLUGIN_ROOT}/skills/dbt-core/SKILL.md` | dbt Core |
 | `dbt-cloud` | `${CLAUDE_PLUGIN_ROOT}/skills/dbt-cloud/SKILL.md` | dbt Cloud |
 | `spark` | `${CLAUDE_PLUGIN_ROOT}/skills/spark/SKILL.md` | Apache Spark — versions: `${CLAUDE_PLUGIN_ROOT}/skills/spark/references/versions/3.5.md`, `4.0.md`, `4.2.md` |
-| `duckdb` | `${CLAUDE_PLUGIN_ROOT}/skills/duckdb/SKILL.md` | DuckDB as an ETL/transformation engine (defers to the database plugin's `duckdb` skill for core engine expertise) |
+| `duckdb` | `${CLAUDE_PLUGIN_ROOT}/skills/duckdb/SKILL.md` | DuckDB 2.0 pipelines: `references/ingestion.md`, `loading.md` (reruns, partitioned writes, `MERGE`, lakehouse targets), `dbt-duckdb.md`, `operations.md` (runners, locks, memory). Core engine expertise is in the database plugin's `duckdb` skill |
 | `iceberg` | `${CLAUDE_PLUGIN_ROOT}/skills/iceberg/SKILL.md` | Apache Iceberg v1-v3: commits, delete modes, maintenance order, catalogs, migration; versions: `${CLAUDE_PLUGIN_ROOT}/skills/iceberg/references/versions/spec-v3.md`, `1.11.md`, `1.12.md` |
 | `streaming` | `${CLAUDE_PLUGIN_ROOT}/skills/streaming/SKILL.md` | Kafka vs. alternatives selection guidance |
 | `kafka` | `${CLAUDE_PLUGIN_ROOT}/skills/kafka/SKILL.md` | Apache Kafka — versions: `${CLAUDE_PLUGIN_ROOT}/skills/kafka/references/versions/3.9.md`, `4.0.md`, `4.1.md`, `4.2.md` |

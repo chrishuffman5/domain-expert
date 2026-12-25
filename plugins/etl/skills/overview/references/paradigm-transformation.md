@@ -18,7 +18,7 @@ When and why to choose transformation tools for data pipelines. This file covers
 
 ## Choose In-Process Transformation (DuckDB) When
 
-- **Data fits on a single machine (up to ~100-200 GB).** DuckDB's columnar engine is faster than Pandas and requires no cluster. Ideal for development, testing, and small-to-medium production workloads.
+- **The largest step fits a single machine.** Bytes read per step, join size and spill disk decide it, not total data size. DuckDB's columnar engine is faster than Pandas and requires no cluster. Ideal for development, testing, and small-to-medium production workloads.
 - **File-based ETL.** Transforming Parquet, CSV, or JSON files locally before loading to a warehouse.
 - **CI/CD pipeline testing.** Run dbt tests or transformation logic against DuckDB in CI without provisioning a warehouse.
 - **Cost sensitivity.** No cluster, no warehouse compute charges. Zero infrastructure.
@@ -37,7 +37,7 @@ When and why to choose transformation tools for data pipelines. This file covers
 |---|---|---|---|---|
 | **Language** | SQL + Jinja2 | SQL + Jinja2 + Python models | Python, Scala, Java, SQL | SQL |
 | **Execution** | Compiles SQL, warehouse executes | Same as Core, managed runtime | Distributed cluster (YARN, K8s, Standalone) | In-process, single machine |
-| **Scale** | Warehouse-limited | Warehouse-limited | Petabyte-scale | Single-machine (~200 GB practical) |
+| **Scale** | Warehouse-limited | Warehouse-limited | Petabyte-scale | One machine; larger-than-memory steps spill to disk |
 | **Cost** | Free (warehouse compute costs) | Per-seat licensing + warehouse compute | Cluster compute (Databricks, EMR, Dataproc) | Free |
 | **Testing** | Built-in (unique, not_null, relationships, custom) | Built-in + CI/CD integration | Manual (pytest, chispa) | Standard SQL assertions |
 | **Lineage** | Auto-generated DAG + docs | Enhanced lineage + Explorer UI | Manual (SparkListener, OpenLineage) | None built-in |

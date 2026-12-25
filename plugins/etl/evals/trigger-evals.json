@@ -26,7 +26,10 @@
     {"id": "spark-neg", "skill": "spark", "prompt": "Can DuckDB query a Parquet file directly on S3 without spinning up a cluster?", "should_trigger": false},
 
     {"id": "duckdb-pos", "skill": "duckdb", "prompt": "We want to replace a 30GB nightly Spark ETL job with DuckDB to cut infrastructure cost -- how do we structure the COPY/read_parquet pipeline and does dbt-duckdb make sense for local dev?", "should_trigger": true},
+    {"id": "duckdb-pos-2", "skill": "duckdb", "prompt": "My DuckDB job reloaded one day of partitioned Parquet and all the other days disappeared. How do I write it so a backfill only replaces that day?", "should_trigger": true},
+    {"id": "duckdb-pos-3", "skill": "duckdb", "prompt": "Set up a dbt-duckdb project that reads vendor CSV files with bad rows and publishes Parquet from CI.", "should_trigger": true},
     {"id": "duckdb-neg", "skill": "duckdb", "prompt": "What's the fastest way to write a MERGE statement in DuckDB's SQL dialect and which extensions do I need to load first?", "should_trigger": false},
+    {"id": "duckdb-neg-2", "skill": "duckdb", "prompt": "Our DuckDB-backed Grafana dashboard got slow, how do we speed up the queries behind the panels?", "should_trigger": false},
 
     {"id": "streaming-pos", "skill": "streaming", "prompt": "We need sub-second event processing for fraud detection -- should we go with Kafka, Kinesis, or just stick with our nightly batch loads?", "should_trigger": true},
     {"id": "streaming-neg", "skill": "streaming", "prompt": "Our Kafka consumer group keeps rebalancing every 30 seconds and lag is climbing -- how do we stabilize it?", "should_trigger": false},

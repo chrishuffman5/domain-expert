@@ -79,7 +79,7 @@ This skill provides cross-platform expertise in data orchestration, transformati
 | **dbt Core** | SQL-first, model DAG | SQL + Jinja2 | Warehouse-native transforms, analytics engineering, version-controlled SQL | SQL-only (no Python transforms in Core), requires warehouse compute, learning curve for Jinja |
 | **dbt Cloud** | Managed dbt | SQL + Jinja2 + Python models | Teams wanting managed scheduling, IDE, CI, docs | Cost at scale, vendor dependency, feature parity lag with Core |
 | **Apache Spark** | Distributed DataFrame/RDD | Python/Scala/Java/SQL | Large-scale transforms (TB+), ML pipelines, complex logic beyond SQL | JVM overhead, cluster management, overkill for < 100GB |
-| **DuckDB** | In-process analytical | SQL | Single-node transforms, local development, CI testing, file-based ETL | Single-machine only, no distributed execution, memory-bound |
+| **DuckDB** | In-process analytical | SQL | Single-node transforms, local development, CI testing, file-based ETL | Single-machine only, no distributed execution; large joins and sorts need local spill disk |
 
 ### Integration / EL (Extract-Load)
 
