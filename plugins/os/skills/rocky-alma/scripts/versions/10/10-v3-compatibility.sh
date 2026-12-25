@@ -29,10 +29,10 @@ echo ""
 if [ "$ARCH" != "x86_64" ]; then
     echo "[INFO] Non-x86_64 architecture detected: $ARCH"
     echo "[INFO] x86_64 ISA level requirements do not apply"
-    echo "[INFO] Rocky 10 and AlmaLinux 10 support: aarch64, ppc64le, s390x"
+    echo "[INFO] Rocky 10 and AlmaLinux 10 both support: aarch64, ppc64le, s390x"
     if [ "$ARCH" = "riscv64" ]; then
-        echo "[INFO] RISC-V detected — Rocky 10 community tier supports riscv64"
-        echo "[INFO] AlmaLinux 10 does not officially support riscv64"
+        echo "[INFO] RISC-V detected: Rocky 10 supports riscv64"
+        echo "[INFO] AlmaLinux 10 does not list riscv64 as supported"
     fi
     exit 0
 fi
@@ -41,7 +41,7 @@ fi
 echo "=== CPU Flag Detection ==="
 CPU_FLAGS=$(grep -m1 "^flags" /proc/cpuinfo | cut -d: -f2)
 
-has_flag() { echo "$CPU_FLAGS" | grep -qw "$1"; }
+has_flag() { grep -qw "$1" <<<"$CPU_FLAGS"; }
 
 V1_FLAGS="lm cmov cx8 fpu fxsr mmx syscall sse2"
 V2_FLAGS="cx16 lahf_lm popcnt sse4_1 sse4_2 ssse3"
@@ -121,20 +121,18 @@ fi
 
 BUILD_TYPE="unknown"
 if [ "$DISTRO" = "almalinux" ]; then
-    if rpm -qa | grep -q "almalinux.*v2\|v2.*almalinux" 2>/dev/null; then
+    if [ "$(rpm -q --qf '%{ARCH}' glibc 2>/dev/null)" = "x86_64_v2" ]; then
         echo "[INFO] AlmaLinux x86_64_v2 build detected"
         BUILD_TYPE="almalinux-v2"
-    elif dnf repolist 2>/dev/null | grep -q "v2"; then
-        echo "[INFO] x86_64_v2 repos detected"
-        BUILD_TYPE="almalinux-v2"
     else
-        echo "[INFO] Standard AlmaLinux build (x86_64_v3 baseline)"
+        echo "[INFO] Standard AlmaLinux build"
         BUILD_TYPE="almalinux-standard"
     fi
 elif [ "$DISTRO" = "rocky" ]; then
-    echo "[INFO] Rocky Linux — x86_64_v3 baseline only (no v2 builds)"
+    echo "[INFO] Rocky Linux: no x86_64_v2 build exists for Rocky 10"
     BUILD_TYPE="rocky-standard"
 fi
+echo "Build type: $BUILD_TYPE"
 
 # --- Compatibility assessment ---
 echo ""
@@ -156,7 +154,7 @@ case "$ISA_LEVEL" in
         echo "  AlmaLinux 10 (v2 build):  COMPATIBLE"
         echo ""
         echo "  To run EL10 on this hardware, use AlmaLinux 10 x86_64_v2 media:"
-        echo "  https://almalinux.org/get-almalinux/"
+        echo "  https://repo.almalinux.org/almalinux/10/isos/x86_64_v2/"
         ;;
     "x86_64-v3"|"x86_64-v4")
         echo "[PASS] Hardware meets x86_64-v3 requirement"
@@ -170,7 +168,7 @@ esac
 if [ "$ISA_LEVEL" = "x86_64-v2" ] && [ ${#V3_MISSING[@]} -gt 0 ]; then
     echo ""
     echo "Missing x86_64-v3 flags: ${V3_MISSING[*]}"
-    echo "CPU generation is likely pre-Haswell (pre-2013)"
+    echo "CPU likely predates Intel Haswell / AMD Excavator"
 fi
 
 echo ""

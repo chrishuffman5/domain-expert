@@ -74,7 +74,7 @@ apt-get --just-print full-upgrade    # show what would change
 ```bash
 apt-get install debsecan
 debsecan                             # all CVEs affecting installed packages
-debsecan --suite bookworm            # specify suite
+debsecan --suite trixie              # specify suite
 debsecan --only-fixed                # CVEs with available fixes
 debsecan --format detail             # verbose with descriptions
 debsecan --update                    # update CVE database
@@ -91,11 +91,10 @@ Web-based CVE tracker at https://security-tracker.debian.org/tracker/
 
 ```bash
 # CLI via debsecan
-debsecan --suite bookworm --only-fixed --format detail | head -50
+debsecan --suite trixie --only-fixed --format detail | head -50
 
 # Check specific CVE
-curl -s "https://security-tracker.debian.org/tracker/data/json/CVE-2024-1234" | \
-  python3 -m json.tool
+xdg-open "https://security-tracker.debian.org/tracker/CVE-2024-1234"
 ```
 
 ### DSA Monitoring
@@ -114,17 +113,17 @@ Always ensure the security repo is configured separately:
 
 ```
 # Legacy format
-deb http://security.debian.org/debian-security bookworm-security main
+deb https://security.debian.org/debian-security trixie-security main
 
 # deb822 format
 Types: deb
-URIs: http://security.debian.org/debian-security
-Suites: bookworm-security
+URIs: https://security.debian.org/debian-security
+Suites: trixie-security
 Components: main
-Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
 ```
 
-The security repo is NOT mirrored. Always use `security.debian.org` directly (CDN-backed).
+The security suite lives in the separate `debian-security` archive; the main archive does not carry it.
 
 ## check-support-status
 
@@ -140,22 +139,21 @@ check-support-status
 Creates minimal Debian base systems in a directory. Used for chroots, containers, custom installs:
 
 ```bash
-debootstrap bookworm /srv/chroot http://deb.debian.org/debian
+debootstrap trixie /srv/chroot http://deb.debian.org/debian
 chroot /srv/chroot /bin/bash
 
 # Cross-arch bootstrap
-debootstrap --arch=arm64 bookworm /srv/arm64-chroot
+debootstrap --arch=arm64 trixie /srv/arm64-chroot
 ```
 
-## deborphan
+## Orphaned Packages
 
-Finds packages with no reverse dependencies (potential orphans):
+`deborphan` was removed after Debian 12, so it is not in trixie. Use apt itself:
 
 ```bash
-apt-get install deborphan
-deborphan                            # orphaned libraries
-deborphan --all-packages             # all orphaned packages
-deborphan --guess-data               # include data packages
+apt-get -s autoremove                # simulate: unneeded automatic dependencies
+apt list '~o'                        # obsolete: installed but in no configured repository (run apt update first)
+apt list '~c'                        # removed, config files remain
 ```
 
 ## dpkg-reconfigure and debconf-show

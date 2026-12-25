@@ -29,8 +29,8 @@ rpm -q almalinux-release 2>/dev/null && echo "AlmaLinux"
 grep PLATFORM_ID /etc/os-release
 # Expected: platform:el8, platform:el9, or platform:el10
 
-# Verify package signatures are from the distro
-rpm -qa --qf '%{NAME} %{SIGPGP:pgpsig}\n' | head -20
+# Verify package signatures are from the distro (check the Key ID)
+rpm -qa --qf '%{NAME} %{RSAHEADER:pgpsig}\n' | head -20
 
 # Subscription-manager should be absent
 rpm -q subscription-manager && echo "WARNING: sub-mgr present" || echo "OK: no sub-mgr"
@@ -51,8 +51,8 @@ dnf makecache --refresh
 # Test mirror connectivity
 dnf repoinfo baseos | grep -E 'Repo-baseurl|Repo-mirrors'
 
-# Fastest mirror
-dnf config-manager --setopt fastestmirror=1
+# Fastest mirror (persistent): add to /etc/dnf/dnf.conf under [main]
+#   fastestmirror=True
 ```
 
 ## Migration Verification
@@ -68,7 +68,7 @@ cat /etc/rocky-release 2>/dev/null || cat /etc/almalinux-release 2>/dev/null
 rpm -qa | grep -iE 'centos'
 
 # Check for CentOS-signed packages
-rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE} %{SIGPGP:pgpsig}\n' | grep -i "8483c65d"
+rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE} %{RSAHEADER:pgpsig}\n' | grep -i "8483c65d"
 
 # Check for leftover CentOS repo files
 ls /etc/yum.repos.d/*centos* /etc/yum.repos.d/*CentOS* 2>/dev/null
@@ -98,14 +98,15 @@ cat /var/log/leapp/leapp-report.txt 2>/dev/null | head -50
 
 ```bash
 # Check for unsigned packages
-UNSIGNED=$(rpm -qa --qf '%{NAME} %{SIGPGP:pgpsig}\n' | grep '(none)' | awk '{print $1}')
+UNSIGNED=$(rpm -qa --qf '%{NAME} %{RSAHEADER} %{DSAHEADER} %{SIGPGP}\n' |
+    awk '$2=="(none)" && $3=="(none)" && $4=="(none)" && $1!="gpg-pubkey" {print $1}')
 echo "Unsigned packages: $(echo "$UNSIGNED" | wc -w)"
 
 # Check for packages not signed by distro key
 source /etc/os-release
 case "$ID" in
-    rocky)     rpm -qa --qf '%{NAME}\t%{PACKAGER}\n' | grep -v "Rocky" | head -20 ;;
-    almalinux) rpm -qa --qf '%{NAME}\t%{PACKAGER}\n' | grep -v "AlmaLinux" | head -20 ;;
+    rocky)     rpm -qa --qf '%{NAME}\t%{VENDOR}\n' | grep -v "Rocky" | head -20 ;;
+    almalinux) rpm -qa --qf '%{NAME}\t%{VENDOR}\n' | grep -vE "AlmaLinux|CloudLinux" | head -20 ;;
 esac
 ```
 

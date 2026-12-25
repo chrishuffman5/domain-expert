@@ -68,22 +68,23 @@ POLICY_VERSION=$(cat /sys/fs/selinux/policyvers 2>/dev/null || echo "unknown")
 info "Policy kernel version: $POLICY_VERSION"
 
 if command -v semodule &>/dev/null; then
-  LOADED_MODULES=$(semodule -l 2>/dev/null | wc -l)
+  LOADED_MODULES=$(semodule -l 2>/dev/null | wc -l || true)
   info "Loaded modules total: $LOADED_MODULES"
 
-  BASE_MODS=$(semodule -lfull 2>/dev/null | grep -c "^100 " || echo "0")
-  CONTRIB_MODS=$(semodule -lfull 2>/dev/null | grep -c "^200 " || echo "0")
-  LOCAL_MODS=$(semodule -lfull 2>/dev/null | grep -cE "^[3-9][0-9]{2} " || echo "0")
-  info "  Base modules (priority 100): $BASE_MODS"
-  info "  Contrib modules (priority 200): $CONTRIB_MODS"
-  info "  Local/custom modules (priority 300+): $LOCAL_MODS"
+  BASE_MODS=$(semodule -lfull 2>/dev/null | grep -c "^100 " || true)
+  CONTRIB_MODS=$(semodule -lfull 2>/dev/null | grep -c "^200 " || true)
+  LOCAL_MODS=$(semodule -lfull 2>/dev/null | grep -cE "^[3-9][0-9]{2} " || true)
+  info "  Distro policy (priority 100): $BASE_MODS"
+  info "  Packaged add-ons (priority 200): $CONTRIB_MODS"
+  info "  Priority 300+ (semodule -i default is 400): $LOCAL_MODS"
 fi
 
 # -- 4. Booleans Changed from Default ----------------------------------------
 header "Booleans Changed from Default"
 
+# Output: name (state , default) description
 CHANGED_BOOLS=$(semanage boolean -l --noheading 2>/dev/null | \
-  awk '{ if ($3 != $4) print $1, "current=" $3, "default=" $4 }' | head -30)
+  awk '{ gsub(/[(),]/, " "); if ($2 != $3) print $1, "current=" $2, "default=" $3 }' || true)
 
 if [[ -z "$CHANGED_BOOLS" ]]; then
   ok "All booleans at default values"
@@ -98,8 +99,8 @@ fi
 # -- 5. Recent AVC Denials ---------------------------------------------------
 header "Recent AVC Denials"
 
-AVC_COUNT=$(ausearch -m AVC -ts today 2>/dev/null | grep -c "^type=AVC" || echo "0")
-AVC_RECENT=$(ausearch -m AVC -ts recent 2>/dev/null | grep -c "^type=AVC" || echo "0")
+AVC_COUNT=$(ausearch --input-logs -m AVC -ts today 2>/dev/null | grep -c "^type=AVC" || true)
+AVC_RECENT=$(ausearch --input-logs -m AVC -ts recent 2>/dev/null | grep -c "^type=AVC" || true)
 
 if [[ "$AVC_COUNT" -eq 0 ]]; then
   ok "No AVC denials today"
@@ -111,17 +112,17 @@ fi
 
 if [[ "$AVC_RECENT" -gt 0 ]]; then
   info "Top domains with recent denials:"
-  ausearch -m AVC -ts recent 2>/dev/null | \
-    grep -oP 'scontext=\S+:\S+:\K[^:]+' | \
+  ausearch --input-logs -m AVC -ts recent 2>/dev/null | \
+    grep -oP 'scontext=[^:]+:[^:]+:\K[^: ]+' | \
     sort | uniq -c | sort -rn | head -5 | \
-    while read -r cnt dom; do echo "    $cnt  $dom"; done
+    while read -r cnt dom; do echo "    $cnt  $dom"; done || true
 fi
 
 # -- 6. File Context Database -------------------------------------------------
 header "File Context Database"
 
-FC_BASE=$(wc -l < "/etc/selinux/${POLICY_TYPE:-targeted}/contexts/files/file_contexts" 2>/dev/null || echo "0")
-FC_LOCAL=$(wc -l < "/etc/selinux/${POLICY_TYPE:-targeted}/contexts/files/file_contexts.local" 2>/dev/null || echo "0")
+FC_BASE=$(cat "/etc/selinux/${POLICY_TYPE:-targeted}/contexts/files/file_contexts" 2>/dev/null | wc -l || true)
+FC_LOCAL=$(cat "/etc/selinux/${POLICY_TYPE:-targeted}/contexts/files/file_contexts.local" 2>/dev/null | wc -l || true)
 
 info "Base file context rules: $FC_BASE"
 if [[ "$FC_LOCAL" -gt 0 ]]; then

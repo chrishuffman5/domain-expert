@@ -2,7 +2,7 @@
 .SYNOPSIS
     Windows Server 2025 - DTrace Availability and Status
 .DESCRIPTION
-    Checks DTrace installation, available probe providers, and runs
+    Checks DTrace availability and boot setting, available probe providers, and runs
     a safe diagnostic one-liner to verify DTrace functionality.
 .NOTES
     Version : 2025.1.0
@@ -20,16 +20,12 @@ $ErrorActionPreference = 'Continue'
 $sep = '=' * 70
 Write-Host "`n$sep`n DTrace Status (Server 2025)`n$sep"
 
-Write-Host "`n--- Section 1: DTrace Feature ---"
-$feature = Get-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Windows-Subsystem-DTrace' -EA SilentlyContinue
-if ($feature) {
-    Write-Host "Feature: $($feature.FeatureName)"
-    Write-Host "State: $($feature.State)"
-    if ($feature.State -ne 'Enabled') {
-        Write-Warning "DTrace not enabled. Install: Enable-WindowsOptionalFeature -FeatureName 'Microsoft-Windows-Subsystem-DTrace' -Online"
-        return
-    }
-} else { Write-Warning "DTrace feature not found on this system." ; return }
+Write-Host "`n--- Section 1: DTrace Availability ---"
+# DTrace is built into Server 2025 and turned on with "bcdedit /set dtrace on" plus a reboot.
+if (-not (Get-Command dtrace.exe -EA SilentlyContinue)) { Write-Warning "dtrace.exe not found in PATH." ; return }
+$bcd = bcdedit /enum '{current}' 2>&1 | Select-String '^\s*dtrace\s'
+if ($bcd -match 'Yes') { Write-Host "Boot setting: dtrace is on" }
+else { Write-Warning "dtrace boot setting not on. Enable with: bcdedit /set dtrace on (then reboot)" }
 
 Write-Host "`n--- Section 2: DTrace Version ---"
 try { dtrace -V 2>&1 | Write-Host } catch { Write-Host "dtrace binary not accessible." ; return }

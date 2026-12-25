@@ -1,27 +1,35 @@
 ---
 name: macos-mdm-deployment
-description: "macOS MDM deployment: Declarative Device Management (DDM), Apple Business Manager (ABM), Automated Device Enrollment (ADE), configuration profiles, restrictions, supervised mode, MDM migration, and Recovery Lock. Covers macOS 14 Sonoma through macOS 26 Tahoe. Use when: \"MDM\", \"Apple Business Manager\", \"ABM\", \"DEP\", \"ADE\", \"Automated Device Enrollment\", \"configuration profile\", \"mobileconfig\", \"DDM\", \"Declarative Device Management\", \"MDM migration\", \"Jamf\", \"Intune\", \"Kandji\", \"supervised\", \"Recovery Lock\". Do NOT use for Platform SSO/IdP authentication flows — use the `macos-platform-sso` skill. Do NOT use for general macOS administration — use the `macos` skill."
+description: "macOS MDM deployment: Declarative Device Management (DDM), Apple Business Manager (ABM), Automated Device Enrollment (ADE), configuration profiles, restrictions, supervised mode, MDM migration, and Recovery Lock. Covers macOS 14 Sonoma through macOS 27 Golden Gate. Use when: \"MDM\", \"Apple Business Manager\", \"ABM\", \"DEP\", \"ADE\", \"Automated Device Enrollment\", \"configuration profile\", \"mobileconfig\", \"DDM\", \"Declarative Device Management\", \"MDM migration\", \"Jamf\", \"Intune\", \"Kandji\", \"supervised\", \"Recovery Lock\". Do NOT use for Platform SSO/IdP authentication flows — use the `macos-platform-sso` skill. Do NOT use for general macOS administration — use the `macos` skill."
 license: MIT
 ---
 
 # MDM Deployment (macOS)
 
-This skill covers macOS Mobile Device Management across macOS 14 Sonoma, macOS 15 Sequoia, and macOS 26 Tahoe. It provides deep knowledge of:
+This skill covers macOS device management across macOS 14 Sonoma, 15 Sequoia, 26 Tahoe and 27 Golden Gate (current: 27.3.1, 2026-12-21). It provides deep knowledge of:
 
 - MDM protocol stack: HTTP/2 command-response protocol, APNs push, check-in protocol, command channel
 - Declarative Device Management (DDM): declarations, activations, assets, management objects, status channel
-- Apple Business Manager (ABM): device enrollment, VPP/Apps & Books, Managed Apple IDs, IdP federation
+- Apple Business (formerly Apple Business Manager, ABM): device enrollment, Apps & Books, Managed Apple Accounts, IdP federation
 - Automated Device Enrollment (ADE, formerly DEP): zero-touch provisioning, Setup Assistant customization
 - Configuration profiles (.mobileconfig): payload types, signed profiles, installation and removal
-- MDM restrictions (com.apple.applicationaccess): supervised-only restrictions, Tahoe DDM migration
+- MDM restrictions (com.apple.applicationaccess): supervised-only restrictions, profile-to-declaration changes
 - Supervised mode vs User Approved MDM (UAMDM): capability matrix, Apple Configurator workflows
 - Bootstrap Token escrow: secure token grant, FileVault recovery key rotation, firmware actions
-- MDM migration (macOS 26 Tahoe): vendor-to-vendor migration without wipe, ABM reassignment
+- MDM migration (macOS 26+): vendor-to-vendor migration without wipe, reassignment with a deadline
 - Recovery Lock: Apple Silicon recovery protection, MDM commands, verification
 - Certificate-based device identity: SCEP enrollment, Secure Enclave-backed keys, mutual TLS
 - MDM vendor integration: Jamf Pro, Microsoft Intune, Kandji, Mosyle
 
 When a question is version-specific, note the relevant differences. When the version is unknown, provide general guidance and flag where behavior varies. For general macOS administration, see the `macos` skill. For SSO-specific enrollment, see the `macos-platform-sso` skill.
+
+## macOS 27: check before upgrading
+
+- Legacy software update commands (`ScheduleOSUpdate`, `OSUpdateStatus`, `AvailableOSUpdates`, `ScheduleOSUpdateScan`), the `OSUpdateSettings` and `SoftwareUpdateDeviceID` queries, the `com.apple.SoftwareUpdate` profile and the deferral restrictions (`forceDelayed*`, `enforcedSoftwareUpdate*Delay`) are removed. Use `softwareupdate.enforcement.specific` and `softwareupdate.settings`.
+- Deprecated profiles with declarative replacements: `com.apple.mobiledevice.passwordpolicy` (`passcode.settings`), `com.apple.applicationaccess.new` (`app.settings`), `dnsSettings`, `dnsProxy`, `relay` (`network.*`), `AssetCache` (`content-cache.settings`).
+- MDM, DDM, ADE and install connections require TLS 1.2+ meeting App Transport Security. Audit servers and proxies first (`nscurl --ats-diagnostics`).
+
+Read the `macos` skill's `references/versions/27.md` for the full list.
 
 ## How to Approach Tasks
 
@@ -63,15 +71,16 @@ DDM building blocks:
 
 **When to use which:**
 - DDM preferred for: software update enforcement, configuration desired state, status monitoring.
-- Legacy MDM still required for: app installation (VPP), certificate deployment (non-DDM), wipe, lock, profile removal.
+- MDM commands still used for: wipe, lock, restart, Recovery Lock, and anything the OS version has no declaration for. Apps and packages can be declarative from macOS 26.
 
 #### macOS DDM Timeline
 | macOS | DDM Support |
 |---|---|
-| 13 Ventura | Introduced for macOS (subset of declarations) |
-| 14 Sonoma | Expanded declaration support, software update declarations GA |
-| 15 Sequoia | Authentication policy declarations, PSSO declarations |
-| 26 Tahoe | MDM migration, PSSO at Setup Assistant, DDM restrictions |
+| 13 Ventura | DDM on Mac: accounts, passcode, legacy profiles, status subscriptions |
+| 14 Sonoma | Software update enforcement, certificates and identities, service configuration files |
+| 15 Sequoia | Software update settings, disk management, Safari extensions, background tasks |
+| 26 Tahoe | Managed apps, packages, Safari settings and bookmarks; 26.4 adds intelligence, Siri, keyboard, Migration Assistant |
+| 27 Golden Gate | Extensible SSO, app and binary allow/deny, network (VPN, DNS, relay), accessibility, content caching, web content filter; 27.2 account settings |
 
 ### Automated Device Enrollment (ADE)
 
@@ -90,13 +99,13 @@ Device powers on
 
 ADE-enrolled devices are **supervised** by default, unlocking the full MDM restriction surface: silent app install, content filtering, always-on VPN, Activation Lock bypass, and more.
 
-### Apple Business Manager (ABM)
+### Apple Business (formerly ABM)
 
-ABM (business.apple.com) is Apple's web portal for enterprise device and content management:
+Apple Business (business.apple.com) is Apple's web portal for enterprise device and content management:
 
 - **Device Enrollment** -- Devices from Apple/resellers auto-appear linked to the organization's ACN. Manual add via Apple Configurator 2. Each device assigned to an MDM server.
 - **Apps & Books (VPP)** -- Bulk app licensing. Device-assigned (no Apple ID needed) or user-assigned via Managed Apple IDs.
-- **Managed Apple IDs** -- Org-controlled Apple IDs federated from IdP (Okta, Entra ID). Format: `user@appleid.org-domain.com`. Provisioned via SCIM.
+- **Managed Apple Accounts** -- Organization-owned accounts, federated from an IdP (Microsoft Entra ID, Google Workspace, or another supporting IdP) and provisioned by directory sync or SCIM.
 - **IdP Federation** -- ABM delegates authentication to Microsoft Entra ID, Okta, or Google Workspace. Users authenticate with corporate credentials.
 
 ### Configuration Profiles
@@ -128,13 +137,13 @@ The `com.apple.applicationaccess` payload controls feature availability:
 | `allowAppInstallation` | Block App Store installs (supervised) |
 | `allowCamera` | Disable FaceTime camera |
 | `allowAirDrop` | Disable AirDrop |
-| `allowiCloudDocumentSync` | Block iCloud Drive sync |
+| `allowCloudDocumentSync` | Block iCloud Drive sync |
 | `allowScreenShot` | Block screenshots and screen recording |
 | `allowBluetoothModification` | Prevent Bluetooth changes |
 | `forceEncryptedBackup` | Force encrypted local backups |
 | `allowEraseContentAndSettings` | Block erase in System Settings |
 
-Many restrictions only take effect on supervised (ADE-enrolled) devices. In macOS 26 Tahoe, Apple deprecated several keys in favor of DDM `com.apple.configuration.restrictions.*` declarations.
+Many restrictions only take effect on supervised devices. From 26.4 the Apple Intelligence, Siri, dictation and external intelligence keys are deprecated in favor of the `intelligence.settings`, `siri.settings`, `keyboard.settings` and `external-intelligence.settings` declarations. Software update deferral keys are gone in 27.
 
 ### Supervised Mode
 
@@ -164,38 +173,36 @@ sudo profiles status -type bootstraptoken
 #           "Bootstrap Token escrowed to server: YES"
 ```
 
-### MDM Migration (macOS 26 Tahoe)
+### MDM Migration (macOS 26+)
 
-Tahoe introduces native vendor-to-vendor MDM migration without device wipe:
-1. New MDM server sends migration command via ABM reassignment
-2. Device contacts the new MDM server and re-enrolls
-3. New identity cert, push cert topic, and profile set installed
-4. Old MDM profiles removed; user data, apps, and FileVault intact
-5. Bootstrap Token re-escrowed to new MDM server
+Devices on macOS 26+ can move between management services without a wipe:
+1. In Apple Business or Apple School Manager, assign the device to the new service and set a deadline (more than 1 day, less than 90 days; 30 at most with volume-purchased apps)
+2. The user is prompted to re-enroll; at the deadline a Mac shows a prompt that cannot be dismissed
+3. Requires Automated Device Enrollment (a Mac can also move from ADE to profile-based enrollment). Not for Shared iPad or the built-in management service
 
-Considerations: VPP apps may be orphaned unless reassigned. PSSO registration may need re-triggering. All DDM declarations from old MDM are removed.
+Considerations: move Apps & Books tokens to the new service; declarative managed apps are preserved; the new service must support bootstrap tokens. PSSO registration may need re-triggering.
 
 ### Recovery Lock (Apple Silicon)
 
-MDM can set a Recovery Lock password preventing unauthorized access to macOS Recovery on Apple Silicon Macs:
-- `SetRecoveryLock` -- Sets the password (supervised devices only)
-- `VerifyRecoveryLock` -- Checks if correct password is set
-- `ClearRecoveryLock` -- Removes the lock (requires current password)
+MDM can set a Recovery Lock password preventing unauthorized access to macOS Recovery on Apple silicon Macs (macOS 11.5+):
+- `SetRecoveryLock` -- sets, changes or clears it (`CurrentPassword`, `NewPassword`; an empty `NewPassword` clears)
+- `VerifyRecoveryLock` -- checks a password
+- The system removes the lock when the device unenrolls
 
-Lost Recovery Lock password without MDM access requires DFU restore via Apple Configurator (destructive). Best practice: store password in MDM device record and rotate periodically.
+Store the password in the MDM device record and rotate it.
 
 ## Troubleshooting Decision Tree
 
 ```
 1. Identify the issue category
    +-- Enrollment failure
-   |   +-- ADE not triggering --> Check ABM device assignment, iprofiles.apple.com reachability
+   |   +-- ADE not triggering --> Check Apple Business device assignment, iprofiles.apple.com reachability
    |   +-- SCEP failure --> Check CA template, SCEP server logs, clock skew
-   |   +-- APNs push cert expired --> Renew via ABM/Apple Developer account
+   |   +-- APNs push cert expired --> Renew in the Apple Push Certificates Portal
    |
    +-- Profile not applying
    |   +-- Check supervision state --> profiles status -type enrollment
-   |   +-- Validate profile --> profiles validate -path /path/to/profile.mobileconfig
+   |   +-- Validate profile syntax --> plutil -lint /path/to/profile.mobileconfig
    |   +-- Check payload compatibility --> OS version vs payload requirements
    |
    +-- DDM declarations not activating
@@ -211,7 +218,7 @@ Lost Recovery Lock password without MDM access requires DFU restore via Apple Co
 ## Common Pitfalls
 
 **1. APNs push certificate expiry**
-Device never wakes to poll MDM. Check expiry in MDM console; renew annually via ABM or Apple Developer account. Set calendar reminders.
+Device never wakes to poll MDM. Check expiry in MDM console; renew annually in the Apple Push Certificates Portal with the same Apple Account. Set calendar reminders.
 
 **2. Clock skew causing enrollment failures**
 MDM authentication uses certificates with validity windows. Clock skew exceeding 5 minutes causes TLS errors. Ensure NTP is configured before enrollment.
@@ -222,8 +229,8 @@ Many powerful restrictions only work on supervised (ADE) devices. UAMDM devices 
 **4. Bootstrap Token not escrowed on non-ADE enrollment**
 Profile-enrolled (non-ADE) devices may fail to escrow the Bootstrap Token if the MDM server is not trusted for secure token grant. This breaks FileVault recovery key rotation and new-user secure token provisioning.
 
-**5. Using legacy MDM commands for DDM-migrated payloads on Tahoe**
-macOS 26 Tahoe deprecates several `com.apple.applicationaccess` keys in favor of DDM declarations. MDM vendors must update payload delivery or restrictions silently fail.
+**5. Legacy update management on macOS 27**
+Legacy commands, profiles and deferral keys no longer function on 27. Deploy the declarations before the upgrade or updates are unmanaged.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Apple MDM/DDM; anything else needs owner vetting.
@@ -277,13 +284,13 @@ Run these for rapid MDM assessment:
 
 | Feature | macOS Version | Notes |
 |---|---|---|
-| DDM (macOS) | 13 Ventura | Subset of declarations introduced |
-| DDM expanded | 14 Sonoma | Software update declarations, expanded configs |
-| Platform SSO integration | 13 Ventura | PSSO profile delivered via MDM |
-| PSSO Auth Policies | 15 Sequoia | FileVault/Login/Unlock policy declarations |
-| DDM Restrictions | 26 Tahoe | Replaces some applicationaccess keys |
-| MDM Migration | 26 Tahoe | Vendor-to-vendor without wipe |
-| PSSO at Setup Assistant | 26 Tahoe | ADE + PSSO in one step |
+| DDM (macOS) | 13 Ventura | First declarations |
+| Platform SSO | 13 Ventura | Profile delivered by MDM; declaration from 27 |
+| PSSO authentication policies | 15 Sequoia | FileVault/Login/Unlock keys |
+| MDM migration | 26 Tahoe | Vendor-to-vendor without wipe |
+| PSSO during ADE | 26 Tahoe | |
+| Declarative apps and packages | 26 Tahoe | |
+| Legacy software update management removed | 27 Golden Gate | Deprecated in 26 |
 
 ## MDM Vendor Integration Notes
 
@@ -324,7 +331,7 @@ sudo profiles status -type bootstraptoken
 # Profile management
 sudo profiles show -all
 sudo profiles show -type configuration
-sudo profiles validate -path /path/to/profile.mobileconfig
+plutil -lint /path/to/profile.mobileconfig
 
 # Managed preferences
 sudo defaults read "/Library/Managed Preferences/com.apple.applicationaccess"

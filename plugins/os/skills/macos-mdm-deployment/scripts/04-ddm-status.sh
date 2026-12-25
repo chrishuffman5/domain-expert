@@ -79,7 +79,7 @@ ddm_declarations() {
       if [[ "$f" == *.json ]]; then
         local dtype
         dtype=$(python3 -c "import json,sys; d=json.load(open('$f')); print(d.get('Type','unknown'))" 2>/dev/null || echo "")
-        [[ -n "$dtype" ]] && info "    Type: $dtype"
+        if [[ -n "$dtype" ]]; then info "    Type: $dtype"; fi
       fi
     done
   else
@@ -120,6 +120,10 @@ ddm_activations() {
 ddm_software_update() {
   header "DDM Software Update Declarations"
 
+  if [[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ]]; then
+    info "macOS 27+: the com.apple.SoftwareUpdate MDM profile no longer applies; only declarations manage updates"
+  fi
+
   local su_prefs="/Library/Managed Preferences/com.apple.SoftwareUpdate"
   if defaults read "$su_prefs" &>/dev/null 2>&1; then
     ok "MDM-managed Software Update preferences found"
@@ -137,7 +141,7 @@ ddm_software_update() {
   local su_state
   su_state=$(defaults read /Library/Preferences/com.apple.SoftwareUpdate 2>/dev/null \
     | grep -E "LastSuccessfulDate|AutomaticCheckEnabled|CriticalUpdateInstall" || echo "")
-  [[ -n "$su_state" ]] && echo "$su_state" | while read -r line; do info "$line"; done
+  if [[ -n "$su_state" ]]; then echo "$su_state" | while read -r line; do info "$line"; done; fi
 }
 
 # -- 5. DDM Status Reports -----------------------------------------------------
@@ -179,12 +183,12 @@ ddm_vs_legacy() {
   local legacy_count
   legacy_count=$(log show \
     --predicate 'subsystem == "com.apple.ManagedClient" AND message CONTAINS "MDMCommand"' \
-    --last 24h 2>/dev/null | grep -c "MDMCommand" || echo "0")
+    --last 24h 2>/dev/null | grep -c "MDMCommand" || true)
 
   local ddm_count
   ddm_count=$(log show \
     --predicate 'subsystem == "com.apple.ManagedClient" AND message CONTAINS "declaration"' \
-    --last 24h 2>/dev/null | grep -c "declaration" || echo "0")
+    --last 24h 2>/dev/null | grep -c "declaration" || true)
 
   info "Legacy MDM command events (last 24h): $legacy_count"
   info "DDM declaration events (last 24h): $ddm_count"

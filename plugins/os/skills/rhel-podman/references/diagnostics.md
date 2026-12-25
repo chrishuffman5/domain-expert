@@ -154,13 +154,13 @@ sudo dnf install -y fuse-overlayfs
 ### Networking Issues (Rootless)
 
 ```bash
-# slirp4netns not found (RHEL 8)
+# slirp4netns not found (RHEL 8, 9 before 9.5)
 sudo dnf install -y slirp4netns
 
 # pasta/passt not found (RHEL 9+)
 sudo dnf install -y passt
 
-# Check which backend is active
+# Check the bridge backend (netavark or cni)
 podman info | grep -i networkbackend
 
 # DNS not resolving inside container

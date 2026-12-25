@@ -124,7 +124,7 @@ Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object {
         $sample = (Get-Counter $counterPath -SampleInterval 2 -MaxSamples 2 -ErrorAction SilentlyContinue).CounterSamples |
                   Measure-Object -Property CookedValue -Average
         $bytesPerSec = $sample.Average
-        $linkSpeedBytes = $adapter.LinkSpeed -replace '[^0-9]','' | ForEach-Object { [long]$_ * 1000000 / 8 }
+        $linkSpeedBytes = [double]$adapter.Speed / 8
         $pctUsed = if ($linkSpeedBytes -gt 0) { [math]::Round(($bytesPerSec / $linkSpeedBytes) * 100, 1) } else { 0 }
 
         [PSCustomObject]@{

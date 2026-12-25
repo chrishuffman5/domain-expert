@@ -42,7 +42,7 @@ list_all_profiles() {
   fi
 
   local count
-  count=$(echo "$profile_output" | grep -c "attribute: name:" || echo "0")
+  count=$(echo "$profile_output" | grep -c "attribute: name:" || true)
   info "Total profiles installed: $count"
   echo
 
@@ -59,7 +59,7 @@ list_profiles_by_type() {
     local type_output
     type_output=$(profiles show -type "$ptype" 2>/dev/null || echo "")
     local count
-    count=$(echo "$type_output" | grep -c "attribute: name:" || echo "0")
+    count=$(echo "$type_output" | grep -c "attribute: name:" || true)
     info "Type [$ptype]: $count profile(s)"
     if [[ "$count" -gt 0 ]]; then
       echo "$type_output" | grep "attribute: name:" | sed 's/.*attribute: name: /    - /' || true
@@ -121,7 +121,7 @@ check_restrictions() {
     "allowCamera"
     "allowAirDrop"
     "allowAppInstallation"
-    "allowiCloudDocumentSync"
+    "allowCloudDocumentSync"
     "allowScreenShot"
     "allowBluetoothModification"
     "allowEraseContentAndSettings"

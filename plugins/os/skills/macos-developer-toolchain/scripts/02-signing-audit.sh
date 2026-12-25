@@ -2,7 +2,7 @@
 # ============================================================================
 # macOS Developer Toolchain - Code Signing Audit
 #
-# Version : 1.0.0
+# Version : 1.1.0
 # Targets : macOS 14+ with Xcode or CLT installed
 # Safety  : Read-only. No modifications to system configuration.
 #
@@ -57,8 +57,8 @@ fi
 # -- 2. Certificate Expiry ------------------------------------------------------
 header "CERTIFICATE EXPIRY"
 
-security find-identity -v -p codesigning 2>/dev/null | \
-  grep -oE '"[^"]+"' | tr -d '"' | sort -u | \
+{ security find-identity -v -p codesigning 2>/dev/null || true; } | \
+  { grep -oE '"[^"]+"' || true; } | tr -d '"' | sort -u | \
   while read -r cert_name; do
     [[ -z "$cert_name" ]] && continue
     CERT_PEM=$(security find-certificate -c "$cert_name" -p 2>/dev/null || true)
@@ -84,25 +84,44 @@ security find-identity -v -p codesigning 2>/dev/null | \
     fi
   done
 
+# The previous Developer ID intermediate expires 2027-02-01; the newer one 2031-09-16.
+info "Developer ID intermediate certificates in the keychain search list:"
+INTERMEDIATES=$(security find-certificate -a -c "Developer ID Certification Authority" -p 2>/dev/null || true)
+if [[ -n "$INTERMEDIATES" ]]; then
+  pem=""
+  while IFS= read -r line; do
+    pem+="$line"$'\n'
+    if [[ "$line" == *"END CERTIFICATE"* ]]; then
+      info "  $(echo "$pem" | openssl x509 -noout -enddate 2>/dev/null || echo "unreadable")"
+      pem=""
+    fi
+  done <<< "$INTERMEDIATES"
+else
+  info "  none found"
+fi
+info "Check which one issued each Developer ID certificate (Keychain Access)"
+
 # -- 3. Provisioning Profiles ---------------------------------------------------
 header "PROVISIONING PROFILES"
 
-PROFILES_DIR="${HOME}/Library/MobileDevice/Provisioning Profiles"
+# Xcode 16+ downloads to the first folder and still reads the second
+for PROFILES_DIR in "${HOME}/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+                    "${HOME}/Library/MobileDevice/Provisioning Profiles"; do
 if [[ -d "$PROFILES_DIR" ]]; then
-  PROFILE_COUNT=$(ls "$PROFILES_DIR"/*.mobileprovision 2>/dev/null | wc -l | tr -d ' ')
-  PROVISIONPROFILE_COUNT=$(ls "$PROFILES_DIR"/*.provisionprofile 2>/dev/null | wc -l | tr -d ' ')
+  PROFILE_COUNT=$(ls "$PROFILES_DIR"/*.mobileprovision 2>/dev/null | wc -l | tr -d ' ' || true)
+  PROVISIONPROFILE_COUNT=$(ls "$PROFILES_DIR"/*.provisionprofile 2>/dev/null | wc -l | tr -d ' ' || true)
   TOTAL_PROFILES=$(( PROFILE_COUNT + PROVISIONPROFILE_COUNT ))
-  info "Provisioning profiles installed: $TOTAL_PROFILES"
+  info "Provisioning profiles in $PROFILES_DIR: $TOTAL_PROFILES"
 
   for profile in "$PROFILES_DIR"/*.mobileprovision "$PROFILES_DIR"/*.provisionprofile; do
     [[ -f "$profile" ]] || continue
-    PLIST=$(security cms -D -i "$profile" 2>/dev/null || continue)
+    PLIST=$(security cms -D -i "$profile" 2>/dev/null) || continue
     NAME=$(echo "$PLIST" | plutil -extract Name raw - 2>/dev/null || echo "unknown")
     EXPIRY=$(echo "$PLIST" | plutil -extract ExpirationDate raw - 2>/dev/null || echo "unknown")
     TEAM=$(echo "$PLIST" | plutil -extract TeamName raw - 2>/dev/null || echo "unknown")
 
     if [[ "$EXPIRY" != "unknown" ]]; then
-      EXP_EPOCH=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$EXPIRY" "+%s" 2>/dev/null || echo "0")
+      EXP_EPOCH=$(date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$EXPIRY" "+%s" 2>/dev/null || echo "0")
       NOW_EPOCH=$(date "+%s")
       DAYS_LEFT=$(( (EXP_EPOCH - NOW_EPOCH) / 86400 ))
       if (( DAYS_LEFT < 0 )); then
@@ -119,6 +138,7 @@ if [[ -d "$PROFILES_DIR" ]]; then
 else
   info "No provisioning profiles directory found: $PROFILES_DIR"
 fi
+done
 
 # -- 4. Gatekeeper Assessment ---------------------------------------------------
 header "GATEKEEPER ASSESSMENT"
@@ -151,11 +171,10 @@ header "NOTARIZATION VALIDATION"
 for app in /Applications/*.app; do
   [[ -d "$app" ]] || continue
   APP_NAME=$(basename "$app")
-  STAPLE_RESULT=$(xcrun stapler validate "$app" 2>&1 || true)
-  if echo "$STAPLE_RESULT" | grep -q "worked"; then
+  if xcrun stapler validate "$app" >/dev/null 2>&1; then
     pass "Stapled: $APP_NAME"
-  elif echo "$STAPLE_RESULT" | grep -q "did not pass"; then
-    info "Not stapled (may use online check): $APP_NAME"
+  else
+    info "No valid staple (Mac App Store apps, or online ticket check): $APP_NAME"
   fi
 done
 

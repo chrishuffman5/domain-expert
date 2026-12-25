@@ -6,7 +6,7 @@
 #           system, modules, extensions, RMT connectivity, and
 #           subscription health.
 # Version : 1.0.0
-# Targets : SLES 15 SP5+
+# Targets : SLES 15 SP5+ and 16.x
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -48,7 +48,7 @@ if [[ "$STATUS_OUTPUT" == "FAILED" ]]; then
     echo "  [ERROR] SUSEConnect --status failed -- system may not be registered"
     echo "  Register with: SUSEConnect --regcode <ACTIVATION_KEY>"
 else
-    echo "$STATUS_OUTPUT" | head -20 | sed 's/^/  /'
+    echo "$STATUS_OUTPUT" | head -20 | sed 's/^/  /' || true
 fi
 
 # ── Section 2: Registered Products ──────────────────────────────────────────
@@ -76,7 +76,7 @@ CRED_DIR="/etc/zypp/credentials.d"
 if [[ -d "$CRED_DIR" ]]; then
     cred_count=$(ls -1 "$CRED_DIR" 2>/dev/null | wc -l)
     echo "  Credential files in $CRED_DIR: $cred_count"
-    ls -la "$CRED_DIR" 2>/dev/null | head -20 | sed 's/^/    /'
+    ls -la "$CRED_DIR" 2>/dev/null | head -20 | sed 's/^/    /' || true
 else
     echo "  [WARN] $CRED_DIR not found"
 fi
@@ -126,15 +126,15 @@ cat /etc/os-release 2>/dev/null | grep -E "^(NAME|VERSION|VERSION_ID|PRETTY_NAME
 
 echo ""
 echo "  Registered repositories (count and status):"
-zypper repos 2>/dev/null | tail -n +3 | awk -F'|' '{
+zypper repos 2>/dev/null | tail -n +3 | awk -F'|' '{ || true
     gsub(/^[[:space:]]+|[[:space:]]+$/, "", $3);
     gsub(/^[[:space:]]+|[[:space:]]+$/, "", $4);
     printf "    %-50s enabled=%s\n", $3, $4
 }' | head -30 || echo "    Unable to list repos"
 
 echo ""
-total_repos=$(zypper repos 2>/dev/null | tail -n +3 | wc -l)
-enabled_repos=$(zypper repos 2>/dev/null | grep -c "Yes" || echo "0")
+total_repos=$(zypper repos 2>/dev/null | tail -n +3 | wc -l || true)
+enabled_repos=$(zypper repos 2>/dev/null | awk -F'|' 'NR>2 && $4 ~ /Yes/ {c++} END {print c+0}' || true)
 echo "  Total repos: $total_repos  Enabled: $enabled_repos"
 
 echo ""

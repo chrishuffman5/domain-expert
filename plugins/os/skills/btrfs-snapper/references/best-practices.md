@@ -1,12 +1,24 @@
 # Btrfs/Snapper Best Practices Reference
 
-Best practices for Btrfs filesystem management and Snapper snapshot operations on SLES 15+.
+Best practices for Btrfs filesystem management and Snapper snapshot operations on SLES 15 and 16.
 
 ---
 
 ## Snapshot Retention Policies
 
-### Recommended SLES Default
+### SLES Default for `/`
+
+```ini
+TIMELINE_CREATE="no"
+NUMBER_LIMIT="2-10"
+NUMBER_LIMIT_IMPORTANT="4-10"
+```
+
+Timeline snapshots are off for the root file system. Zypper and administration snapshots are removed by number cleanup. Ranges such as `2-10` are applied according to space usage when quota support is enabled.
+
+### Data Volumes With Timeline Snapshots
+
+A new non-root config can use timeline snapshots. Upstream default keeps 10 hourly, daily, monthly and yearly; set lower limits, for example:
 
 ```ini
 TIMELINE_CREATE="yes"
@@ -15,13 +27,9 @@ TIMELINE_LIMIT_DAILY="7"
 TIMELINE_LIMIT_WEEKLY="4"
 TIMELINE_LIMIT_MONTHLY="6"
 TIMELINE_LIMIT_YEARLY="0"
-NUMBER_LIMIT="50"
-NUMBER_LIMIT_IMPORTANT="10"
 EMPTY_PRE_POST_CLEANUP="yes"
 EMPTY_PRE_POST_MIN_AGE="1800"
 ```
-
-This retains ~21 timeline snapshots at steady state, plus up to 50 number-cleanup snapshots including zypper pre/post pairs.
 
 ### Disk Space Planning
 
@@ -29,33 +37,12 @@ Rule of thumb: snapshots consume space proportional to change rate. A busy syste
 
 ```bash
 btrfs filesystem usage /      # Detailed free/used/allocated breakdown
-btrfs qgroup show -reF /      # Per-snapshot exclusive usage (if qgroups enabled)
+btrfs qgroup show --sort=excl /  # Per-snapshot exclusive usage (if qgroups enabled)
 ```
 
-### High-Change Systems
+### High-Change and Stable Systems
 
-For systems with frequent package updates or configuration changes, reduce retention:
-
-```ini
-TIMELINE_LIMIT_HOURLY="2"
-TIMELINE_LIMIT_DAILY="3"
-TIMELINE_LIMIT_WEEKLY="2"
-TIMELINE_LIMIT_MONTHLY="3"
-NUMBER_LIMIT="30"
-```
-
-### Minimal-Change Systems
-
-For stable production servers with infrequent changes, increase retention:
-
-```ini
-TIMELINE_LIMIT_HOURLY="10"
-TIMELINE_LIMIT_DAILY="14"
-TIMELINE_LIMIT_WEEKLY="8"
-TIMELINE_LIMIT_MONTHLY="12"
-TIMELINE_LIMIT_YEARLY="2"
-NUMBER_LIMIT="100"
-```
+Lower `NUMBER_LIMIT` and the timeline limits where packages or data change often; raise them where changes are rare and a longer history is worth the space.
 
 ---
 
@@ -66,9 +53,9 @@ NUMBER_LIMIT="100"
 Run monthly on production systems. Reads all data and metadata, verifies checksums, repairs corrupt blocks using redundant copies.
 
 ```bash
-# SLES ships btrfs-scrub@.timer
-systemctl enable --now btrfs-scrub@-.timer
-systemctl status btrfs-scrub@-.timer
+# SLES schedules this with the btrfsmaintenance package (/etc/sysconfig/btrfsmaintenance)
+systemctl enable --now btrfs-scrub.timer
+systemctl status btrfs-scrub.timer
 
 # Manual scrub
 btrfs scrub start /
@@ -77,7 +64,7 @@ btrfs scrub status /
 
 ### Balance (Space Reclamation)
 
-Run quarterly or when metadata saturation is observed. Redistributes data across block groups and reclaims underused space.
+The `btrfs-balance.timer` from btrfsmaintenance runs a filtered balance periodically; also run one when metadata saturation is observed. Redistributes data across block groups and reclaims underused space.
 
 ```bash
 # Conservative balance (only half-empty chunks)
@@ -96,16 +83,13 @@ Run only when fragmentation is confirmed and there are no active snapshots to pr
 ```bash
 # Defrag specific directory (recompresses with zstd)
 btrfs filesystem defragment -r -v -czstd /usr
-
-# Defrag RPM database
-btrfs filesystem defragment -v /var/lib/rpm/rpmdb.sqlite
 ```
 
 ### Timer Verification
 
 ```bash
 systemctl list-timers | grep -E 'btrfs|snapper'
-# Should show: btrfs-scrub@-.timer, snapper-timeline.timer, snapper-cleanup.timer
+# btrfs-scrub.timer, btrfs-balance.timer (also btrfs-trim, btrfs-defrag if enabled), snapper-*.timer
 ```
 
 ---
@@ -158,11 +142,8 @@ chattr +C /var/lib/mysql
 lsattr -d /var/lib/mysql
 # Should show 'C' attribute
 
-# Recommended nodatacow paths:
-# /var/lib/libvirt/images/
-# /var/lib/mysql/
-# /var/lib/pgsql/
-# /var/lib/docker/
+# On SLES, /var already has CoW disabled (libvirt, database and container data).
+# Apply chattr +C to similar data kept outside /var.
 ```
 
 ### Compression Strategy

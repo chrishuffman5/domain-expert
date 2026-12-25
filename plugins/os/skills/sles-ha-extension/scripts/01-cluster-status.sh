@@ -6,7 +6,7 @@
 #           status, quorum, Designated Controller, maintenance mode,
 #           and node list.
 # Version : 1.0.0
-# Targets : SLES 15+ with SUSE HA Extension
+# Targets : SLE High Availability 15 and 16
 # Safety  : Read-only. No modifications to cluster configuration.
 #
 # Sections:
@@ -30,16 +30,16 @@ section() {
 }
 
 echo "$SEP"
-echo "  HA Cluster Status Overview - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  HA Cluster Status Overview - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
 # ── Cluster Service Status ──────────────────────────────────────────────────
 section "CLUSTER SERVICE STATUS"
 
-for svc in corosync pacemaker sbd hawk; do
-    status=$(systemctl is-active "$svc" 2>/dev/null || echo "inactive/not-found")
-    enabled=$(systemctl is-enabled "$svc" 2>/dev/null || echo "unknown")
-    printf "  %-12s active=%-12s enabled=%s\n" "$svc" "$status" "$enabled"
+for svc in corosync pacemaker sbd hawk hawk-backend; do
+    status=$(systemctl is-active "$svc" 2>/dev/null || true)
+    enabled=$(systemctl is-enabled "$svc" 2>/dev/null || true)
+    printf "  %-12s active=%-12s enabled=%s\n" "$svc" "${status:-not-found}" "${enabled:-unknown}"
 done
 
 # ── Quorum Status ───────────────────────────────────────────────────────────
@@ -65,7 +65,7 @@ fi
 # ── Designated Controller ───────────────────────────────────────────────────
 section "DESIGNATED CONTROLLER"
 
-dc=$(crm_mon -1 2>/dev/null | grep "Current DC" | head -1 || echo "Unknown")
+dc=$(crm_mon -1 2>/dev/null | grep "Current DC" || echo "Unknown")
 echo "  $dc"
 
 # ── Maintenance Mode ────────────────────────────────────────────────────────
@@ -85,7 +85,7 @@ crm node list 2>/dev/null | while read -r line; do
     standby=$(crm_attribute --query -t nodes -N "$node" -n standby 2>/dev/null \
               | grep -o 'value=.*' | cut -d= -f2 || echo "off")
     printf "    %-20s standby=%s\n" "$node" "${standby:-off}"
-done
+done || echo "    crm not available"
 
 # ── Node List ────────────────────────────────────────────────────────────────
 section "NODE LIST"

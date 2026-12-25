@@ -5,7 +5,7 @@
 # Purpose : Assess upgrade readiness and surface blockers before dist-upgrade
 #           from Bullseye to Bookworm or Trixie.
 # Version : 1.0.0
-# Targets : Debian 11 (Bullseye) systems approaching EOL June 2026
+# Targets : Debian 11 (Bullseye) systems; LTS ended 2026-08-31
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 SCRIPT_VERSION="1.0.0"
-EOL_DATE="2026-06-01"
+EOL_DATE="2026-08-31"
 REPORT_FILE="/tmp/debian11-eol-report-$(date +%Y%m%d).txt"
 
 RED='\033[0;31m'; YELLOW='\033[1;33m'; GREEN='\033[0;32m'
@@ -73,7 +73,7 @@ check_eol_timeline() {
     if [[ "$eol_epoch" -gt 0 ]]; then
         days_remaining=$(( (eol_epoch - today_epoch) / 86400 ))
         if [[ "$days_remaining" -le 0 ]]; then
-            fail "EOL PASSED. This system is unsupported. Upgrade immediately."
+            fail "LTS ENDED. Only paid ELTS covers bullseye. Upgrade now."
         elif [[ "$days_remaining" -le 90 ]]; then
             fail "CRITICAL: Only $days_remaining days until EOL. Begin upgrade now."
         elif [[ "$days_remaining" -le 180 ]]; then
@@ -90,9 +90,9 @@ check_sources() {
     log "=== Section 3: APT Sources Configuration ==="
     local bullseye_count next_count
     bullseye_count=$(grep -rci "bullseye" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | \
-        awk -F: '{sum+=$2} END{print sum}')
+        awk -F: '{sum+=$2} END{print sum+0}' || true)
     next_count=$(grep -rci "bookworm\|trixie" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | \
-        awk -F: '{sum+=$2} END{print sum}')
+        awk -F: '{sum+=$2} END{print sum+0}' || true)
     log "Bullseye references in sources: $bullseye_count"
     log "Bookworm/Trixie references in sources: $next_count"
     if [[ "$next_count" -gt 0 ]] && [[ "$bullseye_count" -gt 0 ]]; then
@@ -136,7 +136,7 @@ check_deprecated_features() {
         py_ver=$(python3 --version 2>&1 | awk '{print $2}')
         log "Python version: $py_ver"
         if [[ "$py_ver" == 3.9* ]]; then
-            warn "Python 3.9 detected. Bookworm ships 3.11, Trixie ships 3.12."
+            warn "Python 3.9 detected. Bookworm ships 3.11, Trixie ships 3.13."
         fi
     fi
     if command -v iptables &>/dev/null; then
@@ -144,12 +144,12 @@ check_deprecated_features() {
         ipt_mode=$(update-alternatives --query iptables 2>/dev/null | grep "^Value:" | awk '{print $2}')
         log "iptables backend: ${ipt_mode:-unknown}"
         if [[ "$ipt_mode" == *"legacy"* ]]; then
-            warn "iptables-legacy in use. Bookworm defaults to nftables."
+            warn "iptables-legacy in use. nftables is the default backend; test rules."
         fi
     fi
-    if dpkg -l libssl1.1 &>/dev/null 2>&1; then
+    if dpkg-query -W -f='${Status}' libssl1.1 2>/dev/null | grep -q "install ok installed"; then
         local rdeps
-        rdeps=$(apt-cache rdepends libssl1.1 2>/dev/null | grep -v "libssl1.1" | grep "^  " | wc -l)
+        rdeps=$(apt-cache rdepends libssl1.1 2>/dev/null | grep -v "libssl1.1" | grep -c "^  " || true)
         warn "libssl1.1 has $rdeps reverse dependencies. These may break on upgrade."
     fi
 }
@@ -175,7 +175,7 @@ print_summary() {
     log ""
     log "=== Section 7: Migration Recommendations ==="
     log ""
-    log "Recommended upgrade path: Bullseye -> Bookworm -> Trixie (step-by-step)"
+    log "Upgrade path: Bullseye -> Bookworm -> Trixie (skipping a release is unsupported)"
     log ""
     log "Pre-upgrade checklist:"
     log "  1. Update sources.list to bookworm"
@@ -190,7 +190,7 @@ print_summary() {
 }
 
 main() {
-    > "$REPORT_FILE"
+    : > "$REPORT_FILE"
     header
     check_version
     check_eol_timeline

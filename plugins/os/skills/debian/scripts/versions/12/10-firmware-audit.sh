@@ -60,7 +60,7 @@ check_nonfree_firmware_repo() {
     log "=== Section 2: non-free-firmware Repository (New in Bookworm) ==="
     local firmware_repo_count nonfree_count
     firmware_repo_count=$(grep -rci "non-free-firmware" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | \
-        awk -F: '{sum+=$2} END{print sum+0}')
+        awk -F: '{sum+=$2} END{print sum+0}' || true)
     log "non-free-firmware component references: $firmware_repo_count"
     if [[ "$firmware_repo_count" -gt 0 ]]; then
         ok "non-free-firmware component is enabled."
@@ -69,8 +69,8 @@ check_nonfree_firmware_repo() {
         warn "  Some hardware may lack firmware updates."
         warn "  To enable: add 'non-free-firmware' to sources.list components."
     fi
-    nonfree_count=$(grep -rci " non-free" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | \
-        awk -F: '{sum+=$2} END{print sum+0}')
+    nonfree_count=$(grep -rciE " non-free( |$)" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | \
+        awk -F: '{sum+=$2} END{print sum+0}' || true)
     if [[ "$nonfree_count" -gt 0 ]]; then
         log "Legacy non-free component also present."
     fi
@@ -136,7 +136,7 @@ check_secure_boot() {
     arch=$(uname -m)
     log "Architecture: $arch"
     if [[ "$arch" == "aarch64" ]]; then
-        log "ARM64 system — Secure Boot support added in Bookworm for this arch."
+        log "ARM64 system — Secure Boot support was reintroduced for this arch in Bookworm."
     fi
     if command -v mokutil &>/dev/null; then
         local sb_state
@@ -150,7 +150,7 @@ check_secure_boot() {
     else
         warn "mokutil not installed. Install with: apt install mokutil"
     fi
-    if dpkg -l shim-signed &>/dev/null 2>&1; then
+    if dpkg-query -W -f='${Status}' shim-signed 2>/dev/null | grep -q "install ok installed"; then
         ok "shim-signed installed: $(dpkg-query -W -f='${Version}' shim-signed 2>/dev/null)"
     else
         log "shim-signed not installed (required for Secure Boot with GRUB)"
@@ -199,7 +199,7 @@ print_summary() {
 }
 
 main() {
-    > "$REPORT_FILE"
+    : > "$REPORT_FILE"
     header
     check_version
     check_nonfree_firmware_repo

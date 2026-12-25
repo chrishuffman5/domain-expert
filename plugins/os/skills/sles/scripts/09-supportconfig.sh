@@ -6,7 +6,7 @@
 #           analysis of the output archive. Checks for common issues
 #           and summarizes key findings.
 # Version : 1.0.0
-# Targets : SLES 15 SP5+
+# Targets : SLES 15 SP5+ and 16.x
 # Safety  : Read-only (analysis mode). Supportconfig collection writes
 #           to /var/log/ but does not modify system configuration.
 #
@@ -77,10 +77,10 @@ if [[ "$ANALYZE_ONLY" == false ]]; then
     echo "  This may take several minutes..."
     echo ""
 
-    supportconfig -A 2>&1 | tail -5 | sed 's/^/  /'
+    supportconfig -A 2>&1 | tail -5 | sed 's/^/  /' || true
 
     # Find the most recent archive
-    ARCHIVE_PATH=$(ls -t /var/log/scc_*.txz 2>/dev/null | head -1)
+    ARCHIVE_PATH=$(ls -t /var/log/scc_*.txz 2>/dev/null | head -1 || true)
     if [[ -z "$ARCHIVE_PATH" ]]; then
         echo "  [ERROR] No supportconfig archive found after collection"
         exit 1
@@ -100,7 +100,7 @@ if [[ -z "$ARCHIVE_PATH" || ! -f "$ARCHIVE_PATH" ]]; then
 fi
 
 TMPDIR=$(mktemp -d /tmp/scc_analysis_XXXXXX)
-trap "rm -rf $TMPDIR" EXIT
+trap 'rm -rf "$TMPDIR"' EXIT
 
 echo "  Extracting: $ARCHIVE_PATH"
 tar xf "$ARCHIVE_PATH" -C "$TMPDIR" 2>/dev/null || {
@@ -109,7 +109,7 @@ tar xf "$ARCHIVE_PATH" -C "$TMPDIR" 2>/dev/null || {
 }
 
 # Find the extracted directory
-ANALYSIS_DIR=$(find "$TMPDIR" -maxdepth 1 -type d -name "scc_*" | head -1)
+ANALYSIS_DIR=$(find "$TMPDIR" -maxdepth 1 -type d -name "scc_*" | head -1) || true
 if [[ -z "$ANALYSIS_DIR" ]]; then
     ANALYSIS_DIR="$TMPDIR"
 fi
@@ -120,17 +120,17 @@ echo ""
 # System identity
 if [[ -f "$ANALYSIS_DIR/basic-environment.txt" ]]; then
     echo "  --- System Identity ---"
-    grep -A2 "hostname" "$ANALYSIS_DIR/basic-environment.txt" 2>/dev/null | head -5 | sed 's/^/    /'
-    grep "SUSE Linux\|VERSION_ID" "$ANALYSIS_DIR/basic-environment.txt" 2>/dev/null | head -3 | sed 's/^/    /'
+    grep -A2 "hostname" "$ANALYSIS_DIR/basic-environment.txt" 2>/dev/null | head -5 | sed 's/^/    /' || true
+    grep "SUSE Linux\|VERSION_ID" "$ANALYSIS_DIR/basic-environment.txt" 2>/dev/null | head -3 | sed 's/^/    /' || true
     echo ""
 fi
 
 # Recent errors
 if [[ -f "$ANALYSIS_DIR/messages.txt" ]]; then
     echo "  --- Recent Errors (from messages.txt) ---"
-    error_count=$(grep -ci "error\|fail\|panic\|oops" "$ANALYSIS_DIR/messages.txt" 2>/dev/null || echo "0")
+    error_count=$(grep -ci "error\|fail\|panic\|oops" "$ANALYSIS_DIR/messages.txt" 2>/dev/null || true)
     echo "    Total error/fail/panic lines: $error_count"
-    grep -i "error\|fail\|panic\|oops" "$ANALYSIS_DIR/messages.txt" 2>/dev/null | tail -10 | sed 's/^/    /'
+    grep -i "error\|fail\|panic\|oops" "$ANALYSIS_DIR/messages.txt" 2>/dev/null | tail -10 | sed 's/^/    /' || true
     echo ""
 fi
 
@@ -144,9 +144,18 @@ fi
 # AppArmor denials
 if [[ -f "$ANALYSIS_DIR/security-apparmor.txt" ]]; then
     echo "  --- AppArmor Denials ---"
-    denial_count=$(grep -c "DENIED" "$ANALYSIS_DIR/security-apparmor.txt" 2>/dev/null || echo "0")
+    denial_count=$(grep -c "DENIED" "$ANALYSIS_DIR/security-apparmor.txt" 2>/dev/null || true)
     echo "    Denial count: $denial_count"
     grep "DENIED" "$ANALYSIS_DIR/security-apparmor.txt" 2>/dev/null | tail -5 | sed 's/^/    /' || true
+    echo ""
+fi
+
+# SELinux denials (SLES 16)
+if [[ -f "$ANALYSIS_DIR/security-selinux.txt" ]]; then
+    echo "  --- SELinux Denials ---"
+    avc_count=$(grep -ciE "avc: +denied" "$ANALYSIS_DIR/security-selinux.txt" 2>/dev/null || true)
+    echo "    Denial count: $avc_count"
+    grep -iE "avc: +denied" "$ANALYSIS_DIR/security-selinux.txt" 2>/dev/null | tail -5 | sed 's/^/    /' || true
     echo ""
 fi
 
@@ -157,11 +166,11 @@ echo "  Archive: $ARCHIVE_PATH"
 echo "  Analysis directory: $ANALYSIS_DIR"
 echo ""
 echo "  Key files in archive:"
-ls -la "$ANALYSIS_DIR"/*.txt 2>/dev/null | awk '{print "    " $NF " (" $5 " bytes)"}' | head -20
+ls -la "$ANALYSIS_DIR"/*.txt 2>/dev/null | awk '{print "    " $NF " (" $5 " bytes)"}' | head -20 || true
 
 echo ""
 echo "  To upload to SUSE support:"
-echo "    supportconfig -u -r <SR-NUMBER>"
+echo "    supportconfig -ur <SR-NUMBER>"
 echo ""
 echo "  To share the archive:"
 echo "    $ARCHIVE_PATH"

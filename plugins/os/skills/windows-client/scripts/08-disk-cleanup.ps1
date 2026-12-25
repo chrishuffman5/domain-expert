@@ -60,7 +60,7 @@ $tempPaths = @(
     @{Path='C:\Windows\SoftwareDistribution\Download'; Label='WU Download Cache'}
 )
 
-foreach ($t in $tempPaths) {
+$(foreach ($t in $tempPaths) {
     $sizeMB = Get-FolderSizeMB $t.Path
     [PSCustomObject]@{
         Location = $t.Label
@@ -68,7 +68,7 @@ foreach ($t in $tempPaths) {
         Size_MB  = $sizeMB
         Size_GB  = [math]::Round($sizeMB/1024,2)
     }
-} | Format-Table -AutoSize
+}) | Format-Table -AutoSize
 #endregion
 
 #region Section 3: WinSxS Component Store
@@ -134,7 +134,7 @@ Write-Host "$sep`n SECTION 6 - User Profile Sizes`n$sep"
 $profiles = Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special } |
     Sort-Object LocalPath
 
-foreach ($profile in $profiles) {
+$(foreach ($profile in $profiles) {
     $sizeMB = Get-FolderSizeMB $profile.LocalPath
     [PSCustomObject]@{
         UserProfile  = $profile.LocalPath
@@ -143,7 +143,7 @@ foreach ($profile in $profiles) {
         Size_GB      = [math]::Round($sizeMB / 1024, 2)
         LastUseTime  = $profile.LastUseTime
     }
-} | Format-Table -AutoSize
+}) | Format-Table -AutoSize
 #endregion
 
 #region Section 7: Storage Sense Configuration

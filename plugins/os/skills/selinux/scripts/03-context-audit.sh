@@ -32,14 +32,14 @@ fi
 header "Process Context Audit"
 
 info "User processes in unconfined_t:"
-UNCONFINED=$(ps -eZ 2>/dev/null | grep "unconfined_t" | grep -v "^system_u" | awk '{print $NF}' | sort -u | head -10)
-[[ -z "$UNCONFINED" ]] && ok "No user processes in unconfined_t" || echo "$UNCONFINED" | while read -r p; do warn "  $p"; done
+UNCONFINED=$(ps -eZ 2>/dev/null | grep ":unconfined_t:" | awk '{print $NF}' | sort -u | head -10 || true)
+[[ -z "$UNCONFINED" ]] && ok "No processes in unconfined_t" || echo "$UNCONFINED" | while read -r p; do info "  $p"; done
 
-info "System services in unconfined_t:"
-UNCONF_SYS=$(ps -eZ 2>/dev/null | grep "system_r" | grep "unconfined_t" | awk '{print $NF}' | sort -u | head -10)
+info "System services in unconfined_service_t:"
+UNCONF_SYS=$(ps -eZ 2>/dev/null | grep ":unconfined_service_t:" | awk '{print $NF}' | sort -u | head -10 || true)
 [[ -z "$UNCONF_SYS" ]] && ok "All system services in confined domains" || echo "$UNCONF_SYS" | while read -r p; do warn "  $p"; done
 
-INITRC=$(ps -eZ 2>/dev/null | grep -c "initrc_t" || echo "0")
+INITRC=$(ps -eZ 2>/dev/null | grep -c ":initrc_t:" || true)
 (( INITRC > 0 )) && warn "$INITRC process(es) in initrc_t" || ok "No processes in initrc_t"
 
 # -- 2. File Context Integrity Check -----------------------------------------
@@ -52,7 +52,7 @@ MISMATCH=0
 for dir in "${DIRS[@]}"; do
   [[ -e "$dir" ]] || continue
   if command -v matchpathcon &>/dev/null; then
-    BAD=$(find "$dir" -maxdepth 2 2>/dev/null | xargs matchpathcon -V 2>/dev/null | grep -v "verified$" | head -5 || true)
+    BAD=$(find "$dir" -maxdepth 2 -print0 2>/dev/null | xargs -0 matchpathcon -V 2>/dev/null | grep -v ' verified\.$' | head -5 || true)
     if [[ -n "$BAD" ]]; then
       warn "Mismatches in $dir:"
       echo "$BAD" | sed 's/^/    /'
@@ -70,10 +70,16 @@ CUSTOM_PORTS=$(semanage port -l -C 2>/dev/null || echo "")
 [[ -z "$CUSTOM_PORTS" || "$CUSTOM_PORTS" == *"No"* ]] && ok "No custom port labels" || echo "$CUSTOM_PORTS" | while read -r l; do info "  $l"; done
 
 info "Listening TCP ports without labels:"
-ss -tlnpH 2>/dev/null | awk '{print $4}' | grep -oP ':\K[0-9]+$' | sort -un | while read -r port; do
-  PTYPE=$(semanage port -l 2>/dev/null | grep -E "\btcp\b" | awk -v p="$port" '{for(i=3;i<=NF;i++){gsub(",","",$i);if($i==p){print $1;exit}}}')
-  [[ -z "$PTYPE" ]] && warn "  Port $port/tcp -- no SELinux label"
-done
+PORTS=$(semanage port -l 2>/dev/null || true)
+if [[ -z "$PORTS" ]]; then
+  warn "Cannot read port labels (run as root; needs policycoreutils-python-utils)"
+else
+  { ss -tlnH 2>/dev/null | awk '{print $4}' | grep -oP ':\K[0-9]+$' | sort -un || true; } | while read -r port; do
+    PTYPE=$(awk -v p="$port" '$2=="tcp" {for(i=3;i<=NF;i++){v=$i; gsub(",","",v); n=split(v,r,"-")
+      if ((n==1 && v==p) || (n==2 && p+0>=r[1]+0 && p+0<=r[2]+0)) {print $1; exit}}}' <<<"$PORTS")
+    if [[ -z "$PTYPE" ]]; then warn "  Port $port/tcp -- no specific SELinux label"; fi
+  done
+fi
 
 info "Custom login mappings:"
 CUSTOM_LOGINS=$(semanage login -l -C 2>/dev/null || echo "")
@@ -85,7 +91,7 @@ header "Container SELinux Status"
 rpm -q container-selinux &>/dev/null 2>&1 && ok "container-selinux installed" || warn "container-selinux not installed"
 
 if command -v podman &>/dev/null; then
-  RUNNING=$(podman ps -q 2>/dev/null | wc -l || echo "0")
+  RUNNING=$(podman ps -q 2>/dev/null | wc -l || true)
   info "Running containers: $RUNNING"
   if (( RUNNING > 0 )); then
     podman ps --format '{{.Names}}' 2>/dev/null | while read -r name; do

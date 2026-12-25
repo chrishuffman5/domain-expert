@@ -17,7 +17,8 @@
 #   6. GPO / adsys Policy Status
 #   7. 22.04 Feature Status (Wayland & nftables)
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 
@@ -41,13 +42,12 @@ if command -v adsysctl &>/dev/null; then
     ADSYS_VERSION=$(dpkg -l adsys 2>/dev/null | grep "^ii" | awk '{print $3}')
     echo "  Version: ${ADSYS_VERSION:-unknown}"
 
-    if systemctl is-active --quiet adsysd 2>/dev/null; then
-        echo "  [OK]   adsysd daemon is running"
+    if systemctl is-active --quiet adsysd.socket 2>/dev/null || systemctl is-active --quiet adsysd 2>/dev/null; then
+        echo "  [OK]   adsysd is running or socket-activated"
     else
         ADSYS_STATE=$(systemctl is-active adsysd 2>/dev/null || echo "unknown")
         echo "  [FAIL] adsysd is ${ADSYS_STATE}"
-        echo "  Start: systemctl start adsysd"
-        echo "  Enable: systemctl enable adsysd"
+        echo "  Enable: systemctl enable --now adsysd.socket"
     fi
 
     systemctl status adsysd 2>/dev/null | grep -E "(Active:|Main PID:)" | sed 's/^/    /'
@@ -79,7 +79,7 @@ if command -v sssd &>/dev/null; then
         echo "  ID provider: ${ID_PROVIDER}"
 
         if grep -q "KCM" /etc/sssd/sssd.conf 2>/dev/null; then
-            echo "  [OK]   KCM credential cache configured (22.04 default)"
+            echo "  [INFO] KCM credential cache referenced in sssd.conf"
         fi
     else
         echo "  [WARN] /etc/sssd/sssd.conf not found"
@@ -151,12 +151,12 @@ else
 fi
 
 section "SECTION 6 - GPO / adsys Policy Status"
-if command -v adsysctl &>/dev/null && systemctl is-active --quiet adsysd 2>/dev/null; then
+if command -v adsysctl &>/dev/null; then
     echo "  Applied policies:"
-    adsysctl policy show 2>/dev/null | head -20 | sed 's/^/    /' \
+    adsysctl policy applied 2>/dev/null | head -20 | sed 's/^/    /' \
         || echo "    Unable to retrieve policy status"
 
-    POLICY_ERRORS=$(journalctl -u adsysd --since "24 hours ago" 2>/dev/null | grep -ic "error\|fail" || echo "0")
+    POLICY_ERRORS=$(journalctl -u adsysd --since "24 hours ago" 2>/dev/null | grep -ic "error\|fail")
     if [[ "${POLICY_ERRORS}" -gt 0 ]]; then
         echo "  [WARN] ${POLICY_ERRORS} policy-related errors in last 24h"
         echo "  View: journalctl -u adsysd --since '24 hours ago' | grep -i error"
@@ -164,8 +164,8 @@ if command -v adsysctl &>/dev/null && systemctl is-active --quiet adsysd 2>/dev/
         echo "  [OK]   No policy errors in last 24 hours"
     fi
 else
-    echo "  [INFO] adsys not running -- GPO policy check skipped"
-    echo "  Install: apt install adsys && systemctl enable --now adsysd"
+    echo "  [INFO] adsys not installed -- GPO policy check skipped"
+    echo "  Install: apt install adsys"
 fi
 
 section "SECTION 7 - 22.04 Feature Status (Wayland & nftables)"
@@ -193,8 +193,8 @@ if command -v nft &>/dev/null; then
     fi
     IPTABLES_BACKEND=$(update-alternatives --query iptables 2>/dev/null | grep "Value:" | awk '{print $2}' || echo "unknown")
     echo "  iptables backend: ${IPTABLES_BACKEND}"
-    if echo "${IPTABLES_BACKEND}" | grep -q "nft"; then
-        echo "  [OK]   iptables using nftables backend (22.04 default)"
+    if grep -q "nft" <<<"${IPTABLES_BACKEND}"; then
+        echo "  [OK]   iptables using nftables backend"
     fi
 fi
 
@@ -206,4 +206,4 @@ echo ""
 echo "  Quick setup (if not yet configured):"
 echo "  apt install realmd sssd sssd-ad adsys oddjob-mkhomedir adcli krb5-user"
 echo "  realm join --user=Administrator example.com"
-echo "  systemctl enable --now adsysd"
+echo "  systemctl enable --now adsysd.socket"

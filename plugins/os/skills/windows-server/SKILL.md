@@ -6,7 +6,7 @@ license: MIT
 
 # Windows Server
 
-This skill covers Microsoft Windows Server across all supported versions (2016 through 2025). It provides deep knowledge of:
+This skill covers Microsoft Windows Server 2016 through 2025. Windows Server 2025 is the latest released version; Windows Server 2028 is in preview only. It provides deep knowledge of:
 
 - Server roles, features, and the Install-WindowsFeature model
 - PowerShell administration and remoting patterns
@@ -34,7 +34,7 @@ Windows Server uses a declarative roles-and-features model managed through `Inst
 
 - Install only the roles required for the server's function -- every role expands the attack surface
 - Use `Get-WindowsFeature` to audit installed roles; compare against a known-good baseline
-- Server Core installations lack the Desktop Experience feature, reducing attack surface by ~40%
+- Server Core installations lack the Desktop Experience feature, which reduces the attack surface
 - Some features are mutually exclusive (e.g., Hyper-V role and Device Guard on the same host require careful configuration)
 
 ```powershell
@@ -74,9 +74,9 @@ Choose Server Core unless a specific role or application requires the GUI shell:
 
 | Factor | Server Core | Desktop Experience |
 |---|---|---|
-| Attack surface | ~40% smaller | Full |
+| Attack surface | Smaller | Full |
 | Patch frequency | Fewer monthly patches | All patches |
-| Disk footprint | ~4 GB less | Full |
+| Disk footprint | Smaller | Full |
 | Management | PowerShell, WAC, RSAT, sconfig | GUI consoles locally |
 | Best for | AD DS, DNS, DHCP, Hyper-V, File Server, IIS | RD Session Host, WDS, some third-party apps |
 
@@ -123,7 +123,7 @@ Windows Server uses a layered security model combining authentication, authoriza
 
 **Authentication:**
 - Kerberos v5 is the default for domain-joined machines (TGT + service tickets)
-- NTLM is the fallback -- NTLMv1 is blocked by default in Server 2025; audit and eliminate NTLMv2 where possible
+- NTLM is the fallback -- NTLMv1 is removed in Server 2025 and NTLM (LANMAN, NTLMv2) is deprecated; audit and eliminate it
 - LSASS (`lsass.exe`) hosts all authentication packages; protect it with PPL and Credential Guard
 
 **Authorization:**
@@ -154,7 +154,7 @@ Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\D
 | Feature | NTFS | ReFS |
 |---|---|---|
 | Boot volume | Yes | No |
-| Max file size | 256 TB | 35 PB |
+| Max file/volume size | 8 PB with 2 MB clusters (2019+); 256 TB earlier | 35 PB |
 | Integrity checksums | No | Yes (automatic) |
 | Self-healing | chkdsk (offline) | Online, automatic |
 | Hyper-V VHDX | Supported | Preferred (block cloning) |
@@ -180,7 +180,7 @@ Get-Volume | Select-Object DriveLetter, FileSystem, Size, SizeRemaining, HealthS
 - SMB Direct (RDMA): zero-copy transfers over iWARP/RoCE/InfiniBand NICs
 - SMB Encryption: AES-128 (2012+) or AES-256 (2022+) per-share or per-session
 - SMB over QUIC: tunnels SMB over UDP/443 with TLS 1.3 (Azure Edition in 2022, all editions in 2025)
-- SMB Compression: LZ4/ZSTD in-transit compression (2022+)
+- SMB Compression: in transit from 2022 (XPRESS, XPRESS Huffman, LZNT1, PATTERN_V1); LZ4 added in 2025
 
 **NIC Teaming:**
 - LBFO (Load Balancing and Failover): traditional NIC teaming via `Set-NetLbfoTeam` -- incompatible with RDMA
@@ -204,7 +204,7 @@ Desktop Experience adds hundreds of components, each a potential vulnerability. 
 SMBv1 is the attack vector for EternalBlue/WannaCry. Disable it on every server: `Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force`. Verify with `Get-SmbServerConfiguration | Select EnableSMB1Protocol`.
 
 **3. Ignoring TLS hardening**
-Disable TLS 1.0 and 1.1 on all servers, including Server 2022 and 2025: Microsoft lists both as still enabled by default there. Configure this via Schannel registry keys. Use the IISCrypto tool or deploy via Group Policy.
+Disable TLS 1.0 and 1.1 on all servers, including Server 2022 and 2025. The Schannel protocol table lists both as enabled by default there, while the removed-features page says 2025 disables them by default, so check each server and disable explicitly. Configure this via Schannel registry keys. Use the IISCrypto tool or deploy via Group Policy.
 
 **4. Not sizing Event Logs**
 Default log sizes are too small for production. Security log at 196 MB minimum, System and Application at 32 MB minimum. Small logs lose critical forensic data during incidents.
@@ -219,12 +219,15 @@ Services running as LocalSystem have unrestricted access. Use gMSA (2012+) or dM
 Without a baseline, you cannot determine if current performance is abnormal. Create a 24-hour Data Collector Set capturing CPU, memory, disk, and network counters within the first week of deployment.
 
 **8. Over-relying on NTLM instead of Kerberos**
-NTLM is weaker and slower than Kerberos. Audit NTLM usage with `auditpol /set /subcategory:"NTLM" /success:enable /failure:enable` and migrate applications to Kerberos authentication.
+NTLM is weaker than Kerberos. Audit it with the Group Policy settings "Network security: Restrict NTLM: Audit ..." and read `Microsoft-Windows-NTLM/Operational`, then migrate applications to Kerberos.
 
 **9. Ignoring driver and firmware updates**
 Third-party drivers are the leading cause of BSODs. Keep storage controller, NIC, and GPU drivers current. Verify HVCI compatibility before enabling VBS.
 
-**10. Not testing patch rollbacks**
+**10. Leaving IIS or ASP.NET servers on pre-December 2026 updates**
+CVE-2026-142748 (.NET Framework, actively exploited) and CVE-2026-105519 (IIS) need two separate updates and a full reboot. Replace ASP.NET machine keys if compromise is suspected. Read the IIS section of `references/best-practices.md` before advising on any IIS server.
+
+**11. Not testing patch rollbacks**
 Always test cumulative updates in a pilot ring before production deployment. Maintain a documented rollback procedure using `wusa /uninstall /kb:XXXXXXX` or DISM.
 
 ## Official Vendor Sources
@@ -250,8 +253,18 @@ Read `references/pqc-security.md` for the exposure inventory, KB/build matrix, G
 |---|---|---|
 | 2016 | `references/versions/2016.md` | Nano Server, first container support, Shielded VMs, S2D, Storage Replica, Credential Guard, JEA |
 | 2019 | `references/versions/2019.md` | Windows Admin Center, System Insights, Storage Migration Service, OpenSSH, Kubernetes nodes |
-| 2022 | `references/versions/2022.md` | Secured-core server, TLS 1.3 default, SMB compression/QUIC (Azure Edition), Hotpatch (Azure Edition), nested virt on AMD |
-| 2025 | `references/versions/2025.md` | Native NVMe, Hotpatch all editions, SMB over QUIC all editions, DTrace, dMSA, GPU-P, AD 32KB pages |
+| 2022 | `references/versions/2022.md` | Secured-core server, TLS 1.3 default, SMB compression, SMB over QUIC and Hotpatch (Azure Edition), nested virt on AMD |
+| 2025 | `references/versions/2025.md` | Latest release. Native NVMe, Hotpatch for Standard/Datacenter through Azure Arc, SMB over QUIC in all editions, DTrace, dMSA, GPU-P, optional AD 32k pages |
+| 2028 preview | `references/versions/2028-preview.md` | PREVIEW only. Read when asked about Windows Server 2028, Insider builds, or what the next release removes |
+
+### Support Status (checked 2026-12-25)
+
+| Version | Mainstream end | Extended end |
+|---|---|---|
+| 2016 | Ended 2022-01-11 | 2027-01-12, then paid ESU (see `references/versions/2016.md`) |
+| 2019 | Ended | 2029-01-09 |
+| 2022 | Ended 2026-10-13 | 2031-10-14 |
+| 2025 | 2029-11-13 | 2034-11-14 |
 
 ## Reference Files
 
@@ -259,7 +272,7 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- NT kernel internals, boot process, registry, storage stack, networking stack, security architecture. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Event log analysis, performance counters, Get-Counter, WinRM, packet capture, BSOD analysis, DTrace. Read when troubleshooting performance or errors.
-- `references/best-practices.md` -- CIS/STIG hardening, Group Policy design, patching strategy, backup procedures, monitoring setup. Read for design and operations questions.
+- `references/best-practices.md` -- CIS/STIG hardening, December 2026 IIS/ASP.NET flaws, Group Policy design, patching strategy, backup procedures, monitoring setup. Read for design and operations questions.
 - `references/editions.md` -- Standard vs Datacenter vs Azure Edition feature gates, hardware limits, licensing model, upgrade paths. Read for edition selection and licensing questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, CNG/Schannel/AD CS PQC status by KB, hybrid ML-KEM group config, verification, roadmap. Read for quantum-safe/PQC questions.
 - `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

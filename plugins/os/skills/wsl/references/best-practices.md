@@ -8,9 +8,9 @@ Located at `C:\Users\<username>\.wslconfig`. Applies to all WSL2 distros. Requir
 
 ```ini
 [wsl2]
-memory=8GB          # Hard cap for VM (default: 50% of host RAM or 8 GB, whichever is less)
+memory=8GB          # Hard cap for VM (default: 50% of host RAM)
 processors=4        # vCPU limit (default: all logical processors)
-swap=2GB            # Swap file size (default: 25% of memory limit)
+swap=2GB            # Swap size (default: 25% of memory, rounded up to a GB)
 swapFile=C:\\temp\\wsl-swap.vhdx   # Custom swap location
 ```
 
@@ -20,10 +20,10 @@ Size `memory=` based on workload. For development (Node.js, Python, Go): 4-8 GB 
 
 ```ini
 [wsl2]
-networkingMode=mirrored    # Recommended for Win11 22H2+ (reduces VPN issues)
-dnsTunneling=true          # Route DNS through Windows DNS client stack
-autoProxy=true             # Inherit Windows proxy settings
-firewall=true              # Enable Hyper-V firewall for WSL2
+networkingMode=mirrored    # Default is nat; mirrored needs Win11 22H2+
+dnsTunneling=true          # Default true
+autoProxy=true             # Default true
+firewall=true              # Default true
 ```
 
 Use mirrored mode in enterprise environments where VPN and DNS split-horizon are common. NAT mode is acceptable for simple home/lab setups.
@@ -32,19 +32,19 @@ Use mirrored mode in enterprise environments where VPN and DNS split-horizon are
 
 ```ini
 [experimental]
-autoMemoryReclaim=gradual   # Reclaim unused memory over time
-sparseVhd=true              # VHD auto-shrinks when ext4 blocks freed
+autoMemoryReclaim=gradual   # disabled | gradual | dropCache (default)
+sparseVhd=true              # Experimental: newly created VHDs are sparse
 ```
 
-`autoMemoryReclaim=gradual` is the recommended setting for most users. `dropcache` is more aggressive but may impact performance during cache-heavy workloads. Enable `sparseVhd=true` to avoid manual VHD compaction.
+`dropCache` releases cache immediately; choose `gradual` when builds suffer from a cold cache.
 
 ### Features
 
 ```ini
 [wsl2]
 guiApplications=true        # WSLg (default: true)
-nestedVirtualization=true   # For Docker-in-Docker, KVM, etc.
-defaultVhdSize=50GB         # Initial VHD size cap for new distros
+nestedVirtualization=true   # Windows 11; default true
+defaultVhdSize=50GB         # Maximum VHD size for new distros (default 1TB)
 ```
 
 ## wsl.conf Configuration (Per-Distro)
@@ -103,7 +103,7 @@ Use import to create clean development environments:
 wsl --import DevEnv C:\WSL\DevEnv C:\backups\ubuntu-base.tar --version 2
 ```
 
-Use `--import-in-place` (Windows 11) for VHD-based workflows:
+Use `--import-in-place` for VHD-based workflows:
 ```powershell
 wsl --import-in-place MyDistro C:\WSL\MyDistro\ext4.vhdx
 ```
@@ -132,7 +132,7 @@ WSL1 is only preferable when cross-filesystem I/O to `/mnt/c/` performance is cr
    memory=8GB
    ```
 
-2. Enable automatic memory reclaim:
+2. Tune automatic memory reclaim (on by default as `dropCache`):
    ```ini
    [experimental]
    autoMemoryReclaim=gradual
@@ -150,17 +150,13 @@ WSL1 is only preferable when cross-filesystem I/O to `/mnt/c/` performance is cr
 
 ### VHD Size Management
 
-Enable sparse VHD for automatic shrinking:
-```ini
-[experimental]
-sparseVhd=true
-```
-
-Manual compaction (requires distro shutdown):
+Compact after large deletions (WSL 3.0+):
 ```powershell
 wsl --shutdown
-Optimize-VHD -Path "$env:LOCALAPPDATA\Packages\<distro>\LocalState\ext4.vhdx" -Mode Full
+wsl --manage <distro> --compact
 ```
+
+Older WSL: `Optimize-VHD -Path <BasePath>\ext4.vhdx -Mode Full` (Hyper-V module). Sparse VHD (`--set-sparse true`) is experimental; back up first.
 
 ## Development Workflows
 
@@ -227,14 +223,9 @@ sudo apt install mingw-w64                # Windows EXE from Linux
 
 ### Group Policy / Intune Controls
 
-WSL can be managed via MDM/Intune (ADMX templates from Microsoft):
-- **Allow WSL** -- enable/disable WSL entirely
-- **Allow WSL1** -- prevent fallback to WSL1
-- **Allowed distros** -- whitelist specific distros by name
-- **Allow custom kernel** -- control kernel override
-- **Allow kernel debugging** -- restrict debug access
+WSL is managed with `WSL.admx` or the Intune settings catalog. Recommended hardening: disable inbox WSL, WSL1, the debug shell, and user-set custom kernel, kernel command line, system distro, networking mode, firewall, nested virtualization and kernel debugging. On WSL 3.0+ decide on **Allow WSL container**, **Allow privileged WSL containers** and the registry allowlist.
 
-Policy path: `Computer Configuration > Administrative Templates > Windows Components > Windows Subsystem for Linux`
+No policy restricts which distributions users may install.
 
 ### Custom Kernel Deployment
 
@@ -250,24 +241,22 @@ kernel=C:\\IT\\WSL\\approved-kernel\\bzImage
 
 2. **Network isolation:** NAT mode provides some isolation. Mirrored mode exposes WSL to the same network as the host. Choose based on security posture.
 
-3. **Antivirus:** Windows Defender scans `/mnt/` paths but not WSL native filesystem directly. Real-time protection inside WSL requires a Linux AV agent.
+3. **Monitoring:** use the Microsoft Defender for Endpoint plug-in for WSL; do not assume host tools see inside a distro.
 
 4. **Credential exposure:** SSH keys, tokens, and secrets stored in WSL are accessible to any process running in that distro. Use ssh-agent with timeout and consider hardware-backed key storage.
 
 ### Offline / Air-Gapped Install
 
 ```powershell
-# Download appx package on connected machine:
-Invoke-WebRequest -Uri https://aka.ms/wslubuntu2204 -OutFile ubuntu2204.appx
-# Or use wsl --export from a connected machine
-
-# On air-gapped machine:
-wsl --import UbuntuOffline C:\WSL\UbuntuOffline C:\offline\ubuntu-rootfs.tar --version 2
+# Bring the WSL MSI (GitHub releases) and a distro .wsl file to the machine
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+# reboot, install the MSI, then:
+wsl --install --from-file C:\offline\distro.wsl
 ```
 
 ### WSL Kernel Updates in Managed Environments
 
-By default, WSL kernel updates via Windows Update. In managed environments, control updates by:
+The kernel ships with the WSL package. In managed environments, control updates by:
 1. Using a custom kernel path in `.wslconfig`
 2. Managing WSL Store app updates via Intune Store app policies
 3. Using `wsl --update` in controlled maintenance windows
@@ -290,6 +279,9 @@ wsl --export <Distro> <file.tar>      # Backup
 wsl --import <Name> <dir> <file.tar>  # Restore/clone
 wsl --unregister <Distro>             # Delete (destructive!)
 wsl --mount <disk>                    # Mount physical disk in WSL2
+wsl --manage <Distro> --compact       # Compact VHD (3.0+)
+wsl --manage <Distro> --resize 2TB    # Change max VHD size (2.5+)
+wsl --update --pre-release            # Opt into pre-releases (3.1.0 today)
 ```
 
 ```bash

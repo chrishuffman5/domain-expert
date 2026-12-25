@@ -6,7 +6,7 @@
     RAM, storage, DirectX/WDDM, and VM environment detection against
     Windows 11 minimum requirements.
 .NOTES
-    Version : 1.0.0
+    Version : 1.1.0
     Targets : Windows 10/11 (pre-upgrade assessment or post-install verification)
     Safety  : Read-only. No modifications to system configuration.
     Sections:
@@ -90,8 +90,8 @@ $results['CPU_Model'] = $cpuName
 
 $cpuApproved = $false
 if ($cpuName -match 'Intel') {
-    if ($cpuName -match 'Core.*(i[3579]|i\d)-([89]\d{3}|[12]\d{4})') { $cpuApproved = $true }
-    if ($cpuName -match 'Core.*(Ultra|i[3579])-\d+') { $cpuApproved = $true }
+    if ($cpuName -match 'i[3579]-([89]\d{3}|1[0-9]\d{3}|1[0-3]\d{2}G)') { $cpuApproved = $true }
+    if ($cpuName -match 'Core\(TM\) Ultra') { $cpuApproved = $true }
     if ($cpuName -match 'Xeon') { $cpuApproved = $true }
 } elseif ($cpuName -match 'AMD') {
     if ($cpuName -match 'Ryzen [3579] [3-9]\d{3}') { $cpuApproved = $true }
@@ -132,7 +132,7 @@ foreach ($gpu in $gpus) {
     Write-Host "  Driver Ver  : $($gpu.DriverVersion)"
 }
 
-$dx12Capable = $gpus | Where-Object { $_.DriverVersion -and [version]$_.DriverVersion -ge [version]'10.0' }
+$dx12Capable = @($gpus | Where-Object { $_.DriverVersion -and [version]$_.DriverVersion -ge [version]'10.0' })
 $results['DX12_Likely'] = ($dx12Capable.Count -gt 0)
 Write-Host "  DX12 Capable : $($results['DX12_Likely'])" -ForegroundColor $(if ($results['DX12_Likely']) { 'Green' } else { 'Yellow' })
 

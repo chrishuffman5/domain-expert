@@ -49,7 +49,7 @@ ip addr show 2>/dev/null | sed 's/^/  /'
 
 echo ""
 echo "  Interface statistics:"
-ip -s link show 2>/dev/null | grep -E "^\d+:|RX|TX" | sed 's/^/    /'
+ip -s link show 2>/dev/null | grep -E "^[0-9]+:|RX|TX" | sed 's/^/    /' || true
 
 # ── Section 3: Routing Table ────────────────────────────────────────────────
 section "3. Routing Table"
@@ -69,17 +69,17 @@ fi
 section "4. DNS Configuration"
 
 echo "  /etc/resolv.conf:"
-cat /etc/resolv.conf 2>/dev/null | grep -v "^#\|^$" | sed 's/^/    /'
+cat /etc/resolv.conf 2>/dev/null | grep -v "^#\|^$" | sed 's/^/    /' || true
 
 if command -v resolvectl &>/dev/null; then
     echo ""
     echo "  resolvectl status:"
-    resolvectl status 2>/dev/null | head -20 | sed 's/^/    /'
+    resolvectl status 2>/dev/null | head -20 | sed 's/^/    /' || echo "    systemd-resolved not in use"
 fi
 
 echo ""
 echo "  /etc/nsswitch.conf hosts line:"
-grep "^hosts:" /etc/nsswitch.conf 2>/dev/null | sed 's/^/    /'
+grep "^hosts:" /etc/nsswitch.conf 2>/dev/null | sed 's/^/    /' || true
 
 # ── Section 5: Firewalld Status ─────────────────────────────────────────────
 section "5. Firewalld Status"

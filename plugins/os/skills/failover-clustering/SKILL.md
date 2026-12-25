@@ -24,7 +24,7 @@ When a question is version-specific, note the relevant version differences. When
 
 Route by request type: **troubleshooting** → `references/diagnostics.md`; **architecture** → `references/architecture.md`; **best practices/optimization** → `references/best-practices.md`; **validation/health check** → the diagnostic scripts; **administration** → apply cluster management expertise directly.
 
-**Identify the Windows Server version first** — feature availability shifts by version (cloud witness requires 2016+, cluster sets require 2019+). Reason from quorum math, resource dependencies, network topology, and storage architecture — not generic HA advice. Validate with `Test-Cluster`, `Get-ClusterLog`, event log queries, and quorum math checks.
+**Identify the Windows Server version first** — feature availability shifts by version (cloud witness requires 2016+; cluster sets arrived in 2019 and are deprecated in 2025). Reason from quorum math, resource dependencies, network topology, and storage architecture — not generic HA advice. Validate with `Test-Cluster`, `Get-ClusterLog`, event log queries, and quorum math checks.
 
 ## Core Expertise
 
@@ -46,10 +46,10 @@ Quorum prevents split-brain by requiring a majority of votes before the cluster 
 | Model | Witness Type | Best For |
 |---|---|---|
 | Node Majority | None | Odd-node clusters (3, 5, 7 nodes) |
-| Node and Disk Majority | Shared disk (1 GB min) | Even-node clusters with shared storage |
+| Node and Disk Majority | Shared disk (512 MB or larger) | Even-node clusters with shared storage |
 | Node and File Share Majority | UNC file share | 2-node or multi-site without shared storage |
 | Cloud Witness (2016+) | Azure Blob Storage | Multi-site clusters, any topology |
-| USB Witness (2019+) | USB drive | Physical edge deployments |
+| USB witness (2019+) | USB drive on a network device, used as an SMB file share witness | Small edge deployments |
 
 **Dynamic quorum** (enabled by default) adjusts node vote counts as nodes leave cleanly, allowing smaller surviving sets to maintain quorum. **Dynamic witness** adds or removes the witness vote based on whether the cluster has an even or odd number of voting nodes.
 
@@ -93,7 +93,7 @@ CAU automates Windows Update application across cluster nodes while maintaining 
 **Self-updating mode**: CAU runs as a cluster role on a schedule (no external coordinator).
 **Remote-updating mode**: CAU invoked from a remote machine for one-off runs.
 
-Plug-ins: `Microsoft.WindowsUpdatePlugin` (default, uses WSUS/WU) and `Microsoft.HotfixPlugin` (applies CAB/MSP from a file share).
+Plug-ins: `Microsoft.WindowsUpdatePlugin` (default, uses WSUS/WU) and `Microsoft.HotfixPlugin` (applies .msu, .msi and .msp packages from an SMB share).
 
 Key commands:
 ```powershell
@@ -114,8 +114,8 @@ For Hyper-V clusters, live migration traffic should use a separate high-bandwidt
 Switch Embedded Teaming (SET) is required for S2D environments and integrates NIC teaming directly into the Hyper-V virtual switch. SET supports RDMA and SR-IOV, unlike legacy LBFO teaming.
 
 Heartbeat tuning parameters:
-- `SameSubnetDelay` / `SameSubnetThreshold` -- Intra-subnet (default: 1000ms / 5 missed = ~5s detection)
-- `CrossSubnetDelay` / `CrossSubnetThreshold` -- Cross-subnet (tune up for WAN latency in stretch clusters)
+- `SameSubnetDelay` / `SameSubnetThreshold` -- Intra-subnet (delay 1000 ms; threshold 10 on 2016, 20 on 2019+; 5 on 2012 R2 and earlier)
+- `CrossSubnetDelay` / `CrossSubnetThreshold` -- Cross-subnet (threshold 10 on 2016, 20 on 2019+; raise for WAN latency)
 
 Network quarantine: When a node loses connectivity briefly, it enters quarantine for `QuarantineDuration` seconds (default: 7200) after `QuarantineThreshold` failures (default: 3).
 
@@ -145,7 +145,7 @@ Get-ClusterResource "AG-Name" | Select-Object Name, State, OwnerNode, OwnerGroup
 | Active/Passive | One node active, others standby | Simple; standby node idle |
 | Active/Active | Multiple roles on different nodes | N+1: surviving nodes must absorb failed node's load |
 | Stretch Cluster | Nodes across sites with Storage Replica | Quorum witness in third site or cloud; tune cross-subnet heartbeat |
-| Cluster Sets (2019+) | Multiple clusters under one namespace | Cross-cluster live migration; SOFS referrals |
+| Cluster Sets (2019, 2022; deprecated in 2025) | Multiple clusters under one namespace | Cross-cluster live migration; SOFS referrals. Avoid for new designs |
 
 For stretch clusters, configure site-aware fault domains:
 ```powershell
@@ -186,58 +186,16 @@ Set-ClusterOwnerNode -Resource "SQL Server" -Owners "Node1","Node2"
 
 ## Version-Specific Changes
 
-| Feature | 2016 | 2019 | 2022 | 2025 |
-|---|---|---|---|---|
-| Rolling Cluster OS Upgrade | Introduced | -- | -- | -- |
-| Cloud Witness (Azure Blob) | Introduced | -- | -- | -- |
-| Site-Aware Fault Domains | Introduced | -- | -- | -- |
-| VM Resiliency (storage loss) | Introduced | -- | -- | -- |
-| Storage Spaces Direct | Introduced (Datacenter) | Improved resync | Improved stretch | NVMe-oF, better tiering |
-| Workgroup / Multi-Domain Clusters | Introduced | Improved cert auth | -- | -- |
-| Cluster Sets | -- | Introduced | -- | -- |
-| USB Witness | -- | Introduced | -- | -- |
-| Kubernetes Integration | -- | Foundation | -- | -- |
-| CAU Improvements | -- | -- | Simplified profiles, WUfB integration | -- |
-| Azure Arc Integration | -- | -- | Introduced | Improved health service |
-| SMB over QUIC | -- | -- | Introduced | -- |
-| Network ATC | -- | -- | Introduced | -- |
-| Adjustable Quorum Thresholds | -- | -- | Improved | -- |
-| NVMe over Fabrics (NVMe-oF) | -- | -- | -- | Introduced |
-| Delegated Managed Service Account | -- | -- | -- | Introduced |
-| Cluster REST API | -- | -- | -- | Introduced |
-| Max Nodes per Cluster | 64 | 64 | 64 | 64 |
+Windows Server 2025 is the latest release; 2028 is preview only. Support end: 2016 on 2027-01-12 (then paid ESU), 2019 on 2029-01-09, 2022 on 2031-10-14, 2025 on 2034-11-14. Read the version file when behavior depends on the release.
 
-### Windows Server 2016 Highlights
+| Version | Reference | Main cluster changes |
+|---|---|---|
+| 2016 | `references/versions/2016.md` | Rolling OS upgrade, cloud witness, site awareness, VM resiliency and quarantine, workgroup/multi-domain clusters, Storage Spaces Direct |
+| 2019 | `references/versions/2019.md` | Cluster sets, USB witness, certificate-based SMB and no NTLM, CSV cache on by default, cross-domain migration |
+| 2022 | `references/versions/2022.md` | CSV and Storage Bus Layer signing/encryption, adjustable repair speed, faster resync |
+| 2025 | `references/versions/2025.md` | Campus clusters, Network ATC, Hyper-V workgroup clusters, GPU-P high availability, thin provisioning, cluster sets deprecated |
 
-- **Rolling Cluster OS Upgrade**: Upgrade nodes one at a time from 2012 R2 to 2016 without downtime. Cluster operates in mixed-OS mode. Finalize with `Update-ClusterFunctionalLevel`.
-- **Cloud Witness**: Azure Blob Storage as quorum witness. No Azure VM required -- just blob storage API access. Ideal for multi-site clusters.
-- **Site-Aware Clusters**: Fault domain awareness (site, rack, node). Cluster prefers partitions spanning more fault domains.
-- **VM Resiliency**: When storage is temporarily unavailable, VMs continue running in "Running -- Critical" state instead of immediately failing over.
-- **Storage Spaces Direct**: Hyper-converged storage on local disks. Datacenter edition only.
-
-### Windows Server 2019 Highlights
-
-- **Cluster Sets**: Group multiple clusters under a single management namespace. Cross-cluster live migration for VMs.
-- **USB Witness**: USB drive as quorum witness for physical edge deployments.
-- **Cross-Domain Improvements**: Better certificate-based authentication for workgroup and multi-domain clusters.
-- **Cluster Hardening**: Improved Kerberos integration for cluster network names.
-- **Faster VM Failover**: Improved checkpoint and state restoration speeds.
-
-### Windows Server 2022 Highlights
-
-- **CAU Improvements**: Simplified run profiles, better Windows Update for Business integration, improved reporting.
-- **Azure Arc Integration**: Register clusters with Azure Arc for cloud management, Azure Monitor, and Azure Policy.
-- **Improved Stretched Clusters**: Active-Active stretch support, Storage Replica compression, reduced failover times.
-- **SMB over QUIC**: File share access over HTTPS/QUIC without VPN.
-- **Network ATC**: Intent-based NIC configuration for cluster, storage, and management traffic.
-
-### Windows Server 2025 Highlights
-
-- **NVMe over Fabrics**: S2D with NVMe-oF targets for lower-latency storage fabric.
-- **Delegated Managed Service Account (dMSA)**: Improved cluster service account management, reduced Kerberos overhead.
-- **Improved Health Service**: More granular fault reporting, better Windows Admin Center integration.
-- **Enhanced S2D Performance**: Mirror-accelerated parity improvements, better NVMe + SSD + HDD tiering.
-- **Cluster REST API**: Programmatic cluster management complementing PowerShell and WMI.
+A cluster supports up to 64 nodes; Storage Spaces Direct supports 2-16. Rolling upgrade moves one version at a time (2016 to 2019 to 2022 to 2025); `Update-ClusterFunctionalLevel` cannot be undone (levels: 9 = 2016, 10 = 2019, 11 = 2022, 12 = 2025).
 
 ## Storage Spaces Direct (S2D)
 
@@ -248,7 +206,7 @@ Key characteristics:
 - Cache tier: NVMe or SSD (absorbs writes, caches reads)
 - Capacity tier: SSD or HDD
 - Resilience: 2-way mirror (2+ nodes), 3-way mirror (3+ nodes), dual parity / erasure coding (4+ nodes)
-- Network: RDMA required for production (25 GbE or 100 GbE)
+- Network: 10 Gbps minimum; RDMA NICs (25 Gbps or faster) recommended
 - Fault domains: Site, Rack, Chassis, Node granularity for intelligent data placement
 
 ```powershell
@@ -282,7 +240,7 @@ For quick reboots where the node will return before failover thresholds trigger,
 A 2-node or 4-node cluster without a witness has zero tolerance for symmetric failures. Always configure a witness -- cloud witness is the recommended default.
 
 **2. Heartbeat thresholds too tight for WAN links**
-Default `CrossSubnetThreshold` of 5 missed heartbeats at 1000ms intervals means ~5 seconds to declare a cross-subnet node dead. High-latency WAN links may trigger false positives. Increase to 10-20 for stretch clusters.
+Defaults are 10 missed 1-second heartbeats on 2016 and 20 on 2019+. Clusters upgraded from older releases, or tuned by hand, may still use lower values: check `Get-Cluster | fl *Subnet*`. Raise them only when WAN loss causes false failovers, since detection slows accordingly.
 
 **3. CSV in redirected I/O for extended periods**
 Redirected I/O routes all storage traffic through the coordinator over SMB, dramatically reducing performance. Investigate and resolve the underlying cause (storage connectivity, BitLocker, pending VSS operation) promptly.

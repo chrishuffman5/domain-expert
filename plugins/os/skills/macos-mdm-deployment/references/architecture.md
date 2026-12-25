@@ -68,17 +68,18 @@ The push notification contains only the APNs topic -- no MDM command data traver
 ### DDM vs Legacy -- When to Use Which
 
 - **DDM preferred for:** software update enforcement, configuration desired state, status monitoring
-- **Legacy MDM still required for:** app installation (VPP), certificate deployment (non-DDM), wipe, lock, profile removal commands
+- **MDM commands still used for:** wipe, lock, restart, Recovery Lock; apps and packages can be declarative from macOS 26
 - **In practice:** modern MDM vendors (Jamf, Mosyle, Kandji, Intune) use DDM for supported payloads and fall back to legacy commands for the rest
 
 ### macOS DDM Timeline
 
-| macOS Version | DDM Support Level |
+| macOS | DDM Support |
 |---|---|
-| 13 Ventura | DDM introduced for macOS (subset of declarations) |
-| 14 Sonoma | Expanded declaration support, software update declarations GA |
-| 15 Sequoia | Authentication policy declarations, PSSO declarations |
-| 26 Tahoe | MDM migration, PSSO at Setup Assistant via DDM activation, DDM restrictions |
+| 13 Ventura | DDM on Mac: accounts, passcode, legacy profiles, status subscriptions |
+| 14 Sonoma | Software update enforcement, certificates and identities, service configuration files |
+| 15 Sequoia | Software update settings, disk management, Safari extensions, background tasks |
+| 26 Tahoe | Managed apps, packages, Safari settings and bookmarks; 26.4 adds intelligence, Siri, keyboard, Migration Assistant |
+| 27 Golden Gate | Extensible SSO, app and binary allow/deny, network (VPN, DNS, relay), accessibility, content caching, web content filter; 27.2 account settings |
 
 ---
 
@@ -107,7 +108,7 @@ MDM servers can skip Setup Assistant panes via the `skip_setup_items` array:
 - `iCloudDiagnostics`, `iCloudStorage`, `Location`, `Privacy`
 - `Registration`, `Restore`, `ScreenTime`, `Siri`, `TOS`
 
-In macOS 26 Tahoe, PSSO registration can occur at Setup Assistant so the user gets a fully configured SSO session before reaching the desktop.
+From macOS 26, PSSO registration can occur at Setup Assistant so the user gets a fully configured SSO session before reaching the desktop.
 
 ### Supervision
 
@@ -131,11 +132,11 @@ During ADE enrollment, the device generates a Bootstrap Token and escrows it to 
 
 ---
 
-## Apple Business Manager (ABM)
+## Apple Business (formerly Apple Business Manager)
 
 ### Core Functions
 
-ABM (business.apple.com) is Apple's web portal for enterprise device and content management.
+Apple Business (business.apple.com; "ABM" below) is Apple's web portal for enterprise device and content management.
 
 **Device Enrollment:**
 - Devices purchased from Apple or resellers automatically appear in ABM linked to the organization's Apple Customer Number (ACN)
@@ -145,10 +146,10 @@ ABM (business.apple.com) is Apple's web portal for enterprise device and content
 **Apps & Books (VPP):**
 - Volume Purchase Program allows buying app licenses in bulk
 - Apps assigned to devices (not users) via MDM -- no Apple ID required on device
-- Apps assigned to Managed Apple IDs allow user-based app portability
+- Apps assigned to Managed Apple Accounts allow user-based app portability
 
-**Managed Apple IDs:**
-- Organization-controlled Apple IDs (format: `user@appleid.org-domain.com`)
+**Managed Apple Accounts:**
+- Organization-controlled accounts
 - Federated from IdP (Okta, Microsoft Entra ID) -- users authenticate with corporate credentials
 - Required for iCloud for Work (iCloud Drive, iCloud Mail scoped to org)
 - Provisioned automatically via SCIM federation
@@ -156,8 +157,8 @@ ABM (business.apple.com) is Apple's web portal for enterprise device and content
 ### IdP Federation
 
 ABM supports federation with:
-- **Microsoft Entra ID** -- Native federation; Managed Apple IDs auto-provisioned via SCIM
-- **Okta** -- OAuth 2.0 / OIDC federation; Managed Apple IDs provisioned via SCIM
+- **Microsoft Entra ID** -- Native federation; Managed Apple Accounts auto-provisioned via SCIM
+- **Okta** -- OAuth 2.0 / OIDC federation; Managed Apple Accounts provisioned via SCIM
 - **Google Workspace** -- Supported for education (ASM)
 
 Federation delegates authentication to the IdP: users log into ABM-linked services with their corporate password.
@@ -200,28 +201,25 @@ On Apple Silicon Macs (M1 and later), MDM can set a Recovery Lock password preve
 **MDM Commands:**
 - `SetRecoveryLock` -- Sets the password (supervised devices only)
 - `VerifyRecoveryLock` -- Checks if the correct password is set (returns true/false)
-- `ClearRecoveryLock` -- Removes the lock (requires current password in payload)
+- To clear it, send `SetRecoveryLock` with `CurrentPassword` and an empty `NewPassword`
 
 **Key Behaviors:**
-- Requires supervision
+- Apple silicon only; removed when the device unenrolls
 - Lost password without MDM access requires DFU restore via Apple Configurator (destructive)
 - Best practice: store password in MDM device record and rotate periodically
 - If FileVault is enabled and Bootstrap Token is escrowed, MDM has additional firmware authorization paths
 
 ---
 
-## MDM Migration (macOS 26 Tahoe)
+## MDM Migration (macOS 26+)
 
-Tahoe introduces native vendor-to-vendor MDM migration without device wipe:
-
-1. New MDM server sends migration command (or ABM device reassignment triggers it)
-2. Device receives migration declaration, contacts new MDM server
-3. Device re-enrolls: new identity cert, push cert topic, profile set
-4. Old MDM profiles removed; new MDM profiles installed
-5. User data, applications, and FileVault remain intact
+Devices on macOS 26+ can move between management services without a wipe:
+1. In Apple Business or Apple School Manager, assign the device to the new service and set a deadline (more than 1 day, less than 90 days; 30 at most with volume-purchased apps)
+2. The user is prompted to re-enroll; at the deadline a Mac shows a prompt that cannot be dismissed
+3. Requires Automated Device Enrollment (a Mac can also move from ADE to profile-based enrollment). Not for Shared iPad or the built-in management service
 
 **Considerations:**
-- Apps installed by old MDM may be orphaned unless new MDM reassigns them
+- Move Apps & Books tokens to the new service; declarative managed apps are preserved
 - Bootstrap Token must be re-escrowed to new server
 - PSSO registration may need re-triggering
-- All DDM declarations from old MDM are removed
+- The new service can rotate the FileVault recovery key through an escrow configuration

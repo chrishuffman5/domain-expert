@@ -25,19 +25,20 @@ PASS=0
 FAIL=0
 WARN=0
 
-log_pass() { echo "[PASS] $*"; ((PASS++)); }
-log_fail() { echo "[FAIL] $*"; ((FAIL++)); }
-log_warn() { echo "[WARN] $*"; ((WARN++)); }
+log_pass() { echo "[PASS] $*"; PASS=$((PASS + 1)); }
+log_fail() { echo "[FAIL] $*"; FAIL=$((FAIL + 1)); }
+log_warn() { echo "[WARN] $*"; WARN=$((WARN + 1)); }
 log_info() { echo "[INFO] $*"; }
 
 echo "======================================================================"
 echo "  SLES 15 SP5 Feature Health Check"
-echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')  Host: $(hostname)"
+echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')  Host: $(uname -n)"
 echo "======================================================================"
 echo ""
 
 # ── Section 1: Version Verification ─────────────────────────────────────────
 log_info "Checking SLES version..."
+log_info "SP5 general support ended 2024-12-31; LTSS ends 2027-12-31"
 if grep -q "SLES" /etc/os-release 2>/dev/null; then
     VERSION_ID=$(grep ^VERSION_ID /etc/os-release | cut -d= -f2 | tr -d '"')
     if [[ "$VERSION_ID" == "15.5" ]]; then
@@ -51,7 +52,7 @@ fi
 
 KERNEL=$(uname -r)
 log_info "Kernel: $KERNEL"
-if echo "$KERNEL" | grep -qE "^5\.14"; then
+if grep -qE "^5\.14" <<<"$KERNEL"; then
     log_pass "SP5 kernel (5.14.x) confirmed"
 else
     log_warn "Unexpected kernel version: $KERNEL (SP5 base is 5.14.21)"
@@ -61,11 +62,11 @@ fi
 echo ""
 log_info "Checking Podman Netavark networking backend..."
 if command -v podman &>/dev/null; then
-    BACKEND=$(podman info 2>/dev/null | grep networkBackend | awk '{print $2}')
+    BACKEND=$(podman info 2>/dev/null | awk '/networkBackend:/ && !f {print $2; f=1}' || true)
     if [[ "$BACKEND" == "netavark" ]]; then
-        log_pass "Podman network backend: netavark (SP5 default)"
+        log_pass "Podman network backend: netavark (default on new SP5 installations)"
     else
-        log_warn "Podman network backend: ${BACKEND:-unknown} (expected netavark)"
+        log_info "Podman network backend: ${BACKEND:-unknown} (systems upgraded from SP4 keep CNI)"
     fi
     PODMAN_VER=$(podman --version 2>/dev/null | awk '{print $3}')
     log_info "Podman version: ${PODMAN_VER:-unknown}"
@@ -76,7 +77,7 @@ fi
 # ── Section 3: NVMe-oF TCP ──────────────────────────────────────────────────
 echo ""
 log_info "Checking NVMe-oF TCP module..."
-if lsmod | grep -q nvme_tcp 2>/dev/null; then
+if grep -q nvme_tcp < <(lsmod 2>/dev/null); then
     log_pass "nvme_tcp module loaded"
 elif modinfo nvme_tcp &>/dev/null 2>&1; then
     log_warn "nvme_tcp module available but not loaded"
@@ -93,7 +94,7 @@ fi
 # ── Section 4: Systems Management Module ─────────────────────────────────────
 echo ""
 log_info "Checking Systems Management Module..."
-if SUSEConnect --status 2>/dev/null | grep -q "sle-module-systems-management"; then
+if grep -q "sle-module-systems-management" < <(SUSEConnect --status 2>/dev/null); then
     log_pass "Systems Management Module registered"
 else
     log_warn "Systems Management Module not registered"
@@ -104,7 +105,7 @@ if command -v salt-minion &>/dev/null; then
 fi
 
 if command -v ansible &>/dev/null; then
-    log_pass "Ansible installed: $(ansible --version 2>/dev/null | head -1)"
+    log_pass "Ansible installed: $(ansible --version 2>/dev/null | head -1)" || true
 fi
 
 # ── Section 5: RPM Signing Key ───────────────────────────────────────────────
@@ -136,7 +137,7 @@ echo ""
 log_info "Checking Python 3.11 availability..."
 if command -v python3.11 &>/dev/null; then
     log_pass "Python 3.11 installed: $(python3.11 --version 2>/dev/null)"
-elif SUSEConnect --status 2>/dev/null | grep -q "sle-module-python3"; then
+elif grep -q "sle-module-python3" < <(SUSEConnect --status 2>/dev/null); then
     log_info "Python 3 Module registered but python3.11 not installed"
 else
     log_info "Python 3 Module not registered (python3.11 unavailable)"

@@ -140,7 +140,7 @@ HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run         # Startup programs
 | LocalService (S-1-5-19) | Anonymous | Low-privilege, no domain auth needed |
 | NetworkService (S-1-5-20) | Machine account | Needs domain-authenticated network access |
 | gMSA | Domain account | Auto-managed 120-char passwords for farms |
-| dMSA (2025) | Machine-bound domain account | Credential Guard integration, prevents kerberoasting |
+| dMSA (2025) | Machine-bound domain account | Replaces traditional service accounts; secrets tied to the device; works with Credential Guard |
 
 ### svchost.exe Isolation
 
@@ -191,7 +191,7 @@ Application (ReadFile / WriteFile)
 - Journaled, B-tree based. MFT record size: 1 KB.
 - Small files (<~700 bytes) stored resident in MFT record.
 - Transaction log (`$LogFile`) for crash recovery.
-- Limits: max file 256 TB, max volume 256 TB.
+- Limits: max file and volume 8 PB on Server 2019+ with 2 MB clusters; 256 TB on earlier versions.
 - EFS provides per-file transparent encryption using symmetric FEK wrapped with user's RSA key.
 
 ### ReFS Key Facts
@@ -210,14 +210,11 @@ S2D provides hyperconverged software-defined storage using direct-attached disks
 - **Virtual Disk**: provisioned with resiliency (Simple, Mirror, Parity)
 - **Cache tier**: NVMe/SSD auto-assigned as write-back cache
 - **Capacity tier**: HDD or slower SSD
-- Requires Datacenter edition; minimum 2 nodes (mirror), 4 nodes recommended for parity
+- Requires Datacenter edition; 2-16 servers; mirror from 2 nodes, parity from 4
 
 ### NVMe Native I/O (Server 2025)
 
-Server 2025 replaces SCSI emulation with direct NVMe I/O via StorNVMe.sys:
-- Lock-free I/O paths, up to 64,000 queues and 64,000 commands per queue
-- Up to 80% higher IOPS and 45% lower CPU per I/O vs. Server 2022
-- NVMe/TCP extends NVMe over standard TCP/IP for remote block storage (Datacenter only)
+Microsoft announced a native NVMe path for Server 2025 that avoids SCSI translation through StorNVMe.sys. Do not assume it is active on a server; confirm enablement steps and requirements in Microsoft's announcement (https://techcommunity.microsoft.com/blog/windowsservernewsandbestpractices/announcing-native-nvme-in-windows-server-2025-ushering-in-a-new-era-of-storage-p/4477353). Server 2025 has no in-box NVMe over Fabrics initiator; an NVMe-oF initiator (TCP/RDMA) appears in the Windows Server 2028 preview.
 
 ### Volume Shadow Copy Service (VSS)
 
@@ -244,7 +241,7 @@ TCP/IP stack (`tcpip.sys`): dual-stack IPv4/IPv6. HTTP.sys provides kernel-mode 
 | SMB Multichannel | Server 2012 | Multiple network paths simultaneously |
 | SMB Direct (RDMA) | Server 2012 | Zero-copy over RDMA NICs |
 | SMB Encryption | Server 2012 | AES-128-CCM per-share/session |
-| SMB Compression | Server 2022 | LZ4, ZSTD in-transit compression |
+| SMB Compression | Server 2022 | In-transit compression (XPRESS, XPRESS Huffman, LZNT1, PATTERN_V1; LZ4 from 2025) |
 | SMB over QUIC | Server 2022 AE | UDP/443 with TLS 1.3 tunnel |
 | AES-256 encryption | Server 2022 | AES-256-GCM/CCM for SMB |
 
@@ -261,7 +258,7 @@ TCP/IP stack (`tcpip.sys`): dual-stack IPv4/IPv6. HTTP.sys provides kernel-mode 
 
 LSASS hosts authentication packages as DLLs:
 - `kerberos.dll`: Kerberos v5 (primary for domain). TGT lifetime: 10 hours, renewal: 7 days.
-- `msv1_0.dll`: NTLM/NTLMv2 (fallback). NTLMv1 blocked by default in Server 2025.
+- `msv1_0.dll`: NTLM/NTLMv2 (fallback). NTLMv1 removed in Server 2025.
 - `schannel.dll`: TLS/SSL certificate-based authentication.
 - `negotiate.dll`: SPNEGO (negotiates between Kerberos and NTLM).
 

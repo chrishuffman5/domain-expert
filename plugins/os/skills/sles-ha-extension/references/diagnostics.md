@@ -1,6 +1,6 @@
 # HA Extension Diagnostics Reference
 
-Diagnostic procedures for the SUSE Linux Enterprise High Availability Extension on SLES 15+.
+Diagnostic procedures for the SUSE Linux Enterprise High Availability Extension on SLES 15 and 16.
 
 ---
 
@@ -13,7 +13,7 @@ Primary real-time monitoring tool:
 ```bash
 crm_mon -1                  # One-shot output
 crm_mon -r                  # Include inactive/stopped resources
-crm_mon -f                  # Include failed actions
+crm_mon -f                  # Include fail counts
 crm_mon -A                  # Include node attributes
 crm_mon -1 -r -f -A         # Most comprehensive view
 ```
@@ -29,7 +29,7 @@ corosync-quorumtool -s                   # Quorum votes and membership
 crm node list                            # Cluster nodes
 crm resource list                        # All resources
 crm_verify -L -V                         # Verify CIB for errors
-systemctl status corosync pacemaker sbd hawk  # Service status
+systemctl status corosync pacemaker sbd hawk hawk-backend  # Service status
 sbd -d /dev/sdb dump                     # SBD device header
 sbd -d /dev/sdb list                     # SBD node slot status
 ```
@@ -45,30 +45,31 @@ sbd -d /dev/sdb list                     # SBD node slot status
 | `/var/log/pacemaker/pacemaker.log` | PE decisions, resource operations, DC elections |
 | `/var/log/cluster/corosync.log` | Membership events, ring status, token activity |
 | `/var/log/messages` | System syslog with cluster events |
-| `/var/log/hawk/hawk.log` | HAWK web service access and errors |
+
+Hawk2: `journalctl -u hawk -u hawk-backend`. If a log file is absent, use `journalctl -u corosync -u pacemaker`.
 
 ### Log Analysis
 
 ```bash
-# PE transition logs (WHY resources moved)
+# Scheduler transition logs (WHY resources moved)
 grep "pacemaker-schedulerd\|pengine" /var/log/pacemaker/pacemaker.log | tail -50
 
 # Fencing events
 grep -i "fence\|stonith\|sbd" /var/log/pacemaker/pacemaker.log | tail -20
 
 # DC election events
-grep "crmd.*DC\|Elected" /var/log/pacemaker/pacemaker.log | tail -10
+grep "controld.*DC\|Elected" /var/log/pacemaker/pacemaker.log | tail -10
 
 # Resource failures
 grep "ERROR\|error.*rsc_" /var/log/pacemaker/pacemaker.log | tail -30
 ```
 
-### crm_report
+### crm report
 
 Comprehensive cluster diagnostic bundle from all nodes:
 
 ```bash
-crm_report -f "2026-04-07 08:00:00" -t "2026-04-07 10:00:00" /tmp/cluster-report
+crm report -f "2026-04-07 08:00:00" -t "2026-04-07 10:00:00" /tmp/cluster-report
 # Creates tarball with pacemaker.log, corosync.log, CIB snapshot from all nodes
 ```
 
@@ -81,7 +82,7 @@ Requires passwordless SSH between cluster nodes (typically pre-configured for ha
 ### Resource Won't Start
 
 1. Check failure state: `crm_mon -1 -r -f`
-2. Check operation history: `crm resource history <id>`
+2. Check operation history: `crm history resource <id>`
 3. Run resource agent manually:
    ```bash
    OCF_ROOT=/usr/lib/ocf OCF_RESKEY_ip=192.168.1.100 \
@@ -102,7 +103,7 @@ Requires passwordless SSH between cluster nodes (typically pre-configured for ha
 
 ### Split-Brain Investigation
 
-1. Check corosync ring: `corosync-cfgtool -s`
+1. Check corosync links: `corosync-cfgtool -s`
 2. Check quorum: `corosync-quorumtool -s`
 3. Check fencing: did STONITH work? (pacemaker.log)
 4. Only ONE partition should show `partition with quorum`
@@ -112,7 +113,7 @@ Requires passwordless SSH between cluster nodes (typically pre-configured for ha
 
 1. Check what was attempted: `grep "stonith\|fence" pacemaker.log`
 2. Verify STONITH resource running: `crm_mon -1 -r`
-3. Test fence agent: `stonith_admin -I`
+3. List registered fence devices: `stonith_admin -L` (installed agents: `-I`)
 4. For SBD: verify devices: `sbd -d /dev/sdb -d /dev/sdc dump`
 5. For IPMI: test connectivity: `ipmitool -H <bmc-ip> chassis status`
 6. Check watchdog: `ls -l /dev/watchdog`
@@ -139,7 +140,7 @@ crm_mon -1 -r -f
 corosync-quorumtool -s | grep Quorate
 
 # Are all rings/links healthy?
-corosync-cfgtool -s | grep "no faults"
+corosync-cfgtool -s                      # 16: every node "connected"; 15: "no faults"
 
 # Is fencing configured and working?
 crm configure show | grep stonith-enabled

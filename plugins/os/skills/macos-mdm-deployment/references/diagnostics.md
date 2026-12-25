@@ -65,14 +65,11 @@ sudo profiles show -all
 sudo profiles show -type configuration
 sudo profiles show -type enrollment
 
-# Validate a .mobileconfig file before deployment
-sudo profiles validate -path /path/to/profile.mobileconfig
+# Check .mobileconfig XML syntax before deployment (unsigned files)
+plutil -lint /path/to/profile.mobileconfig
 
 # Show effective managed preferences
 sudo defaults read "/Library/Managed Preferences/com.apple.applicationaccess"
-
-# Check if a specific key is managed
-sudo profiles -P
 
 # List profiles (user context)
 profiles -L
@@ -103,7 +100,7 @@ Common errors in `/var/log/install.log` and MDM client log:
 sudo profiles show -type enrollment | grep -i "Topic\|Push"
 # Check MDM console for push cert expiry date
 ```
-**Resolution:** Renew push certificate via ABM or Apple Developer account. Push cert must be renewed annually.
+**Resolution:** Renew the push certificate in the Apple Push Certificates Portal. Push cert must be renewed annually.
 
 ### Clock Skew
 **Symptom:** TLS handshake failures; enrollment profile rejected.
@@ -181,7 +178,7 @@ If Recovery Lock password is lost and MDM access is unavailable:
 ### Verifying DDM Support
 
 ```bash
-# Check macOS version (DDM requires 13+ for basic, 14+ for full)
+# Check macOS version (DDM from 13; declaration support grows with each release)
 sw_vers -productVersion
 
 # Check enrollment profile for DDM capability

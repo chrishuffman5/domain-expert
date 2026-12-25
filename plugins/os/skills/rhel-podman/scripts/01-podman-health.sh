@@ -42,8 +42,8 @@ RUNTIME_PATH=$(podman info --format '{{.Host.OCIRuntime.Path}}' 2>/dev/null || e
 info "OCI Runtime: $RUNTIME ($RUNTIME_PATH)"
 
 case "$RUNTIME" in
-  crun) pass "Using crun (recommended for RHEL 9+)" ;;
-  runc) info "Using runc (default for RHEL 8)" ;;
+  crun) pass "Using crun (default on RHEL 9 and 10)" ;;
+  runc) info "Using runc (RHEL 8 default; deprecated on 9, not shipped on 10)" ;;
   *)    warn "Unknown OCI runtime: $RUNTIME" ;;
 esac
 
@@ -97,7 +97,7 @@ if [[ -f "$REG_FILE" ]]; then
   SEARCH=$(grep 'unqualified-search-registries' "$REG_FILE" 2>/dev/null || echo "not set")
   info "Unqualified search: $SEARCH"
 else
-  warn "No system registries.conf at $REG_FILE"
+  info "No $REG_FILE (Podman 6 keeps vendor defaults under /usr/share/containers)"
 fi
 
 [[ -f "$USER_REG" ]] && info "User registries.conf present: $USER_REG"
@@ -106,7 +106,11 @@ POLICY="/etc/containers/policy.json"
 if [[ -f "$POLICY" ]]; then
   pass "Image policy.json present: $POLICY"
 else
-  warn "No policy.json -- signature verification may not be configured"
+  if [[ -f /usr/share/containers/policy.json ]]; then
+    info "Vendor default policy: /usr/share/containers/policy.json"
+  else
+    warn "No policy.json -- signature verification may not be configured"
+  fi
 fi
 
 # -- 4. System Info -----------------------------------------------------------
@@ -122,7 +126,7 @@ header "CGROUP DETECTION"
 CGROUP_TYPE=$(stat -fc %T /sys/fs/cgroup/ 2>/dev/null || echo "unknown")
 case "$CGROUP_TYPE" in
   cgroup2fs) pass "cgroup v2 active (full resource control available)" ;;
-  tmpfs)     warn "cgroup v1 active -- rootless resource limits not available" ;;
+  tmpfs)     warn "cgroup v1 active -- no rootless resource limits; Podman 6 (RHEL 10.3) requires v2" ;;
   *)         warn "Could not determine cgroup version: $CGROUP_TYPE" ;;
 esac
 

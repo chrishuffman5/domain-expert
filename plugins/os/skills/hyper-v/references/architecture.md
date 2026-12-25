@@ -60,7 +60,7 @@ Enlightenments are guest OS modifications that allow the OS to cooperate with th
 - **Direct flip**: Memory map changes without full TLB shootdown
 - **APIC enlightenment**: Eliminates emulated APIC MSR exits
 
-Windows Server 2016+ guests are deeply enlightened. Linux guests (RHEL, Ubuntu, SUSE) have mature LIS/upstream drivers since kernel 3.4+.
+Windows Server 2016+ guests are deeply enlightened. Current Linux distributions include the upstream Hyper-V drivers.
 
 ---
 
@@ -79,22 +79,24 @@ Windows Server 2016+ guests are deeply enlightened. Linux guests (RHEL, Ubuntu, 
 
 - **Firmware**: UEFI (Unified Extensible Firmware Interface)
 - **Boot devices**: SCSI (synthetic, VMBus-connected; faster than emulated IDE)
-- **Secure Boot**: Supported and enabled by default (templates: Windows, MicrosoftUEFI, OpenSourceShielded)
-- **vTPM**: Supported (software TPM 2.0 backed by Host Guardian Service)
+- **Secure Boot**: Supported and enabled by default (templates: Microsoft Windows, Microsoft UEFI Certificate Authority, Open Source Shielded VM)
+- **vTPM**: Supported (virtual TPM 2.0; key protector from the local host or from HGS)
 - **Network boot**: PXE via synthetic NIC (no legacy NIC required)
-- **Hot-add**: vNIC and VHDX hot-add supported (2016+)
+- **Hot-add**: vNIC hot add/remove (Gen2 only); VHDX hot-add on SCSI
 - **Use cases**: All new VMs on supported guest OS (Windows Server 2012+, Windows 8+, modern Linux)
 
 ### VM Configuration Versions
 
 Configuration version controls the format of VM config files and determines which features are available. It is separate from generation.
 
-| Windows Server | Config Version | Key New Features |
+| Windows Server | Default version | Supported versions |
 |---|---|---|
-| 2016 | 8.0 | Production checkpoints, hot-add NIC, nested virt |
-| 2019 | 9.0 | Hot-resize memory/CPU (Gen2), RDMA improvements |
-| 2022 | 10.0 | vTPM for Linux, AMD nested virt, enhanced networking |
-| 2025 | 12.0 | GPU-P live migration, 2048 vCPU, 240 TB RAM |
+| 2016 | 8.0 | 5.0, 6.2, 7.0, 7.1, 8.0 |
+| 2019 | 9.0 | 5.0 to 9.0 |
+| 2022 | 10.0 | 8.0 to 10.0 |
+| 2025 | 12.0 | 8.0 to 12.0 |
+
+Minimum version for features: nested virtualization 8.0 (Intel), 9.3 (AMD); dynamic processor compatibility 10.0; GPU partitioning 12.0. Check a host with `Get-VMHostSupportedVersion`. VMs below 8.0 must be upgraded before they start on a 2022 or 2025 host.
 
 Upgrading configuration version is **irreversible** -- the VM cannot be moved back to an older host after upgrade:
 ```powershell
@@ -134,16 +136,14 @@ Non-Uniform Memory Access affects performance when a VM's vCPUs span multiple ph
 
 ```powershell
 Get-VMHostNumaNode
-Get-VMNumaTopology -VMName "MyVM"
+Get-VMHostNumaNodeStatus
 (Get-VMHost).NumaSpanningEnabled
 Set-VMProcessor -VMName "BigVM" -MaximumCountPerNumaNode 16 -MaximumCountPerNumaSocket 32
 ```
 
 ### Memory Hot-Add
 
-Gen2 VMs with Dynamic Memory can receive memory additions without restart. The guest OS must support memory hot-add (Windows Server 2016+, modern Linux kernels).
-
-Static memory VMs require a restart to change allocation.
+Windows Server 2016+ hosts resize memory of running Gen1 and Gen2 VMs, static or dynamic, when the guest supports it (Windows Server 2016 / Windows 10 or later, or a Linux guest listed with the feature). A VM with a hypervisor running inside it cannot be resized while running.
 
 ### Smart Paging
 
@@ -169,14 +169,13 @@ New-VMSwitch -Name "Private-Switch" -SwitchType Private
 
 ### Switch Embedded Teaming (SET)
 
-SET replaces legacy NIC teaming (LBFO) for Hyper-V environments. LBFO cannot be used with RDMA or SR-IOV.
+SET replaces LBFO NIC teaming for Hyper-V. From Windows Server 2022 a Hyper-V vSwitch cannot bind to an LBFO team.
 
 - Integrated into the Hyper-V virtual switch (no separate team NIC)
 - Supports 1-8 physical NICs in the team
 - Supports RDMA on team members (unlike LBFO + vSwitch)
 - Supports SR-IOV on team members
-- Load balancing: Hyper-V port mode (hashes by VM source MAC/IP)
-- **Limitation**: Only Hyper-V port load distribution mode (no dynamic/LACP)
+- Switch-independent only (no LACP or static teaming on the switch)
 
 ```powershell
 New-VMSwitch -Name "SET-Switch" -NetAdapterName "NIC1","NIC2" `
@@ -263,19 +262,20 @@ Allows VMs to connect directly to FC SANs through host HBAs using N_Port ID Virt
 | **Data Exchange (KVP)** | Key-Value Pair exchange between host and guest |
 | **Heartbeat** | Periodic liveness signal from guest to host |
 | **VSS** | Coordinate VSS backups from host; quiesce guest I/O |
-| **Guest Services** | PowerShell Direct file copy; Copy-VMFile cmdlet |
+| **Guest Service Interface** | Host-to-guest file copy (`Copy-VMFile`); off by default |
+| **PowerShell Direct** | PowerShell session over VMBus (Windows guests) |
 | **Dynamic Memory** | Balloon driver for DM operations |
 
 ### Windows IS Delivery (2016+)
 
-Integration Services for Windows guests are delivered via Windows Update. IS updates no longer require VM downtime. Verify IS level: `Get-VMIntegrationService -VMName "VM1"`
+On 2016+ hosts, Integration Services for Windows guests are delivered via Windows Update. List service state with `Get-VMIntegrationService -VMName "VM1"`; read the version inside a Windows guest from `HKLM\Software\Microsoft\Virtual Machine\Auto` (`IntegrationServicesVersion`).
 
 ### Linux Integration Services
 
-Enlightenment drivers in the mainline Linux kernel since 3.4+:
+Linux Integration Services drivers in the upstream kernel:
 - `hv_vmbus` -- VMBus transport driver
 - `hv_storvsc` -- Synthetic SCSI storage controller
 - `hv_netvsc` -- Synthetic network adapter
 - `hv_utils` -- Heartbeat, time sync, KVP, OS shutdown
 
-RHEL 7+, Ubuntu 16.04+, SUSE 12+ include them out of the box. For older distributions, install the LIS download package from Microsoft.
+Current distributions ship them. Some older distribution kernels need the downloadable LIS package; check the Microsoft support matrix per distribution.

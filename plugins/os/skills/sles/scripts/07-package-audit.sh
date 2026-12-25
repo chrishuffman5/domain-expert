@@ -6,7 +6,7 @@
 #           packages, orphaned RPMs, repository health, and GPG key
 #           validation.
 # Version : 1.0.0
-# Targets : SLES 15 SP5+
+# Targets : SLES 15 SP5+ and 16.x
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -38,13 +38,13 @@ echo "$SEP"
 section "SECTION 1 - Pending Security Patches"
 
 if command -v zypper &>/dev/null; then
-    sec_patches=$(zypper patches --category security 2>/dev/null | grep -c "Needed" || echo "0")
+    sec_patches=$(zypper patches --category security 2>/dev/null | grep -ciE '\|[[:space:]]*needed[[:space:]]*\|' || true)
     echo "  Pending security patches: $sec_patches"
     if [[ "$sec_patches" -gt 0 ]]; then
         echo ""
         echo "  [WARN] Security patches pending -- apply with: zypper patch --category security"
         echo ""
-        zypper patches --category security 2>/dev/null | grep "Needed" | head -20 | sed 's/^/    /'
+        zypper patches --category security 2>/dev/null | grep -iE '\|[[:space:]]*needed[[:space:]]*\|' | head -20 | sed 's/^/    /' || true
     else
         echo "  [OK]   No pending security patches"
     fi
@@ -55,16 +55,16 @@ fi
 # ── Section 2: Pending Recommended Patches ──────────────────────────────────
 section "SECTION 2 - Pending Recommended Patches"
 
-rec_patches=$(zypper patches --category recommended 2>/dev/null | grep -c "Needed" || echo "0")
+rec_patches=$(zypper patches --category recommended 2>/dev/null | grep -ciE '\|[[:space:]]*needed[[:space:]]*\|' || true)
 echo "  Pending recommended patches: $rec_patches"
 if [[ "$rec_patches" -gt 0 ]]; then
-    zypper patches --category recommended 2>/dev/null | grep "Needed" | head -10 | sed 's/^/    /'
+    zypper patches --category recommended 2>/dev/null | grep -iE '\|[[:space:]]*needed[[:space:]]*\|' | head -10 | sed 's/^/    /' || true
 fi
 
 # ── Section 3: Package Locks ────────────────────────────────────────────────
 section "SECTION 3 - Package Locks"
 
-locks=$(zypper locks 2>/dev/null)
+locks=$(zypper locks 2>/dev/null || true)
 if [[ -n "$locks" && ! "$locks" =~ "no locks" ]]; then
     echo "$locks" | sed 's/^/  /'
 else
@@ -75,10 +75,10 @@ fi
 section "SECTION 4 - Orphaned Packages"
 
 echo "  Packages not provided by any enabled repository:"
-orphans=$(zypper packages --orphaned 2>/dev/null | grep -c "^i" || echo "0")
+orphans=$(zypper packages --orphaned 2>/dev/null | grep -c "^i" || true)
 echo "  Orphaned package count: $orphans"
 if [[ "$orphans" -gt 0 ]]; then
-    zypper packages --orphaned 2>/dev/null | grep "^i" | head -20 | sed 's/^/    /'
+    zypper packages --orphaned 2>/dev/null | grep "^i" | head -20 | sed 's/^/    /' || true
     echo ""
     echo "  [INFO] Orphaned packages may be from removed repos or manual installs"
 fi
@@ -111,7 +111,13 @@ echo "  Reboot required:"
 if [ -f /run/reboot-needed ]; then
     echo "    YES -- /run/reboot-needed exists"
 else
-    zypper needs-rebooting 2>/dev/null && echo "    YES" || echo "    NO"
+    rc=0
+    zypper needs-rebooting >/dev/null 2>&1 || rc=$?
+    case "$rc" in
+        0)   echo "    NO" ;;
+        102) echo "    YES (zypper)" ;;
+        *)   echo "    Unable to determine (zypper exit $rc)" ;;
+    esac
 fi
 
 # ── Section 8: Recent Package Transactions ──────────────────────────────────

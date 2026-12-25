@@ -6,7 +6,7 @@
 #           initramfs files, and test regeneration readiness.
 # Version : 26.1.0
 # Targets : Ubuntu 26.04 LTS (Resolute Raccoon)
-# Safety  : Read-only unless run as root (regeneration test modifies /boot).
+# Safety  : Read-only. Does not rebuild any image.
 #
 # Sections:
 #   1. Ubuntu Version
@@ -14,19 +14,20 @@
 #   3. Initramfs Files
 #   4. Dracut Module Inventory
 #   5. Custom Dracut Config
-#   6. Regeneration Test
+#   6. dracut Host Cmdline
 #   7. Boot Cmdline
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 PASS=0; WARN=0; FAIL=0
 result() {
     local s=$1 m=$2
     printf "%-10s %s\n" "[$s]" "$m"
     case $s in
-        PASS) ((PASS++)) ;;
-        WARN) ((WARN++)) ;;
-        FAIL) ((FAIL++)) ;;
+        PASS) PASS=$((PASS+1)) ;;
+        WARN) WARN=$((WARN+1)) ;;
+        FAIL) FAIL=$((FAIL+1)) ;;
     esac
 }
 
@@ -38,6 +39,8 @@ echo ""
 echo "--- Ubuntu Version ---"
 if grep -q "26.04" /etc/os-release 2>/dev/null; then
     result PASS "Ubuntu 26.04 detected -- dracut is the default initramfs generator"
+elif grep -q "26.10" /etc/os-release 2>/dev/null; then
+    result PASS "Ubuntu 26.10 detected -- dracut is the default initramfs generator"
 elif grep -q "24.04" /etc/os-release 2>/dev/null; then
     result WARN "Ubuntu 24.04 -- dracut may be manually installed; initramfs-tools is default"
 else
@@ -58,7 +61,7 @@ else
     result FAIL "dracut not found -- not installed or not in PATH"
 fi
 
-if dpkg -l initramfs-tools 2>/dev/null | grep -q "^ii"; then
+if dpkg -l initramfs-tools 2>/dev/null | grep "^ii" >/dev/null; then
     INITRAMFS_VER=$(dpkg -l initramfs-tools | awk '/^ii/{print $3}')
     result WARN "initramfs-tools also installed ($INITRAMFS_VER) -- may conflict with dracut"
 else
@@ -69,20 +72,14 @@ fi
 echo ""
 echo "--- Initramfs Files ---"
 KERNEL=$(uname -r)
-DRACUT_IMG="/boot/initramfs-${KERNEL}.img"
 INITRD_IMG="/boot/initrd.img-${KERNEL}"
 
-if [[ -f "$DRACUT_IMG" ]]; then
-    DRACUT_SIZE=$(du -sh "$DRACUT_IMG" | cut -f1)
-    DRACUT_MTIME=$(stat -c "%y" "$DRACUT_IMG" | cut -d. -f1)
-    result PASS "Dracut initramfs present: $DRACUT_IMG ($DRACUT_SIZE, modified: $DRACUT_MTIME)"
-else
-    result WARN "Dracut initramfs not found at $DRACUT_IMG"
-fi
-
 if [[ -f "$INITRD_IMG" ]]; then
-    INITRD_SIZE=$(du -sh "$INITRD_IMG" | cut -f1)
-    result WARN "Legacy initrd present: $INITRD_IMG ($INITRD_SIZE) -- verify dracut is managing boot"
+    INITRD_SIZE=$(du -shL "$INITRD_IMG" | cut -f1)
+    INITRD_MTIME=$(stat -L -c "%y" "$INITRD_IMG" | cut -d. -f1)
+    result PASS "Initramfs present: $INITRD_IMG ($INITRD_SIZE, modified: $INITRD_MTIME)"
+else
+    result WARN "No initramfs at $INITRD_IMG (containers have none)"
 fi
 
 # -- 4. Module inventory ---------------------------------------------------
@@ -94,7 +91,7 @@ if $DRACUT_INSTALLED; then
     echo "       Total modules available: $MODULE_COUNT"
 
     for mod in network dm crypt kernel-modules systemd; do
-        if echo "$MODULE_LIST" | grep -q "^${mod}$"; then
+        if grep -q "^${mod}$" <<<"$MODULE_LIST"; then
             result PASS "Module available: $mod"
         else
             result WARN "Module not found: $mod"
@@ -116,10 +113,10 @@ fi
 
 # -- 6. Regeneration test --------------------------------------------------
 echo ""
-echo "--- Regeneration Test ---"
+echo "--- Kernel Cmdline Required by the Host (dracut) ---"
 if $DRACUT_INSTALLED; then
-    if dracut --no-hostonly --print-cmdline 2>/dev/null | head -3; then
-        result PASS "dracut dry-run successful (--print-cmdline)"
+    if dracut --print-cmdline 2>/dev/null; then
+        result PASS "dracut --print-cmdline ran (read-only; nothing rebuilt)"
     else
         result WARN "dracut dry-run produced no output -- run 'dracut --force' manually"
     fi
@@ -132,7 +129,7 @@ echo ""
 echo "--- Current Boot Cmdline ---"
 CMDLINE=$(cat /proc/cmdline)
 echo "       $CMDLINE"
-if echo "$CMDLINE" | grep -q "rd\."; then
+if grep -q "rd\." <<<"$CMDLINE"; then
     result PASS "dracut rd.* options detected in cmdline"
 else
     echo "       No rd.* options (normal for default boot)"
@@ -145,4 +142,4 @@ echo "Key commands:"
 echo "  dracut --force                    # regenerate for current kernel"
 echo "  dracut --regenerate-all --force   # regenerate for all kernels"
 echo "  dracut --list-modules             # list available modules"
-echo "  lsinitrd /boot/initramfs-\$(uname -r).img | head -30"
+echo "  lsinitrd /boot/initrd.img-\$(uname -r) | head -30"

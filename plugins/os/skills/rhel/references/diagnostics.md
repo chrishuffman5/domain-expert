@@ -35,10 +35,10 @@ journalctl --verify                      # verify integrity
 ## 2. sosreport / sos collect
 
 ```bash
-# RHEL 8
+# Legacy RHEL 8 alias
 sosreport --batch --case-id 12345678
 
-# RHEL 9/10
+# Current syntax (also RHEL 8.1+)
 sos report --batch --case-id 12345678
 sos report -o kernel,networking,selinux  # specific plugins
 sos report --list-plugins                # available plugins
@@ -199,7 +199,7 @@ curl -v https://example.com            # HTTP verbose
 dig example.com                        # basic query
 dig @8.8.8.8 example.com A            # specific server
 dig +trace example.com                # full resolution path
-resolvectl status                      # systemd-resolved (RHEL 9+)
+resolvectl status                      # only if systemd-resolved is in use (not the default)
 ```
 
 ### Firewalld Diagnostics
@@ -331,12 +331,12 @@ faillock --user username             # lockout status
 openssl s_client -connect host:443
 openssl x509 -in cert.pem -dates -noout
 update-crypto-policies --show
-fips-mode-setup --check
+cat /proc/sys/crypto/fips_enabled       # fips-mode-setup --check exists only on RHEL 8/9
 ```
 
 ---
 
-## 10. Red Hat Insights
+## 10. Red Hat Insights (now Red Hat Lightspeed)
 
 ```bash
 insights-client --register
@@ -356,7 +356,7 @@ oscap xccdf eval \
   --profile xccdf_org.ssgproject.content_profile_cis \
   --results /tmp/scan-results.xml \
   --report /tmp/scan-report.html \
-  /usr/share/xml/scap/ssg/content/ssg-rhel9-ds.xml
+  /usr/share/xml/scap/ssg/content/ssg-rhel9-ds.xml   # match the major: rhel8, rhel9, rhel10
 ```
 
 ---

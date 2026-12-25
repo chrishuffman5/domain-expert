@@ -11,7 +11,7 @@ Hyper-V has no PQC settings of its own. Every protected channel it uses is provi
 | Live migration over TCP (6600) | Kerberos/CredSSP authentication; Microsoft: "live migration traffic isn't encrypted" | Plaintext on the wire unless wrapped (SMB encryption, IPsec, isolated network) | High: isolate first |
 | Live migration / storage migration over SMB (445) | SMB 3 signing/encryption, AES keys from Kerberos session | Symmetric (not Shor-exposed); depends on Kerberos auth path | Medium |
 | Hyper-V Replica, certificate mode (HTTPS 443) | TLS via the host OS stack, RSA/ECDSA certs | Harvest-now-decrypt-later (HNDL) of replicated disks | Urgent for cross-site replica |
-| Hyper-V Replica, Kerberos mode (HTTP 8080) | Kerberos auth; Microsoft: with Kerberos-based authentication "traffic isn't encrypted" | Plaintext unless IPsec/VPN | High |
+| Hyper-V Replica, Kerberos mode (HTTP 80) | Kerberos auth; Microsoft: with Kerberos-based authentication "traffic isn't encrypted" | Plaintext unless IPsec/VPN | High |
 | Shielded VMs / Host Guardian Service | HGS attestation over HTTP(S); key protector wraps VM transport keys with guardian certificates (RSA) [UNVERIFIED for exact algorithms]; vTPM + BitLocker in guest | Key protector and HGS signing keys: forgery/decryption later; long-lived guardian keys | Plan now |
 | Remote management (vmms 2179 / WinRM / WAC) | Kerberos, WinRM HTTPS via Schannel | HNDL for HTTPS paths | Medium |
 | Guest OS TLS/SSH | Guest's own stack | Per guest | Per guest |

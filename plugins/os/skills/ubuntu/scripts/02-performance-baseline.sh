@@ -14,7 +14,8 @@
 #   3. Disk Utilization
 #   4. Network Connections
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 
@@ -40,8 +41,9 @@ echo "  Top 10 memory-consuming processes:"
 ps aux --sort=-%mem | head -11 | awk 'NR==1{print "  "$0} NR>1{print "    "$0}'
 echo ""
 echo "  OOM score adjustments (high values = first to kill):"
-for pid in $(ls /proc | grep -E '^[0-9]+$' | head -20); do
-    score=$(cat /proc/$pid/oom_score 2>/dev/null || continue)
+for dir in $(printf '%s\n' /proc/[0-9]* | head -20); do
+    pid=${dir#/proc/}
+    score=$(cat "$dir/oom_score" 2>/dev/null) || continue
     comm=$(cat /proc/$pid/comm 2>/dev/null || echo "?")
     [[ $score -gt 100 ]] && echo "    PID=$pid comm=$comm oom_score=$score"
 done || true

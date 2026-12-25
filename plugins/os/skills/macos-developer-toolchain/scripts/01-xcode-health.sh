@@ -2,7 +2,7 @@
 # ============================================================================
 # macOS Developer Toolchain - Xcode Health Check
 #
-# Version : 1.0.0
+# Version : 1.1.0
 # Targets : macOS 14+ with Xcode 15 or later
 # Safety  : Read-only. No modifications to system configuration.
 #
@@ -43,6 +43,11 @@ else
   warn "Xcode license may not be accepted -- run: sudo xcodebuild -license accept"
 fi
 
+HOST_MACOS=$(sw_vers -productVersion 2>/dev/null || echo "unknown")
+info "Host macOS: $HOST_MACOS ($(uname -m))"
+info "Xcode 27.x needs macOS 26.6+ on Apple silicon; Xcode 26.x is not supported on macOS 27"
+info "App Store uploads need Xcode 26 or later (checked 2026-12-25)"
+
 # -- 2. Xcode Installations -----------------------------------------------------
 header "XCODE INSTALLATIONS"
 
@@ -67,8 +72,11 @@ if [[ -n "$SPOTLIGHT_XCODES" ]]; then
 fi
 
 if command -v xcodebuild &>/dev/null; then
-  ACTIVE_XCODE=$(xcodebuild -version 2>/dev/null | head -1)
-  pass "Active Xcode: $ACTIVE_XCODE"
+  if ACTIVE_XCODE=$(xcodebuild -version 2>/dev/null); then
+    pass "Active Xcode: ${ACTIVE_XCODE%%$'\n'*}"
+  else
+    warn "xcodebuild cannot run (CLT only, or license not accepted)"
+  fi
 else
   fail "xcodebuild not available -- Xcode or CLT not installed"
 fi
@@ -77,7 +85,7 @@ fi
 header "COMMAND LINE TOOLS"
 
 CLT_PKG="com.apple.pkg.CLTools_Executables"
-CLT_VERSION=$(pkgutil --pkg-info="$CLT_PKG" 2>/dev/null | awk '/version:/ {print $2}')
+CLT_VERSION=$(pkgutil --pkg-info="$CLT_PKG" 2>/dev/null | awk '/version:/ {print $2}' || true)
 
 if [[ -n "$CLT_VERSION" ]]; then
   pass "CLT installed -- version: $CLT_VERSION"
@@ -129,7 +137,7 @@ header "AVAILABLE SDKS"
 if command -v xcodebuild &>/dev/null; then
   xcodebuild -showsdks 2>/dev/null | grep -E '^\s+' | while read -r line; do
     info "$line"
-  done
+  done || warn "Could not list SDKs (needs full Xcode)"
 else
   warn "xcodebuild not available -- cannot list SDKs"
 fi
@@ -144,13 +152,13 @@ info "Active macOS SDK version: $MACOS_SDK_VER"
 header "SIMULATOR INVENTORY"
 
 if xcrun simctl list runtimes &>/dev/null 2>&1; then
-  RUNTIME_COUNT=$(xcrun simctl list runtimes 2>/dev/null | grep -c "iOS\|macOS\|watchOS\|tvOS\|visionOS" || echo "0")
+  RUNTIME_COUNT=$(xcrun simctl list runtimes 2>/dev/null | grep -cE "^(iOS|watchOS|tvOS|visionOS) " || true)
   info "Installed simulator runtimes: $RUNTIME_COUNT"
   xcrun simctl list runtimes 2>/dev/null | grep -v "^==" | grep -v "^$" | while read -r line; do
     info "  $line"
-  done
+  done || true
 
-  BOOTED=$(xcrun simctl list devices 2>/dev/null | grep "Booted" | wc -l | tr -d ' ')
+  BOOTED=$(xcrun simctl list devices 2>/dev/null | grep -c "Booted" || true)
   if [[ "$BOOTED" -gt 0 ]]; then
     warn "$BOOTED simulator(s) currently booted"
   else

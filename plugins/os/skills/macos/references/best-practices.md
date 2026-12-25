@@ -1,6 +1,6 @@
 # macOS Best Practices Reference
 
-Cross-version coverage: macOS 14 Sonoma through macOS 26 Tahoe.
+Cross-version coverage: macOS 14 Sonoma through macOS 27 Golden Gate.
 
 ---
 
@@ -19,7 +19,7 @@ fdesetup list                         # List enabled users
 ### Gatekeeper (Application Trust)
 ```bash
 spctl --status                        # Check Gatekeeper status
-sudo spctl --master-enable            # Enable Gatekeeper
+sudo spctl --global-enable            # Enable Gatekeeper
 spctl --assess --type exec /Applications/App.app
 ```
 
@@ -120,7 +120,6 @@ brew bundle cleanup --file=~/Brewfile --force  # Remove extras
 
 Sample Brewfile:
 ```ruby
-tap "homebrew/bundle"
 brew "git"
 brew "wget"
 brew "jq"
@@ -135,7 +134,8 @@ mas "Xcode", id: 497799835
 ### Backup Format Evolution
 - **Pre-Ventura**: HFS+ sparse bundles on network, directory-based on local
 - **Ventura+**: APFS sparse bundles for all destinations
-- **Sequoia+**: AFP deprecated; SMB required for network destinations
+- **Sequoia**: AFP deprecated; use SMB
+- **Golden Gate 27+**: AFP not supported, including network Time Machine over AFP
 
 ### tmutil Commands
 ```bash
@@ -212,19 +212,16 @@ softwareupdate --list                       # Available updates
 softwareupdate --install --all              # Install all
 softwareupdate --install --all --restart    # Install and restart
 softwareupdate --download --all             # Download only
-softwareupdate --ignore "Update Name"       # Ignore update
-softwareupdate --reset-ignored              # Clear ignores
 ```
 
 ### MDM-Managed Updates
-- **Sonoma (14)+**: DDM software update declarations (preferred)
-- **Earlier versions**: Legacy MDM commands `ScheduleOSUpdate`
-- DDM specifies `targetOSVersion`, `targetLocalDateTime`, enforcement deadlines
-- macOS 26 Tahoe removes legacy `SoftwareUpdateSettings` profile -- DDM only
+- **Sonoma (14)+**: DDM declaration `softwareupdate.enforcement.specific` (`TargetOSVersion`, `TargetLocalDateTime`); `softwareupdate.settings` from 15
+- **Earlier versions**: legacy MDM commands such as `ScheduleOSUpdate`
+- Legacy commands, `com.apple.SoftwareUpdate` profiles and deferral restrictions are deprecated in 26 and do not function on 27
 
 ### OS Upgrade vs Security Updates
 - Major upgrades (14 to 15) require explicit user action or MDM enforcement
-- Security Response updates (RSR): rapid patches applied in minutes
+- Background Security Improvements (formerly Rapid Security Responses): small security patches between updates
 - `softwareupdate --list-full-installers`: list full macOS installers
 
 ---
@@ -255,7 +252,7 @@ tccutil reset Microphone com.bundle.id      # Reset for specific app
 
 ### Login Items and Background Tasks
 ```bash
-sfltool dump                                # Service management database
+sudo sfltool dumpbtm                        # Background task management database
 # System Settings > General > Login Items & Extensions
 ```
 
@@ -317,4 +314,4 @@ xcrun --show-sdk-path               # Current SDK path
 
 ---
 
-*Coverage: macOS 14 Sonoma, 15 Sequoia, 26 Tahoe. Commands are consistent across these versions unless noted.*
+*Coverage: macOS 14 Sonoma, 15 Sequoia, 26 Tahoe, 27 Golden Gate. Commands are consistent across these versions unless noted.*

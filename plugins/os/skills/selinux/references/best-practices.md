@@ -97,8 +97,8 @@ Booleans are the preferred first-line mechanism for adjusting SELinux policy. Al
 getsebool -a
 semanage boolean -l
 
-# Find booleans changed from default
-semanage boolean -l | awk '$3 != $4'
+# Locally changed booleans
+semanage boolean -l -C
 
 # Search for booleans by service
 semanage boolean -l | grep httpd
@@ -160,6 +160,8 @@ semanage boolean -m --on httpd_can_network_connect
 | `virt_use_nfs` | Allow VMs to use NFS storage |
 | `virt_use_samba` | Allow VMs to use Samba storage |
 | `container_manage_cgroup` | Allow containers to manage cgroups |
+| `container_use_devices` | Allow containers to use host devices |
+| `container_connect_any` | Allow containers to connect to any port |
 
 **NFS / CIFS**:
 
@@ -188,6 +190,8 @@ Decision order (prefer the simplest fix):
 - `.pp` -- Compiled Policy Package (binary, loaded by semodule)
 
 ### Writing a .te File
+
+Uses reference policy macros, so build it with the `selinux-policy-devel` Makefile.
 
 ```
 # mypolicy.te
@@ -221,11 +225,13 @@ allow myapp_t myapp_data_t:dir { read open search getattr };
 ### Compiling and Installing
 
 ```bash
-# Compile .te to .mod
-checkmodule -M -m -o mypolicy.mod mypolicy.te
+# Policy that uses macros (policy_module, domain_type, gen_context)
+dnf install selinux-policy-devel
+make -f /usr/share/selinux/devel/Makefile mypolicy.pp
 
-# Package into .pp
-semodule_package -o mypolicy.pp -m mypolicy.mod -f mypolicy.fc
+# Plain module without macros (for example audit2allow -m output)
+checkmodule -M -m -o mypolicy.mod mypolicy.te
+semodule_package -o mypolicy.pp -m mypolicy.mod
 
 # Install
 semodule -i mypolicy.pp
@@ -233,6 +239,8 @@ semodule -i mypolicy.pp
 # Apply file contexts
 restorecon -Rv /usr/bin/myapp /var/log/myapp /var/lib/myapp
 ```
+
+`sepolicy generate` creates a starting `.te`, `.fc`, `.if` and build script for a new application (`selinux-policy-devel`).
 
 ### The audit2allow Workflow
 
@@ -267,7 +275,7 @@ WARNING: `audit2allow` generates minimal allow rules. Always review before insta
 ```bash
 # List installed modules
 semodule -l
-semodule -lfull    # Include priorities and disabled status
+semodule -lfull    # All modules: priority, name, language (pp/cil), disabled
 
 # Install module
 semodule -i mypolicy.pp
@@ -288,7 +296,7 @@ semodule -e mypolicy
 semodule -B
 ```
 
-Module priorities: 100 (base), 200 (contrib), 300 (local), 400 (custom overrides).
+Module priorities (1-999, highest wins): 100 distro policy, 200 packaged add-on modules, 400 default for `semodule -i`.
 
 ---
 
@@ -347,6 +355,8 @@ semodule -i mycontainer_policy.cil /usr/share/udica/templates/*.cil
 # Run the container with the custom label
 podman run --security-opt label=type:mycontainer_policy.process ...
 ```
+
+Quadlet equivalent: `SecurityLabelType=mycontainer_policy.process` (also `SecurityLabelNested=`, `SecurityLabelDisable=`). `udica confined_user ...` also generates custom confined SELinux users.
 
 `udica` examines port bindings, volume mounts, and capabilities to produce a least-privilege CIL policy.
 

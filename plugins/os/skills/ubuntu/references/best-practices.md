@@ -13,7 +13,8 @@ USG is the Canonical-maintained CIS benchmark implementation, available via Ubun
 
 ```bash
 # Install (requires Ubuntu Pro)
-sudo apt install ubuntu-security-guide
+sudo pro enable usg
+sudo apt install usg
 
 # Run CIS Level 1 audit (non-destructive)
 sudo usg audit cis_level1_server
@@ -21,13 +22,13 @@ sudo usg audit cis_level1_server
 # Apply CIS Level 1 hardening
 sudo usg fix cis_level1_server
 
-# Generate HTML compliance report
-sudo usg audit cis_level1_server --html-file /tmp/cis-report.html
+# Audit writes an HTML report; customize rules with a tailoring file
+sudo usg generate-tailoring cis_level1_server tailor.xml
+sudo usg audit --tailoring-file tailor.xml
 
-# Available profiles
-usg list-profiles
-# cis_level1_server, cis_level2_server, cis_level1_workstation, cis_level2_workstation
-# stig (DISA STIG, Ubuntu Pro only)
+# Profiles: cis_level1_server, cis_level2_server, cis_level1_workstation,
+# cis_level2_workstation, disa_stig
+# Published for 20.04, 22.04 and 24.04; 26.04 CIS/STIG are planned
 ```
 
 ### Password Quality (pam_pwquality)
@@ -132,8 +133,8 @@ cat /var/run/reboot-required 2>/dev/null && echo "REBOOT REQUIRED"
 ### HWE Kernel Stack
 
 ```bash
-# Install HWE kernel
-sudo apt install --install-recommends linux-generic-hwe-22.04
+# Install HWE kernel (match your release)
+sudo apt install --install-recommends linux-generic-hwe-$(. /etc/os-release; echo "$VERSION_ID")
 
 # List installed kernels
 dpkg -l linux-image-* | grep ^ii
@@ -149,7 +150,7 @@ do-release-upgrade -c              # check availability
 sudo do-release-upgrade            # run upgrade (interactive)
 ```
 
-Requires 2+ hours and active monitoring. Handles kernel, package migration, and config prompts.
+One LTS step at a time (20.04 -> 22.04 -> 24.04 -> 26.04); the upgrade to a new LTS is offered after its first point release. Plan a maintenance window and watch the config prompts.
 
 ---
 
@@ -188,7 +189,7 @@ grep '\[UFW BLOCK\]' /var/log/ufw.log | awk '{print $12}' | sort | uniq -c | sor
 
 ### UFW Backend
 
-Ubuntu 22.04+ uses nftables backend. Check: `cat /etc/default/ufw | grep IPTABLES_BACKEND`.
+UFW drives `iptables`, which is `iptables-nft` on 22.04+. Check: `iptables --version` (shows `nf_tables`).
 
 Ubuntu does **not** install firewalld by default. Do not mix UFW and firewalld.
 
@@ -231,7 +232,7 @@ Modes: **enforce** (block + log), **complain** (log only), **unconfined** (no pr
 ```bash
 sudo apt install landscape-client
 sudo pro attach <token>
-pro enable landscape
+sudo pro enable landscape
 
 # Manual registration
 sudo landscape-config \
@@ -344,12 +345,12 @@ Pin-Priority: 1001
 sudo pro attach <token>
 
 # Enable essential services
-pro enable esm-infra
-pro enable esm-apps
-pro enable livepatch
+sudo pro enable esm-infra
+sudo pro enable esm-apps
+sudo pro enable livepatch
 
 # Fix specific CVE
-pro fix CVE-2024-XXXXX
+sudo pro fix CVE-YYYY-NNNNN
 
 # Check security status
 pro security-status

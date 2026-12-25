@@ -182,9 +182,9 @@ Modern Standby devices that cannot enter true S3 may drain faster. Use `powercfg
 ## Dev Drive (Windows 11)
 
 ReFS-backed volume optimized for developer workloads:
-- Available on Pro, Enterprise, Education (Win11 22H2+)
+- Available in all editions (Windows 11 build 22621.2338+); managed devices need the Enable Dev Drive policy
 - Uses ReFS copy-on-write for fast file operations
-- Excluded from Defender real-time scanning by default (configurable)
+- A trusted Dev Drive uses Defender performance mode (asynchronous scanning); it is still scanned
 - Optimized for package manager caches (npm, NuGet, pip, cargo) and source code
 - Created via Settings > System > Storage > Disks & volumes > Create Dev Drive
 - Minimum 50 GB; can be created as a new partition or VHD

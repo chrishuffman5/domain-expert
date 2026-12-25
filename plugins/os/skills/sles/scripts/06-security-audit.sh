@@ -2,15 +2,15 @@
 # ============================================================================
 # SLES - Security Audit
 #
-# Purpose : Security posture assessment including AppArmor status,
+# Purpose : Security posture assessment including SELinux/AppArmor status,
 #           crypto policy, FIPS mode, SSH configuration, open ports,
 #           SUID/SGID binaries, and password policy.
 # Version : 1.0.0
-# Targets : SLES 15 SP5+
+# Targets : SLES 15 SP5+ and 16.x
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
-#   1. AppArmor Status
+#   1. Mandatory Access Control (SELinux / AppArmor)
 #   2. Crypto Policy
 #   3. FIPS Mode
 #   4. SSH Configuration
@@ -35,22 +35,28 @@ echo "  SLES Security Audit - $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 echo "$SEP"
 
 # ── Section 1: AppArmor Status ──────────────────────────────────────────────
-section "SECTION 1 - AppArmor Status"
+section "SECTION 1 - Mandatory Access Control"
+
+if command -v getenforce &>/dev/null; then
+    mode=$(getenforce 2>/dev/null || echo "unknown")
+    echo "  SELinux mode: $mode"
+    [[ "$mode" == "Enforcing" ]] || echo "  [WARN] SELinux is not enforcing (expected on 16; SLES for SAP defaults to permissive)"
+fi
 
 if command -v aa-status &>/dev/null; then
     aa-status 2>/dev/null | sed 's/^/  /' || echo "  Unable to query AppArmor status"
 else
-    echo "  aa-status not found -- AppArmor may not be installed"
+    echo "  aa-status not found -- AppArmor not installed (normal on SLES 16)"
 fi
 
 echo ""
 echo "  AppArmor service:"
-systemctl is-active apparmor.service 2>/dev/null | sed 's/^/  /' || echo "  not-found"
+systemctl is-active apparmor.service 2>/dev/null | sed 's/^/  /' || echo "  (not active)"
 
 echo ""
-echo "  Recent AppArmor denials (last 24h):"
+echo "  Recent AppArmor / SELinux denials (last 24h):"
 journalctl --since "24 hours ago" --no-pager 2>/dev/null \
-    | grep -i "apparmor.*DENIED" \
+    | grep -iE "apparmor.*DENIED|avc: +denied" \
     | tail -10 | sed 's/^/    /' || echo "    None found"
 
 # ── Section 2: Crypto Policy ────────────────────────────────────────────────

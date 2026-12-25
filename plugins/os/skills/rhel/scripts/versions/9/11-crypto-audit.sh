@@ -46,7 +46,7 @@ if command -v update-crypto-policies &>/dev/null; then
         *)         info "Custom or unknown policy: $current_policy" ;;
     esac
 
-    if echo "$current_policy" | grep -q ":"; then
+    if echo "$current_policy" | grep >/dev/null ":"; then
         sub=$(echo "$current_policy" | cut -d: -f2-)
         warn "Sub-policy active: $sub -- review for security implications"
     fi
@@ -67,7 +67,7 @@ if command -v openssl &>/dev/null; then
     openssl_version=$(openssl version)
     ok "OpenSSL: $openssl_version"
 
-    if echo "$openssl_version" | grep -q "OpenSSL 3\."; then
+    if echo "$openssl_version" | grep >/dev/null "OpenSSL 3\."; then
         ok "OpenSSL 3.x detected (expected for RHEL 9)"
     else
         warn "OpenSSL version may not be 3.x -- check installation"
@@ -77,7 +77,7 @@ if command -v openssl &>/dev/null; then
     info "OpenSSL Providers:"
     openssl list -providers 2>/dev/null | sed 's/^/    /'
 
-    if openssl list -providers 2>/dev/null | grep -qi "fips.*active\|name: fips"; then
+    if openssl list -providers 2>/dev/null | grep -i >/dev/null "fips.*active\|name: fips"; then
         ok "FIPS provider is active"
     else
         info "FIPS provider not active (expected unless FIPS mode enabled)"
@@ -112,9 +112,9 @@ for keyfile in /etc/ssh/ssh_host_*_key.pub; do
     keybits=$(ssh-keygen -l -f "$keyfile" 2>/dev/null | awk '{print $1}')
     keyname=$(basename "$keyfile")
 
-    if echo "$keytype" | grep -qi "dsa"; then
+    if echo "$keytype" | grep -i >/dev/null "dsa"; then
         fail "$keyname: $keytype ($keybits bits) -- DSA is deprecated"
-    elif echo "$keytype" | grep -qi "ed25519\|ecdsa"; then
+    elif echo "$keytype" | grep -i >/dev/null "ed25519\|ecdsa"; then
         ok "$keyname: $keytype ($keybits bits)"
     else
         info "$keyname: $keytype ($keybits bits)"
@@ -129,7 +129,7 @@ if command -v sshd &>/dev/null; then
         val=$(sshd -T 2>/dev/null | grep "^$setting " | awk '{$1=""; print $0}' | xargs)
         if [[ -n "$val" ]]; then
             info "  $setting: ${val:0:80}..."
-            if echo "$val" | grep -qi "ssh-rsa[^-]"; then
+            if echo "$val" | grep -i >/dev/null "ssh-rsa[^-]"; then
                 warn "  -> ssh-rsa (SHA-1) present -- consider removing"
             fi
         fi
@@ -159,7 +159,7 @@ ok "SSH config deprecated algorithm scan complete"
 echo ""
 info "TLS protocol check on local listening ports:"
 for port in 443 8443 636 993; do
-    if ss -tlnp 2>/dev/null | grep -q ":$port "; then
+    if ss -tlnp 2>/dev/null | grep >/dev/null ":$port "; then
         tls_info=$(timeout 3 openssl s_client -connect "localhost:$port" -brief 2>/dev/null | head -3 || true)
         if [[ -n "$tls_info" ]]; then
             info "  Port $port: $tls_info"
@@ -178,7 +178,7 @@ if [[ -r "$CA_BUNDLE" ]]; then
 
     # Quick grep-based check (faster than splitting)
     while IFS= read -r line; do
-        if echo "$line" | grep -qi "sha1WithRSAEncryption\|sha1WithECDSA"; then
+        if echo "$line" | grep -i >/dev/null "sha1WithRSAEncryption\|sha1WithECDSA"; then
             ((SHA1_COUNT++)) || true
         fi
     done < <(openssl crl2pkcs7 -nocrl -certfile "$CA_BUNDLE" 2>/dev/null | \
@@ -187,7 +187,7 @@ if [[ -r "$CA_BUNDLE" ]]; then
 
     if [[ "$SHA1_COUNT" -gt 0 ]]; then
         warn "$SHA1_COUNT SHA-1 signed certificate(s) found in trust store"
-        info "These certificates may be rejected by RHEL 9 DEFAULT policy"
+        info "Trust-anchor self-signatures are not verified; SHA-1 matters on leaf and intermediate certificates"
     else
         ok "No SHA-1 signed certificates found in system trust store"
     fi

@@ -6,7 +6,7 @@
 #           GRUB snapshot entries, snapshot chain integrity, Snapper
 #           configuration, and GRUB plugin status.
 # Version : 1.0.0
-# Targets : SLES 15+ with Snapper + GRUB snapshot integration
+# Targets : SLES 15 and 16 with Snapper + GRUB snapshot integration
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -32,13 +32,13 @@ section() {
     echo "$SEP"
 }
 
-pass() { echo "  [OK]    $*"; ((PASS++)); }
-fail() { echo "  [FAIL]  $*"; ((FAIL++)); }
+pass() { echo "  [OK]    $*"; PASS=$((PASS + 1)); }
+fail() { echo "  [FAIL]  $*"; FAIL=$((FAIL + 1)); }
 warn() { echo "  [WARN]  $*"; }
 info() { echo "  [INFO]  $*"; }
 
 echo "$SEP"
-echo "  Rollback Readiness Check - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  Rollback Readiness Check - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
 # ── Default Subvolume ────────────────────────────────────────────────────────
@@ -46,23 +46,22 @@ section "DEFAULT SUBVOLUME"
 
 DEFAULT_SUBVOL=$(btrfs subvolume get-default / 2>/dev/null || echo "unknown")
 echo "  $DEFAULT_SUBVOL"
-if echo "$DEFAULT_SUBVOL" | grep -qE "path @$|path /@$"; then
-    pass "Default subvolume is @ (live root)"
-elif echo "$DEFAULT_SUBVOL" | grep -q "snapshot"; then
-    warn "Default subvolume appears to be a snapshot -- system may be in rollback state"
+if grep -qE "path @/\.snapshots/[0-9]+/snapshot$" <<<"$DEFAULT_SUBVOL"; then
+    pass "Default subvolume is a Snapper snapshot (normal SLES layout)"
 else
-    warn "Default subvolume path does not match expected @ pattern"
+    warn "Default subvolume is not under @/.snapshots -- rollback may not work with this layout"
 fi
 
 # ── Running Subvolume ────────────────────────────────────────────────────────
 section "CURRENTLY RUNNING SUBVOLUME"
 
-RUNNING=$(cat /proc/self/mountinfo 2>/dev/null | awk '$5 == "/" {print $4}' | head -1)
+RUNNING=$(awk '$5 == "/" {print $4; exit}' /proc/self/mountinfo 2>/dev/null || true)
+DEFAULT_PATH=${DEFAULT_SUBVOL##* path }
 echo "  Root mount subvolume path: ${RUNNING:-unknown}"
-if [[ "$RUNNING" == "/@" || "$RUNNING" == "@" || "$RUNNING" == "/" ]]; then
-    pass "Running from live root subvolume"
+if [[ "${RUNNING#/}" == "$DEFAULT_PATH" ]]; then
+    pass "Running from the default subvolume"
 else
-    warn "Running from: $RUNNING (may be snapshot or non-standard layout)"
+    warn "Running from ${RUNNING:-unknown}, not the default -- booted an older snapshot, or reboot pending after rollback"
 fi
 
 # ── Snapper Configuration ────────────────────────────────────────────────────
@@ -74,7 +73,7 @@ else
     fail "snapper is not installed -- rollback functionality unavailable"
 fi
 
-CONFIGS=$(snapper list-configs 2>/dev/null | awk 'NR>2 {print $1}')
+CONFIGS=$(snapper list-configs 2>/dev/null | awk 'NR>2 {print $1}' || true)
 if [[ -n "$CONFIGS" ]]; then
     pass "Snapper configs found: $CONFIGS"
 else
@@ -84,7 +83,7 @@ fi
 # ── Available Snapshots ──────────────────────────────────────────────────────
 section "AVAILABLE ROLLBACK SNAPSHOTS"
 
-SNAP_COUNT=$(snapper list 2>/dev/null | awk 'NR>2 && NF>1 {c++} END {print c+0}')
+SNAP_COUNT=$(snapper list 2>/dev/null | awk 'NR>2 && NF>1 {c++} END {print c+0}' || true)
 echo "  Total snapshots available: $SNAP_COUNT"
 if [[ "$SNAP_COUNT" -ge 3 ]]; then
     pass "$SNAP_COUNT snapshots available for rollback"
@@ -104,22 +103,23 @@ section "SNAPSHOT READ-ONLY VERIFICATION"
 SNAPSHOT_DIR="/.snapshots"
 if [[ -d "$SNAPSHOT_DIR" ]]; then
     pass "Snapshot directory exists: $SNAPSHOT_DIR"
-    SNAPSHOTS=$(ls "$SNAPSHOT_DIR" 2>/dev/null | grep -E '^[0-9]+$' | tail -5)
+    SNAPSHOTS=$(find "$SNAPSHOT_DIR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -5 || true)
     RO_FAIL=0
     for SNAP_ID in $SNAPSHOTS; do
         SNAP_PATH="$SNAPSHOT_DIR/$SNAP_ID/snapshot"
-        if [[ -d "$SNAP_PATH" ]]; then
+        # The default snapshot is the live root and is expected to be writable
+        if [[ -d "$SNAP_PATH" && "$DEFAULT_PATH" != *".snapshots/$SNAP_ID/snapshot" ]]; then
             RO=$(btrfs property get "$SNAP_PATH" ro 2>/dev/null || echo "unknown")
-            if echo "$RO" | grep -q "ro=true"; then
+            if grep -q "ro=true" <<<"$RO"; then
                 echo "    Snapshot $SNAP_ID: read-only (correct)"
             else
-                warn "Snapshot $SNAP_ID: NOT read-only -- may cause rollback issues"
-                ((RO_FAIL++))
+                warn "Snapshot $SNAP_ID: writable (expected for rollback copies, check others)"
+                RO_FAIL=$((RO_FAIL + 1))
             fi
         fi
     done
     if [[ "$RO_FAIL" -eq 0 ]]; then
-        pass "All checked snapshots are read-only"
+        pass "All checked non-default snapshots are read-only"
     fi
 else
     fail "Snapshot directory $SNAPSHOT_DIR not found"
@@ -136,7 +136,7 @@ fi
 
 GRUB_CFG="/boot/grub2/grub.cfg"
 if [[ -f "$GRUB_CFG" ]]; then
-    SNAP_ENTRIES=$(grep -c "snapshot" "$GRUB_CFG" 2>/dev/null || echo "0")
+    SNAP_ENTRIES=$(grep -c "snapshot" "$GRUB_CFG" 2>/dev/null || true)
     if [[ "$SNAP_ENTRIES" -gt 0 ]]; then
         pass "GRUB config contains $SNAP_ENTRIES snapshot-related lines"
     else
@@ -154,7 +154,7 @@ fi
 # ── Rollback Command ─────────────────────────────────────────────────────────
 section "ROLLBACK COMMAND AVAILABILITY"
 
-if snapper --help 2>/dev/null | grep -q rollback; then
+if grep -q rollback < <(snapper --help 2>/dev/null); then
     pass "snapper rollback command is available"
 else
     warn "snapper rollback not found in help -- version may be outdated"

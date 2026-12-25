@@ -2,13 +2,14 @@
 # ============================================================================
 # AppArmor - Denial Analysis
 #
-# Version : 1.0.0
+# Version : 1.1.0
 # Targets : Ubuntu 20.04+ with AppArmor enabled
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Usage   : ./02-denial-analysis.sh [HOURS]  (default: 24)
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 RED='\033[0;31m'; YELLOW='\033[0;33m'; GREEN='\033[0;32m'
 CYAN='\033[0;36m'; BOLD='\033[1m'; RESET='\033[0m'
@@ -66,7 +67,7 @@ echo "$DENIAL_LINES" | grep -oP 'operation="\K[^"]+' | \
 # -- 4. Top Denied Paths -----------------------------------------------------
 header "Top Denied Paths"
 
-PATH_LINES=$(echo "$DENIAL_LINES" | grep -oP 'name="\K[^"]+' || true)
+PATH_LINES=$(echo "$DENIAL_LINES" | grep -oP '(?<![a-z])name="\K[^"]+' || true)
 if [[ -n "$PATH_LINES" ]]; then
     echo "$PATH_LINES" | sort | uniq -c | sort -rn | head -15 | \
         while read -r count path; do
@@ -93,7 +94,7 @@ fi
 # -- 6. User Namespace Denials -----------------------------------------------
 header "User Namespace Denials (Ubuntu 24.04+)"
 
-USERNS_LINES=$(echo "$DENIAL_LINES" | grep 'userns' || true)
+USERNS_LINES=$(echo "$DENIAL_LINES" | grep -E 'userns' || true)
 if [[ -n "$USERNS_LINES" ]]; then
     USERNS_COUNT=$(echo "$USERNS_LINES" | wc -l)
     warn "${USERNS_COUNT} user namespace denial(s) detected"
@@ -101,7 +102,7 @@ if [[ -n "$USERNS_LINES" ]]; then
         sort | uniq -c | sort -rn | \
         while read -r count profile; do
             printf "  %5d  %s\n" "$count" "$profile"
-            echo "         Fix: add 'userns,' to profile or connect snap interface"
+            echo "         Fix: give the program a profile with 'userns,' (unprivileged_userns = it has none)"
         done
 else
     info "No user namespace denials found"
@@ -114,8 +115,7 @@ echo "$DENIAL_LINES" | tail -10 | while IFS= read -r line; do
     [[ -z "$line" ]] && continue
     PROFILE=$(echo "$line" | grep -oP 'profile="\K[^"]+' || echo "unknown")
     OPER=$(echo "$line" | grep -oP 'operation="\K[^"]+' || echo "unknown")
-    NAME=$(echo "$line" | grep -oP 'name="\K[^"]+' || echo "")
-    COMM=$(echo "$line" | grep -oP 'comm="\K[^"]+' || echo "unknown")
+    NAME=$(echo "$line" | grep -oP '(?<![a-z])name="\K[^"]+' || echo "")
     MASK=$(echo "$line" | grep -oP 'denied_mask="\K[^"]+' || echo "")
     echo -e "  ${CYAN}$(echo "$line" | awk '{print $1,$2,$3}')${RESET}  ${YELLOW}${PROFILE}${RESET}  ${OPER}  ${NAME}  denied=${MASK}"
 done
@@ -128,14 +128,16 @@ PROFILES_WITH_DENIALS=$(echo "$DENIAL_LINES" | grep -oP 'profile="\K[^"]+' | sor
 if [[ -n "$PROFILES_WITH_DENIALS" ]]; then
     while IFS= read -r profile; do
         [[ -z "$profile" ]] && continue
-        PROFILE_COUNT=$(echo "$DENIAL_LINES" | grep -c "profile=\"${profile}\"" || echo "0")
+        PROFILE_COUNT=$(echo "$DENIAL_LINES" | grep -c "profile=\"${profile}\"" || true)
         echo -e "  ${YELLOW}${profile}${RESET} (${PROFILE_COUNT} denial(s))"
 
-        if echo "$profile" | grep -q '^snap\.'; then
+        if [[ "$profile" == unconfined || "$profile" == unprivileged_userns ]]; then
+            echo "    No profile of its own: create one for the program (userns denials need 'userns,')"
+        elif [[ "$profile" == snap.* ]]; then
             SNAP_NAME=$(echo "$profile" | sed 's/snap\.\([^.]*\)\..*/\1/')
             echo "    Snap: snap connections $SNAP_NAME / sudo snap connect ${SNAP_NAME}:<iface> :<iface>"
         else
-            PROFILE_DOTTED=$(echo "$profile" | tr '/' '.')
+            PROFILE_DOTTED=$(echo "${profile#/}" | tr '/' '.')
             echo "    Fix: sudo aa-complain /etc/apparmor.d/${PROFILE_DOTTED} && sudo aa-logprof"
         fi
     done <<< "$PROFILES_WITH_DENIALS"

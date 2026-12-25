@@ -151,12 +151,12 @@ try {
     }
 
     if ($ids) {
-        for ($i = 0; $i -lt $ids.Count; $i++) {
+        $(for ($i = 0; $i -lt $ids.Count; $i++) {
             [PSCustomObject]@{
                 RuleName = if ($asrNames.ContainsKey($ids[$i])) { $asrNames[$ids[$i]] } else { $ids[$i] }
                 Action   = switch ($actions[$i]) { 0{'Off'} 1{'Block'} 2{'Audit'} 6{'Warn'} }
             }
-        } | Format-Table -AutoSize
+        }) | Format-Table -AutoSize
     } else {
         Write-Host "No ASR rules configured via policy."
     }

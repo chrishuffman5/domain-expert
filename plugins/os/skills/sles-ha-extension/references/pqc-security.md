@@ -8,7 +8,7 @@ The HA stack (Corosync/knet, Pacemaker, crmsh, Hawk2, SBD, DRBD) has no PQC sett
 
 | Channel | Crypto | Threat | Priority |
 |---|---|---|---|
-| Corosync totem traffic over knet (UDP 5405) | Symmetric: cipher + HMAC keyed from the shared `/etc/corosync/authkey` [UNVERIFIED: no public-key exchange in knet] | Not exposed to Shor; Grover halves effective key strength | Low, if AES-256 is used and authkey distribution is protected |
+| Corosync totem traffic (UDP 5405; knet on 16) | Symmetric: cipher + HMAC keyed from the shared `/etc/corosync/authkey` [UNVERIFIED: no public-key exchange in knet] | Not exposed to Shor; Grover halves effective key strength | Low, if AES-256 is used and authkey distribution is protected |
 | Distribution of `authkey` (`crm cluster join`, scp/ssh, config management) | SSH | Harvest-now-decrypt-later (HNDL): a recorded join session exposes the authkey and therefore all future cluster traffic | **Urgent** |
 | crmsh node-to-node SSH (cluster init/join, `crm report`, `crm cluster run`) | OpenSSH | HNDL | Urgent |
 | Hawk2 web UI (HTTPS 7630) | TLS (server cert in `/etc/hawk/`) | HNDL on admin sessions; forgery on cert | Medium-high |

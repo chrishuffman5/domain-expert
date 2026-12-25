@@ -16,18 +16,19 @@
 #   5. Docker cgroup Driver
 #   6. containerd cgroup Driver
 #   7. Process cgroup v1 Usage Scan
-#   8. Java cgroup v2 Awareness
+#   8. Java Version
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 PASS=0; WARN=0; FAIL=0
 result() {
     local s=$1 m=$2
     printf "%-10s %s\n" "[$s]" "$m"
     case $s in
-        PASS) ((PASS++)) ;;
-        WARN) ((WARN++)) ;;
-        FAIL) ((FAIL++)) ;;
+        PASS) PASS=$((PASS+1)) ;;
+        WARN) WARN=$((WARN+1)) ;;
+        FAIL) FAIL=$((FAIL+1)) ;;
     esac
 }
 
@@ -38,7 +39,7 @@ echo ""
 # -- 1. Ubuntu version -----------------------------------------------------
 echo "--- Ubuntu Version ---"
 if grep -q "26.04" /etc/os-release 2>/dev/null; then
-    result PASS "Ubuntu 26.04 detected -- cgroup v1 removed, v2-only kernel"
+    result PASS "Ubuntu 26.04 detected -- systemd 259 has no cgroup v1 support"
 else
     DISTRO=$(grep PRETTY_NAME /etc/os-release | cut -d= -f2 | tr -d '"')
     result WARN "OS: $DISTRO -- cgroup v2 verification still applicable"
@@ -49,14 +50,14 @@ echo ""
 echo "--- cgroup Hierarchy ---"
 CGROUP_MOUNTS=$(mount | grep cgroup)
 
-if echo "$CGROUP_MOUNTS" | grep -q "cgroup2"; then
+if grep -q "cgroup2" <<<"$CGROUP_MOUNTS"; then
     result PASS "cgroup v2 (unified hierarchy) is mounted at /sys/fs/cgroup"
 else
     result FAIL "cgroup v2 not found in mount table"
 fi
 
-if echo "$CGROUP_MOUNTS" | grep -q " cgroup " && ! echo "$CGROUP_MOUNTS" | grep -q "cgroup2"; then
-    result FAIL "cgroup v1 mount detected -- unexpected on 26.04"
+if grep -q "type cgroup " <<<"$CGROUP_MOUNTS"; then
+    result FAIL "cgroup v1 mount detected -- blocks upgrade to and is unsupported on 26.04"
 else
     result PASS "No cgroup v1 mounts -- v2-only confirmed"
 fi
@@ -64,7 +65,7 @@ fi
 # -- 3. /sys/fs/cgroup structure --------------------------------------------
 echo ""
 echo "--- /sys/fs/cgroup Structure ---"
-if ls /sys/fs/cgroup/memory 2>/dev/null | grep -q "memory.limit_in_bytes" 2>/dev/null; then
+if [[ -e /sys/fs/cgroup/memory/memory.limit_in_bytes ]]; then
     result FAIL "v1 memory controller interface found -- cgroup v1 is active"
 else
     result PASS "No v1 memory controller interface -- v2 layout confirmed"
@@ -112,7 +113,7 @@ if command -v containerd &>/dev/null; then
     if [[ "$CONTAINERD_CGROUP" == "true" ]]; then
         result PASS "containerd SystemdCgroup = true (correct for v2)"
     else
-        result FAIL "containerd SystemdCgroup = $CONTAINERD_CGROUP -- set to true"
+        result WARN "containerd SystemdCgroup = ${CONTAINERD_CGROUP:-not set} -- use true with a systemd-managed kubelet"
         echo "       Fix: In /etc/containerd/config.toml, set SystemdCgroup = true"
     fi
 else
@@ -129,10 +130,10 @@ while IFS= read -r proc; do
         if [[ $LINE_COUNT -gt 1 ]]; then
             CMD=$(cat "/proc/${proc}/comm" 2>/dev/null || echo "unknown")
             echo "       PID=$proc CMD=$CMD (multiple cgroup lines)"
-            ((V1_COUNT++))
+            V1_COUNT=$((V1_COUNT+1))
         fi
     fi
-done < <(ls /proc | grep "^[0-9]" | head -50)
+done < <(printf '%s\n' /proc/[0-9]* | head -50 | sed 's|^/proc/||')
 
 if [[ $V1_COUNT -eq 0 ]]; then
     result PASS "No processes found using cgroup v1 hierarchy"
@@ -140,20 +141,12 @@ else
     result WARN "${V1_COUNT} process(es) may be using v1 cgroup paths"
 fi
 
-# -- 8. Java cgroup v2 awareness -------------------------------------------
+# -- 8. Java version --------------------------------------------------------
 echo ""
-echo "--- Java cgroup v2 Awareness ---"
+echo "--- Java ---"
 if command -v java &>/dev/null; then
-    JAVA_VER=$(java -version 2>&1 | head -1)
-    echo "       Java: $JAVA_VER"
-    if java -version 2>&1 | grep -qE "version \"(1[7-9]|2[0-9]|[3-9][0-9])\."; then
-        result PASS "Java version is cgroup v2 aware (17+)"
-    elif java -version 2>&1 | grep -qE "version \"11\.0\.(1[9-9]|[2-9][0-9])"; then
-        result PASS "Java 11.0.19+ is cgroup v2 aware"
-    else
-        result WARN "Java version may not be cgroup v2 aware -- memory limits may be ignored"
-        echo "       Upgrade to: Java 8u372+, 11.0.19+, 17.0.7+, or 21+"
-    fi
+    echo "       Java: $(java -version 2>&1 | head -1)"
+    echo "       Old JVMs may ignore cgroup v2 limits; check the JDK vendor's notes"
 else
     echo "       Java not installed -- skipping"
 fi

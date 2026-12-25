@@ -86,13 +86,13 @@ The cluster heartbeat is the primary mechanism for node liveness detection.
 
 - Transport: UDP port 3343
 - `SameSubnetDelay`: Interval between heartbeats (default: 1000ms)
-- `SameSubnetThreshold`: Missed heartbeats before node is marked down (default: 5)
-- Effective detection time: approximately 5 seconds on the same subnet
+- `SameSubnetThreshold`: Missed heartbeats before node is marked down (default: 10 on 2016, 20 on 2019+, 5 on 2012 R2 and earlier)
+- Effective detection time: about 10 seconds (2016) or 20 seconds (2019+)
 
 ### Cross-Subnet Heartbeat
 
 - `CrossSubnetDelay`: Interval between heartbeats (default: 1000ms)
-- `CrossSubnetThreshold`: Missed heartbeats before marking node down (default: 5)
+- `CrossSubnetThreshold`: Missed heartbeats before marking node down (default: 10 on 2016, 20 on 2019+)
 - Stretch clusters may require higher thresholds to tolerate WAN latency
 
 ```powershell
@@ -101,7 +101,7 @@ Get-Cluster | Select-Object SameSubnetDelay, SameSubnetThreshold, CrossSubnetDel
 
 # Tune for high-latency WAN links
 (Get-Cluster).CrossSubnetDelay = 2000
-(Get-Cluster).CrossSubnetThreshold = 10
+(Get-Cluster).CrossSubnetThreshold = 20
 ```
 
 ### Network Failover
@@ -144,7 +144,7 @@ Redirected I/O is significantly slower than direct I/O because all data traverse
 A block-level read cache on each node stored in memory (separate from the Windows file cache):
 - Reduces IOPS to backend storage for frequently-read data
 - Configured per-cluster: `(Get-Cluster).BlockCacheSize = 1024` (value in MB)
-- Not available on all editions in all versions
+- Enabled by default from 2019
 
 ### CSV Coordinator Node
 
@@ -183,7 +183,7 @@ Quorum prevents split-brain: the condition where two partitions of a cluster eac
 
 **Node Majority (no witness)**: Requires an odd number of nodes. A 3-node cluster survives 1 failure; a 5-node cluster survives 2 failures. Not recommended for even-node counts because symmetric failure is unresolvable.
 
-**Node and Disk Majority**: A small shared disk (minimum 512 MB, typically 1 GB) acts as the witness. The disk is a cluster resource owned by one node at a time. Traditional choice for 2-node and even-node clusters with shared storage. The disk witness stores a quorum log at its root.
+**Node and Disk Majority**: A small shared disk (512 MB or larger) acts as the witness. The disk is a cluster resource owned by one node at a time. Traditional choice for 2-node and even-node clusters with shared storage. The disk witness stores a quorum log at its root.
 
 **Node and File Share Majority**: A UNC file share on a server outside the cluster acts as tiebreaker. The file share stores only a small metadata file, not cluster data. The share server must NOT be a cluster member node. Best for 2-node clusters without shared storage and multi-site clusters.
 
@@ -193,7 +193,7 @@ Quorum prevents split-brain: the condition where two partitions of a cluster eac
 Set-ClusterQuorum -CloudWitness -AccountName <storageAccount> -AccessKey <key>
 ```
 
-**USB Witness (2019+)**: USB drive connected to a node or external device. Limited to specific physical deployment scenarios.
+**USB witness (2019+)**: a USB drive attached to a network device (switch or router) that shares it over SMB, configured as a file share witness. It is not a drive plugged into a node.
 
 ### Dynamic Quorum
 
@@ -285,7 +285,7 @@ Multi-subnet clustering places nodes in different IP subnets for stretch/geo clu
 ```powershell
 # Stretch cluster WAN tuning
 (Get-Cluster).CrossSubnetDelay = 2000
-(Get-Cluster).CrossSubnetThreshold = 10
+(Get-Cluster).CrossSubnetThreshold = 20
 (Get-Cluster).RouteHistoryLength = 20
 ```
 

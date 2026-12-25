@@ -14,7 +14,7 @@ All nodes must pass cluster validation (`Test-Cluster`) before production deploy
 **Maximum nodes per cluster**: 64 (all versions 2016-2025)
 
 **Edition requirements**:
-- Standard edition: Basic Failover Clustering (2 VMs on the cluster)
+- Standard edition: Failover Clustering (2 virtual OS environments per license)
 - Datacenter edition: Unlimited VMs, Storage Spaces Direct, Storage Replica, Shielded VMs, Network Controller
 
 ### Network Design
@@ -47,12 +47,12 @@ Minimum two networks per node: one for client access, one for cluster heartbeat.
 
 **Storage Spaces Direct (S2D)**:
 - Hyper-converged storage built into Windows Server, no shared storage needed
-- Requires Windows Server Datacenter edition (or Azure Stack HCI)
+- Requires Windows Server Datacenter edition (or Azure Local)
 - Uses local NVMe, SSD, and HDD disks on each node
 - Minimum 2 nodes, maximum 16 nodes per S2D cluster
 - Cache tier: NVMe or SSD; capacity tier: SSD or HDD
 - Resilience types: 2-way mirror (2+ nodes), 3-way mirror (3+ nodes), dual parity (4+ nodes)
-- Network: RDMA required for production (25 GbE or 100 GbE recommended)
+- Network: 10 Gbps minimum; RDMA NICs (25 Gbps or faster) recommended
 - Enable with: `Enable-ClusterStorageSpacesDirect`
 
 ---
@@ -84,7 +84,7 @@ Add-CauClusterRole -ClusterName "Cluster1" `
 ### CAU Plug-in Selection
 
 - **Microsoft.WindowsUpdatePlugin** (default): Uses Windows Update or WSUS. Best for standard monthly patching.
-- **Microsoft.HotfixPlugin**: Applies hotfixes from a file share (CAB/MSP files). Use when updates must be staged offline or when WSUS is not available.
+- **Microsoft.HotfixPlugin**: Applies .msu, .msi and .msp packages from an SMB share. Use when updates must be staged offline or when WSUS is not available.
 
 ### Monitoring CAU
 
@@ -148,18 +148,18 @@ Get-ClusterNode -Name "Node3","Node4" | Set-ClusterFaultDomain -Parent "SiteB"
 Get-ClusterFaultDomain | Format-Table Name, Type, Parent
 ```
 
-### Cluster Sets (2019+)
+### Cluster Sets (2019 and 2022; deprecated in 2025)
 
-Cluster sets group multiple independent clusters under a single management namespace:
-- A master cluster hosts the cluster set management resource
+Cluster sets group multiple independent clusters under a single management namespace. Microsoft deprecated them in Windows Server 2025, so do not start new designs on them.
+- A management cluster hosts the cluster set resource
 - Member clusters join the set and expose their workloads
 - Workloads (VMs) can live migrate across clusters within the set
 - Shared namespaces via Scale-Out File Server (SOFS) referrals
-- Use case: Large-scale hyper-converged deployments requiring more than 16 S2D nodes
+- Tested up to 64 total nodes (not a hard limit)
 
 ```powershell
-New-ClusterSet -Name "MyClusterSet" -NamespaceRoot "\\ClusterSetSMBShare" -CimSession "ManagementCluster"
-Add-ClusterSetMember -ClusterName "Cluster1" -CimSession "ManagementCluster"
+New-ClusterSet -Name "MyClusterSet" -NamespaceRoot "<SOFS-name>" -CimSession "<management-cluster>"
+Add-ClusterSetMember -ClusterName "Cluster1" -CimSession "<management-cluster>" -InfraSOFSName "<infra-SOFS-name>"
 ```
 
 ---
@@ -272,5 +272,5 @@ SQL Server Always On AGs running on WSFC have specific cluster design requiremen
 Get-ClusterNode | Where-Object State -ne 'Up'
 Get-ClusterGroup | Where-Object State -ne 'Online'
 Get-ClusterResource | Where-Object State -eq 'Failed'
-Get-ClusterSharedVolume | Where-Object { $_.SharedVolumeInfo.RedirectedIOReason -ne 0 }
+Get-ClusterSharedVolumeState | Where-Object StateInfo -ne 'Direct'
 ```

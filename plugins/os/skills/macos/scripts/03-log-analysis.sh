@@ -55,7 +55,7 @@ log show --last "$TIMEFRAME" --predicate 'messageType == fault' --style compact 
 section "SECTION 4 - Recent Crash Reports"
 
 echo "  User-level crashes (~Library/Logs/DiagnosticReports/):"
-USER_CRASHES=$(ls -lt ~/Library/Logs/DiagnosticReports/*.{crash,ips} 2>/dev/null | head -10)
+USER_CRASHES=$(ls -lt ~/Library/Logs/DiagnosticReports/*.{crash,ips} 2>/dev/null | head -10 || true)
 if [[ -n "$USER_CRASHES" ]]; then
     echo "$USER_CRASHES" | awk '{printf "    %s %s %s  %s\n", $6, $7, $8, $NF}'
 else
@@ -64,7 +64,7 @@ fi
 
 echo ""
 echo "  System-level crashes (/Library/Logs/DiagnosticReports/):"
-SYS_CRASHES=$(ls -lt /Library/Logs/DiagnosticReports/*.{crash,ips,panic} 2>/dev/null | head -10)
+SYS_CRASHES=$(ls -lt /Library/Logs/DiagnosticReports/*.{crash,ips,panic} 2>/dev/null | head -10 || true)
 if [[ -n "$SYS_CRASHES" ]]; then
     echo "$SYS_CRASHES" | awk '{printf "    %s %s %s  %s\n", $6, $7, $8, $NF}'
 else
@@ -74,7 +74,7 @@ fi
 # -- Section 5: Kernel Panics ------------------------------------------------
 section "SECTION 5 - Kernel Panics"
 
-PANICS=$(ls /Library/Logs/DiagnosticReports/*.panic 2>/dev/null)
+PANICS=$(ls /Library/Logs/DiagnosticReports/*.panic 2>/dev/null || true)
 if [[ -n "$PANICS" ]]; then
     PANIC_COUNT=$(echo "$PANICS" | wc -l | tr -d ' ')
     echo "  [WARN] $PANIC_COUNT kernel panic report(s) found:"

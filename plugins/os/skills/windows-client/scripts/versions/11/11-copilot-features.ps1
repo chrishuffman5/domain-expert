@@ -6,7 +6,7 @@
     eligibility (40+ TOPS NPU, 16 GB RAM), Windows Studio Effects
     availability, Windows Recall status, and AI platform configuration.
 .NOTES
-    Version : 1.0.0
+    Version : 1.1.0
     Targets : Windows 11 24H2+ (build 26100+)
     Safety  : Read-only. No modifications to system configuration.
     Sections:
@@ -76,7 +76,7 @@ if ($npuDevices) {
 # Method 2: CPU name heuristic for NPU-capable silicon
 $cpu = Get-CimInstance -ClassName Win32_Processor | Select-Object -First 1
 $cpuName = $cpu.Name
-$results['CPU_NPU_Capable'] = $cpuName -match 'Snapdragon X|Ryzen AI|Core Ultra [2-9]00[VH]|Apple'
+$results['CPU_NPU_Capable'] = $cpuName -match 'Snapdragon.*X|Ryzen AI [3579]|Core\(TM\) Ultra [3579] 2\d\dV'
 
 Write-Host "  CPU Model   : $cpuName"
 Write-Host "  CPU NPU-capable hint: $($results['CPU_NPU_Capable'])" -ForegroundColor $(
@@ -138,39 +138,14 @@ if (Test-Path $wseKey) {
 # ── 6. Windows Recall ───────────────────────────────────────────────────────
 Write-Section "Windows Recall"
 
-$recallService = Get-Service -Name 'CoreAIPlatform' -ErrorAction SilentlyContinue
-$results['Recall_Service_Present'] = $null -ne $recallService
-
-if ($recallService) {
-    Write-Host "  Recall service (CoreAIPlatform): $($recallService.Status)" -ForegroundColor Green
-} else {
-    Write-Host "  Recall service (CoreAIPlatform): Not found" -ForegroundColor Yellow
-    Write-Host "  NOTE: Recall requires Copilot+ PC hardware" -ForegroundColor Yellow
-}
-
-# Check policy
 $recallPolicyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'
-if (Test-Path $recallPolicyKey) {
-    $recallPolicy = Get-ItemProperty -Path $recallPolicyKey -ErrorAction SilentlyContinue
-    $disabledByPolicy = $recallPolicy.DisableAIDataAnalysis -eq 1
-    $results['Recall_Disabled_Policy'] = $disabledByPolicy
-    Write-Host "  Recall policy: $(if ($disabledByPolicy) { 'DISABLED by policy' } else { 'Not disabled by policy' })" -ForegroundColor $(
-        if ($disabledByPolicy) { 'Yellow' } else { 'Green' }
-    )
-} else {
-    Write-Host "  No Recall policy configured"
-}
-
-# Check snapshot storage
-$recallPath = "$env:LOCALAPPDATA\CoreAIPlatform.00"
-if (Test-Path $recallPath) {
-    Write-Host "  Recall snapshot path: Exists" -ForegroundColor Green
-    $size = (Get-ChildItem -Path $recallPath -Recurse -ErrorAction SilentlyContinue |
-             Measure-Object -Property Length -Sum).Sum
-    Write-Host "  Snapshot storage used: $([math]::Round($size / 1MB, 2)) MB"
-} else {
-    Write-Host "  Recall snapshot path: Not found"
-}
+$recallPolicy = Get-ItemProperty -Path $recallPolicyKey -ErrorAction SilentlyContinue
+$allow   = if ($recallPolicy -and $recallPolicy.PSObject.Properties['AllowRecallEnablement']) { $recallPolicy.AllowRecallEnablement } else { 'not configured' }
+$disable = if ($recallPolicy -and $recallPolicy.PSObject.Properties['DisableAIDataAnalysis']) { $recallPolicy.DisableAIDataAnalysis } else { 'not configured' }
+Write-Host "  AllowRecallEnablement : $allow"
+Write-Host "  DisableAIDataAnalysis : $disable"
+Write-Host "  Managed commercial devices have Recall disabled and removed unless an admin allows it."
+$results['Recall_Policy'] = "allow=$allow; disableSnapshots=$disable"
 
 # ── 7. Summary ──────────────────────────────────────────────────────────────
 Write-Section "Copilot+ Summary"
@@ -178,7 +153,7 @@ $summary = @{
     'Copilot+ Eligible'     = $results['CopilotPlus_Eligible']
     'NPU Found'             = $results['NPU_Devices'].Count -gt 0 -or $results['CPU_NPU_Capable']
     'RAM 16 GB+'            = $results['RAM_CopilotPlus']
-    'Recall Service'        = $results['Recall_Service_Present']
+    'Recall Policy'         = $results['Recall_Policy']
     'AI Platform Present'   = $results['AI_Platform_Present']
     'Studio Effects'        = $results['StudioEffects_Present']
 }

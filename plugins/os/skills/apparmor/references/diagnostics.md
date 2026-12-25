@@ -7,7 +7,7 @@
 AppArmor denials appear in multiple locations. Check all relevant sources:
 
 ```bash
-# Primary: systemd journal (all Ubuntu versions 20.04+)
+# Primary: systemd journal
 sudo journalctl -xe | grep 'apparmor="DENIED"'
 journalctl --since="1 hour ago" | grep apparmor
 
@@ -53,6 +53,7 @@ audit: type=1400 audit(1712345678.123:456): apparmor="DENIED" operation="open"
 - `mount`, `umount` -- mount operations
 - `signal` -- signal delivery
 - `dbus_method_call` -- D-Bus method invocation
+- `userns_create` -- user namespace creation (`class="namespace"`)
 - `capable` -- Linux capability check (capname field identifies which)
 
 ### Mapping Denials to Profile Rules
@@ -142,7 +143,7 @@ sudo journalctl -f | grep 'apparmor="DENIED"'
 sudo journalctl -f | grep 'apparmor="DENIED"' | grep 'comm="myapp"'
 
 # Desktop notifications (if apparmor-notify is installed)
-aa-notify -p    # Show as popup notifications
+aa-notify -p    # Poll logs and show popup notifications
 aa-notify -s 1  # Show denials from last 1 day
 ```
 
@@ -213,13 +214,9 @@ sudo dmesg | grep 'apparmor="DENIED"' | grep userns
 cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
 ```
 
-**Fix (per-application):**
+**Fix (per-application):** add `userns,` to the program's profile (or its local file). With no profile, create one with `flags=(unconfined)` and `userns,` (see `best-practices.md`). Capability denials under `profile="unprivileged_userns"` mean the program has no profile of its own.
 ```bash
-# /etc/apparmor.d/local/usr.bin.myapp
-userns,
-```
-```bash
-sudo apparmor_parser -r /etc/apparmor.d/usr.bin.myapp
+sudo apparmor_parser -r /etc/apparmor.d/myapp
 ```
 
 **Fix (system-wide, not recommended):**
@@ -246,8 +243,8 @@ sudo aa-enforce /etc/apparmor.d/myapp
 
 **Diagnosis:**
 ```bash
-# Check syntax without loading
-sudo apparmor_parser --preprocess /etc/apparmor.d/usr.sbin.myapp
+# Compile without loading
+sudo apparmor_parser -Q -K /etc/apparmor.d/usr.sbin.myapp
 
 # View detailed errors
 sudo apparmor_parser -d /etc/apparmor.d/usr.sbin.myapp 2>&1 | head -30
@@ -257,7 +254,8 @@ Common syntax causes:
 - Missing comma at end of rule
 - Unmatched braces
 - Invalid glob pattern
-- ABI mismatch (using 4.0 syntax on 3.0 parser)
+- Newer syntax than the parser supports (for example `userns` on 3.0, `priority=` before 4.1)
+- `d` used as a file permission (it does not exist)
 
 ### Profile Conflicts After Package Update
 
@@ -332,8 +330,8 @@ cat /proc/<pid>/attr/current               # Profile for a specific PID
 sudo journalctl -xe | grep 'apparmor="DENIED"'
 sudo dmesg | grep 'apparmor="DENIED"'
 
-# Profile syntax check (no load)
-sudo apparmor_parser --preprocess /etc/apparmor.d/<profile>
+# Profile compile check (no load)
+sudo apparmor_parser -Q -K /etc/apparmor.d/<profile>
 
 # Reload profile
 sudo apparmor_parser -r /etc/apparmor.d/<profile>

@@ -2,9 +2,8 @@
 # ============================================================================
 # Debian 13 Trixie - New Feature Verification
 #
-# Purpose : Verify APT 3.0, time_t ABI transition, cgroup v2, RISC-V
-#           support, Wayland session, Landlock LSM, and Podman 5.x --
-#           all new or significantly changed in Trixie.
+# Purpose : Verify APT 3.0, deb822 sources, /tmp tmpfs, time_t ABI, cgroup v2,
+#           architecture support and session type after install or upgrade.
 # Version : 1.0.0
 # Targets : Debian 13 (Trixie) systems
 # Safety  : Read-only. No modifications to system configuration.
@@ -67,7 +66,7 @@ check_version() {
 # -- Section 2: APT 3.0 Verification --------------------------------------
 check_apt3() {
     log ""
-    log "=== Section 2: APT 3.0 Verification (New in Trixie) ==="
+    log "=== Section 2: APT 3.0 Verification (Trixie) ==="
     if ! command -v apt &>/dev/null; then
         fail "apt not found."
         return
@@ -81,52 +80,34 @@ check_apt3() {
     else
         fail "APT version is $apt_ver — expected 3.x for Trixie"
     fi
-    log ""
-    log "APT parallel download configuration:"
-    apt-config dump 2>/dev/null | grep -i "Acquire::Queue-Mode\|Acquire::http::Pipeline-Depth" || \
-        log "  (default settings)"
-    log "Solver configuration:"
-    apt-config dump 2>/dev/null | grep -i "APT::Solver" || \
-        log "  APT::Solver not explicitly set (using default)"
-    if command -v zstd &>/dev/null; then
-        ok "zstd available for package decompression"
+    local legacy
+    legacy=$(grep -hsE '^[[:space:]]*deb(-src)? ' /etc/apt/sources.list /etc/apt/sources.list.d/*.list || true)
+    if [[ -n "$legacy" ]]; then
+        warn "One-line-style sources present; convert with: apt modernize-sources"
     else
-        warn "zstd command not found"
+        ok "No one-line-style sources (deb822 only)"
     fi
+    local tmp_fs
+    tmp_fs=$(findmnt -n -o FSTYPE /tmp 2>/dev/null || true)
+    log "/tmp filesystem: ${tmp_fs:-not a separate mount}"
 }
 
 # -- Section 3: 64-bit time_t ABI Transition ------------------------------
 check_time_t() {
     log ""
-    log "=== Section 3: 64-bit time_t ABI Transition (New in Trixie) ==="
+    log "=== Section 3: 64-bit time_t ABI Transition (Trixie) ==="
     local arch
-    arch=$(uname -m)
+    arch=$(dpkg --print-architecture)
     log "Architecture: $arch"
     case "$arch" in
-        armv7l|armhf|i386|i686)
-            log "32-bit architecture — time_t transition is directly relevant."
-            if command -v gcc &>/dev/null; then
-                local time_t_size
-                time_t_size=$(echo '#include <time.h>
-#include <stdio.h>
-int main(){printf("%zu\n",sizeof(time_t));return 0;}' | \
-                    gcc -x c - -o /tmp/check_time_t 2>/dev/null && /tmp/check_time_t || echo "unknown")
-                rm -f /tmp/check_time_t
-                log "sizeof(time_t): $time_t_size bytes"
-                if [[ "$time_t_size" == "8" ]]; then
-                    ok "time_t is 64-bit (8 bytes) — Y2038-safe"
-                elif [[ "$time_t_size" == "4" ]]; then
-                    fail "time_t is 32-bit — NOT Y2038-safe"
-                fi
-            else
-                warn "gcc not installed. Cannot check sizeof(time_t)."
-            fi
-            ;;
-        x86_64|aarch64|riscv64)
-            ok "64-bit architecture ($arch) — time_t is natively 64-bit."
+        i386)
+            warn "i386 keeps 32-bit time_t and is not an installable trixie architecture."
             ;;
         *)
-            log "Architecture $arch — time_t impact varies."
+            ok "$arch uses 64-bit time_t in trixie."
+            if [[ "$arch" == armhf || "$arch" == armel ]]; then
+                log "Rebuild third-party binaries built against bookworm libraries."
+            fi
             ;;
     esac
 }
@@ -141,24 +122,13 @@ check_cgroup_v2() {
         fail "cgroup v2 not mounted."
     fi
     local cgroup_v1_count
-    cgroup_v1_count=$(mount | grep -c "type cgroup " || echo 0)
+    cgroup_v1_count=$(mount | grep -c "type cgroup " || true)
     if [[ "$cgroup_v1_count" -gt 0 ]]; then
         warn "cgroup v1 also mounted (hybrid mode). Full v2 preferred."
     else
         ok "Pure cgroup v2 environment"
     fi
-    log ""
-    log "Landlock LSM status (new in Trixie kernel config):"
-    if [[ -d /sys/kernel/security/landlock ]]; then
-        ok "Landlock LSM is active"
-    elif grep -q "landlock" /sys/kernel/security/lsm 2>/dev/null; then
-        ok "Landlock listed in active LSMs"
-    else
-        local lsm_list
-        lsm_list=$(cat /sys/kernel/security/lsm 2>/dev/null || echo "unknown")
-        log "Active LSMs: $lsm_list"
-        warn "Landlock not detected in active LSMs."
-    fi
+    log "Active LSMs: $(cat /sys/kernel/security/lsm 2>/dev/null || echo unknown)"
 }
 
 # -- Section 5: RISC-V 64 Detection ---------------------------------------
@@ -188,13 +158,13 @@ check_riscv() {
 # -- Section 6: Wayland Session Status ------------------------------------
 check_wayland() {
     log ""
-    log "=== Section 6: Wayland Session Status (KDE Wayland-first in Trixie) ==="
+    log "=== Section 6: Wayland Session Status  ==="
     local session_type="${XDG_SESSION_TYPE:-unknown}"
     log "Current session type: $session_type"
     if [[ "$session_type" == "wayland" ]]; then
         ok "Running in a Wayland session"
     elif [[ "$session_type" == "x11" ]]; then
-        warn "Running in X11 session. Wayland is preferred default in Trixie."
+        log "Running in an X11 session."
     else
         log "Session type unknown (likely SSH or headless)."
     fi
@@ -208,20 +178,8 @@ check_wayland() {
         gnome_ver=$(gnome-shell --version 2>/dev/null | awk '{print $3}' || echo "unknown")
         log "GNOME Shell version: $gnome_ver"
     fi
-    log ""
-    log "Podman version (Trixie ships 5.x):"
     if command -v podman &>/dev/null; then
-        local podman_ver podman_major
-        podman_ver=$(podman --version | awk '{print $3}')
-        log "  Podman version: $podman_ver"
-        podman_major=$(echo "$podman_ver" | cut -d. -f1)
-        if [[ "$podman_major" -ge 5 ]]; then
-            ok "  Podman 5.x confirmed"
-        else
-            warn "  Podman $podman_ver — expected 5.x"
-        fi
-    else
-        log "  Podman not installed"
+        log "Podman: $(podman --version | awk '{print $3}')"
     fi
 }
 
@@ -230,24 +188,14 @@ print_summary() {
     log ""
     log "=== Section 7: Trixie Feature Summary ==="
     log ""
-    log "Trixie key features verified:"
-    log "  - APT 3.0: parallel downloads, zstd indexes, new solver"
-    log "  - 64-bit time_t: Y2038-safe ABI on 32-bit architectures"
-    log "  - cgroup v2: unified hierarchy (Landlock LSM)"
-    log "  - RISC-V 64-bit: first official Debian release architecture"
-    log "  - Wayland-first: KDE Plasma 6.0, GNOME 47"
-    log "  - Podman 5.x: rootless containers"
-    log ""
-    log "Additional Trixie changes (not checked in this script):"
-    log "  - HTTP Boot (UEFI) in installer"
-    log "  - Python 3.12, GCC 14, systemd 256"
-    log "  - zstd .deb package compression"
+    log "Trixie changes: APT 3.0, deb822 sources, tmpfs /tmp, 64-bit time_t"
+    log "(not i386), riscv64 official, no i386 installer, OpenSSH 10.0 without DSA."
     log ""
     log "Report saved to: $REPORT_FILE"
 }
 
 main() {
-    > "$REPORT_FILE"
+    : > "$REPORT_FILE"
     header
     check_version
     check_apt3

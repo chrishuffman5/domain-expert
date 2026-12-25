@@ -1,5 +1,7 @@
 # Swift Migration Reference
 
+Checked 2026-12-25. Latest: Swift 6.4 (Xcode 27.x). Open-source `RELEASE` tags reach 6.4.4 (github.com/swiftlang/swift). Xcode-to-Swift mapping: `xcode-versions.md`.
+
 ## Swift Release Series
 
 ### Swift 5.9 (Xcode 15, Sonoma)
@@ -21,28 +23,30 @@
 ### Swift 6.0 (Xcode 16, Sequoia)
 
 **Major Features:**
-- **Strict concurrency model** -- Data race safety enforced at compile time
-- **Complete actor isolation by default** -- All types are checked for Sendable conformance
-- **`Sendable` enforcement** across module boundaries
+- **Swift 6 language mode** -- Data races are compile errors. It is opt-in per target; installing a Swift 6 compiler does not turn it on
+- **Complete concurrency checking** -- Actor isolation and `Sendable` checks across module boundaries
 - **Typed throws** -- `throws(ErrorType)` declarations for precise error types
 
 **Migration Path:**
 
-Swift 6.0 strict concurrency is the most significant migration effort in Swift history. The compiler enforces data race safety, flagging shared mutable state as errors.
+In the Swift 6 language mode the compiler flags unsafe shared mutable state as errors. Migrate module by module while still in Swift 5 mode, where the same checks are warnings.
 
 #### Step 1: Enable Warnings First
 
 ```
-// In Xcode build settings or Package.swift
-SWIFT_STRICT_CONCURRENCY = targeted  // Start with targeted (warnings only)
+// Xcode build settings or xcconfig, Swift 5 mode ("Strict Concurrency Checking")
+SWIFT_STRICT_CONCURRENCY = targeted
+
+// Package.swift, tools 6.0+, pre-Swift 6 mode (complete checking as warnings)
+.enableUpcomingFeature("StrictConcurrency")
 ```
 
 Three levels:
 | Level | Behavior |
 |---|---|
-| `minimal` | Only explicit `Sendable` annotations checked |
-| `targeted` | Warns about common concurrency issues (recommended start) |
-| `complete` | Full enforcement -- equivalent to Swift 6 mode |
+| `minimal` | Default before Swift 6 mode |
+| `targeted` | Intermediate level |
+| `complete` | All checks, as warnings in Swift 5 mode; Swift 6 mode makes them errors |
 
 #### Step 2: Fix Sendable Conformances
 
@@ -87,7 +91,7 @@ Closures crossing isolation boundaries must capture only `Sendable` values:
 
 ```swift
 // Before: captures non-Sendable reference
-task {
+Task.detached {
     viewModel.update(data)  // ERROR: viewModel not Sendable
 }
 
@@ -103,7 +107,7 @@ Task { @MainActor in
 SWIFT_STRICT_CONCURRENCY = complete
 ```
 
-Once all warnings are resolved at `targeted` level, move to `complete` and fix remaining issues. This is equivalent to Swift 6 language mode.
+Once all warnings are resolved at `targeted` level, move to `complete`, fix the rest, then set `SWIFT_VERSION = 6` (command line: `-swift-version 6`).
 
 #### Common Sendable Patterns
 
@@ -127,7 +131,7 @@ func load() throws -> Data { ... }
 // After: callers know the exact error type
 func load() throws(NetworkError) -> Data { ... }
 
-do {
+do throws(NetworkError) {
     let data = try load()
 } catch {
     // error is NetworkError, not any Error
@@ -140,15 +144,35 @@ do {
 
 ---
 
-### Swift 6.2 (Xcode 26, Tahoe)
+### Swift 6.2 (Xcode 26.0 to 26.3)
 
-**Major Features:**
-- **Foundation Models API** -- On-device Apple Intelligence model integration
-- **`@MainActor` inference improvements** -- Opt-in via build setting for less boilerplate
-- **`nonisolated(unsafe)`** -- Gradual migration from strict concurrency
-- **Embedded Swift** -- Swift for microcontrollers (no OS dependency)
+**Concurrency:**
+- **Default actor isolation** (SE-0466): per module, `MainActor` or `nonisolated` (default). Xcode "Default Actor Isolation" (`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`), SwiftPM `.defaultIsolation(MainActor.self)`, compiler `-default-isolation MainActor`.
+- **`NonisolatedNonsendingByDefault`** (SE-0461): nonisolated async functions run on the caller's actor. Mark functions that must run concurrently `@concurrent`.
+- **Approachable Concurrency** (`SWIFT_APPROACHABLE_CONCURRENCY`, Swift 4.x/5 mode): enables `DisableOutwardActorInference`, `GlobalActorIsolatedTypesUsability`, `InferIsolatedConformances`, `InferSendableFromCaptures` and `NonisolatedNonsendingByDefault`.
+- **Migration tool:** `swift package migrate --to-feature NonisolatedNonsendingByDefault` (add `--targets <name>` to limit it).
 
-#### Foundation Models API
+**Also:** `InlineArray`, `Span`, opt-in strict memory safety, SwiftPM warning control (`treatWarning`, `treatAllWarnings`), prebuilt swift-syntax for faster macro builds, WebAssembly support.
+
+`nonisolated(unsafe)` is older (Swift 5.10, SE-0412). It disables the check for one stored property or global; you must synchronize access yourself.
+
+```swift
+nonisolated(unsafe) var sharedConfig: Configuration = .default
+```
+
+### Swift 6.4 (Xcode 27)
+
+- `await` in `defer` blocks; `withTaskCancellationShield` for cleanup that ignores cancellation.
+- Module selectors (`::`), `@diagnose` for source-level warning control, `some`/`any` optionals without parentheses.
+- Noncopyable types can be `Equatable`, `Comparable`, `Hashable`; `Ref`/`MutableRef`, `UniqueBox`, `UniqueArray`.
+- Swift Build is the default SwiftPM build system; SBOM generation (SPDX or CycloneDX).
+- `XCTAssert` works in Swift Testing tests and `#expect` in XCTest.
+
+Source: https://www.swift.org/blog/swift-6.4-released/
+
+---
+
+## Foundation Models API (OS 26+, not a Swift language feature)
 
 ```swift
 import FoundationModels
@@ -173,7 +197,7 @@ let result = try await session.respond(
     to: "Extract from: \(text)",
     generating: ExtractedData.self
 )
-// result.title, result.keywords, result.sentiment are typed
+// result.content.title, .keywords, .sentiment are typed
 ```
 
 **Tool Calling:**
@@ -182,35 +206,20 @@ let result = try await session.respond(
 struct SearchTool: Tool {
     let name = "search"
     let description = "Search documents"
-    func call(arguments: String) async -> String { ... }
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Search text")
+        let query: String
+    }
+
+    func call(arguments: Arguments) async throws -> String { ... }
 }
 
 let session = LanguageModelSession(tools: [SearchTool()])
 ```
 
-**Requirements:**
-- macOS 26+ (Apple Silicon only, no Intel)
-- Apple Intelligence enabled in System Settings
-- ~3B parameter model, quantized, runs on Apple Neural Engine
-- MDM can control via `allowAppleIntelligence` restriction
-
-#### nonisolated(unsafe)
-
-Provides a migration escape hatch from strict concurrency:
-
-```swift
-// When you know a property is thread-safe but the compiler disagrees
-nonisolated(unsafe) var sharedConfig: Configuration = .default
-```
-
-Use sparingly; prefer proper isolation. This is a bridge for gradual migration, not a permanent solution.
-
-#### @MainActor Inference Improvements
-
-Opt-in build setting reduces `@MainActor` annotation boilerplate for UI code:
-- View conformances automatically infer `@MainActor`
-- Reduces annotation noise in SwiftUI apps
-- Must be explicitly opted into via build settings
+**Requirements:** a device that supports Apple Intelligence, macOS 26+, Apple Intelligence turned on. MDM controls and OS 27 additions: `xcode-versions.md`.
 
 ---
 
@@ -218,46 +227,22 @@ Opt-in build setting reduces `@MainActor` annotation boilerplate for UI code:
 
 ### swift.org Toolchains
 
-Apple publishes Swift toolchains independently of Xcode for CI servers, Linux, and Windows:
-
-```
-https://swift.org/download/
-```
-
-**Installing a custom toolchain:**
+Toolchains independent of Xcode come from https://swift.org/download/. Manage them with `swiftly`, the Swift project's toolchain manager.
 
 ```bash
-# Toolchain .pkg installs to:
-/Library/Developer/Toolchains/swift-6.0-RELEASE.xctoolchain
+# macOS install
+curl -L https://download.swift.org/swiftly/darwin/swiftly.pkg > swiftly.pkg
+installer -pkg swiftly.pkg -target CurrentUserHomeDirectory
+~/.swiftly/bin/swiftly init
 
-# Activate via environment:
-export TOOLCHAINS=swift-6.0-RELEASE
-
-# Verify:
-xcrun --toolchain swift-6.0-RELEASE swift --version
+swiftly install latest
+swiftly use 6.4                    # writes .swift-version in a git repository
+swiftly use --global-default 6.4
+swiftly use xcode                  # macOS: back to the toolchain of the selected Xcode
+swiftly list
 ```
 
-### swiftenv Version Manager
-
-`swiftenv` manages per-project Swift toolchain selection:
-
-```bash
-# Install
-brew install swiftenv
-eval "$(swiftenv init -)"
-
-# Install a specific version
-swiftenv install 6.0
-
-# Pin version for a project (.swift-version file)
-swiftenv local 6.0
-
-# Global default
-swiftenv global 6.0
-
-# List installed
-swiftenv versions
-```
+Toolchains land in `~/Library/Developer/Toolchains/`.
 
 ---
 
@@ -274,13 +259,13 @@ swiftenv versions
 7. **Enable Swift 6 language mode** when complete mode is clean
 8. **Adopt typed throws** for new code (optional, additive)
 
-### From Swift 6.0 to 6.2
+### From Swift 6.0 to 6.2 and later
 
-1. **Upgrade Xcode** to 26.x
-2. **No breaking changes** from 6.0 to 6.2; mostly additive features
-3. **Evaluate Foundation Models** for on-device AI use cases
-4. **Consider `@MainActor` inference** opt-in for reducing annotation boilerplate
-5. **Use `nonisolated(unsafe)`** only where needed for legacy code migration
+1. **Upgrade Xcode** to 27.x (26.x is enough for App Store uploads today)
+2. **Language mode stays 6**; new behavior such as default actor isolation is opt-in
+3. **Decide per module** on default actor isolation: `MainActor` suits app and UI targets
+4. **Enable `NonisolatedNonsendingByDefault`** with `swift package migrate`, then review where `@concurrent` is needed
+5. **Use `nonisolated(unsafe)`** only where you provide the synchronization yourself
 
 ### CI/CD Considerations
 

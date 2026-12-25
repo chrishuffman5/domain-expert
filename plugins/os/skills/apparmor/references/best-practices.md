@@ -29,7 +29,7 @@ Interactive choices during aa-genprof:
 - `(I)gnore` -- skip this event
 - `(N)ew` -- enter a custom rule manually
 - `(G)lob` -- generalize the path pattern (e.g., `/var/log/myapp/foo.log` becomes `/var/log/myapp/*`)
-- `(Q)uit` -- exit without saving
+- `Abo(r)t` -- exit without saving
 
 ### aa-logprof -- Update Existing Profile from Logs
 
@@ -66,7 +66,7 @@ sudo aa-logprof -f /var/log/syslog.1
 - Never use `/** rwx,` in production profiles
 - Add explicit `deny` rules for sensitive paths even if not technically needed (defense in depth)
 - Use `@{PROC}` and `@{SYS}` tunables instead of hardcoded `/proc/` and `/sys/`
-- Test with `apparmor_parser --preprocess` to check syntax before loading
+- Compile-check with `apparmor_parser -Q -K` before loading
 - Always include `#include <local/profile-name>` at the end for site-local additions
 
 ## Profile Management
@@ -83,8 +83,8 @@ sudo apparmor_parser -r /etc/apparmor.d/
 # Remove a profile from the kernel
 sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
 
-# Check/preprocess profile syntax without loading
-sudo apparmor_parser --preprocess /etc/apparmor.d/usr.sbin.mysqld
+# Compile-check a profile without loading it or touching the cache
+sudo apparmor_parser -Q -K /etc/apparmor.d/usr.sbin.mysqld
 
 # Load profile with verbose output
 sudo apparmor_parser -v -r /etc/apparmor.d/usr.sbin.mysqld
@@ -97,14 +97,11 @@ sudo apparmor_parser -r --write-cache /etc/apparmor.d/
 
 AppArmor compiles profiles to binary DFA at load time. Caching stores compiled output to speed up boot.
 
-Cache locations:
-- Ubuntu 20.04/22.04: `/etc/apparmor.d/cache/`
-- Ubuntu 24.04+: `/var/cache/apparmor/` (systemd-based)
+Cache location: `/var/cache/apparmor/` on all supported releases (`apparmor_parser --print-cache-dir` shows the exact feature-hashed subdirectory).
 
 Cache invalidation is automatic when profile mtime or AppArmor version changes. Manual invalidation:
 ```bash
-sudo rm -rf /etc/apparmor.d/cache/*     # 20.04/22.04
-sudo rm -rf /var/cache/apparmor/*       # 24.04+
+sudo rm -rf /var/cache/apparmor/*
 sudo systemctl restart apparmor
 ```
 
@@ -132,14 +129,12 @@ Profiles in `/etc/apparmor.d/disable/` are excluded from loading.
 +-- tunables/              # Site-configurable variables
 |   +-- global
 |   +-- home.d/
-+-- cache/                 # Compiled profile cache (20.04/22.04)
 +-- disable/               # Disabled profiles (symlinks)
 +-- force-complain/        # Forced complain overrides
 +-- local/                 # Site-local profile additions
 |   +-- usr.sbin.mysqld
 +-- usr.sbin.mysqld        # MySQL profile
 +-- usr.sbin.named         # BIND profile
-+-- usr.sbin.sshd          # SSH daemon profile
 ```
 
 ### Local Profile Additions (Upgrade-Safe Customization)
@@ -165,23 +160,27 @@ sudo apparmor_parser -r /etc/apparmor.d/usr.sbin.mysqld
 
 ## Common Profiles Shipped with Ubuntu
 
+Profiles arrive with the package that owns the service; `ls /etc/apparmor.d/` shows what is installed.
+
 ### Database and Service Profiles
 
-- `usr.sbin.mysqld` -- MySQL/MariaDB server; covers `/var/lib/mysql/`, `/etc/mysql/`, `/run/mysqld/`
-- `usr.sbin.named` -- BIND DNS server; covers `/etc/bind/`, `/var/cache/bind/`
-- `usr.sbin.ntpd` -- NTP daemon; covers `/etc/ntp.conf`, `/var/lib/ntp/`
-- `usr.sbin.sshd` -- SSH daemon (complain by default in some versions)
+- `usr.sbin.mysqld` -- MySQL server (`mysql-server`)
+- `mariadbd` -- MariaDB server on 26.04 (`usr.sbin.mariadbd` on 24.04)
+- `usr.sbin.named` -- BIND DNS server (`bind9`)
+- `usr.sbin.ntpd` -- NTP daemon (`ntpsec`)
+- `apache2` and `openssh-server` packages ship no profile
+- `apparmor-profiles` adds more (for example `usr.sbin.dnsmasq`, `usr.sbin.smbd`, `usr.sbin.avahi-daemon`)
 
 ### Web and Application Profiles
 
-- `usr.sbin.apache2` -- Apache HTTP Server (via apache2-utils package)
-- Firefox -- snap-managed profile at `/var/lib/snapd/apparmor/profiles/snap.firefox.firefox` (22.04+)
+- Firefox snap -- `/var/lib/snapd/apparmor/profiles/snap.firefox.firefox`
+- `firefox`, `chrome`, `code`, `brave` -- userns exception profiles for non-snap builds (24.04+)
 
 ### Virtualization Profiles
 
-- `usr.lib.libvirt.virt-aa-helper` -- libvirt's AppArmor helper for per-VM profiles
+- `usr.lib.libvirt.virt-aa-helper` (24.04) -- libvirt's AppArmor helper for per-VM profiles
 - `usr.sbin.libvirtd` -- libvirt daemon
-- `lxc-container-default` / `lxc-container-default-cgns` -- LXC container profiles
+- `lxc-containers` file (`liblxc-common`) -- defines `lxc-container-default*` profiles
 
 Each VM/container gets a dynamically-generated profile constraining what the process can do, even as root within the container.
 
@@ -193,24 +192,19 @@ The sysctl `kernel.apparmor_restrict_unprivileged_userns` defaults to 1 on Ubunt
 
 ### Per-Application Exception (Recommended)
 
-Add the `userns,` rule to the application's profile or local addition:
+If the program already has a profile, add the rule to it or to its local file (`userns,`). A local file only applies when a profile includes it. If there is no profile, create one:
 
-```bash
-# /etc/apparmor.d/local/usr.bin.myapp
-userns,
 ```
-
-Or create a dedicated profile:
-```
+# /etc/apparmor.d/myapp
 abi <abi/4.0>,
-profile myapp /usr/bin/myapp {
-    #include <abstractions/base>
+include <tunables/global>
+profile myapp /opt/myapp/bin/myapp flags=(unconfined) {
     userns,
-    # ... other rules
+    include if exists <local/myapp>
 }
 ```
 
-Reload: `sudo apparmor_parser -r /etc/apparmor.d/usr.bin.myapp`
+Reload: `sudo apparmor_parser -r /etc/apparmor.d/myapp`
 
 ### System-Wide Disable (Not Recommended)
 
@@ -220,8 +214,8 @@ sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
 # Persistent
 echo 'kernel.apparmor_restrict_unprivileged_userns=0' | \
-    sudo tee /etc/sysctl.d/99-userns.conf
-sudo sysctl -p /etc/sysctl.d/99-userns.conf
+    sudo tee /etc/sysctl.d/60-apparmor-namespace.conf
+# reboot to apply
 ```
 
 ### Diagnosing Userns Issues
@@ -268,14 +262,15 @@ deny @{HOME}/.ssh/** rwx,
 
 ### ABI Declarations
 
-Starting with Ubuntu 22.04 (AppArmor 3.0), profiles can declare ABI compatibility:
+From AppArmor 3.0, profiles can declare a policy ABI:
 
 ```
 abi <abi/3.0>,    # Ubuntu 22.04
 abi <abi/4.0>,    # Ubuntu 24.04+
+abi <abi/5.0>,    # Ubuntu 26.04+ (needed for 5.0 features)
 ```
 
-ABI declarations affect how the parser interprets rules. Use the ABI matching your target Ubuntu version.
+ABI declarations affect how the parser interprets rules. Use the ABI of the oldest release the profile must load on.
 
 ### Profile Conflict Resolution After Package Updates
 

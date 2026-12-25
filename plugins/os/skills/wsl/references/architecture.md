@@ -2,12 +2,12 @@
 
 ## WSL1 -- Syscall Translation
 
-WSL1 (introduced Windows 10 Anniversary Update, 2016) operates entirely in user space with a kernel-mode translation layer. There is no Linux kernel. Two kernel drivers implement the translation:
+WSL1 (introduced with the Windows 10 Anniversary Update, 2016) runs Linux binaries on a kernel-mode translation layer. There is no Linux kernel. Two kernel drivers implement the translation:
 
 - **lxss.sys** -- manages Linux instances (namespaces, PIDs, file descriptors)
 - **lxcore.sys** -- translates Linux syscalls into NT equivalents
 
-When a Linux binary calls `read()`, `write()`, `fork()`, etc., lxcore.sys intercepts and maps each to the nearest Windows NT operation. Coverage is high but not complete -- syscalls with no NT equivalent fail or behave differently (e.g., `epoll`, raw sockets, 32-bit binaries).
+When a Linux binary calls `read()`, `write()`, `fork()`, etc., lxcore.sys intercepts and maps each to the nearest Windows NT operation. Coverage is high but not complete -- syscalls with no NT equivalent fail or behave differently.
 
 ### WSL1 Characteristics
 
@@ -17,7 +17,7 @@ When a Linux binary calls `read()`, `write()`, `fork()`, etc., lxcore.sys interc
 - Cross-filesystem I/O (accessing Windows drives at `/mnt/c`) is fast -- no VM boundary
 - File permission model emulated; Windows ACLs used under the hood
 - Does not support `kvm`, `bpf` (full), Docker daemon, or certain ioctl operations
-- Approximately 80% syscall compatibility
+- Incomplete syscall compatibility
 
 ## WSL2 -- Lightweight Utility VM
 
@@ -25,22 +25,15 @@ WSL2 (introduced 2004/20H1, May 2020) runs a genuine Linux kernel inside a light
 
 ### Kernel
 
-Microsoft maintains a fork of the Linux kernel, updated via Windows Update or `wsl --update`. Tracks the LTS series. Source available at github.com/microsoft/WSL2-Linux-Kernel.
+Microsoft maintains a fork of the Linux kernel, updated with `wsl --update`. Current series is 6.18 LTS. Source available at github.com/microsoft/WSL2-Linux-Kernel.
 
 ### Storage
 
-Each distro's rootfs lives in an ext4 virtual hard disk (`ext4.vhdx`):
-```
-%LOCALAPPDATA%\Packages\<distro-package-name>\LocalState\ext4.vhdx
-```
-Or for non-Store distros imported via `wsl --import`:
-```
-<user-specified-path>\ext4.vhdx
-```
+Each distro's rootfs lives in an ext4 virtual hard disk (`ext4.vhdx`). Its directory is the `BasePath` value under `HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss`. New installs default to `%LOCALAPPDATA%\wsl` (`[general] distributionInstallPath`); older Store distros sit under `%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalState\`; imports use the folder you gave.
 
 ### WSL2 Characteristics
 
-- Full Linux kernel -- near-100% syscall compatibility
+- Full Linux kernel -- full syscall compatibility
 - Supports Docker daemon, `kvm` (nested virt, where host supports it), `ebpf`, `io_uring`
 - Real `/proc`, `/sys`, cgroups v2
 - Linux-native I/O is significantly faster (ext4 on VHD vs VolFS emulation)
@@ -54,7 +47,7 @@ Or for non-Store distros imported via `wsl --import`:
 
 The `ext4.vhdx` grows automatically up to the configured limit (default 1 TB). It does **not** automatically shrink when files are deleted -- the ext4 layer frees blocks but the VHD file on NTFS retains size.
 
-Compacting:
+Compacting (WSL 3.0+: `wsl --manage <distro> --compact`), or with Hyper-V tools:
 ```powershell
 wsl --shutdown
 Optimize-VHD -Path "$env:LOCALAPPDATA\Packages\<distro>\LocalState\ext4.vhdx" -Mode Full
@@ -92,7 +85,7 @@ options = "metadata,umask=22,fmask=11"
 
 ### 9P Protocol
 
-WSL2 uses **9P2000.L** (a Plan 9 filesystem protocol) for cross-filesystem communication. The Linux kernel acts as a 9P client; a host-side server serves Windows filesystem access. Every file operation crossing the boundary incurs a context switch from the VM, 9P message encode/decode, and NTFS operation on the host. For projects with thousands of small files (node_modules, virtualenvs, cargo target dirs), this overhead compounds significantly.
+WSL2 uses **9P2000.L** (a Plan 9 filesystem protocol) for cross-filesystem communication. The Linux kernel acts as a 9P client; a host-side server serves Windows filesystem access. Every file operation crossing the boundary incurs a context switch from the VM, 9P message encode/decode, and NTFS operation on the host. For projects with thousands of small files (node_modules, virtualenvs, cargo target dirs), this overhead compounds significantly. `[wsl2] virtiofs=true` is an experimental VirtioFS alternative, off by default.
 
 ## Networking
 
@@ -100,7 +93,7 @@ WSL2 uses **9P2000.L** (a Plan 9 filesystem protocol) for cross-filesystem commu
 
 WSL2 VM gets a private IP on a virtual network adapter (`vEthernet (WSL)`). The host performs NAT. The WSL IP changes on every `wsl --shutdown` + restart.
 
-Localhost forwarding: By default in recent WSL2 versions, `localhost` from Windows reaches services bound to `0.0.0.0` or `127.0.0.1` inside WSL.
+Localhost forwarding: by default, `localhost` from Windows reaches services bound to `0.0.0.0` or `127.0.0.1` inside WSL.
 
 ### Mirrored Networking Mode (Windows 11 22H2+)
 
@@ -112,13 +105,13 @@ networkingMode=mirrored
 In mirrored mode:
 - WSL sees the same network interfaces as Windows
 - WSL IP matches host IP -- no separate subnet
-- IPv6 works correctly
-- Reduces VPN compatibility issues
-- DNS resolution uses host DNS directly
+- IPv6 and multicast work; Linux reaches Windows at `127.0.0.1` (not `::1`)
+- Improved VPN compatibility
+- Directly reachable from the LAN once a Hyper-V firewall rule allows it
 
-**DNS Tunneling:** Routes WSL DNS queries through the Windows DNS client stack, respecting enterprise DNS policies and split-horizon DNS. Set `dnsTunneling=true`.
+**DNS Tunneling:** Routes WSL DNS queries through the Windows DNS client stack, respecting enterprise DNS policies and split-horizon DNS. On by default (`dnsTunneling`).
 
-**Auto-Proxy:** Automatically applies Windows proxy settings to WSL environment variables. Set `autoProxy=true`.
+**Auto-Proxy:** Automatically applies Windows proxy settings to WSL environment variables. On by default (`autoProxy`).
 
 ### VPN Compatibility
 
@@ -135,12 +128,10 @@ WSL2 supports GPU acceleration via **GPU-PV** (GPU Paravirtualization) -- a Hype
 - **OpenGL / OpenCL** -- via Mesa/D3D12 translation layer
 - **Vulkan** -- supported via WSL Vulkan ICD
 
-### Limitations
+### Notes
 
-- Only one GPU instance visible inside WSL (primary display adapter)
-- Multi-GPU not natively supported via GPU-PV
-- Real-time display output not intended use case -- use WSLg for GUI
-- NVIDIA driver version requirement: 470.76+
+- Multiple GPUs are accessible; Mesa uses one at a time (`MESA_D3D12_DEFAULT_ADAPTER_NAME`)
+- GPU access goes through `/dev/dxg`; do not install a Linux display driver in the distro
 
 ## WSLg -- GUI Applications
 
@@ -154,11 +145,11 @@ Components:
 
 `DISPLAY` and `WAYLAND_DISPLAY` are set automatically. Clipboard shared between Windows and WSL GUI apps. GPU-accelerated compositing via D3D12/GPU-PV when available. Falls back to software rendering if GPU-PV unavailable.
 
-Available since Windows 11 (built-in) and Windows 10 21H2 (via KB update).
+Requires Windows 11 or Windows 10 build 19044+.
 
 ## systemd Support
 
-Native systemd support since WSL 0.67.6 (September 2022). Enable per-distro in `/etc/wsl.conf`:
+Native systemd support needs WSL 0.67.6 or later. Enable per-distro in `/etc/wsl.conf`:
 
 ```ini
 [boot]
@@ -181,6 +172,7 @@ Physical USB devices can be attached to WSL2 using **usbipd-win** (USB/IP protoc
 ```powershell
 winget install usbipd
 usbipd list
+usbipd bind --busid 1-7          # admin, once
 usbipd attach --wsl --busid 1-7
 ```
 

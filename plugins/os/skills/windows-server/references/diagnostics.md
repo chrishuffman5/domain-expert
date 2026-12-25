@@ -326,8 +326,8 @@ Test-WSMan -ComputerName server01 -Authentication Kerberos
 ## DTrace (Windows Server 2025)
 
 ```powershell
-# Enable DTrace
-Enable-WindowsOptionalFeature -FeatureName 'Microsoft-Windows-Subsystem-DTrace' -Online
+# DTrace is built into Server 2025; turn it on, then reboot
+bcdedit /set dtrace on
 
 # Count syscalls by process (10-second sample)
 dtrace -n 'syscall:::entry { @[execname] = count(); }' -c "sleep 10"

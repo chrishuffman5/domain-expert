@@ -1,12 +1,12 @@
 ---
 name: macos
-description: "macOS across all supported versions (14 Sonoma, 15 Sequoia, 26 Tahoe): XNU kernel, launchd, APFS, Apple Silicon vs Intel, Rosetta 2, SIP, Gatekeeper, code signing, notarization, FileVault, Homebrew, Time Machine, zsh, networksetup/scutil, and MDM/configuration profiles. Use when: \"macOS\", \"Mac\", \"Apple Silicon\", \"Rosetta\", \"Homebrew\", \"brew\", \"launchd\", \"APFS\", \"FileVault\", \"SIP\", \"Gatekeeper\", \"Time Machine\", \"networksetup\", \"defaults write\", \"diskutil\", \"sw_vers\". Do NOT use for Platform SSO — use the `macos-platform-sso` skill. Do NOT use for MDM/DDM deployment depth — use the `macos-mdm-deployment` skill. Do NOT use for Xcode/Swift toolchain questions — use the `macos-developer-toolchain` skill."
+description: "macOS across all supported versions (14 Sonoma, 15 Sequoia, 26 Tahoe, 27 Golden Gate): XNU kernel, launchd, APFS, Apple Silicon vs Intel, Rosetta 2, SIP, Gatekeeper, FileVault, Time Machine, zsh, networksetup/scutil, and MDM/configuration profiles. Use when: \"macOS\", \"Mac\", \"Apple Silicon\", \"Rosetta\", \"launchd\", \"APFS\", \"FileVault\", \"SIP\", \"Gatekeeper\", \"Time Machine\", \"networksetup\", \"defaults write\", \"diskutil\", \"sw_vers\". Do NOT use for Platform SSO — use the `macos-platform-sso` skill. Do NOT use for MDM/DDM deployment depth — use the `macos-mdm-deployment` skill. Do NOT use for Xcode, Swift, code signing, or Homebrew questions — use the `macos-developer-toolchain` skill."
 license: MIT
 ---
 
 # macOS
 
-This skill covers macOS across all supported versions (14 Sonoma, 15 Sequoia, and 26 Tahoe), covering both Apple Silicon and Intel Macs. It provides deep knowledge of:
+This skill covers macOS 14 Sonoma, 15 Sequoia, 26 Tahoe and 27 Golden Gate (current: 27.3.1, 2026-12-21), covering Apple Silicon and Intel Macs. Latest updates of the older lines: 26.7.5, 15.8.5, 14.8.10. macOS 27 runs only on Apple silicon. It provides deep knowledge of:
 
 - XNU hybrid kernel (Mach + BSD + I/O Kit), System Extensions, and DriverKit
 - launchd (PID 1) — daemons, agents, plist configuration, launchctl management
@@ -21,7 +21,7 @@ This skill covers macOS across all supported versions (14 Sonoma, 15 Sequoia, an
 - Networking: networksetup, scutil, mDNSResponder (Bonjour), VPN, firewall
 - MDM/configuration profiles, Apple Business Manager, Declarative Device Management
 
-**Note:** macOS uses year-based versioning starting with Tahoe (macOS 26, not macOS 16).
+**Note:** macOS uses year-based versioning starting with Tahoe (macOS 26, not macOS 16). Rosetta 2 is general-purpose through macOS 27 only.
 
 For generic Unix/POSIX kernel internals that are not macOS-specific, see the relevant Linux skills (`rhel`, `ubuntu`, `debian`, `sles`). This skill focuses on macOS-specific tooling, frameworks, and approaches.
 
@@ -99,7 +99,7 @@ cp -c source dest
 | Aspect | Apple Silicon | Intel |
 |--------|-------------|-------|
 | Homebrew prefix | `/opt/homebrew` | `/usr/local` |
-| Rosetta 2 | Available (x86_64 translation) | N/A |
+| Rosetta 2 | Through macOS 27 (games only from 28) | N/A |
 | Secure Enclave | Integrated in SoC | T2 chip (separate) |
 | Apple Intelligence | Supported (M1+) | Not available |
 | Virtualization.framework | macOS + Linux guests | Linux guests only |
@@ -272,7 +272,7 @@ Cite and fetch only these domains for macOS; anything else needs owner vetting.
 
 As of 2026-12, macOS Tahoe 26 advertises hybrid `X25519MLKEM768` in TLS 1.3 by default for URLSession/Network.framework, adds quantum-secure key exchange to the built-in IKEv2 VPN and SSH, and exposes ML-KEM-768/1024 and ML-DSA-65/87 in CryptoKit; iMessage uses PQ3 since macOS 14.4. No ML-DSA certificates or admin toggle are documented.
 
-- Always upgrade to macOS 26 for PQC; macOS 14/15 negotiate classical TLS key exchange.
+- Always run macOS 26 or later for PQC; macOS 14/15 negotiate classical TLS key exchange.
 - Always test servers Macs depend on with `nscurl --tls-diagnostics https://host` (macOS 26+); legacy servers that cannot parse large ClientHellos fail outright.
 - Never assume third-party browsers, Homebrew OpenSSL, Go, or Java apps follow the system TLS behavior; they use their own stacks.
 
@@ -282,9 +282,10 @@ Read `references/pqc-security.md` for the exposure inventory, per-feature Apple 
 
 | Version | Reference | What's version-specific |
 |---|---|---|
+| 27 Golden Gate (current) | `references/versions/27.md` | Apple silicon only, last general Rosetta, AFP gone, stricter management TLS, legacy MDM software update removed, app and binary declarations |
 | 14 Sonoma | `references/versions/14.md` | Desktop widgets, DDM expansion, FileVault at Setup Assistant, Platform SSO enhancements, Managed Apple IDs, MDM-managed extensions, Xcode 15, Swift 5.9 macros, SwiftData |
 | 15 Sequoia | `references/versions/15.md` | Apple Intelligence (M1+ only), iPhone Mirroring, window tiling, Passwords app, Platform SSO policies (FileVault/Login/Unlock), Safari extension MDM, disk management MDM, DDM software updates, Xcode 16, Swift 6.0 |
-| 26 Tahoe | `references/versions/26.md` | Liquid Glass design, native MDM migration, DDM app deployment, PSSO at Setup Assistant, Foundation Models framework, Containerization framework, last Intel release, Xcode 26, Swift 6.2, FileVault over SSH, Authenticated Guest Mode |
+| 26 Tahoe | `references/versions/26.md` | Liquid Glass design, device management migration, declarative app and package deployment, PSSO during ADE, Foundation Models and Containerization frameworks, last Intel release, FileVault over SSH, Authenticated Guest Mode |
 
 Deep dives on Platform SSO, MDM deployment, and the developer toolchain live in their own sibling skills: `macos-platform-sso`, `macos-mdm-deployment`, `macos-developer-toolchain`.
 
@@ -295,6 +296,6 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- XNU kernel, launchd, APFS, Apple Silicon vs Intel, SIP, frameworks, application model, networking, shell environment. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Unified logging, Console.app, crash reports, performance tools, disk diagnostics, network diagnostics, crash/hang analysis. Read when troubleshooting errors.
 - `references/best-practices.md` -- CIS hardening, Homebrew management, Time Machine, FileVault, software updates, security best practices, shell configuration. Read for design and operations questions.
-- `references/hardware.md` -- Apple Silicon vs Intel feature matrix, chip capabilities (M1 through M4), Rosetta 2 status, hardware-gated features, T2 vs Secure Enclave. Read for hardware compatibility questions.
+- `references/hardware.md` -- Apple Silicon vs Intel feature matrix, chip capabilities (table M1 through M4), per-version Mac support, Rosetta 2 status, hardware-gated features, T2 vs Secure Enclave. Read for hardware compatibility questions.
 - `references/pqc-security.md` -- macOS 26 hybrid TLS, VPN/SSH PQ key exchange, CryptoKit ML-KEM/ML-DSA, verification with nscurl/ssh, gaps. Read for quantum-safe/PQC questions.
 - `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

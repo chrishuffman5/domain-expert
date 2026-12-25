@@ -4,7 +4,7 @@
 
 ### End-to-End Process
 
-1. **Purchase devices** -- Ensure linked to ABM Apple Customer Number (ACN) at purchase
+1. **Purchase devices** -- Ensure linked to the Apple Business organization at purchase
 2. **Assign to MDM server** in ABM (or configure auto-assign rule by device type)
 3. **Configure MDM Prestage Enrollment:**
    - MDM server URL, authentication (SCEP or manual cert)
@@ -13,7 +13,7 @@
    - Assign static or dynamic group for profile assignment
 4. **Device arrives at end user** -- Powers on, auto-enrolls
 5. **MDM delivers** configuration profiles, DDM declarations, VPP apps
-6. **User authenticates** with Managed Apple ID (federated from IdP)
+6. **User authenticates** with Managed Apple Account (federated from IdP)
 7. **PSSO registers** (macOS 13+) -- User has IdP SSO session
 
 ### Bootstrap Token Escrow Verification
@@ -78,7 +78,7 @@ MDM can set the computer name and local hostname. Consistent naming aids invento
 | `allowAppInstallation` | Bool | Block App Store installs |
 | `allowCamera` | Bool | Disable FaceTime camera |
 | `allowAirDrop` | Bool | Disable AirDrop |
-| `allowiCloudDocumentSync` | Bool | Block iCloud Drive sync |
+| `allowCloudDocumentSync` | Bool | Block iCloud Drive sync |
 | `allowBluetoothModification` | Bool | Prevent Bluetooth changes |
 | `allowScreenShot` | Bool | Block screenshots and screen recording |
 | `forceEncryptedBackup` | Bool | Force encrypted local backups |
@@ -96,9 +96,10 @@ Many restrictions only take effect on supervised (ADE-enrolled) devices:
 - Blocking kernel extension installation
 - Restricting login to specific local user accounts
 
-### Tahoe Migration Note
+### Version Changes
 
-In macOS 26 Tahoe, Apple deprecated several `com.apple.applicationaccess` keys in favor of DDM `com.apple.configuration.restrictions.*` declarations. MDM vendors must update payload delivery to use DDM for these features on Tahoe+ devices.
+- 26.4: Apple Intelligence, Siri, dictation and external intelligence keys deprecated; use the matching `*.settings` declarations.
+- 27: software update deferral and Rapid Security Response keys removed; `com.apple.SoftwareUpdate` profile removed. Use `softwareupdate.settings` (`Deferrals`, `AutomaticActions`, `RapidSecurityResponse`, `Beta`) and `softwareupdate.enforcement.specific`.
 
 ---
 
@@ -126,15 +127,14 @@ Alternatively, Apple Configurator 2 can add unsupervised devices to ABM without 
 
 ---
 
-## MDM Migration (Tahoe)
+## MDM Migration (macOS 26+)
 
 ### Migration Workflow
 
-1. Coordinate with both old and new MDM vendors
-2. Reassign device in ABM to new MDM server (triggers migration on next check-in)
-3. Device contacts new MDM server and re-enrolls
-4. Old profiles removed; new profiles installed
-5. Verify: Bootstrap Token re-escrowed, PSSO re-registered, VPP apps reassigned
+1. Coordinate with both vendors; the old service must not send app removal commands during unenrollment
+2. Assign devices to the new service in Apple Business and set a deadline (more than 1 day, less than 90; 30 at most with volume-purchased apps)
+3. Users are prompted to re-enroll; the Mac enforces it at the deadline
+4. Verify: bootstrap token escrowed, FileVault key escrowed, PSSO registered, apps assigned
 
 ### Pre-Migration Checklist
 
@@ -170,7 +170,7 @@ log show --predicate 'subsystem == "com.apple.ManagedClient" AND message CONTAIN
 1. In ABM: Settings > Identity Provider > Configure (Microsoft Azure AD)
 2. In Entra: Register ABM as an enterprise app with SAML 2.0
 3. Configure SCIM provisioning in Entra to push users to ABM
-4. Map Entra attributes to Managed Apple ID fields (email, first name, last name)
+4. Map Entra attributes to Managed Apple Account fields (email, first name, last name)
 5. Set domain verification in ABM for your email domain
 
 ### Okta Federation
@@ -178,14 +178,14 @@ log show --predicate 'subsystem == "com.apple.ManagedClient" AND message CONTAIN
 1. In ABM: Settings > Identity Provider > Configure (Okta)
 2. In Okta: Add "Apple Business Manager" application from Okta Integration Network
 3. Assign users/groups to the app
-4. Configure SCIM (Okta to ABM) for Managed Apple ID provisioning
+4. Configure SCIM (Okta to ABM) for Managed Apple Account provisioning
 5. Verify domain in ABM
 
 ### SCIM Provisioning Considerations
 
-- SCIM creates Managed Apple IDs in ABM, but users must still activate on device (System Settings > Apple ID)
-- PSSO does not require Managed Apple ID sign-in -- it is a separate credential mechanism. Managed Apple IDs are needed for iCloud for Work.
-- Deprovisioning: SCIM deactivates Managed Apple IDs. MDM should also wipe/unenroll the device on offboarding.
+- SCIM creates Managed Apple Accounts in ABM, but users must still activate on device (System Settings > Apple Account)
+- PSSO does not require Managed Apple Account sign-in -- it is a separate credential mechanism. Managed Apple Accounts are needed for iCloud for Work.
+- Deprovisioning: SCIM deactivates Managed Apple Accounts. MDM should also wipe/unenroll the device on offboarding.
 
 ---
 
@@ -193,7 +193,7 @@ log show --predicate 'subsystem == "com.apple.ManagedClient" AND message CONTAIN
 
 | Pattern | Cause | Resolution |
 |---|---|---|
-| APNs push cert expired | Device never wakes to poll MDM | Renew cert in MDM console via ABM/Apple Developer |
+| APNs push cert expired | Device never wakes to poll MDM | Renew in the Apple Push Certificates Portal |
 | Clock skew | TLS errors from certificate validity windows | Ensure NTP configured; >5 min skew causes failures |
 | SCEP failure | Identity cert not issued | Check SCEP server logs and CA template configuration |
 | ADE profile not assigned | Device not in ABM or not assigned to MDM | Verify in ABM > Devices |

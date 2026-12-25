@@ -33,7 +33,7 @@ Read this for: disk encryption and TLS/SSH defaults on the RHEL rebuilds and wha
 ## Verification gaps
 
 - Rocky Linux 9.7 release notes were not fetched this pass; 9.7 parity for Rocky is inferred from RHEL sources.
-- Neither project's fetched notes state LUKS defaults or a PQC repository signing key as of 2026-12-05.
+- Neither project's fetched notes state LUKS defaults. Rocky 9.9/10.3 ship a PQC package signing key (see `pqc-security.md`); none was found for AlmaLinux.
 
 ## Sources
 

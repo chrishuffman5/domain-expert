@@ -52,19 +52,25 @@ echo "$sub_status" | sed 's/^/  /'
 # ── Section 3: Content Access Mode ──────────────────────────────────────────
 section "3. Content Access Mode"
 
-# Check for SCA
-sca_indicator=$(subscription-manager status 2>/dev/null | grep -i "content access\|simple content" || true)
+# "list --consumed" and attach were removed in subscription-manager 1.30 (RHEL 10)
+HAS_CONSUMED=false
+if subscription-manager list --help 2>/dev/null | grep >/dev/null -- '--consumed'; then
+    HAS_CONSUMED=true
+fi
+
+sca_indicator=$(grep -i "content access\|simple content" <<<"$sub_status" || true)
 if [[ -n "$sca_indicator" ]]; then
     echo "  [OK]   Simple Content Access (SCA) mode detected"
     echo "  $sca_indicator"
-else
-    # Check consumed subscriptions (classic mode indicator)
-    consumed=$(subscription-manager list --consumed 2>/dev/null | grep -c "Subscription Name" || echo 0)
+elif [[ "$HAS_CONSUMED" == "true" ]]; then
+    consumed=$(subscription-manager list --consumed 2>/dev/null | grep -c "Subscription Name" || true)
     if [[ "$consumed" -gt 0 ]]; then
         echo "  [INFO] Classic entitlement mode -- $consumed subscription(s) attached"
     else
-        echo "  [WARN] No subscriptions attached and SCA not detected"
+        echo "  [WARN] No subscriptions attached and SCA not reported"
     fi
+else
+    echo "  [INFO] No per-system subscription attachment on this release (SCA)"
 fi
 
 # rhsm.conf content access setting
@@ -82,15 +88,15 @@ subscription-manager repos --list-enabled 2>/dev/null | grep "Repo ID" | sed 's/
 
 echo ""
 echo "  dnf repolist:"
-dnf repolist 2>/dev/null | sed 's/^/    /'
+dnf repolist 2>/dev/null | sed 's/^/    /' || echo "    Unable to list"
 
 echo ""
-repo_count=$(dnf repolist 2>/dev/null | tail -n +2 | wc -l)
+repo_count=$(dnf -q repolist --enabled 2>/dev/null | tail -n +2 | wc -l || true)
 echo "  Total enabled repos: $repo_count"
 
 # Check for key repos
 for repo_pattern in "baseos" "appstream"; do
-    if dnf repolist 2>/dev/null | grep -qi "$repo_pattern"; then
+    if dnf repolist 2>/dev/null | grep -i >/dev/null "$repo_pattern"; then
         echo "  [OK]   $repo_pattern repository enabled"
     else
         echo "  [WARN] $repo_pattern repository not found"
@@ -100,15 +106,18 @@ done
 # ── Section 5: Entitlements ─────────────────────────────────────────────────
 section "5. Entitlements"
 
-echo "  Consumed subscriptions:"
-consumed_list=$(subscription-manager list --consumed 2>/dev/null | grep -A2 "Subscription Name\|Expires\|Status" || echo "None listed")
-echo "$consumed_list" | head -30 | sed 's/^/    /'
+if [[ "$HAS_CONSUMED" == "true" ]]; then
+    echo "  Consumed subscriptions:"
+    consumed_list=$(subscription-manager list --consumed 2>/dev/null | grep -A2 "Subscription Name\|Expires\|Status" || echo "None listed")
+    { head -30 <<<"$consumed_list" || true; } | sed 's/^/    /'
 
-# Check for expiring subscriptions
-expiring=$(subscription-manager list --consumed 2>/dev/null | grep -A1 "Expires" | grep -v "^--$" || true)
-if echo "$expiring" | grep -qi "$(date +%Y)"; then
-    echo ""
-    echo "  [WARN] Subscriptions expiring this year detected -- review renewal"
+    expiring=$(subscription-manager list --consumed 2>/dev/null | grep -A1 "Expires" | grep -v "^--$" || true)
+    if grep -qi "$(date +%Y)" <<<"$expiring"; then
+        echo ""
+        echo "  [WARN] Subscriptions expiring this year detected -- review renewal"
+    fi
+else
+    echo "  Not applicable: check subscription expiry in the Red Hat Hybrid Cloud Console"
 fi
 
 # ── Section 6: Insights Registration ────────────────────────────────────────
@@ -126,11 +135,11 @@ fi
 section "7. Satellite/CDN Connectivity"
 
 # Determine content source
-content_host=$(grep "^hostname" /etc/rhsm/rhsm.conf 2>/dev/null | awk -F= '{print $2}' | xargs)
+content_host=$(grep "^hostname" /etc/rhsm/rhsm.conf 2>/dev/null | awk -F= '{print $2}' | xargs || true)
 if [[ -n "$content_host" ]]; then
     echo "  Content source: $content_host"
 
-    if echo "$content_host" | grep -qi "subscription.rhsm.redhat.com"; then
+    if echo "$content_host" | grep -i >/dev/null "subscription.rhsm.redhat.com"; then
         echo "  [INFO] Connected directly to Red Hat CDN"
     else
         echo "  [INFO] Connected to Satellite or custom RHSM server"
@@ -147,14 +156,14 @@ else
 fi
 
 # Entitlement certificate check
-cert_count=$(ls /etc/pki/entitlement/*.pem 2>/dev/null | wc -l || echo 0)
+cert_count=$(ls /etc/pki/entitlement/*.pem 2>/dev/null | wc -l || true)
 echo ""
 echo "  Entitlement certificates: $cert_count"
 
 consumer_cert="/etc/pki/consumer/cert.pem"
 if [[ -f "$consumer_cert" ]]; then
     echo "  [OK]   Consumer identity certificate present"
-    expiry=$(openssl x509 -in "$consumer_cert" -enddate -noout 2>/dev/null | awk -F= '{print $2}')
+    expiry=$(openssl x509 -in "$consumer_cert" -enddate -noout 2>/dev/null | awk -F= '{print $2}' || true)
     echo "  Consumer cert expires: ${expiry:-unknown}"
 else
     echo "  [WARN] Consumer identity certificate not found -- system may not be registered"

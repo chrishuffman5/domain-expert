@@ -18,7 +18,7 @@
 #   7. Filesystem Errors
 #   8. Large Directories (/var)
 # ============================================================================
-set -euo pipefail
+set -uo pipefail
 
 echo "=== STORAGE HEALTH ==="
 echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"

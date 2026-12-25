@@ -78,7 +78,7 @@ openssl req -new -x509 -key mldsa.key -subj "/CN=pqc-test" -days 30 -out mldsa.c
 openssl x509 -in mldsa.crt -noout -text | grep 'Signature Algorithm'
 ```
 
-Keep a classical (ECDSA/RSA) certificate chain for any client that is not RHEL 10.1+; Go on RHEL does not support ML-DSA yet.
+Keep a classical (ECDSA/RSA) certificate chain for any client that is not RHEL 10.1+. Go on RHEL has no ML-DSA before 10.3.
 
 ## Verification
 
@@ -116,7 +116,7 @@ The bundled script `scripts/versions/10/11-pqc-crypto-audit.sh` automates most o
 - libreswan: PQ only in the initial IKEv2 exchange; PQ re-keying not supported yet (10.2).
 - Kerberos/IdM PQ signing and PKINIT ML-KEM: waiting on IETF standards.
 - Secure Boot chain (UEFI, shim, GRUB2, kernel) quantum-forgery protection: under active development.
-- Go ML-DSA signing: expected after the Go 1.27 cycle.
+- Go ML-DSA: RHEL 10.3 ships Go 1.27 with ML-KEM and ML-DSA in TLS in the standard library (https://developers.redhat.com/articles/2026/11/11/new-for-developers-in-rhel-10-3-and-9-9); 10.2 and earlier do not.
 - SSH GSSAPI key exchange with PQ: under development.
 - RHEL 10.0 TP formats (oqsprovider names, draft Go/NSS codepoints) do not interoperate with 10.1+; upgrade rather than mixing.
 

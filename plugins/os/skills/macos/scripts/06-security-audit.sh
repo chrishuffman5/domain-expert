@@ -105,12 +105,16 @@ fi
 # -- Section 7: Screen Sharing and Remote Management --------------------------
 section "SECTION 7 - Sharing Services"
 
-for svc in "Screen Sharing" "Remote Management" "File Sharing" "Remote Apple Events"; do
-    PID=$(pgrep -f "$svc" 2>/dev/null || echo "")
-    if [[ -n "$PID" ]]; then
-        check_warn "$svc appears to be running"
+DISABLED=$(launchctl print-disabled system 2>/dev/null || true)
+for entry in "com.apple.screensharing|Screen Sharing" "com.apple.smbd|File Sharing (SMB)" "com.apple.AEServer|Remote Apple Events"; do
+    svc="${entry%%|*}"
+    name="${entry##*|}"
+    if echo "$DISABLED" | grep -q "\"$svc\" => enabled"; then
+        check_warn "$name is enabled"
+    elif echo "$DISABLED" | grep -q "\"$svc\" => disabled"; then
+        check_pass "$name is disabled"
     else
-        check_pass "$svc is not running"
+        echo "  [INFO] $name: no override recorded (check System Settings > General > Sharing)"
     fi
 done
 

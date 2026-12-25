@@ -107,21 +107,21 @@ done
 section "6. AppStream Repository Health"
 
 repo_list=$(dnf repolist 2>/dev/null || true)
-if echo "$repo_list" | grep -qi "appstream"; then
+if echo "$repo_list" | grep -i >/dev/null "appstream"; then
     ok "AppStream repository is enabled"
     echo "$repo_list" | grep -i "appstream" | sed 's/^/    /'
 else
     warn "AppStream repository not found in enabled repos"
 fi
 
-if echo "$repo_list" | grep -qi "baseos"; then
+if echo "$repo_list" | grep -i >/dev/null "baseos"; then
     ok "BaseOS repository is enabled"
 else
     warn "BaseOS repository not found in enabled repos"
 fi
 
 if [[ -d /etc/dnf/modules.d ]]; then
-    mod_files=$(ls /etc/dnf/modules.d/*.module 2>/dev/null | wc -l || echo 0)
+    mod_files=$(ls /etc/dnf/modules.d/*.module 2>/dev/null | wc -l || true)
     info "Module configuration files in /etc/dnf/modules.d/: $mod_files"
 fi
 

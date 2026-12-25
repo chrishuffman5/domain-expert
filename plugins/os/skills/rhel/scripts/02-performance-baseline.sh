@@ -80,7 +80,7 @@ fi
 
 echo ""
 echo "  Listening sockets:"
-ss -tlnp 2>/dev/null | head -20 | sed 's/^/    /'
+ss -tlnp 2>/dev/null | head -20 | sed 's/^/    /' || true
 
 echo ""
 echo "  Established connections: $(ss -t state established 2>/dev/null | wc -l)"

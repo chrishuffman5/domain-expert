@@ -48,7 +48,7 @@ fi
 
 # Recent AVC denials
 echo ""
-avc_count=$(ausearch -m AVC -ts today --raw 2>/dev/null | wc -l || echo 0)
+avc_count=$(ausearch -m AVC -ts today --raw 2>/dev/null | wc -l || true)
 echo "  AVC denials today: $avc_count"
 if [[ "$avc_count" -gt 0 ]]; then
     ausearch -m AVC -ts today -i 2>/dev/null | tail -10 | sed 's/^/    /'
@@ -158,8 +158,9 @@ else
     echo "  [INFO] /proc/sys/crypto/fips_enabled not found"
 fi
 
+# fips-mode-setup exists on RHEL 8/9 only
 if command -v fips-mode-setup &>/dev/null; then
-    fips-mode-setup --check 2>&1 | sed 's/^/  /'
+    fips-mode-setup --check 2>&1 | sed 's/^/  /' || true
 fi
 
 # ── Section 8: Recent Security Events ──────────────────────────────────────

@@ -73,14 +73,6 @@ foreach ($csv in $csvs) {
         Write-Host "  Free Space:     " -NoNewline
         Write-Host "$freeGB GB ($freePct%)" -ForegroundColor $spaceColor
 
-        $redirected = $volInfo.RedirectedIOReason -ne 0
-        Write-Host "  Redirected I/O: " -NoNewline
-        if ($redirected) {
-            Write-Host "YES - $($volInfo.RedirectedIOReason)" -ForegroundColor Red
-        } else {
-            Write-Host "No (Direct I/O)" -ForegroundColor Green
-        }
-
         Write-Host "  Fault State:    $($volInfo.FaultState)"
         Write-Host "  Backup Mode:    $($volInfo.BackupState)"
     }
@@ -88,23 +80,12 @@ foreach ($csv in $csvs) {
 
 # ── 2. Redirected I/O Summary ────────────────────────────────────────────────
 Write-Section "CSV REDIRECTED I/O SUMMARY"
-$redirectedCSVs = $csvs | Where-Object {
-    $_.SharedVolumeInfo | Where-Object { $_.RedirectedIOReason -ne 0 }
-}
+$csvStates = Get-ClusterSharedVolumeState -Cluster $ClusterName
+$redirected = $csvStates | Where-Object { "$($_.StateInfo)" -ne 'Direct' }
 
-if ($redirectedCSVs) {
-    Write-Host "[WARNING] CSVs with Redirected I/O:" -ForegroundColor Red
-    foreach ($csv in $redirectedCSVs) {
-        foreach ($volInfo in $csv.SharedVolumeInfo) {
-            if ($volInfo.RedirectedIOReason -ne 0) {
-                Write-Host "  $($csv.Name) - Reason: $($volInfo.RedirectedIOReason)" -ForegroundColor Yellow
-            }
-        }
-    }
-    Write-Host "`nRedirected I/O Reason Codes:"
-    Write-Host "  2  = NoDiskConnectivity      4  = FileSystemNotMounted"
-    Write-Host "  8  = InMaintenance           16  = VolumeTooBig"
-    Write-Host "  32 = BitLockerInitializing   64  = DiskTimeout"
+if ($redirected) {
+    Write-Host "[WARNING] CSV/node pairs not using Direct I/O:" -ForegroundColor Red
+    $redirected | Format-List Name, Node, StateInfo, FileSystemRedirectedIOReason, BlockRedirectedIOReason
 } else {
     Write-Host "All CSVs operating in Direct I/O mode." -ForegroundColor Green
 }

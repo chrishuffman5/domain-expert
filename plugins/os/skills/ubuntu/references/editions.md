@@ -11,7 +11,7 @@
 
 | Edition | Target | Default UI | Installer | Key Packages |
 |---------|--------|-----------|-----------|--------------|
-| **Desktop** | Personal computing | GNOME | Ubiquity / Flutter (24.04+) | LibreOffice, Firefox (snap) |
+| **Desktop** | Personal computing | GNOME | Ubiquity (20.04, 22.04) / Flutter installer (24.04+) | LibreOffice, Firefox (snap) |
 | **Server** | Headless servers | None | Subiquity | OpenSSH, cloud-init, LVM |
 | **Cloud** | AWS / Azure / GCP | None | cloud-init | Minimal base, cloud-guest-utils |
 | **Core** | IoT / embedded | None | Snap-based provisioning | Snap-only packages |
@@ -25,9 +25,11 @@
 | **Lubuntu** | LXQt | Lightest footprint |
 | **Ubuntu MATE** | MATE | Traditional GNOME 2 layout |
 | **Ubuntu Budgie** | Budgie | Modern, clean desktop |
-| **Ubuntu Studio** | Xfce | Low-latency kernel; media production |
+| **Ubuntu Studio** | | Media production |
 | **Ubuntu Cinnamon** | Cinnamon | Windows-like layout; official since 23.04 |
 | **Edubuntu** | GNOME | Education-focused; revived in 23.04 |
+| **Ubuntu Unity** | Unity | |
+| **Ubuntu Kylin** | UKUI | Chinese users |
 
 Flavours share the same base packages, release cadence, and security updates.
 
@@ -39,7 +41,7 @@ Flavours share the same base packages, release cadence, and security updates.
 
 | Release Type | Cadence | Standard Support | Pro / ESM |
 |-------------|---------|-----------------|-----------|
-| **LTS** | Every 2 years (April) | 5 years | +5 years ESM (10 total) |
+| **LTS** | Every 2 years (April) | 5 years | +5 years ESM (10 total); Legacy add-on +5 (15 total) |
 | **Interim** | Every 6 months | 9 months | No ESM |
 
 ### Extended Support Breakdown (LTS)
@@ -48,7 +50,7 @@ Flavours share the same base packages, release cadence, and security updates.
 Year 0-5:   Standard Security Maintenance (free, main repo)
 Year 5-10:  ESM-infra via Ubuntu Pro (main, extended)
 Year 5-10:  ESM-apps via Ubuntu Pro (universe, 23,000+ packages)
-Year 10-15: Ubuntu Pro Legacy Support (paid add-on)
+Year 10-15: Legacy add-on on top of Ubuntu Pro (Pro price +50%)
 ```
 
 ### Kernel Tracks
@@ -66,23 +68,28 @@ Year 10-15: Ubuntu Pro Legacy Support (paid add-on)
 | Feature | Free | Ubuntu Pro |
 |---------|------|-----------|
 | Main repo security updates | 5 years | 10 years (ESM-infra) |
-| Universe security updates | Best-effort | 10 years (ESM-apps) |
+| Universe security updates | Community, best effort | 10 years (ESM-apps) |
 | Kernel Livepatch | No | Yes |
 | FIPS 140-2/140-3 | No | Yes |
 | CIS hardening (USG) | No | Yes |
 | DISA-STIG profiles | No | Yes |
 | Landscape fleet management | No | Yes |
-| Real-time kernel | No | Yes |
-| Support SLA | Community forums | Canonical engineering |
+| Real-time kernel | 26.04+ (main archive) | Yes (`pro enable realtime-kernel`) |
+| Vendor support | Community | Paid support add-on (not in the base subscription) |
 
-### Pricing
+### Pricing (ubuntu.com/pricing/pro, checked 2026-12-25; per machine per year, USD)
 
-| Tier | Cost | Limit |
-|------|------|-------|
-| Personal | Free | 5 machines |
-| Infrastructure | Paid per node | Unlimited |
-| Desktop | Paid per seat | Unlimited |
-| Public cloud | Per-hour via marketplace | Unlimited |
+| Tier | List price |
+|------|------|
+| Personal | Free, up to 5 machines (50 for Ubuntu community members) |
+| Pro, workstation | $25 |
+| Pro, server (unlimited VMs) | $500 |
+| With 24/7 Full support, workstation | $300 |
+| With 24/7 Infra support, server | $1,775 |
+| With 24/7 Full support, server | $3,400 |
+| Weekday support | 50% of the 24/7 price |
+| Legacy add-on | Pro price +50% |
+| Public cloud | Metered per hour, about 3-4.5% of list compute price |
 
 ### Ubuntu Pro CLI
 
@@ -100,12 +107,12 @@ pro status --format json | jq '.services[]'
 
 | Aspect | Desktop | Server |
 |--------|---------|--------|
-| Installer | Ubiquity / Flutter (24.04+) | Subiquity |
+| Installer | Ubiquity (20.04, 22.04) / Flutter (24.04+) | Subiquity |
 | Default GUI | GNOME Shell | None |
 | Firewall (UFW) | Available, not enabled | Available, not enabled |
 | cloud-init | Not included | Included |
 | SSH server | Not installed | OpenSSH enabled |
-| Default storage | ext4, single partition | LVM with encryption option |
+| Default storage | ext4 (LVM, ZFS or encryption optional) | LVM, encryption optional |
 | Target | End users, developers | Sysadmins, cloud workloads |
 
 ---
@@ -181,14 +188,19 @@ ubuntu-distro-info --all --supported   # release dates
 
 ---
 
-## 9. Release Calendar
+## 9. Release Calendar (ubuntu.com/about/release-cycle)
 
-| Release | Version | Type | EOL (Free) | EOL (Pro) |
-|---------|---------|------|-----------|----------|
-| Focal Fossa | 20.04 | LTS | Apr 2025 | Apr 2030 |
-| Jammy Jellyfish | 22.04 | LTS | Apr 2027 | Apr 2032 |
-| Noble Numbat | 24.04 | LTS | Apr 2029 | Apr 2034 |
-| Resolute Raccoon | 26.04 | LTS | Apr 2031 | Apr 2036 |
+| Release | Version | Type | End of standard | End of ESM | End of Legacy | Latest point |
+|---------|---------|------|-----------|----------|------|------|
+| Focal Fossa | 20.04 | LTS | May 2025 (ended) | May 2030 | May 2035 | |
+| Jammy Jellyfish | 22.04 | LTS | May 2027 | May 2032 | May 2037 | 22.04.5 |
+| Noble Numbat | 24.04 | LTS | May 2029 | May 2034 | May 2039 | 24.04.5 |
+| Resolute Raccoon | 26.04 | LTS | May 2031 | May 2036 | May 2041 | 26.04.1 |
+| Stonking Stingray | 26.10 | Interim | Jul 2027 | none | none | |
+
+25.10 is out of support. The 26.04 release notes give April 2031 for standard support.
+
+HWE kernels: 20.04 5.15, 22.04 6.8, 24.04 7.0 (26.04's GA kernel); 26.04 GA is 7.0. Desktop installs track HWE by default; servers default to GA. Upgrade LTS to LTS one step at a time.
 
 ---
 
@@ -204,4 +216,4 @@ ubuntu-distro-info --all --supported   # release dates
 | esm-apps | Extended universe | Yes |
 | fips | FIPS certified | Yes |
 | fips-updates | FIPS + security | Yes |
-| realtime | RT kernel | Yes |
+| realtime | RT kernel (22.04, 24.04) | Yes (in main on 26.04) |

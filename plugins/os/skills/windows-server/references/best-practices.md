@@ -107,7 +107,25 @@ $cipherPath = "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL
 }
 ```
 
-Server 2022+ disables TLS 1.0/1.1 by default and enables TLS 1.3. Server 2016/2019 require manual hardening. Use IISCrypto (Nartac) for GUI-based configuration.
+Server 2022+ enables TLS 1.3. The Schannel protocol table still lists TLS 1.0/1.1 as enabled by default on 2022 and 2025 (the removed-features page says disabled on 2025), so disable them explicitly on every version. Use IISCrypto (Nartac) for GUI-based configuration.
+
+### IIS and ASP.NET: December 2026 Exploited Flaws
+
+Check these first on any server that runs IIS or ASP.NET on .NET Framework, including Exchange and SharePoint.
+
+| CVE | Flaw | Fix |
+|---|---|---|
+| CVE-2026-142748 ("NemesIIS") | Unauthenticated remote code execution in ASP.NET runtime compilation, .NET Framework 3.5 and 4.x. Actively exploited, including by a worm | .NET Framework security update, 2026-12-08 |
+| CVE-2026-105519 | IIS access-restriction bypass that can expose files and ASP.NET machine keys | Out-of-band IIS update, 2026-12-10 |
+
+- Install both updates. Take the KB number for the OS and .NET version from Microsoft's Security Update Guide; do not guess it.
+- Reboot the server. Restarting IIS or recycling an application pool does not complete the fix.
+- Patching does not evict an attacker. If compromise is suspected, isolate the server, look for persistence, and replace the machine keys, because stolen keys keep working after the update.
+- To replace keys: back up `web.config`, generate new values (IIS Manager > Machine Key > Generate Keys, or Microsoft's script in the source below), and replace the existing `<machineKey>` element. Use the same pair on every web farm node. Never use a published sample key. Users are signed out and old ViewState fails.
+- Signs of attack: `w3wp.exe` starting `vbc.exe` or a shell, unexpected `App_Web_*.dll` loads, and requests containing `(X(`, `/..?` or `%2e%2e`.
+- If you cannot patch yet, restrict access by IP address. That and web application firewall rules are temporary, not a fix.
+
+Source: https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/ (read 2026-12-25)
 
 ---
 
@@ -161,6 +179,8 @@ PolicyAnalyzer.exe /l ".\Baselines\WS2022-Member-Server-Baseline.PolicyRules"
 
 ### WSUS Architecture
 
+WSUS is deprecated (no new features; still supported on 2025) and the role is removed in the Windows Server 2028 preview. Plan its replacement for new designs.
+
 WSUS database on SQL Server (not WID) for >500 clients. Decline superseded updates monthly:
 ```powershell
 Get-WsusUpdate -Classification All -Approval AnyExceptDeclined -Status Any |
@@ -182,13 +202,14 @@ Get-WsusUpdate -Classification All -Approval AnyExceptDeclined -Status Any |
 
 ### Hotpatch (Server 2025)
 
-Quarterly baseline (reboot required) + monthly hotpatch (no reboot):
+Periodic baseline (reboot required) with hotpatch months (no reboot) between, for example:
 - January: Baseline CU (reboot)
-- February: Hotpatch (no reboot)
-- March: Hotpatch (no reboot)
+- February, March: Hotpatch (no reboot)
 - April: Baseline CU (reboot)
 
-Requirements: Azure Arc enrollment + Hotpatch subscription ($1.50/core/month for non-Azure Edition). Azure Edition on Azure: included at no extra cost.
+The calendar can add baselines: the 2026 Windows Server 2025 calendar had baselines in January, April, June, July, September and October. Plan from the published hotpatch release notes, not a fixed quarterly count.
+
+Requirements (Standard/Datacenter): Azure Arc-connected machine, build 26100.1742+, virtualization-based security running. Arc-enabled Hotpatch is available at no extra cost. Azure Edition needs no Arc.
 
 ---
 
@@ -196,7 +217,7 @@ Requirements: Azure Arc enrollment + Hotpatch subscription ($1.50/core/month for
 
 ### When to Use Server Core
 
-Advantages: ~40% smaller attack surface, fewer patches, smaller disk/memory footprint.
+Advantages: smaller attack surface, fewer patches, smaller disk/memory footprint.
 
 Roles well-suited for Server Core: AD DS, AD LDS, DNS, DHCP, File Server, Hyper-V, IIS, WSUS, Failover Clustering.
 
@@ -287,7 +308,7 @@ wbadmin enable backup -addtarget:\\NAS01\Backups -schedule:02:00 -include:C: -qu
 wbadmin start systemstatebackup -backuptarget:E: -quiet
 
 # Authoritative restore:
-# 1. Boot to DSRM (F8)
+# 1. Boot to DSRM (bcdedit /set safeboot dsrepair, then reboot)
 # 2. wbadmin start systemstaterecovery -version:<version>
 # 3. ntdsutil "authoritative restore" "restore subtree <DN>"
 # 4. Reboot
@@ -319,7 +340,7 @@ Follow the 3-2-1 rule: 3 copies, 2 media types, 1 offsite. Test restores monthly
 | Self-healing | chkdsk (offline) | Online, automatic |
 | Hyper-V VHDX | Either | Preferred (block cloning) |
 | S2D volumes | Either | Recommended |
-| Max file size | 256 TB | 35 PB |
+| Max file/volume size | 8 PB (2019+); 256 TB earlier | 35 PB |
 
 ### Allocation Unit Sizes
 
@@ -344,7 +365,7 @@ Get-Disk | Select-Object Number, PartitionStyle, AlignmentInBytes
 
 ### NIC Teaming vs SET
 
-- Use LBFO for non-Hyper-V servers requiring NIC redundancy
+- Use LBFO only on non-Hyper-V servers requiring NIC redundancy (Server 2022+ Hyper-V switches require SET)
 - Use SET for Hyper-V hosts, especially with RDMA NICs
 - Never team RDMA NICs with LBFO -- use SET instead
 
@@ -358,7 +379,7 @@ Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol
 # Enable encryption for sensitive shares
 Set-SmbShare -Name 'SecureData' -EncryptData $true
 
-# Enable SMB signing (required by default in 2022+)
+# Require SMB signing (Server 2025 requires it outbound by default; DCs require it inbound)
 Set-SmbServerConfiguration -RequireSecuritySignature $true
 ```
 

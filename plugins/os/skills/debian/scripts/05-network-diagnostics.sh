@@ -17,7 +17,7 @@
 #   6. DNS Resolution Test
 #   7. Firewall Rules (nftables / iptables)
 # ============================================================================
-set -euo pipefail
+set -uo pipefail
 
 echo "=== NETWORK DIAGNOSTICS ==="
 echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"

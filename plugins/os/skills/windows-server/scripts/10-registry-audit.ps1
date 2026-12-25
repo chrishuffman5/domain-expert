@@ -77,7 +77,7 @@ Write-Host " SECTION 2 - SMB Protocol Settings"
 Write-Host $sep
 
 $smbServerPath = 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters'
-$smb1 = Get-RegValue $smbServerPath 'SMB1' 'Not set (default enabled on 2016/2019)'
+$smb1 = Get-RegValue $smbServerPath 'SMB1' 'Not set (check Get-SmbServerConfiguration)'
 $requireSigning = Get-RegValue $smbServerPath 'RequireSecuritySignature' 'Not set'
 $encryptData = Get-RegValue $smbServerPath 'EncryptData' 'Not set'
 
@@ -109,7 +109,7 @@ Write-Host $sep
 $protocols = @('SSL 2.0', 'SSL 3.0', 'TLS 1.0', 'TLS 1.1', 'TLS 1.2', 'TLS 1.3')
 $schannelBase = 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols'
 
-foreach ($proto in $protocols) {
+$(foreach ($proto in $protocols) {
     $serverEnabled = Get-RegValue "$schannelBase\$proto\Server" 'Enabled' 'Not set (OS default)'
     $serverDisabledByDefault = Get-RegValue "$schannelBase\$proto\Server" 'DisabledByDefault' 'Not set'
 
@@ -133,7 +133,7 @@ foreach ($proto in $protocols) {
         Recommended  = $recommended
         Assessment   = $assessment
     }
-} | Format-Table -AutoSize
+}) | Format-Table -AutoSize
 #endregion
 
 #region Section 4: LSA Security Settings

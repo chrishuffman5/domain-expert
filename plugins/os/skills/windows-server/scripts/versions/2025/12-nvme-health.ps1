@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Windows Server 2025 - NVMe Native Stack Health
+    Windows Server 2025 - NVMe Health
 .DESCRIPTION
-    Verifies NVMe devices are using the native I/O stack, checks queue
-    depth capability, NVMe/TCP connections, and disk performance baseline.
+    Reports NVMe disk health, reliability counters and a performance
+    snapshot. It does not determine whether the native NVMe path is active.
 .NOTES
     Version : 2025.1.0
     Targets : Windows Server 2025+
@@ -11,14 +11,13 @@
     Sections:
         1. NVMe Physical Disks
         2. NVMe Namespace Details
-        3. NVMe/TCP Connections (Datacenter)
-        4. NVMe Performance Counters
+        3. NVMe Performance Counters
 #>
 #Requires -RunAsAdministrator
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Continue'
 $sep = '=' * 70
-Write-Host "`n$sep`n NVMe Native Stack Health`n$sep"
+Write-Host "`n$sep`n NVMe Health`n$sep"
 
 Write-Host "`n--- Section 1: NVMe Physical Disks ---"
 $nvmeDisks = Get-PhysicalDisk | Where-Object BusType -eq 'NVMe'
@@ -35,14 +34,7 @@ Get-Disk | Where-Object BusType -eq 'NVMe' |
 $nvmeDisks | Get-StorageReliabilityCounter -EA SilentlyContinue |
     Select-Object DeviceId, ReadErrorsTotal, WriteErrorsTotal, Temperature, Wear, PowerOnHours | Format-Table -AutoSize
 
-Write-Host "--- Section 3: NVMe/TCP Connections ---"
-try {
-    $nvmeTcp = Get-NvmeTcpConnection -EA Stop
-    if ($nvmeTcp) { $nvmeTcp | Format-Table -AutoSize }
-    else { Write-Host "No NVMe/TCP connections (Datacenter edition feature)." }
-} catch { Write-Host "NVMe/TCP cmdlets not available (may require Datacenter edition)." }
-
-Write-Host "--- Section 4: NVMe Performance Snapshot ---"
+Write-Host "--- Section 3: NVMe Performance Snapshot ---"
 $nvmeDiskNum = ($nvmeDisks | Select-Object -First 1).DeviceId
 try {
     $counters = Get-Counter "\PhysicalDisk($nvmeDiskNum*)\Avg. Disk sec/Read",

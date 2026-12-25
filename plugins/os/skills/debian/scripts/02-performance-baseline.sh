@@ -19,7 +19,7 @@
 #   8. Top Processes by Memory
 #   9. vmstat Snapshot
 # ============================================================================
-set -euo pipefail
+set -uo pipefail
 
 echo "=== DEBIAN PERFORMANCE BASELINE ==="
 echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"

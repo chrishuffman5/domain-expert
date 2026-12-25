@@ -1,6 +1,6 @@
 # HA Extension Best Practices Reference
 
-Best practices for the SUSE Linux Enterprise High Availability Extension on SLES 15+.
+Best practices for the SUSE Linux Enterprise High Availability Extension on SLES 15 and 16.
 
 ---
 
@@ -11,7 +11,7 @@ Best practices for the SUSE Linux Enterprise High Availability Extension on SLES
 | Nodes | Quorum | Fencing | Use Case |
 |---|---|---|---|
 | 2 | `two_node: 1` required | SBD or qdevice mandatory | Basic HA |
-| 3 | Natural majority | Diskless SBD viable | SAP HANA recommended minimum |
+| 3 | Natural majority | Diskless SBD viable | General purpose |
 | 4+ | Standard majority | Even counts need witness | Scale-out workloads |
 
 ### Network Architecture
@@ -19,7 +19,7 @@ Best practices for the SUSE Linux Enterprise High Availability Extension on SLES
 - Cluster communication (corosync) and application traffic: separate NICs/VLANs
 - Redundant cluster network paths: two NICs bonded, or knet with two links
 - Each corosync link on a different physical path (different switches if possible)
-- Required firewall ports: corosync UDP 5405-5406, pacemaker TCP 2224, HAWK HTTPS 7630
+- Firewall ports: Corosync UDP 5405 (and 5404), QNetd TCP 5403, DLM TCP 21064, Pacemaker Remote TCP 3121, Hawk2 TCP 7630. `crm cluster init` opens the cluster ports
 
 ### Time Synchronization
 
@@ -47,11 +47,11 @@ crm configure show                        # Display all config
 crm configure primitive <id> <class>:<provider>:<type> params <params>
 crm configure group <id> <primitives>
 crm configure clone <id> <resource>
-crm configure ms <id> <resource>          # Multi-state (master/slave)
+crm configure clone <id> <resource> meta promotable=true   # Promotable (ms <id> on 15)
 crm configure location <id> <resource> <score>: <node>
 crm configure colocation <id> <score>: <rsc1> <rsc2>
 crm configure order <id> <kind>: <rsc1> <rsc2>
-crm configure property stonith-enabled=true no-quorum-policy=stop
+crm configure property stonith-enabled=true no-quorum-policy=stop   # 16.1: fencing-enabled
 crm configure verify                      # Validate without applying
 crm configure commit                      # Apply staged changes
 ```
@@ -119,6 +119,8 @@ crm resource refresh                     # Force re-probe all states
 
 ## SAP HANA High Availability
 
+The configuration below is the classic SLES for SAP 15 form. On SLES for SAP 16, new installations use `SAPHanaSR-angi`, with different agents and resource definitions; follow SUSE's current SAP guide.
+
 ### SAPHanaTopology
 
 Clone on all nodes, discovers SR topology. Does NOT manage HANA directly.
@@ -171,7 +173,7 @@ crm configure order ord_topology_first Optional: cl_SAPHanaTopology_HDB msl_SAPH
 ### Setup
 
 ```bash
-systemctl enable --now hawk
+systemctl enable --now hawk-backend hawk
 firewall-cmd --permanent --add-port=7630/tcp
 firewall-cmd --reload
 # Access: https://<node>:7630
@@ -180,15 +182,17 @@ firewall-cmd --reload
 ### Certificate Management
 
 ```bash
-# Replace self-signed cert for production
+# Replace the self-signed certificate (SLE HA 16 paths; 15 uses /etc/ssl/certs/hawk.pem and its key)
 cp /path/to/cert.pem /etc/hawk/hawk.pem
 cp /path/to/key.pem /etc/hawk/hawk.key
-systemctl restart hawk
+chown root:haclient /etc/hawk/hawk.pem /etc/hawk/hawk.key
+chmod 640 /etc/hawk/hawk.pem /etc/hawk/hawk.key
+systemctl restart hawk-backend hawk
 ```
 
 ### Security
 
-- HTTPS only (HTTP redirected)
+- HTTPS on port 7630
 - Authentication via PAM
 - `haclient` group for full management access
 - HAWK talks to local `cib.sock` -- must run on a cluster node
@@ -197,7 +201,7 @@ systemctl restart hawk
 
 ## Pre-Production Checklist
 
-1. Fencing tested and verified (`stonith_admin -t fence_sbd -n node2`)
+1. Fencing tested for real on a non-production window (`crm node fence node2`; it reboots that node)
 2. Quorum configuration matches node count
 3. SBD devices reachable from all nodes
 4. Hardware watchdog confirmed (`ls -l /dev/watchdog`)

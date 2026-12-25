@@ -1,6 +1,6 @@
 # macOS Hardware Reference
 
-Coverage: Apple Silicon (M1 through M4) and supported Intel Macs.
+Coverage: Apple Silicon and supported Intel Macs.
 
 ---
 
@@ -52,6 +52,8 @@ sysctl hw.perflevel1.physicalcpu    # Efficiency cores
 sysctl hw.memsize                   # Total memory in bytes
 ```
 
+Newer chips (M3 Ultra, M5 family, M6, and A18 Pro in MacBook Neo) are not tabulated here; check Apple's technical specifications.
+
 ---
 
 ## 3. Rosetta 2 Status
@@ -61,7 +63,9 @@ Rosetta 2 provides AOT (ahead-of-time) translation of x86_64 binaries to arm64 o
 ### Current Status
 - **macOS 14 Sonoma**: Fully supported, installed on demand
 - **macOS 15 Sequoia**: Fully supported, installed on demand
-- **macOS 26 Tahoe**: Fully supported (last Intel macOS release; Rosetta remains for app compat)
+- **macOS 26 Tahoe**: Fully supported; from 26.4 users may be notified about apps that need it
+- **macOS 27 Golden Gate**: Last general-purpose release. Not restored automatically by the 27.0 upgrade
+- **macOS 28**: Only for certain older, unmaintained Intel-based games
 
 ### Detection
 ```bash
@@ -94,7 +98,7 @@ Apple Intelligence features are unavailable on all Intel Macs:
 - Notification summaries
 - Image Playground / Genmoji
 - Siri natural language improvements
-- Spotlight semantic ranking (macOS 26)
+- Spotlight upgrades (macOS 26)
 - Foundation Models framework (macOS 26)
 - Live Translation (macOS 26)
 
@@ -149,37 +153,19 @@ Integrated into the SoC -- not a separate chip:
 
 ## 6. macOS Version Hardware Support
 
-### macOS 14 Sonoma (2023)
-- **Minimum Intel**: 8th gen Coffee Lake (2018+)
-- **Apple Silicon**: All (M1+)
-- **Dropped**: All 7th gen Kaby Lake (2017 models)
+| macOS | Intel support | Apple Silicon |
+|---|---|---|
+| 14 Sonoma | MacBook Air 2018+, MacBook Pro 2018+, Mac mini 2018, iMac 2019+, iMac Pro 2017, Mac Pro 2019 | Yes |
+| 15 Sequoia | As 14, without MacBook Air 2018 and 2019 | Yes |
+| 26 Tahoe (last Intel) | Mac Pro 2019, MacBook Pro 16-inch 2019, MacBook Pro 13-inch four-port 2020, iMac 27-inch 2020 | Yes |
+| 27 Golden Gate (current) | None | Yes |
 
-### macOS 15 Sequoia (2024)
-- **Dropped**: MacBook Air 2018, MacBook Air 2019
-- **Apple Silicon**: All (M1+)
-- **AI features**: M1+ only
-
-### macOS 26 Tahoe (2025) -- Last Intel Release
-Only four Intel models supported:
-
-| Model | Released |
-|-------|---------|
-| Mac Pro (2019) | December 2019 |
-| MacBook Pro 16-inch (2019) | November 2019 |
-| MacBook Pro 13-inch 4-port (2020) | May 2020 |
-| iMac (2020) | August 2020 |
-
-**Not supported in Tahoe:**
-- MacBook Pro 13-inch 2-port (2020)
-- MacBook Air (2020, Intel)
-- All 2018 and earlier Intel Macs
-
-**macOS 27 (expected 2026)**: Apple Silicon only. No Intel support.
+Apple lists: https://support.apple.com/en-us/105113 (14), https://support.apple.com/en-us/120282 (15), https://support.apple.com/en-us/122867 (26), https://support.apple.com/en-us/127255 (27).
 
 ### Hardware Refresh Planning
-- Intel Macs on macOS 26 will receive security updates until approximately fall 2027
-- After macOS 27 ships (fall 2026), Intel Macs are on final security patches
-- Plan hardware refresh for Intel fleet within 12-18 months of macOS 26 GA
+- Intel Macs end at macOS 26. Apple publishes no end date for its security updates.
+- Homebrew treats Intel as Tier 3 and plans to stop running on Intel in or after September 2027 (https://docs.brew.sh/Support-Tiers).
+- Replace Intel Macs on a dated plan.
 
 ---
 
@@ -206,4 +192,4 @@ ioreg -rd1 -c IOPlatformExpertDevice | grep model
 
 ---
 
-*Coverage: All Macs supported by macOS 14 Sonoma through macOS 26 Tahoe.*
+*Coverage: macOS 14 Sonoma through macOS 27 Golden Gate.*

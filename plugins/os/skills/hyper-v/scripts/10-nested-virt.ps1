@@ -4,8 +4,8 @@
 .DESCRIPTION
     Validates nested virtualization prerequisites and reports which VMs have
     ExposeVirtualizationExtensions enabled. Checks host CPU support (Intel
-    VT-x 2016+ or AMD-V 2022+), VM generation, MAC spoofing, and Dynamic
-    Memory compatibility with nested Hyper-V.
+    VT-x 2016+ or AMD-V 2022+), VM configuration version, MAC spoofing, and
+    Dynamic Memory behaviour with nested Hyper-V.
 .NOTES
     Version : 1.0.0
     Targets : Windows Server 2016+ with Hyper-V role installed
@@ -45,9 +45,6 @@ if ($isAMD -and $osBuild -lt 20348) {
     Write-Warning "AMD nested virtualization requires Windows Server 2022 (build 20348+)."
 }
 
-$hypervisorPresent = (Get-CimInstance Win32_ComputerSystem).HypervisorPresent
-Write-Host "Running as guest (nested already): $hypervisorPresent"
-
 # ── 2. Per-VM Nested Virtualization Status ────────────────────────────────────
 Write-Host "`n=== VM Nested Virtualization Status ===" -ForegroundColor Cyan
 $nestedReport = Get-VM | ForEach-Object {
@@ -57,13 +54,12 @@ $nestedReport = Get-VM | ForEach-Object {
     $nics = Get-VMNetworkAdapter -VMName $vm.Name
 
     $issues = @()
-    if ($vm.Generation -ne 2)                     { $issues += "Gen1 (Gen2 preferred)" }
-    if ($mem.DynamicMemoryEnabled)                { $issues += "DynamicMem ON (disable for nested)" }
-    if ($mem.Startup -lt 4GB)                     { $issues += "RAM < 4 GB" }
-    if ($proc.Count -lt 2)                        { $issues += "vCPU < 2" }
+    $minVersion = if ($isAMD) { [version]'9.3' } else { [version]'8.0' }
+    if ([version]$vm.Version -lt $minVersion)     { $issues += "Config version < $minVersion" }
     if ($proc.ExposeVirtualizationExtensions) {
+        if ($mem.DynamicMemoryEnabled) { $issues += "DynamicMem ON (no resize while nested)" }
         $noSpoof = $nics | Where-Object MacAddressSpoofing -ne 'On'
-        if ($noSpoof) { $issues += "MACSpoof OFF on $($noSpoof.Count) NIC(s)" }
+        if ($noSpoof) { $issues += "MACSpoof OFF on $(@($noSpoof).Count) NIC(s) (or use NAT in the VM)" }
     }
 
     [PSCustomObject]@{
@@ -76,8 +72,7 @@ $nestedReport = Get-VM | ForEach-Object {
         DynamicMemory     = $mem.DynamicMemoryEnabled
         MacSpoofing       = ($nics | Select-Object -First 1 -ExpandProperty MacAddressSpoofing)
         Issues            = ($issues -join "; ")
-        Prerequisites     = if ($issues.Count -eq 0 -or
-            ($issues.Count -eq 1 -and $issues[0] -match 'Gen1')) {"READY"} else {"ISSUES"}
+        Prerequisites     = if (@($issues).Count -eq 0) {"READY"} else {"REVIEW"}
     }
 }
 

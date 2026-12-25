@@ -44,7 +44,7 @@ else
 fi
 
 if command -v rpm-ostree &>/dev/null; then
-    warn "rpm-ostree found -- may be an older OSTree deployment, not bootc"
+    info "rpm-ostree present (image mode images can include it; manage updates with bootc)"
 fi
 
 if [[ -f /run/ostree-booted ]]; then
@@ -85,7 +85,7 @@ if [[ "$BOOTC_AVAILABLE" == "true" ]] && command -v jq &>/dev/null; then
         warn "Staged update pending:"
         info "  Image:  $STAGED_IMAGE"
         info "  Digest: $STAGED_DIGEST"
-        info "  Apply:  reboot (or 'systemctl soft-reboot' for userspace-only)"
+        info "  Apply:  reboot, or 'bootc upgrade --apply --soft-reboot=auto'"
     else
         ok "No staged update -- system is current"
     fi
@@ -117,22 +117,26 @@ section "5. Container Registry Config"
 if [[ -f /etc/containers/registries.conf ]]; then
     ok "Container registries config: /etc/containers/registries.conf"
     info "Unqualified search registries:"
-    grep -E 'unqualified-search-registries' /etc/containers/registries.conf 2>/dev/null | head -3 | sed 's/^/    /'
+    grep -E 'unqualified-search-registries' /etc/containers/registries.conf 2>/dev/null | head -3 | sed 's/^/    /' || true
 else
-    warn "/etc/containers/registries.conf not found"
+    info "No /etc/containers/registries.conf (10.3 keeps vendor defaults under /usr/share/containers)"
 fi
 
-# Auth config
-AUTH_FILE="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/containers/auth.json"
-if [[ -f "$AUTH_FILE" ]]; then
-    ok "Registry auth config found: $AUTH_FILE"
-    if command -v jq &>/dev/null; then
-        info "Configured registries: $(jq -r '.auths | keys[]' "$AUTH_FILE" 2>/dev/null | tr '\n' ' ')"
+# Auth config: bootc pulls with /etc/ostree/auth.json
+AUTH_FILE=""
+for candidate in /etc/ostree/auth.json /run/ostree/auth.json /usr/lib/ostree/auth.json; do
+    if [[ -f "$candidate" ]]; then
+        AUTH_FILE="$candidate"
+        break
     fi
-elif [[ -f /etc/containers/auth.json ]]; then
-    ok "System-wide registry auth: /etc/containers/auth.json"
+done
+if [[ -n "$AUTH_FILE" ]]; then
+    ok "bootc registry auth file: $AUTH_FILE"
+    if command -v jq &>/dev/null; then
+        info "Configured registries: $(jq -r '.auths | keys[]' "$AUTH_FILE" 2>/dev/null | tr '\n' ' ' || true)"
+    fi
 else
-    warn "No registry auth config found -- pulls from private registries will fail"
+    info "No bootc auth file (needed only for private registries): /etc/ostree/auth.json"
 fi
 
 # ── Section 6: Soft Reboot Readiness ────────────────────────────────────────
@@ -151,8 +155,8 @@ section "7. Auto-Update Configuration"
 
 if systemctl is-enabled bootc-fetch-apply-updates.timer &>/dev/null 2>&1; then
     ok "bootc auto-update timer is enabled"
-    systemctl status bootc-fetch-apply-updates.timer --no-pager -l 2>/dev/null | grep -E 'Active|Trigger' | sed 's/^/    /'
-elif systemctl list-timers 2>/dev/null | grep -q bootc; then
+    systemctl status bootc-fetch-apply-updates.timer --no-pager -l 2>/dev/null | grep -E 'Active|Trigger' | sed 's/^/    /' || true
+elif systemctl list-timers 2>/dev/null | grep >/dev/null bootc; then
     warn "bootc timer exists but is not enabled"
 else
     info "No bootc auto-update timer configured (manual updates only)"

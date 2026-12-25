@@ -1,6 +1,6 @@
 # Ubuntu Architecture Reference
 
-> Cross-version reference (20.04-26.04). Ubuntu-specific architecture only.
+> Cross-version reference (20.04-26.04; see `versions/26.10.md` for the interim release). Ubuntu-specific architecture only.
 > Generic Linux concepts (kernel basics, systemd unit types, cgroup fundamentals) are covered
 > in the RHEL architecture reference and not repeated here.
 
@@ -14,7 +14,6 @@ Ubuntu is a downstream derivative of Debian:
 - Syncs packages from **Debian unstable (Sid)** at cycle start, then from **Debian testing**
 - Packages rebuilt and versioned with Ubuntu epoch (e.g., `1.2.3-4ubuntu2`)
 - **Merge vs sync:** Packages with Ubuntu patches require manual merge each cycle
-- Ships ~2 cycles behind Debian for stability
 
 ### Canonical-Specific Technologies
 
@@ -43,6 +42,7 @@ PPAs are Launchpad-hosted apt repositories:
 - Add: `add-apt-repository ppa:owner/name`
 - Key storage (modern): `/etc/apt/keyrings/<keyname>.gpg`
 - Source entry: `.sources` (deb822, 24.04+) or `.list` (legacy one-liner)
+- `apt-key` is deprecated on 22.04/24.04 and removed on 26.04
 
 ---
 
@@ -143,7 +143,7 @@ Configuration: `/etc/netplan/*.yaml` -- multiple files merged alphabetically.
 - `netplan generate` -- write backend config without applying
 - `netplan get` -- read effective configuration
 - `netplan set` -- set a config key
-- `netplan status` -- interface status (Netplan 1.0+)
+- `netplan status` -- interface status; `--diff` against configuration (1.0+)
 
 ### Configuration Examples
 
@@ -196,7 +196,7 @@ network:
 |---|---|---|
 | generator | `cloud-init-generator` | Determines if cloud-init should run |
 | local | `cloud-init-local.service` | Local config before network; sets hostname |
-| network | `cloud-init.service` | Fetches user-data from metadata service |
+| network | `cloud-init-network.service` (`cloud-init.service` on 24.04 and earlier) | Fetches user-data from metadata service |
 | config | `cloud-config.service` | Applies modules (packages, files, users) |
 | final | `cloud-final.service` | Runs per-boot/per-instance/per-once scripts |
 
@@ -230,8 +230,8 @@ Network config written to `/etc/netplan/50-cloud-init.yaml`. Disable with `/etc/
 | Variant | Default Root FS | Notes |
 |---|---|---|
 | Server (Subiquity) | ext4 on LVM | VG `ubuntu-vg`, LV `ubuntu-lv` (50% VG) |
-| Desktop | ext4 (no LVM) | Single partition |
-| Server ZFS option | ZFS root | `rpool` + `bpool`, available since 20.04 |
+| Desktop | ext4 (no LVM by default) | |
+| ZFS option | ZFS root | `rpool` + `bpool`, installer option (experimental in 20.04) |
 | Cloud images | ext4 (no LVM) | cloud-init resizes on boot |
 
 ### ZFS on Ubuntu
@@ -273,7 +273,7 @@ Every strict-confined snap gets a generated AppArmor profile:
 
 ### Ubuntu Pro Overlay
 
-- Free tier: up to 5 machines (personal)
+- Free tier: up to 5 machines (50 for Ubuntu community members)
 - `pro attach <token>` -- attach to subscription
 - `pro status` -- enabled/disabled services
 
@@ -281,13 +281,15 @@ Every strict-confined snap gets a generated AppArmor profile:
 
 | Repository | Scope | Coverage |
 |---|---|---|
-| esm-infra | main component | +5 years after standard EOL |
-| esm-apps | universe component | Ongoing during LTS lifetime |
+| esm-infra | main component | +5 years after standard support |
+| esm-apps | universe component | 10 years from LTS release |
+| Legacy add-on | paid, on top of Pro | +5 years (15 total) |
 
 ### Livepatch
 
 - Package: `canonical-livepatch` (via `pro enable livepatch`)
-- Daemon polls Canonical's patch server; applies patches via kernel module
+- Patches high and critical kernel CVEs in the running kernel; schedule a reboot later
+- ARM64 support arrived with 26.04
 - `canonical-livepatch status --verbose` -- detailed patch state
 
 ### FIPS and USG
@@ -296,6 +298,7 @@ Every strict-confined snap gets a generated AppArmor profile:
 - `pro enable usg` -- Ubuntu Security Guide for CIS/STIG hardening
 - `usg audit cis_level1_server` -- compliance audit
 - `usg fix cis_level1_server` -- apply hardening
+- USG profiles exist for 20.04, 22.04 and 24.04; 26.04 CIS/STIG/FIPS are planned
 
 ---
 
@@ -317,7 +320,7 @@ Unattended installation via cloud-init user-data:
 
 ### Architecture
 
-LXD: Canonical's system container/VM manager (snap). Incus: community fork (deb, 24.04+ universe).
+LXD: Canonical's system container/VM manager (snap; `lxd-installer` picks the LTS track: 4.0 on 20.04, 5.0 on 22.04, 5.21 on 24.04, 6 on 26.04). Incus: community fork (deb in `universe`, 6.0 on 24.04/26.04).
 
 - Containers share host kernel (via LXC); VMs use QEMU/KVM
 - Profiles: reusable config; Projects: namespace isolation
@@ -331,15 +334,15 @@ LXD: Canonical's system container/VM manager (snap). Incus: community fork (deb,
 
 ### Architecture
 
-All Kubernetes components run as snap services inside a single strict-confined snap: kubelet, kube-apiserver, kube-scheduler, kube-controller-manager, containerd, etcd.
+A single snap, installed with `--classic` (a strict-confinement variant is documented separately), runs the control plane, kubelet and containerd. Latest release channel in December 2026: `1.37/stable`. The datastore is Dqlite.
 
 ### Add-ons
 
 | Add-on | Function |
 |---|---|
 | dns | CoreDNS cluster DNS |
-| storage | Hostpath provisioner |
-| ingress | NGINX ingress controller |
+| hostpath-storage | Hostpath provisioner |
+| ingress | Ingress controller |
 | metallb | Bare-metal load balancer |
 | gpu | NVIDIA GPU operator |
 | observability | Prometheus + Grafana + Loki |
@@ -347,7 +350,7 @@ All Kubernetes components run as snap services inside a single strict-confined s
 
 ### High Availability
 
-- HA requires 3+ nodes with Dqlite (not external etcd)
+- HA requires 3+ nodes (Dqlite)
 - `microk8s add-node` generates single-use join token
 - HA activates automatically at 3 nodes
 
@@ -357,13 +360,11 @@ All Kubernetes components run as snap services inside a single strict-confined s
 
 | Feature | 20.04 | 22.04 | 24.04 | 26.04 |
 |---|---|---|---|---|
-| deb822 sources | No | Partial | Default | Default |
-| apt-key deprecated | No | Yes | Removed | Removed |
-| ZFS root option | Yes | Yes | Yes | Yes |
-| Netplan default | Yes | Yes | Yes (1.0) | Yes |
-| Ubuntu Pro free tier | No | Yes | Yes | Yes |
-| TPM LUKS unlock | No | No | Experimental | GA |
-| LXD/Incus | lxd | lxd | incus+lxd | incus |
-| Jinja2 cloud-config | No | Yes | Yes | Yes |
+| deb822 sources | Supported | Supported | Default | Default |
+| apt-key | Works | Deprecated | Deprecated | Removed |
+| ZFS root option | Yes (experimental) | Yes | Yes | Yes |
+| Netplan | Yes | Yes | 1.0+ | 1.2 |
+| TPM-backed FDE (Desktop) | No | No | Experimental | Installer option, with limits |
+| LXD snap track / Incus deb | 4.0 / no | 5.0 / no | 5.21 / 6.0 | 6 / 6.0 |
 | dracut initramfs | No | No | No | Default |
 | cgroup v2 only | No | No | No | Yes |

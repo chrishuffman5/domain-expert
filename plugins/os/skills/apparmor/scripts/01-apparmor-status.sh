@@ -2,14 +2,15 @@
 # ============================================================================
 # AppArmor - Status Overview
 #
-# Version : 1.0.0
+# Version : 1.1.0
 # Targets : Ubuntu 20.04+ with AppArmor enabled
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Checks: module status, profile modes, process confinement, snap profiles,
 #          recent denials, userns restriction, version info
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 RED='\033[0;31m'; YELLOW='\033[0;33m'; GREEN='\033[0;32m'
 CYAN='\033[0;36m'; BOLD='\033[1m'; RESET='\033[0m'
@@ -28,7 +29,7 @@ header "AppArmor Module Status"
 if ! command -v aa-status &>/dev/null; then
     fail "aa-status not found. Install: sudo apt install apparmor-utils"; exit 1
 fi
-if sudo aa-status --enabled 2>/dev/null; then
+if aa-status --enabled 2>/dev/null; then
     ok "AppArmor module is loaded and enabled"
 else
     fail "AppArmor is NOT enabled"
@@ -41,10 +42,10 @@ header "Profile Summary"
 
 AA_STATUS=$(sudo aa-status 2>/dev/null)
 
-TOTAL=$(echo "$AA_STATUS" | grep 'profiles are loaded' | awk '{print $1}' || echo "0")
-ENFORCE=$(echo "$AA_STATUS" | grep 'profiles are in enforce mode' | awk '{print $1}' || echo "0")
-COMPLAIN=$(echo "$AA_STATUS" | grep 'profiles are in complain mode' | awk '{print $1}' || echo "0")
-KILL_MODE=$(echo "$AA_STATUS" | grep 'profiles are in kill mode' | awk '{print $1}' || echo "0")
+TOTAL=$(echo "$AA_STATUS" | grep 'profiles are loaded' | awk '{print $1}')
+ENFORCE=$(echo "$AA_STATUS" | grep 'profiles are in enforce mode' | awk '{print $1}')
+COMPLAIN=$(echo "$AA_STATUS" | grep 'profiles are in complain mode' | awk '{print $1}')
+KILL_MODE=$(echo "$AA_STATUS" | grep 'profiles are in kill mode' | awk '{print $1}')
 
 echo -e "  Total profiles loaded:  ${BOLD}${TOTAL}${RESET}"
 echo -e "  Enforce mode:           ${GREEN}${ENFORCE}${RESET}"
@@ -56,10 +57,10 @@ fi
 # -- 3. Process Confinement ---------------------------------------------------
 header "Process Confinement"
 
-PROC_DEFINED=$(echo "$AA_STATUS" | grep 'processes have profiles defined' | awk '{print $1}' || echo "0")
-PROC_ENFORCE=$(echo "$AA_STATUS" | grep 'processes are in enforce mode' | awk '{print $1}' || echo "0")
-PROC_COMPLAIN=$(echo "$AA_STATUS" | grep 'processes are in complain mode' | awk '{print $1}' || echo "0")
-PROC_UNCONFINED=$(echo "$AA_STATUS" | grep 'processes are unconfined but have' | awk '{print $1}' || echo "0")
+PROC_DEFINED=$(echo "$AA_STATUS" | grep 'processes have profiles defined' | awk '{print $1}')
+PROC_ENFORCE=$(echo "$AA_STATUS" | grep 'processes are in enforce mode' | awk '{print $1}')
+PROC_COMPLAIN=$(echo "$AA_STATUS" | grep 'processes are in complain mode' | awk '{print $1}')
+PROC_UNCONFINED=$(echo "$AA_STATUS" | grep 'processes are unconfined but have' | awk '{print $1}')
 
 echo -e "  Processes with profiles: ${BOLD}${PROC_DEFINED}${RESET}"
 echo -e "  Processes enforced:      ${GREEN}${PROC_ENFORCE}${RESET}"
@@ -72,8 +73,8 @@ fi
 # -- 4. Profiles in Complain Mode ---------------------------------------------
 if [[ "${COMPLAIN:-0}" -gt 0 ]] 2>/dev/null; then
     header "Profiles in Complain Mode (Review Needed)"
-    echo "$AA_STATUS" | awk '/in complain mode:$/,/^$/' | \
-        grep -v 'in complain mode:' | grep -v '^$' | head -20 | while read -r line; do
+    echo "$AA_STATUS" | \
+        awk '/profiles are in complain mode\.$/{f=1;next} /^[0-9]/{f=0} f' | head -20 | while read -r line; do
         [[ -n "$line" ]] && warn "$line"
     done
 fi
@@ -87,12 +88,12 @@ if [[ -d "$SNAP_PROFILE_DIR" ]]; then
     info "Snap profiles directory: $SNAP_PROFILE_DIR"
     info "Total snap profiles: ${SNAP_COUNT}"
     if [[ "$SNAP_COUNT" -gt 0 ]]; then
-        info "Installed snaps with profiles:"
-        ls "$SNAP_PROFILE_DIR" | grep '^snap\.' | \
-            sed 's/snap\.\([^.]*\)\..*/\1/' | sort -u | while read -r snap; do
-            COUNT=$(ls "$SNAP_PROFILE_DIR" | grep -c "^snap\.${snap}\." || echo "0")
-            echo "    - $snap ($COUNT profile(s))"
-        done | head -15
+        info "Installed snaps with profiles (profile count, snap):"
+        for p in "$SNAP_PROFILE_DIR"/snap.*; do
+            [[ -e "$p" ]] || continue
+            n="${p##*/snap.}"
+            echo "${n%%.*}"
+        done | sort | uniq -c | head -15
     fi
 else
     info "Snapd not installed or no snap profiles directory"
@@ -102,7 +103,7 @@ fi
 header "Recent Denials (Last 24 Hours)"
 
 DENIAL_COUNT=$(journalctl --since="24 hours ago" 2>/dev/null | \
-    grep -c 'apparmor="DENIED"' || echo "0")
+    grep -c 'apparmor="DENIED"' || true)
 
 if [[ "$DENIAL_COUNT" -eq 0 ]]; then
     ok "No AppArmor denials in the last 24 hours"
@@ -134,7 +135,7 @@ if [[ -f "$USERNS_FILE" ]]; then
         warn "Unprivileged user namespace restriction is DISABLED (value=0)"
     fi
 else
-    info "User namespace restriction not available (pre-24.04 kernel)"
+    info "User namespace restriction sysctl not present (kernel without the feature)"
 fi
 
 # -- 8. AppArmor Version ------------------------------------------------------

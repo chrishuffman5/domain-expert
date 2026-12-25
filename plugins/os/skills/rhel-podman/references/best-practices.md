@@ -1,14 +1,16 @@
 # Podman Best Practices Reference
 
-## Quadlet (systemd Integration, RHEL 9.2+)
+## Quadlet (systemd Integration, Podman 4.4+)
 
-Quadlet generates systemd units from declarative files. It replaces `podman generate systemd` (deprecated in Podman 4.4, removed in 5.0).
+Quadlet generates systemd units from declarative files. It replaces `podman generate systemd`, which is deprecated but still shipped.
 
 ### Unit File Locations
 
 - System: `/etc/containers/systemd/` (requires root)
 - User: `~/.config/containers/systemd/` (rootless)
 - Packages: `/usr/share/containers/systemd/`
+- Temporary: `/run/containers/systemd/`
+- Per-user, admin-managed: `/etc/containers/systemd/users/` (and `users/<UID>/`)
 
 After adding or modifying files:
 ```bash
@@ -79,11 +81,13 @@ Yaml=/etc/containers/systemd/myapp-pod.yaml
 WantedBy=multi-user.target
 ```
 
+Newer unit types: `.pod` (Podman 5.0+), `.build` (5.2+), `.artifact` (5.7+); `.image` needs 4.8+. `podman quadlet install/list/rm` exist from 5.6. `[Install]` controls boot start; `systemctl enable` does not work on generated units.
+
 ### Quadlet Debugging
 
 ```bash
 # Test unit generation without applying
-/usr/lib/systemd/system-generators/podman-system-generator --dry-run
+/usr/lib/systemd/system-generators/podman-system-generator --dryrun      # add --user for rootless
 
 # Inspect generated unit
 systemctl cat nginx.service
@@ -203,7 +207,7 @@ podman run --security-opt no-new-privileges myapp
 # Custom seccomp profile
 podman run --security-opt seccomp=/etc/containers/seccomp.json myapp
 
-# Default profile blocks ~300 syscalls
+# Check which security options are active
 podman info --format '{{.Host.SecurityOptions}}'
 ```
 
@@ -277,13 +281,7 @@ systemctl status podman-auto-update.timer
 
 ### Rollback on Failure
 
-Quadlet + auto-update uses systemd restart. If the new image fails health checks, systemd restarts with the previous image:
-```ini
-[Service]
-Restart=on-failure
-RestartSec=10
-StartLimitBurst=3
-```
+`podman auto-update --rollback` is on by default: if restarting the unit fails, the previous image is restored. Failure is detected reliably only when the container sends `READY` via sd_notify, so use `Notify=true` (the application sends it) or `Notify=healthy` (health check; check your Podman version) in `[Container]`. `Restart=on-failure` alone does not roll images back.
 
 ---
 
@@ -352,9 +350,10 @@ podman machine ssh
 podman machine list
 ```
 
-VM backends:
-- macOS: QEMU, Apple Hypervisor Framework, or Virtualization.framework
-- Windows: WSL2
+VM providers (upstream Podman 6):
+- macOS: libkrun (default) or applehv; Intel Macs are not supported
+- Windows: WSL (default) or Hyper-V; Windows 10 is not supported
+- Linux: QEMU
 
 The local `podman` CLI connects to the VM via a REST API socket:
 ```bash

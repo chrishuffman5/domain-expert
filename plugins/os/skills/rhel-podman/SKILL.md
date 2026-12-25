@@ -13,7 +13,7 @@ This skill covers Podman and the container ecosystem on Red Hat Enterprise Linux
 - Pod model (shared namespaces, infrastructure containers, Kubernetes YAML compatibility)
 - Container networking (CNI on RHEL 8, Netavark/Aardvark-DNS on RHEL 9+, bridge, MACVLAN, host)
 - Storage architecture (overlay driver, containers/storage library, image layer management)
-- Quadlet systemd integration (.container, .volume, .network, .pod, .kube, .image units)
+- Quadlet systemd integration (.container, .volume, .network, .pod, .kube, .image, .build, .artifact units)
 - Buildah for image building (Containerfile/Dockerfile, interactive builds, multi-stage)
 - Skopeo for image inspection, copying, and registry operations
 - Auto-update with label-based policies and systemd timers
@@ -27,7 +27,7 @@ When a question is version-specific, note the relevant version differences. When
 
 Route by request type: **troubleshooting** → `references/diagnostics.md`; **architecture** → `references/architecture.md`; **best practices/config** → `references/best-practices.md`; **health check** → the diagnostic scripts; **image management** → `references/best-practices.md` (Buildah/Skopeo).
 
-**Identify the RHEL and Podman versions first** — feature availability shifts by version (Quadlet requires Podman 4.4+/RHEL 9.2+, Netavark requires RHEL 9+). **Identify rootless vs rootful** — storage paths, networking backends, and resource-limit capabilities differ. Reason from the daemonless model, rootless constraints, SELinux interaction, and systemd integration — not generic Docker advice. Validate with `podman inspect`, `podman logs`, `systemctl status`, and `podman system info`.
+**Identify the RHEL and Podman versions first** — feature availability shifts by version (RHEL 8.10 ships 4.9, 9.9 ships 5.8, 10.3 ships 6.1; upstream is 6.2; Quadlet needs 4.4+; newer Quadlet unit types need newer Podman). **Identify rootless vs rootful** — storage paths, networking backends, and resource-limit capabilities differ. Reason from the daemonless model, rootless constraints, SELinux interaction, and systemd integration — not generic Docker advice. Validate with `podman inspect`, `podman logs`, `systemctl status`, and `podman system info`.
 
 ## Core Expertise
 
@@ -65,19 +65,19 @@ podman system migrate
 
 **Rootless networking**:
 - RHEL 8: `slirp4netns` (userspace TCP/IP stack)
-- RHEL 9.2+: `pasta` (uses `passt` backend, better performance)
+- RHEL 9.5+ and 10: `pasta` by default (Podman 5.0+); `slirp4netns` is deprecated in 9 and gone in Podman 6
 
 **Rootless limitations**:
 - Cannot bind ports < 1024 without `net.ipv4.ip_unprivileged_port_start` sysctl
 - cgroup v1 (RHEL 8): no resource limits in rootless mode
-- cgroup v2 (RHEL 9+): resource limits work with delegation enabled
-- No MACVLAN networking
+- cgroup v2 (RHEL 9+): resource limits work with delegation; Podman 6 (RHEL 10.3) requires cgroup v2
+- No MACVLAN networking on host interfaces
 
 ### Networking
 
 | Feature | RHEL 8 | RHEL 9+ |
 |---|---|---|
-| Backend | CNI | Netavark |
+| Backend | CNI (deprecated) | Netavark |
 | DNS | dnsmasq plugin | Aardvark-DNS |
 | Config dir | `/etc/cni/net.d/` | Podman-managed |
 
@@ -133,12 +133,12 @@ podman run -d --pod mypod myapp
 
 Kubernetes YAML compatibility:
 ```bash
-podman generate kube mypod > mypod.yaml     # Export
-podman play kube mypod.yaml                  # Deploy
-podman play kube --down mypod.yaml           # Tear down
+podman kube generate mypod > mypod.yaml      # Export
+podman kube play mypod.yaml                  # Deploy
+podman kube down mypod.yaml                  # Tear down
 ```
 
-### Quadlet (systemd Integration, RHEL 9.2+)
+### Quadlet (systemd Integration, Podman 4.4+: RHEL 8.10, 9.2+, 10)
 
 Quadlet generates systemd units from declarative files placed in:
 - System: `/etc/containers/systemd/`
@@ -165,7 +165,7 @@ WantedBy=multi-user.target
 
 After adding files: `systemctl daemon-reload && systemctl start nginx`
 
-Quadlet replaces the deprecated `podman generate systemd` (removed in Podman 5.x).
+Quadlet replaces `podman generate systemd`, which is deprecated (bug fixes only) but not removed, including in Podman 6. Generated units cannot be `systemctl enable`d; the `[Install]` section handles boot.
 
 ### Buildah
 
@@ -183,7 +183,7 @@ buildah commit $container myapp:latest
 buildah rm $container
 ```
 
-Multi-stage builds with `--layers` for cached intermediate layers.
+Use `--layers` to cache intermediate layers, including in multi-stage builds.
 
 ### Skopeo
 
@@ -252,50 +252,54 @@ Short-name aliases (RHEL 9+): `/etc/containers/registries.conf.d/shortnames.conf
 
 ## Version-Specific Changes
 
+Podman per minor release (RHEL `container-tools` is rebased during the life of a major):
+
+| RHEL | 8.10 | 9.4 | 9.6 | 9.7 | 9.8 | 9.9 | 10.1 | 10.2 | 10.3 |
+|------|------|-----|-----|-----|-----|-----|------|------|------|
+| Podman | 4.9.4 | 4.9.4 | 5.4.0 | 5.6.0 | 5.8.0 | 5.8.5 | 5.6.0 | 5.8.0 | 6.1.x |
+
+Upstream Podman is 6.2.x (2026-12). Always confirm with `podman --version`; z-stream errata move the patch level (10.3 had 6.1.4 by 2026-11-19).
+
 | Feature | RHEL 8 | RHEL 9 | RHEL 10 |
 |---|---|---|---|
-| Podman version | 4.x | 4.x / 4.4+ | 5.x |
-| OCI runtime | runc (default) | crun (default) | crun |
-| Networking | CNI + dnsmasq | Netavark + Aardvark-DNS | Netavark |
-| Rootless networking | slirp4netns | pasta (9.2+) | pasta |
-| cgroup version | v1 (default) | v2 (default) | v2 |
-| Rootless resource limits | Not available (cgroup v1) | Available (cgroup v2) | Available |
-| Quadlet | Not available | Introduced (4.4, RHEL 9.2) | Primary integration |
-| `podman generate systemd` | Primary method | Deprecated | Removed |
-| Rootless overlay | fuse-overlayfs required | Native overlay in most cases | Native overlay |
-| Compose | podman-compose (v1) | podman-compose | `podman compose` (v2) |
+| Podman | 4.9 | 4.x to 5.8 | 5.x; 6.x from 10.3 |
+| OCI runtime | runc (default) | crun (runc deprecated) | crun only |
+| Networking | CNI default, Netavark available | Netavark | Netavark only (CNI removed) |
+| Rootless networking | slirp4netns | slirp4netns, pasta default from 9.5 | pasta |
+| cgroup | v1 (default) | v2 (v1 deprecated) | v2 |
+| Quadlet | 4.9 includes it | Yes (9.2+) | Yes |
+| `podman generate systemd` | Works (prefer Quadlet) | Deprecated | Deprecated |
+| Compose | `podman compose` runs an external provider (docker-compose or podman-compose) | same | same |
 
 ### RHEL 8 Highlights
 
-- Default OCI runtime: `runc`
-- Container networking: CNI with `containernetworking-plugins` package
-- Rootless networking: `slirp4netns` (slower than pasta)
-- cgroup v1 default: no rootless resource limits
-- `fuse-overlayfs` required for rootless overlay storage
-- `podman generate systemd` is the primary systemd integration method
-- No Quadlet support
-- Module streams: `dnf module enable container-tools:rhel8`
+- Only the rolling `container-tools:rhel8` stream is supported (streams 1.0-4.0 are dead)
+- runc, CNI and cgroup v1 by default; no rootless resource limits on cgroup v1
+- BoltDB is deprecated; SQLite is the default database for new setups
 
 ### RHEL 9 Highlights
 
-- Default OCI runtime: `crun` (faster startup, lower memory)
-- Netavark replaces CNI; Aardvark-DNS replaces dnsmasq
-- `pasta` replaces `slirp4netns` for rootless networking (RHEL 9.2+)
-- cgroup v2 default: rootless resource limits work with delegation
-- **Quadlet introduced** in Podman 4.4 (RHEL 9.2)
-- `podman generate systemd` deprecated (still functional)
-- CNI configs auto-migrated to Netavark in most cases
+- crun default; fresh installs use Netavark and Aardvark-DNS
+- Upgrades from RHEL 8 with existing containers or networks keep CNI: set `network_backend` explicitly
+- Short-name mode is `enforcing`
 
 ### RHEL 10 Highlights
 
-- Podman 5.x with breaking changes from 4.x
-- `podman generate systemd` removed -- Quadlet is the only systemd integration
-- Enhanced Kubernetes YAML support (Deployment, DaemonSet resources)
-- Improved Quadlet features (dependency ordering, pod-level Quadlet)
-- `podman compose` with Compose v2 support
-- pasta networking default for all rootless containers
-- Native kernel overlay for rootless in most cases (no fuse-overlayfs)
-- Improved layer deduplication and garbage collection
+- CNI (`containernetworking-plugins`) and runc are gone: existing CNI containers must be recreated; after upgrade run `podman system migrate --new-runtime=crun`
+- `bootc-image-builder` is deprecated in favor of `image-builder`
+
+### RHEL 10.3: Podman 6 (check before updating)
+
+Upstream Podman 6.0 breaking changes, which the 10.3 rebase brings:
+
+- cgroups v1, iptables, CNI and slirp4netns support removed (nftables and pasta only)
+- BoltDB dropped; Podman attempts automatic migration to SQLite (back up first)
+- Network isolation is on by default
+- `podman volume prune` removes only anonymous volumes unless `--all`
+- Configuration parsing was rewritten; vendor defaults live in `/usr/share/containers` (your `/etc/containers` files still take precedence)
+- Buildah, Skopeo, Netavark and Aardvark-DNS must be updated together
+
+Sources: https://github.com/containers/podman/blob/main/RELEASE_NOTES.md, https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/considerations_in_adopting_rhel_10/containers, https://access.redhat.com/errata/RHSA-2026:100547 (per-minor versions from AlmaLinux release notes and Red Hat errata)
 
 ## Common Pitfalls
 
@@ -311,8 +315,8 @@ Podman does not use `/var/run/docker.sock`. The Podman API socket is at `/run/po
 **4. cgroup v1 rootless resource limits**
 On RHEL 8 (cgroup v1), `--memory` and `--cpus` flags are silently ignored in rootless mode. Upgrade to RHEL 9+ with cgroup v2 for rootless resource controls.
 
-**5. Using `podman generate systemd` on Podman 5.x**
-This command was removed in Podman 5.x (RHEL 10). Migrate to Quadlet `.container` files.
+**5. Building new services on `podman generate systemd`**
+It still exists but is deprecated and gets no features. Migrate to Quadlet `.container` files.
 
 **6. Docker Hub rate limiting**
 Anonymous pulls from Docker Hub are rate-limited. Use `podman login docker.io` or configure a mirror in `registries.conf`.
@@ -358,7 +362,7 @@ Run these for rapid Podman assessment:
 
 | Path | Purpose |
 |---|---|
-| `/etc/containers/storage.conf` | System storage configuration |
+| `/etc/containers/storage.conf` | System storage configuration (10.3: vendor defaults in `/usr/share/containers/`) |
 | `/etc/containers/registries.conf` | Registry search, mirrors, blocks |
 | `/etc/containers/containers.conf` | System container defaults |
 | `/etc/containers/policy.json` | Image signature policy |

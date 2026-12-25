@@ -79,7 +79,7 @@ $groups | Select-Object `
     @{N='AutoFailback';E={$_.AutoFailbackType}} |
     Sort-Object State, Name | Format-Table -AutoSize
 
-$failedGroups = $groups | Where-Object { $_.State -notin @('Online','Partially Online') }
+$failedGroups = $groups | Where-Object { $_.State -notin @('Online','PartialOnline') }
 if ($failedGroups) {
     Write-Host "`n[ALERT] Groups Not Fully Online:" -ForegroundColor Red
     $failedGroups | Select-Object Name, State, OwnerNode | Format-Table -AutoSize

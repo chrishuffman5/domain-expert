@@ -112,7 +112,7 @@ if command -v dnf &>/dev/null; then
     echo "  Enabled repositories:"
     dnf repolist 2>/dev/null | sed 's/^/    /' || echo "    Unable to list repos"
     echo ""
-    repo_count=$(dnf repolist 2>/dev/null | tail -n +2 | wc -l)
+    repo_count=$(dnf -q repolist --enabled 2>/dev/null | tail -n +2 | wc -l || true)
     echo "  Total enabled repos: $repo_count"
 else
     echo "  [WARN] dnf not found"

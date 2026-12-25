@@ -6,7 +6,7 @@
 #           disk I/O, Btrfs filesystem usage, network stats, and
 #           saptune tuning status.
 # Version : 1.0.0
-# Targets : SLES 15 SP5+
+# Targets : SLES 15 SP5+ and 16.x
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -38,12 +38,12 @@ echo "$SEP"
 section "SECTION 1 - CPU Information"
 
 lscpu 2>/dev/null | grep -E "Architecture|CPU\(s\)|Thread|Core|Socket|Model name|MHz|NUMA" \
-    | sed 's/^/  /'
+    | sed 's/^/  /' || echo "  lscpu not available"
 
 # ── Section 2: Memory Overview ──────────────────────────────────────────────
 section "SECTION 2 - Memory Overview"
 
-free -h 2>/dev/null | sed 's/^/  /'
+free -h 2>/dev/null | sed 's/^/  /' || true
 echo ""
 grep -E "MemTotal|MemFree|MemAvailable|SwapTotal|SwapFree|HugePages" /proc/meminfo 2>/dev/null \
     | sed 's/^/  /'
@@ -51,7 +51,7 @@ grep -E "MemTotal|MemFree|MemAvailable|SwapTotal|SwapFree|HugePages" /proc/memin
 # ── Section 3: Disk Usage and Btrfs ────────────────────────────────────────
 section "SECTION 3 - Disk Usage"
 
-df -h --exclude-type=tmpfs --exclude-type=devtmpfs 2>/dev/null | sed 's/^/  /'
+df -h --exclude-type=tmpfs --exclude-type=devtmpfs 2>/dev/null | sed 's/^/  /' || true
 
 echo ""
 echo "  Btrfs filesystem usage:"
@@ -71,13 +71,13 @@ else
     echo "  Fallback: /proc/diskstats"
     cat /proc/diskstats 2>/dev/null \
         | awk 'NF>10 {print $3, "reads:"$4, "writes:"$8}' \
-        | grep -v "^loop\|^ram" | head -20 | sed 's/^/  /'
+        | grep -v "^loop\|^ram" | head -20 | sed 's/^/  /' || true
 fi
 
 # ── Section 5: Network Interface Stats ──────────────────────────────────────
 section "SECTION 5 - Network Interface Stats"
 
-ip -s link show 2>/dev/null | grep -E "^[0-9]|RX:|TX:|bytes" | head -40 | sed 's/^/  /'
+ip -s link show 2>/dev/null | grep -E "^[0-9]|RX:|TX:|bytes" | head -40 | sed 's/^/  /' || true
 
 # ── Section 6: Load and Process Overview ────────────────────────────────────
 section "SECTION 6 - Load and Process Overview"
@@ -86,11 +86,11 @@ echo "  Load Average: $(cat /proc/loadavg)"
 echo ""
 
 echo "  Top CPU Processes:"
-ps aux --sort=-%cpu 2>/dev/null | head -11 | sed 's/^/    /'
+ps aux --sort=-%cpu 2>/dev/null | head -11 | sed 's/^/    /' || true
 echo ""
 
 echo "  Top Memory Processes:"
-ps aux --sort=-%mem 2>/dev/null | head -11 | sed 's/^/    /'
+ps aux --sort=-%mem 2>/dev/null | head -11 | sed 's/^/    /' || true
 
 # ── Section 7: vmstat Snapshot ──────────────────────────────────────────────
 section "SECTION 7 - vmstat Snapshot"

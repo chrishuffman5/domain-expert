@@ -1,6 +1,6 @@
 # Rocky Linux / AlmaLinux Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation (signing keys: 2026-12-25 against current container images). Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Rocky Linux and AlmaLinux rebuild RHEL sources, so their PQC behavior is RHEL's: same OpenSSL/GnuTLS/NSS/OpenSSH packages, same `update-crypto-policies` policies and subpolicies. This file covers what is specific to the rebuilds; for the full algorithm matrix, FIPS caveats and roadmap use the `rhel` skill's PQC reference, which this file deliberately does not duplicate.
 
@@ -26,9 +26,9 @@ Same surfaces as RHEL, plus two rebuild-specific ones:
 | 10.0 | Inherits RHEL 10.0 Technology Preview (`crypto-policies-pq-preview`, `DEFAULT:TEST-PQ`, `oqsprovider` for ML-DSA). Pre-standard formats |
 | 10.1+ | AlmaLinux 10.1 release notes list "OpenSSL 3.5 with ML-KEM, ML-DSA, and SLH-DSA post-quantum algorithms" and "RPMv6 signatures". Rocky Linux 10.1 notes: "now prioritizes post-quantum over classical algorithms in OpenSSL" and enables PQ algorithms in more libraries and policies including GnuTLS. Hybrid ML-KEM on by default for TLS 1.3 and SSH as in RHEL 10.1 |
 
-**FIPS.** Rebuilds carry their own FIPS 140-3 certificates (not Red Hat's; AlmaLinux 9.7 removed Red Hat's `openssl-fips-provider` package of FIPS-certified binaries), and the PQC primitives are not in the OpenSSL `fips` provider in RHEL 10.1+ sources, so no rebuild FIPS certificate covers ML-KEM/ML-DSA [UNVERIFIED for rebuild-specific certificates]. In FIPS mode only `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` hybrids work (RHEL behavior).
+**FIPS.** Red Hat's FIPS 140-3 certificates do not apply to the rebuilds; check each project's own status per release (AlmaLinux 9.7 removed Red Hat's `openssl-fips-provider` package of FIPS-certified binaries), and the PQC primitives are not in the OpenSSL `fips` provider in RHEL 10.1+ sources, so no rebuild FIPS certificate covers ML-KEM/ML-DSA [UNVERIFIED for rebuild-specific certificates]. In FIPS mode only `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` hybrids work (RHEL behavior).
 
-**Package signing.** Red Hat dual-signs some RHEL 10.1 RPMs with RSA plus a hybrid ML-DSA-87+Ed448 v6 signature. Rocky and AlmaLinux re-sign packages with their own keys; whether they publish a PQC signing key is not stated in their release notes [UNVERIFIED].
+**Package signing.** Red Hat dual-signs some RHEL 10.1 RPMs with RSA plus a hybrid ML-DSA-87+Ed448 v6 signature. Rocky and AlmaLinux re-sign packages with their own keys. Rocky ships a v6 ML-DSA-87+Ed448 key next to its RSA key: `RPM-GPG-KEY-PQC-Rocky-9` on 9.9, a second key inside `RPM-GPG-KEY-Rocky-10` on 10.3. Which packages carry PQC signatures is [UNVERIFIED]. In FIPS mode, leave the DNF PQC signature plugin disabled: ML-DSA-87 signed packages fail to install (Rocky 9.9 release notes). The AlmaLinux 9.9 and 10.3 images ship only the single per-major key file.
 
 ## Configuration
 
@@ -71,7 +71,7 @@ rpm -qa gpg-pubkey --qf '%{NAME}-%{VERSION}-%{RELEASE}\t%{SUMMARY}\n'   # signin
 ## Gaps and roadmap
 
 - All RHEL gaps apply (FIPS validation of PQC primitives pending, no ML-DSA SSH authentication, libreswan PQ re-keying, Secure Boot chain); see the `rhel` skill.
-- Rebuild-specific: PQC repository signing keys and PQ-signed shims have not been announced by Rocky or AlmaLinux [UNVERIFIED].
+- Rebuild-specific: no PQC package signing key was found for AlmaLinux, and no PQ-signed shims for either project [UNVERIFIED].
 - Lag: rebuild minor releases ship days to weeks after RHEL, so PQC defaults arrive correspondingly later.
 
 ## Sources

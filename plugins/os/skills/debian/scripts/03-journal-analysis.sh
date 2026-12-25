@@ -18,7 +18,7 @@
 #   7. Kernel Errors (24h)
 #   8. SSH Auth Failures (24h)
 # ============================================================================
-set -euo pipefail
+set -uo pipefail
 
 echo "=== JOURNAL ANALYSIS ==="
 echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"

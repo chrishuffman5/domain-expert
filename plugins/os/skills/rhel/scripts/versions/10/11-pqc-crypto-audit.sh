@@ -47,7 +47,7 @@ if command -v openssl &>/dev/null; then
     openssl list -providers 2>/dev/null | grep -E 'name:|status:' | sed 's/^/    /' || \
         warn "Could not list providers"
 
-    if openssl list -providers 2>/dev/null | grep -qi 'oqs\|quantum'; then
+    if openssl list -providers 2>/dev/null | grep -i >/dev/null 'oqs\|quantum'; then
         ok "OQS (Open Quantum Safe) provider detected"
     else
         info "OQS provider not detected -- expected on 10.1+ where ML-KEM/ML-DSA are in the OpenSSL 3.5 default provider"
@@ -60,7 +60,7 @@ fi
 section "2. ML-KEM (Kyber) Key Encapsulation Availability"
 
 for alg in ML-KEM-512 ML-KEM-768 ML-KEM-1024; do
-    if openssl list -kem-algorithms 2>/dev/null | grep -qi "$alg"; then
+    if openssl list -kem-algorithms 2>/dev/null | grep -i >/dev/null "$alg"; then
         ok "$alg available"
         PQC_KEM_FOUND=true
     else
@@ -83,7 +83,7 @@ fi
 section "3. ML-DSA (Dilithium) Signature Availability"
 
 for alg in ML-DSA-44 ML-DSA-65 ML-DSA-87; do
-    if openssl list -signature-algorithms 2>/dev/null | grep -qi "$alg"; then
+    if openssl list -signature-algorithms 2>/dev/null | grep -i >/dev/null "$alg"; then
         ok "$alg available"
         PQC_SIG_FOUND=true
     else
@@ -111,7 +111,7 @@ fi
 
 # SLH-DSA check
 for alg in SLH-DSA-SHA2-128s SLH-DSA-SHA2-256s; do
-    if openssl list -signature-algorithms 2>/dev/null | grep -qi "$alg"; then
+    if openssl list -signature-algorithms 2>/dev/null | grep -i >/dev/null "$alg"; then
         ok "$alg (SLH-DSA/SPHINCS+) available"
     else
         info "$alg not available (optional)"
@@ -128,7 +128,7 @@ if command -v ssh &>/dev/null; then
     ssh -Q kex 2>/dev/null | grep -iE 'kyber|mlkem|ntru|sntrup' | sed 's/^/    /' || \
         warn "No PQC KEX algorithms found"
 
-    if ssh -Q kex 2>/dev/null | grep -qi 'mlkem\|kyber'; then
+    if ssh -Q kex 2>/dev/null | grep -i >/dev/null 'mlkem\|kyber'; then
         ok "Hybrid PQC KEX (ML-KEM/Kyber) available for SSH"
     else
         warn "Hybrid PQC KEX not found -- SSH uses classical key exchange only"

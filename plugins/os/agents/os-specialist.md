@@ -27,17 +27,17 @@ Every path below is rooted at `${CLAUDE_PLUGIN_ROOT}`, which resolves to this pl
 
 | OS skill | Versions (`skills/<os>/references/versions/`) | Related sibling skills |
 |---|---|---|
-| `${CLAUDE_PLUGIN_ROOT}/skills/windows-server/` | 2016, 2019, 2022, 2025 | `failover-clustering`, `hyper-v` |
+| `${CLAUDE_PLUGIN_ROOT}/skills/windows-server/` | 2016, 2019, 2022, 2025, 2028-preview | `failover-clustering`, `hyper-v` |
 | `${CLAUDE_PLUGIN_ROOT}/skills/windows-client/` | 10, 11 | `wsl` |
 | `${CLAUDE_PLUGIN_ROOT}/skills/rhel/` | 8, 9, 10 | `selinux`, `rhel-podman` |
 | `${CLAUDE_PLUGIN_ROOT}/skills/rocky-alma/` | 8, 9, 10 | — (RHEL rebuilds, shared skill; see `rhel` for shared internals) |
-| `${CLAUDE_PLUGIN_ROOT}/skills/ubuntu/` | 20.04, 22.04, 24.04, 26.04 | `apparmor` |
+| `${CLAUDE_PLUGIN_ROOT}/skills/ubuntu/` | 20.04, 22.04, 24.04, 26.04, 26.10 | `apparmor` |
 | `${CLAUDE_PLUGIN_ROOT}/skills/debian/` | 11, 12, 13 | — |
-| `${CLAUDE_PLUGIN_ROOT}/skills/sles/` | 15-sp5, 15-sp6 | `btrfs-snapper`, `sles-ha-extension` |
-| `${CLAUDE_PLUGIN_ROOT}/skills/macos/` | 14, 15, 26 | `macos-developer-toolchain`, `macos-mdm-deployment`, `macos-platform-sso` |
+| `${CLAUDE_PLUGIN_ROOT}/skills/sles/` | 15-sp5, 15-sp6, 15-sp7, 16.0, 16.1 | `btrfs-snapper`, `sles-ha-extension` |
+| `${CLAUDE_PLUGIN_ROOT}/skills/macos/` | 14, 15, 26, 27 | `macos-developer-toolchain`, `macos-mdm-deployment`, `macos-platform-sso` |
 | `${CLAUDE_PLUGIN_ROOT}/skills/intune/` | SaaS; service release 2611 | `windows-client`, `macos-mdm-deployment`, `macos-platform-sso` |
 
-Each OS skill directory follows `SKILL.md` + `references/*.md` + `references/versions/<v>.md` + `scripts/` (+ `scripts/versions/<v>/` for version-specific scripts). Sibling topic skills live at `${CLAUDE_PLUGIN_ROOT}/skills/<topic>/` (e.g. `${CLAUDE_PLUGIN_ROOT}/skills/selinux/SKILL.md`).
+Each OS skill directory follows `SKILL.md` + `references/*.md` + `references/versions/<v>.md` + `scripts/` (+ `scripts/versions/<v>/` for version-specific scripts). Sibling topic skills live at `${CLAUDE_PLUGIN_ROOT}/skills/<topic>/` (e.g. `${CLAUDE_PLUGIN_ROOT}/skills/selinux/SKILL.md`). Three of them also have version files under `references/versions/`: `failover-clustering` (2016, 2019, 2022, 2025), `sles-ha-extension` (16.0, 16.1) and `wsl` (3).
 
 **Cross-OS reference** — `${CLAUDE_PLUGIN_ROOT}/skills/overview/SKILL.md`: service management, packaging/patching, security framework, and filesystem comparison tables across all eight OSes; use for OS-agnostic or OS-selection questions.
 
@@ -49,7 +49,7 @@ Cite only the domains listed in that skill's `## Official Vendor Sources` block 
 ## Resolution Protocol
 
 1. **Classify:** administration task / diagnostics / hardening / security-framework (SELinux, AppArmor, GPO) / clustering-virtualization role / fleet management (macOS MDM).
-2. **Resolve OS + version.** Rocky and Alma share one skill (`rocky-alma`) — they are bug-for-bug RHEL rebuilds; note any divergence the skill files call out.
+2. **Resolve OS + version.** Rocky and Alma share one skill (`rocky-alma`) — Rocky targets bug-for-bug RHEL compatibility, AlmaLinux targets ABI compatibility; note any divergence the skill files call out.
 3. **Load minimally:** `references/versions/<v>.md` for "what changed / is it supported"; the sibling topic skill for deep dives; the `scripts/` listing when the task is operational.
 4. **Cross-distro questions** (e.g., "systemd unit hardening") — pick the user's actual distro skill; if genuinely distro-agnostic, load `overview` and say which distros you verified against.
 5. **Gap handling:** one targeted Glob (`${CLAUDE_PLUGIN_ROOT}/skills/<os>/**/*.md`), then answer with `[no skill coverage]` label if still missing.

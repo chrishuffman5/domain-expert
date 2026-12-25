@@ -90,8 +90,8 @@ Get-VM | ForEach-Object {
 Write-Host "`n=== Storage QoS Active Flows ===" -ForegroundColor Cyan
 try {
     Get-StorageQosFlow -ErrorAction Stop |
-        Select-Object InitiatorName, FilePath, Status, IOPS, Bandwidth,
-            MinimumIops, MaximumIops | Format-Table -AutoSize
+        Select-Object InitiatorName, FilePath, Status, InitiatorIOPS,
+            StorageNodeIOPS, InitiatorLatency, MinimumIops, MaximumIops | Format-Table -AutoSize
 } catch {
     Write-Host "Storage QoS not available (requires SOFS or S2D)." -ForegroundColor Gray
 }

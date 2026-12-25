@@ -19,7 +19,7 @@ Read this for: where PSSO keys and tokens live, how the IdP protects tokens for 
 
 ## Post-quantum status
 
-- No PQC option in PSSO: device, user and shared device keys are classical Secure Enclave keys, and PKINIT uses a classical certificate.
+- No PQC option in PSSO: device, user and shared device keys are classical Secure Enclave keys, and Kerberos tickets are issued by the IdP with classical cryptography.
 - On macOS 26, URLSession advertises hybrid `X25519MLKEM768`; whether IdP traffic is PQ-protected depends on the IdP front end.
 - See the `macos` skill's `pqc-security.md` for Apple-wide status.
 
@@ -28,7 +28,7 @@ Read this for: where PSSO keys and tokens live, how the IdP protects tokens for 
 1. Prefer the Secure Enclave key method over password sync; it keeps no reusable secret on the wire.
 2. Require FileVault and ensure the IdP is reachable pre-unlock without VPN before enabling PSSO login policies.
 3. Verify IdP endpoints with `nscurl --tls-diagnostics https://<idp-host>` from macOS 26 to see if hybrid TLS is negotiated.
-4. Treat PSSO tokens and PKINIT as classical; track IdP vendor PQC announcements.
+4. Treat PSSO tokens and Kerberos tickets as classical; track IdP vendor PQC announcements.
 
 ## Verification gaps
 

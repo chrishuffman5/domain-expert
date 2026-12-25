@@ -37,9 +37,7 @@ echo "  Total installed packages: $total_pkgs"
 
 echo ""
 echo "  Package manager:"
-if command -v dnf5 &>/dev/null; then
-    echo "    dnf5 $(dnf5 --version 2>/dev/null | head -1)"
-elif command -v dnf &>/dev/null; then
+if command -v dnf &>/dev/null; then
     echo "    dnf $(dnf --version 2>/dev/null | head -1)"
 fi
 
@@ -51,32 +49,33 @@ echo "  Running kernel: $(uname -r)"
 # ── Section 2: Pending Updates ──────────────────────────────────────────────
 section "2. Pending Updates"
 
-update_count=$(dnf check-update --quiet 2>/dev/null | grep -v "^$\|^Last\|^Obsoleting" | wc -l || echo 0)
+# dnf check-update exits 100 when updates exist
+update_count=$(dnf check-update --quiet 2>/dev/null | grep -cv "^$\|^Last\|^Obsoleting" || true)
 echo "  Total pending updates: $update_count"
 
 if [[ "$update_count" -gt 0 ]]; then
     echo ""
     echo "  Pending updates (first 20):"
-    dnf check-update --quiet 2>/dev/null | grep -v "^$\|^Last\|^Obsoleting" | head -20 | sed 's/^/    /'
+    dnf check-update --quiet 2>/dev/null | grep -v "^$\|^Last\|^Obsoleting" | head -20 | sed 's/^/    /' || true
 fi
 
 # ── Section 3: Security Errata ──────────────────────────────────────────────
 section "3. Security Errata"
 
-sec_count=$(dnf updateinfo list --security 2>/dev/null | grep -c "RHSA" || echo 0)
+sec_count=$(dnf updateinfo list --security 2>/dev/null | grep -c "RHSA" || true)
 echo "  Available RHSA (security) advisories: $sec_count"
 
 if [[ "$sec_count" -gt 0 ]]; then
     echo ""
     echo "  Critical/Important advisories:"
-    dnf updateinfo list --security 2>/dev/null | grep -E "Critical|Important" | head -15 | sed 's/^/    /'
+    dnf updateinfo list --security 2>/dev/null | grep -E "Critical|Important" | head -15 | sed 's/^/    /' || true
 
     echo ""
     echo "  Security updates pending:"
-    dnf check-update --security --quiet 2>/dev/null | grep -v "^$\|^Last" | head -15 | sed 's/^/    /'
+    dnf check-update --security --quiet 2>/dev/null | grep -v "^$\|^Last" | head -15 | sed 's/^/    /' || true
 fi
 
-bug_count=$(dnf updateinfo list --bugfix 2>/dev/null | grep -c "RHBA" || echo 0)
+bug_count=$(dnf updateinfo list --bugfix 2>/dev/null | grep -c "RHBA" || true)
 echo ""
 echo "  Available RHBA (bugfix) advisories: $bug_count"
 
@@ -102,10 +101,10 @@ if [[ "$rhel_ver" == "8" || "$rhel_ver" == "9" ]]; then
     fi
 
     echo ""
-    echo "  Module config files: $(ls /etc/dnf/modules.d/*.module 2>/dev/null | wc -l || echo 0)"
+    echo "  Module config files: $(ls /etc/dnf/modules.d/*.module 2>/dev/null | wc -l || true)"
 elif [[ "$rhel_ver" == "10" ]]; then
-    echo "  [INFO] RHEL 10 does not use module streams"
-    echo "  AppStream packages use standard versioned package names"
+    echo "  [INFO] RHEL 10 ships no module streams"
+    echo "  Alternate versions are separate packages (for example nodejs24)"
 else
     echo "  [INFO] Module status not checked (RHEL version: $rhel_ver)"
 fi
@@ -124,8 +123,8 @@ ls /etc/pki/rpm-gpg/ 2>/dev/null | sed 's/^/    /' || echo "    directory not fo
 section "6. Package Integrity (Quick Check)"
 
 echo "  Checking for packages with missing files (sample of 20):"
-rpm -qa 2>/dev/null | head -20 | while read -r pkg; do
-    missing=$(rpm -V "$pkg" 2>/dev/null | grep "^missing" | wc -l)
+{ rpm -qa 2>/dev/null | head -20 || true; } | while read -r pkg; do
+    missing=$(rpm -V "$pkg" 2>/dev/null | grep -c "^missing" || true)
     if [[ "$missing" -gt 0 ]]; then
         echo "    [WARN] $pkg: $missing missing file(s)"
     fi
@@ -136,13 +135,13 @@ echo "  (Full check: rpm -Va)"
 section "7. Recent Package Activity"
 
 echo "  Last 10 dnf transactions:"
-dnf history list 2>/dev/null | head -12 | sed 's/^/    /'
+dnf history list 2>/dev/null | head -12 | sed 's/^/    /' || true
 
 echo ""
 echo "  Last package update:"
-dnf history list 2>/dev/null | grep -i "update\|upgrade" | head -1 | sed 's/^/    /'
+dnf history list 2>/dev/null | grep -i "update\|upgrade" | head -1 | sed 's/^/    /' || true
 
-last_update_date=$(dnf history list 2>/dev/null | awk 'NR==3 {print $4, $5, $6}')
+last_update_date=$(dnf history list 2>/dev/null | awk 'NR==3 {print $4, $5, $6}' || true)
 if [[ -n "$last_update_date" ]]; then
     echo "  Most recent transaction date: $last_update_date"
 fi

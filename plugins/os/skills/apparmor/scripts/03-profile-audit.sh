@@ -2,11 +2,12 @@
 # ============================================================================
 # AppArmor - Profile Inventory and Audit
 #
-# Version : 1.0.0
+# Version : 1.1.0
 # Targets : Ubuntu 20.04+ with AppArmor enabled
 # Safety  : Read-only. No modifications to system configuration.
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 RED='\033[0;31m'; YELLOW='\033[0;33m'; GREEN='\033[0;32m'
 CYAN='\033[0;36m'; BOLD='\033[1m'; RESET='\033[0m'
@@ -31,18 +32,18 @@ if [[ -z "$AA_STATUS" ]]; then
     exit 1
 fi
 
-ENFORCE_COUNT=$(echo "$AA_STATUS" | grep 'profiles are in enforce mode' | awk '{print $1}' || echo "0")
-COMPLAIN_COUNT=$(echo "$AA_STATUS" | grep 'profiles are in complain mode' | awk '{print $1}' || echo "0")
-COMPLAIN_LIST=$(echo "$AA_STATUS" | awk '/in complain mode:$/,/^$/' | \
-    grep -v 'in complain mode:' | grep -v '^$' | sed 's/^[[:space:]]*//' || true)
+ENFORCE_COUNT=$(echo "$AA_STATUS" | grep 'profiles are in enforce mode' | awk '{print $1}')
+COMPLAIN_COUNT=$(echo "$AA_STATUS" | grep 'profiles are in complain mode' | awk '{print $1}')
+COMPLAIN_LIST=$(echo "$AA_STATUS" | \
+    awk '/profiles are in complain mode\.$/{f=1;next} /^[0-9]/{f=0} f' | sed 's/^[[:space:]]*//')
 
 # -- Profile Inventory -------------------------------------------------------
 header "Profile Inventory"
 
-TOTAL_LOADED=$(( ENFORCE_COUNT + COMPLAIN_COUNT ))
+TOTAL_LOADED=$(echo "$AA_STATUS" | grep 'profiles are loaded' | awk '{print $1}')
 DISK_COUNT=$(find "$PROFILE_DIR" -maxdepth 1 -type f ! -name '*.dpkg-*' ! -name '*.orig' 2>/dev/null | wc -l)
-DISABLED_COUNT=$(find "$DISABLE_DIR" -type f 2>/dev/null | wc -l || echo "0")
-LOCAL_COUNT=$(find "$LOCAL_DIR" -maxdepth 1 -type f 2>/dev/null | wc -l || echo "0")
+DISABLED_COUNT=$(find "$DISABLE_DIR" -mindepth 1 \( -type f -o -type l \) 2>/dev/null | wc -l)
+LOCAL_COUNT=$(find "$LOCAL_DIR" -maxdepth 1 -type f ! -name README 2>/dev/null | wc -l)
 
 echo -e "  Enforce: ${GREEN}${ENFORCE_COUNT}${RESET}  Complain: ${YELLOW}${COMPLAIN_COUNT}${RESET}  Loaded: ${BOLD}${TOTAL_LOADED}${RESET}"
 echo "  On disk: ${DISK_COUNT}  Disabled: ${DISABLED_COUNT}  Local mods: ${LOCAL_COUNT}"
@@ -52,7 +53,7 @@ header "Disabled Profiles"
 
 if [[ "$DISABLED_COUNT" -gt 0 ]]; then
     warn "${DISABLED_COUNT} profile(s) disabled:"
-    find "$DISABLE_DIR" -type f 2>/dev/null | while read -r f; do echo "    - $(basename "$f")"; done
+    find "$DISABLE_DIR" -mindepth 1 \( -type f -o -type l \) 2>/dev/null | while read -r f; do echo "    - $(basename "$f")"; done
 else
     ok "No disabled profiles"
 fi
@@ -92,7 +93,7 @@ if [[ -n "$SS_OUTPUT" ]]; then
     echo "$SS_OUTPUT" | grep -oP 'pid=\K\d+' 2>/dev/null | sort -u | while read -r pid; do
         [[ -z "$pid" ]] && continue
         PROC_AA=$(cat "/proc/${pid}/attr/current" 2>/dev/null || echo "unconfined")
-        if echo "$PROC_AA" | grep -q 'unconfined'; then
+        if [[ "$PROC_AA" == *unconfined* ]]; then
             COMM=$(cat "/proc/${pid}/comm" 2>/dev/null || echo "unknown")
             EXE=$(readlink -f "/proc/${pid}/exe" 2>/dev/null || echo "unknown")
             printf "    ${YELLOW}%-20s${RESET} PID:%-6s %s\n" "$COMM" "$pid" "$EXE"
@@ -106,9 +107,9 @@ header "Snap Profile Coverage"
 if command -v snap &>/dev/null; then
     snap list 2>/dev/null | tail -n +2 | awk '{print $1, $NF}' | \
         while read -r snap_name confinement; do
-        SNAP_PROFILES=$(ls "${SNAP_PROFILE_DIR}"/snap."${snap_name}".* 2>/dev/null | wc -l || echo "0")
+        SNAP_PROFILES=$(ls "${SNAP_PROFILE_DIR}"/snap."${snap_name}".* 2>/dev/null | wc -l)
         case "$confinement" in
-            strict)  printf "    ${GREEN}%-25s${RESET} strict  (%d profiles)\n" "$snap_name" "$SNAP_PROFILES" ;;
+            -)       printf "    ${GREEN}%-25s${RESET} strict  (%d profiles)\n" "$snap_name" "$SNAP_PROFILES" ;;
             classic) printf "    ${YELLOW}%-25s${RESET} classic (no AppArmor)\n" "$snap_name" ;;
             devmode) printf "    ${RED}%-25s${RESET} devmode (not enforced)\n" "$snap_name" ;;
             *)       printf "    ${CYAN}%-25s${RESET} %s (%d profiles)\n" "$snap_name" "$confinement" "$SNAP_PROFILES" ;;
@@ -122,8 +123,8 @@ fi
 header "Local Profile Customizations"
 
 if [[ "$LOCAL_COUNT" -gt 0 ]]; then
-    find "$LOCAL_DIR" -maxdepth 1 -type f 2>/dev/null | sort | while read -r f; do
-        RULES=$(grep -v '^\s*#' "$f" 2>/dev/null | grep -cv '^\s*$' || echo "0")
+    find "$LOCAL_DIR" -maxdepth 1 -type f ! -name README 2>/dev/null | sort | while read -r f; do
+        RULES=$(grep -v '^\s*#' "$f" 2>/dev/null | grep -cv '^\s*$' || true)
         printf "    %-40s  %3d rule(s)\n" "$(basename "$f")" "$RULES"
     done
 else

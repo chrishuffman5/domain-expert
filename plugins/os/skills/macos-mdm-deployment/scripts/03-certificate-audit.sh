@@ -49,7 +49,7 @@ audit_system_keychain() {
   fi
 
   local count
-  count=$(echo "$certs" | grep -c "BEGIN CERTIFICATE" || echo "0")
+  count=$(echo "$certs" | grep -c "BEGIN CERTIFICATE" || true)
   info "Total certificates in System Keychain: $count"
 
   security find-certificate -a "$keychain" 2>/dev/null | \
@@ -92,7 +92,7 @@ check_mdm_identity() {
       local subject
       subject=$(echo "$cert_pem" | openssl x509 -noout -subject 2>/dev/null \
         | sed 's/subject=//' || echo "")
-      [[ -n "$subject" ]] && info "  Subject: $subject"
+      if [[ -n "$subject" ]]; then info "  Subject: $subject"; fi
     fi
   done
 }
@@ -103,7 +103,7 @@ check_ca_trust() {
 
   local keychain="/Library/Keychains/System.keychain"
   local ca_count
-  ca_count=$(security find-certificate -a "$keychain" 2>/dev/null | grep -c "labl" || echo "0")
+  ca_count=$(security find-certificate -a "$keychain" 2>/dev/null | grep -c "labl" || true)
   info "Certificates in System Keychain: $ca_count"
 
   local profile_db="/var/db/ConfigurationProfiles"
@@ -126,7 +126,7 @@ check_scep() {
     local scep_url
     scep_url=$(defaults read "$scep_plist" "PayloadContent" 2>/dev/null \
       | grep -i "URL\|Server" | head -3 || echo "")
-    [[ -n "$scep_url" ]] && info "SCEP config: $scep_url"
+    if [[ -n "$scep_url" ]]; then info "SCEP config: $scep_url"; fi
   else
     info "No SCEP managed preferences found (SCEP may not be in use)"
   fi

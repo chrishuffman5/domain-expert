@@ -32,13 +32,13 @@ section "1. systemd Overview"
 
 echo "  systemd version: $(systemctl --version | head -1)"
 echo "  Default target:  $(systemctl get-default 2>/dev/null)"
-echo "  System state:    $(systemctl is-system-running 2>/dev/null || echo 'unknown')"
+echo "  System state:    $(systemctl is-system-running 2>/dev/null || true)"
 
 echo ""
 echo "  Unit counts:"
-total_loaded=$(systemctl list-units --no-pager --no-legend 2>/dev/null | wc -l)
-total_active=$(systemctl list-units --state=active --no-pager --no-legend 2>/dev/null | wc -l)
-total_failed=$(systemctl list-units --state=failed --no-pager --no-legend 2>/dev/null | wc -l)
+total_loaded=$(systemctl list-units --no-pager --no-legend 2>/dev/null | wc -l || true)
+total_active=$(systemctl list-units --state=active --no-pager --no-legend 2>/dev/null | wc -l || true)
+total_failed=$(systemctl list-units --state=failed --no-pager --no-legend 2>/dev/null | wc -l || true)
 echo "    Loaded: $total_loaded"
 echo "    Active: $total_active"
 echo "    Failed: $total_failed"
@@ -46,7 +46,7 @@ echo "    Failed: $total_failed"
 # ── Section 2: Failed Units ─────────────────────────────────────────────────
 section "2. Failed Units"
 
-failed_output=$(systemctl --failed --no-pager --no-legend 2>/dev/null)
+failed_output=$(systemctl --failed --no-pager --no-legend 2>/dev/null || true)
 if [[ -z "$failed_output" ]]; then
     echo "  [OK]   No failed units"
 else
@@ -66,9 +66,9 @@ fi
 section "3. Enabled Services"
 
 echo "  Enabled service units:"
-systemctl list-unit-files --type=service --state=enabled --no-pager --no-legend 2>/dev/null | sed 's/^/    /'
+systemctl list-unit-files --type=service --state=enabled --no-pager --no-legend 2>/dev/null | sed 's/^/    /' || true
 
-enabled_count=$(systemctl list-unit-files --type=service --state=enabled --no-pager --no-legend 2>/dev/null | wc -l)
+enabled_count=$(systemctl list-unit-files --type=service --state=enabled --no-pager --no-legend 2>/dev/null | wc -l || true)
 echo ""
 echo "  Total enabled services: $enabled_count"
 
@@ -76,9 +76,9 @@ echo "  Total enabled services: $enabled_count"
 section "4. Timer Units"
 
 echo "  Active timers:"
-systemctl list-timers --all --no-pager 2>/dev/null | sed 's/^/    /'
+systemctl list-timers --all --no-pager 2>/dev/null | sed 's/^/    /' || true
 
-timer_count=$(systemctl list-timers --all --no-pager --no-legend 2>/dev/null | wc -l)
+timer_count=$(systemctl list-timers --all --no-pager --no-legend 2>/dev/null | wc -l || true)
 echo ""
 echo "  Total timers: $timer_count"
 
@@ -87,7 +87,7 @@ section "5. Service Crash Events (Last 7 Days)"
 
 echo "  Core dumps:"
 if command -v coredumpctl &>/dev/null; then
-    core_count=$(coredumpctl list --since "7 days ago" --no-pager 2>/dev/null | tail -n +2 | wc -l)
+    core_count=$(coredumpctl list --since "7 days ago" --no-pager 2>/dev/null | tail -n +2 | wc -l || true)
     if [[ "$core_count" -gt 0 ]]; then
         echo "  [WARN] $core_count core dump(s) in last 7 days:"
         coredumpctl list --since "7 days ago" --no-pager 2>/dev/null | tail -10 | sed 's/^/    /'
@@ -113,13 +113,13 @@ section "6. Restart Configuration Audit"
 echo "  Services with Restart= configured:"
 for unit_file in /usr/lib/systemd/system/*.service /etc/systemd/system/*.service; do
     [[ -f "$unit_file" ]] || continue
-    restart_val=$(grep "^Restart=" "$unit_file" 2>/dev/null | head -1 | awk -F= '{print $2}')
+    restart_val=$(grep "^Restart=" "$unit_file" 2>/dev/null | head -1 | awk -F= '{print $2}' || true)
     if [[ -n "$restart_val" && "$restart_val" != "no" ]]; then
         unit_name=$(basename "$unit_file")
-        restart_sec=$(grep "^RestartSec=" "$unit_file" 2>/dev/null | head -1 | awk -F= '{print $2}')
+        restart_sec=$(grep "^RestartSec=" "$unit_file" 2>/dev/null | head -1 | awk -F= '{print $2}' || true)
         echo "    $unit_name: Restart=$restart_val RestartSec=${restart_sec:-default}"
     fi
-done 2>/dev/null | head -30
+done 2>/dev/null | head -30 || true
 
 echo ""
 echo "  Services without restart policy (custom units only):"
@@ -131,7 +131,7 @@ for unit_file in /etc/systemd/system/*.service; do
         echo "    $unit_name: No Restart= configured"
         ((custom_no_restart++)) || true
     fi
-done 2>/dev/null | head -10
+done 2>/dev/null | head -10 || true
 if [[ "$custom_no_restart" -eq 0 ]]; then
     echo "    All custom services have restart policies"
 fi
@@ -141,11 +141,11 @@ section "7. Resource Usage (Top Services by Memory)"
 
 echo "  Top 15 services by memory (from systemd-cgtop snapshot):"
 if command -v systemd-cgtop &>/dev/null; then
-    systemd-cgtop -b -n 1 --order=memory 2>/dev/null | head -17 | sed 's/^/    /'
+    systemd-cgtop -b -n 1 --order=memory 2>/dev/null | head -17 | sed 's/^/    /' || true
 else
     echo "    [INFO] systemd-cgtop not available"
     echo "    Fallback: top processes by memory"
-    ps -eo pid,comm,%mem --sort=-%mem 2>/dev/null | head -16 | sed 's/^/    /'
+    ps -eo pid,comm,%mem --sort=-%mem 2>/dev/null | head -16 | sed 's/^/    /' || true
 fi
 
 echo ""

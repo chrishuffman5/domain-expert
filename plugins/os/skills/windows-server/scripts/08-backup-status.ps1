@@ -139,7 +139,7 @@ $isDC = $os.ProductType -eq 2
 if ($isDC) {
     Write-Host "This server is a Domain Controller -- system state backups are critical."
     try {
-        $versions = wbadmin get versions -backupTarget:$null 2>&1
+        $versions = wbadmin get versions 2>&1
         if ($versions -match 'There are no backup versions') {
             Write-Warning "CRITICAL: No backup versions found for this Domain Controller."
             Write-Warning "Schedule daily system state backups: wbadmin start systemstatebackup -backuptarget:E: -quiet"
