@@ -26,7 +26,7 @@ Fortinet SD-WAN overlays are FortiOS IPsec tunnels, so the PQC capabilities are 
 
 SD-WAN-specific statements, such as ADVPN shortcut behaviour with `addke*`, FortiManager SD-WAN overlay template support, and FortiSASE PoP support, were not found in vendor documentation in this pass. [UNVERIFIED]
 
-This skill covers FortiOS 7.2 through 7.6. **7.2 and 7.4 have no ML-KEM option**, so plan the upgrade to 7.6.1+ (preferably a mature 7.6.x patch) before you design PQ overlays.
+**7.2 and 7.4 have no ML-KEM option**, so plan the upgrade to 7.6.1+ (preferably a mature 7.6.x patch) before you design PQ overlays.
 
 ## Configuration
 
@@ -90,7 +90,7 @@ diagnose sys sdwan service                       # rules steer to the PQ member
 
 - ADVPN 2.0 shortcut, FortiManager template and FortiSASE PoP support for `addke*` are not documented in sources reached. [UNVERIFIED]
 - ML-KEM for IKEv2 is still draft-ietf-ipsecme-ikev2-mlkem (IDs 35/36/37), not an RFC.
-- PQ signatures need 8.0, which is outside this skill's 7.2 to 7.6 range.
+- PQ signatures need FortiOS 8.0.
 
 ## Sources
 

@@ -111,9 +111,9 @@ diagnose sys sdwan intf-sla-log <member-id>  # SLA history
 
 ## Configuration Management
 ```
-show full-configuration               # Full running config
-get <context>                          # Non-default settings only
-show <context>                         # All settings including defaults
+show full-configuration               # Full configuration including defaults
+get <context>                          # Current settings of a context
+show <context>                         # Configuration of a context as CLI commands
 
 # Backup
 execute backup config tftp <file> <server>

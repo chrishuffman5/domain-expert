@@ -6,18 +6,32 @@ license: MIT
 
 # Sophos Firewall
 
-This skill covers Sophos Firewall across all supported versions (v19 through v22). Areas of expertise include:
+This skill covers Sophos Firewall across supported versions (mainly v22 and v23).
+
+**Current version (as of December 2026):** SFOS 23.0 GA (build 371, released November 4, 2026). The latest v22 release is 22.0 MR3.
+
+| SFOS | Lifecycle state (retirement calendar, December 4, 2026) |
+|---|---|
+| 23.0 GA, 22.0 MR3 | Maintained |
+| 22.0 MR2, 19.0 MR2 | Supported, no end-of-life date declared |
+| 22.0 MR1 | End of life March 31, 2027 |
+| 21.5 MR1/MR2 | End of life May 31, 2027 |
+| 22.0 GA, 21.5 GA, 21.0, 20.0 and earlier releases other than the above | End of life |
+
+**Hardware:** 23.0 does not support XG or SG Series appliances (XG is end of life). It runs on XGS appliances, virtual and software appliances, and cloud platforms.
+
+Areas of expertise include:
 
 - Xstream architecture and three-lane processing (TLS Inspection, FastPath, DPI Engine)
 - XGS hardware with dedicated Xstream Flow Processors
 - Synchronized Security and Security Heartbeat integration with Sophos Endpoint
 - Firewall rule design (network rules, WAF rules, linked NAT)
 - SSL/TLS inspection (outbound forward proxy, inbound reverse proxy, TLS 1.3)
-- Sophos Central cloud management and zero-touch deployment
+- Sophos Central cloud management (called Sophos Fusion in v23 material) and zero-touch deployment
 - ZTNA gateway deployment and micro-segmentation
 - SD-WAN with performance-based routing
-- v22 containerized services architecture and CIS health checks
-- API automation and Sophos Central REST API
+- v22 containerized control plane and firewall health check
+- API automation: XML API, v23 REST API, Sophos Central APIs
 
 ## How to Approach Tasks
 
@@ -28,7 +42,7 @@ This skill covers Sophos Firewall across all supported versions (v19 through v22
    - **Integration** -- Synchronized Security, Central management, ZTNA, XDR
    - **Automation** -- Local API or Sophos Central REST API
 
-2. **Identify version** -- Determine firmware version (v19, v20, v21, v22). Version matters: containerized services require v22, CIS health check requires v22, Xstream Flow Processor requires XGS hardware.
+2. **Identify version** -- Determine firmware version (v20 through v23). Version matters: containerized services and the health check require v22, the on-box REST API requires v23, Xstream Flow Processor requires XGS hardware.
 
 3. **Load context** -- Read the reference file for deep knowledge.
 
@@ -56,9 +70,9 @@ Xstream is the data plane architecture with three processing lanes:
 
 ### 3. DPI Engine Lane
 - Deep Packet Inspection for new/untrusted flows
-- Runs IPS signatures (containerized in v22), application identification, malware scanning, web filtering
+- Runs IPS signatures (containerized from v22), application identification, malware scanning, web filtering
 - CPU-bound processing for complex inspection
-- In v22, DPI services run as isolated containers
+- From v22, the control plane supports running services such as IPS as containers
 
 ### Adaptive Traffic Routing
 Xstream routes each flow to the appropriate lane based on trust level, rule policy, and content type. Previously inspected flows graduate to FastPath automatically. Suspicious or unclassified traffic routed through full DPI.
@@ -136,81 +150,71 @@ The integration layer between Sophos Firewall and Sophos Endpoint (Intercept X):
 - **Traffic shaping and QoS** -- Per-application, per-user bandwidth allocation
 - **SD-WAN orchestration** -- Configure from Sophos Central
 
-## v22 Specific Features
+## Version Highlights
 
-### Containerized Services
-- IPS, DPI, and other services run as isolated containers on the firewall platform
-- Independent update, restart, and scaling without OS reboot
-- Reduced attack surface: compromise of one service does not cascade
+### v23.0
+- Firewall AI Assistant (natural-language rule management in Sophos Fusion) and Sophos AI Defense with Generative AI app and web categories
+- On-box REST API with API-key authentication and OpenAPI 3.0
+- Redesigned firewall rule management; zone limit raised from 100 to 248
+- HA: SSD health monitoring, failover detection reduced from 4 s to 300 ms, 24 monitored ports
+- OpenID Connect SSO with Microsoft Entra ID and Google Workspace; Entra ID for Synchronized Security
+- Upgraded routing engine and unified routing console; BFD for BGP and static routes (experimental)
+- DNS over HTTPS and DNSSEC support, mDNS reflector, IPv6 IPoE, WAF per-path actions
+- Upgrade note: Chromebook users must uninstall the old User ID extension and install the new one; existing Entra ID configurations move to the OpenID Connect server type
 
-### CIS Health Check
-- Evaluates configuration against CIS benchmarks and Sophos best practices
-- Risk categories: Critical, High, Medium, Low
-- Actionable remediation recommendations
-- Exportable report for compliance/audit
-
-### Hardened Kernel
-- Linux kernel 6.6+ (LTS)
-- KASLR, stack canaries, hardened usercopy, tighter process isolation
-- Mitigations for Spectre, Meltdown, L1TF, MDS, Retbleed, ZenBleed, Downfall
-
-### XDR Linux Sensor
-- Embedded sensor for remote integrity monitoring
-- Detects unauthorized config changes, malicious execution attempts, file tampering
-- Integrates with Sophos Central XDR
+### v22
+- Firewall health check against CIS benchmarks and other best practices
+- New control plane with containerization, hardened kernel (6.6+), new anti-malware engine
+- Sophos XDR Sensor for Linux for remote integrity monitoring
+- MR1: NDR Essentials on all platforms; legacy remote access IPsec retired (migrate before upgrading)
+- MR2: PQC detection and control
+- MR3: command to turn off strict policy checks for site-to-site IPsec with shared SAs
 
 ## XGS Hardware
 
-| Model Range | Target | Throughput (FW) | Key Interfaces |
-|---|---|---|---|
-| XGS 87-136 | SOHO/Branch | 3-7 Gbps | 4-8x GbE copper |
-| XGS 2100-2300 | SMB | 15-20 Gbps | 8x GbE, 2x SFP+ |
-| XGS 3100-3300 | Mid-market | 30-50 Gbps | 8x GbE, 4x SFP+, expansion |
-| XGS 4300-4500 | Enterprise | 80-100 Gbps | 4x SFP+, 2x QSFP+, modular |
-| XGS 5500-6500 | DC/Carrier | 170-320 Gbps | 8x QSFP+, 2x QSFP28 |
+| Line | Models | Sales status |
+|---|---|---|
+| Current desktop | XGS 88(w), 108(w), 118(w), 128(w), 138 | Available |
+| First-generation desktop | XGS 87(w), 107(w), 116(w), 126(w), 136(w) | End of sale; end of life September 30, 2030 |
+| 1U | XGS 2100, 2300, 2380, 3100, 3300, 3380, 4300, 4500, 4580 | Available |
+| High end | XGS 5500, 5580, 6500, 7500, 8500 | Available |
 
-All models have dedicated Xstream Flow Processors for TLS inspection at line rate.
+Size from the current Sophos datasheet; do not quote throughput or port counts from memory.
 
 ## API
 
-### Local API
+### XML API
 - Base URL: `https://<firewall-ip>:4444/webconsole/APIController`
-- XML-based authentication with session token
-- Methods: GET (query), SET (modify), ADD (create), REMOVE (delete)
-- Covers nearly all configuration objects
+- XML requests that carry the administrator login; restrict API access to allowed source IPs
+- Covers configuration objects (get, set, remove)
+
+### REST API (v23+)
+- On-box REST API with API-key authentication, described with OpenAPI 3.0
 
 ### Sophos Central API
-- REST API for central management operations
-- JSON request/response format
-- SIEM integration and reporting
+- REST API (JSON) for central management, reporting and SIEM integration
 
 ## Diagnostic Commands
 
+Device console commands (documented in the v20.0 command-line help; confirm on your release):
+
 ```bash
-# System status
-show system diagnostics
+# Packet capture and drop analysis (BPF filter)
+tcpdump 'host 10.1.1.10 and port 443'
+drop-packet-capture 'host 10.1.1.10 and port 443'
 
-# Firewall rule matching test
-show firewall rule matching src=10.1.1.10 dst=8.8.8.8 port=443
+# Status
+show interfaces
+show static-route
+show ips-settings
+show license_status
 
-# Active connections
-show connection detail
-
-# IPS status
-show ips status
-
-# Routing / SD-WAN
-show routing detail
-
-# Restart containerized service (v22+)
-system service restart ips
-
-# TLS inspection stats
-show tls-inspection stats
-
-# Synchronized Security status
-show synchronized-security status
+# Path tests
+ping 8.8.8.8
+traceroute 8.8.8.8
 ```
+
+Never enter incomplete commands on a production firewall: the documentation warns it can leave the access_server daemon unresponsive. For rule matching use Log viewer and the policy test tool in the web console.
 
 ## Common Pitfalls
 
@@ -224,19 +228,19 @@ show synchronized-security status
 
 5. **Zero-touch deployment without pre-staging** -- The appliance must be pre-registered in Sophos Central before shipping. Serial number registration is required.
 
-6. **v22 service restart impact** -- Containerized services can restart independently, but an IPS restart briefly interrupts inline inspection. Schedule during maintenance windows.
+6. **Upgrading XG/SG hardware to v23** -- Not supported. Migrate the configuration to XGS, virtual or software platforms first.
 
-7. **CIS health check findings ignored** -- Critical findings represent real risk. Prioritize remediation starting with Critical/High severity.
+7. **Health check findings ignored** -- Critical findings represent real risk. Prioritize remediation starting with Critical/High severity.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Sophos Firewall; anything else needs owner vetting.
 - Vendor: Sophos
 - Domains: `www.sophos.com`, `docs.sophos.com`
-- Key pages: https://www.sophos.com/en-us/trust/post-quantum-cryptography-at-sophos, https://docs.sophos.com/nsg/sophos-firewall/20.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/Certifications/FIPS/index.html, https://www.sophos.com/en-us/blog/sophos-firewall-v22-mr2
+- Key pages: https://docs.sophos.com/releasenotes/output/en-us/nsg/latest/index.html, https://docs.sophos.com/nsg/product-retirement-calendar/index.html, https://www.sophos.com/en-us/trust/post-quantum-cryptography-at-sophos, https://docs.sophos.com/nsg/sophos-firewall/20.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/Certifications/FIPS/index.html, https://www.sophos.com/en-us/blog/sophos-firewall-v22-mr2
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Sophos Firewall v22 MR2+ can detect and block pure and hybrid ML-KEM key exchanges (IPS) and Web Protection stops sessions negotiating PQC algorithms it cannot inspect; no PQC key exchange ships yet for IPsec, SSL VPN, TLS inspection re-encryption or the admin console; Sophos lists hybrid PQ TLS (OpenSSL 3.5+) and ML-KEM for IPsec VPN as "In progress" toward "quantum ready by 2029".
+As of 2026-12, Sophos Firewall v22 MR2+ can detect and block pure and hybrid ML-KEM key exchanges (IPS; the new PQC patterns ship disabled) and Web Protection can stop sessions negotiating PQC algorithms it cannot inspect; no PQC key exchange ships yet for IPsec, SSL VPN, TLS inspection re-encryption or the admin console; Sophos lists hybrid PQ TLS (OpenSSL 3.5+) and ML-KEM for IPsec VPN as "In progress" toward "quantum ready by 2029".
 
 - Always decide per web category whether to decrypt (client held to classical key exchange) or not decrypt (browser keeps hybrid ML-KEM end to end); record it as an accepted risk.
 - Always run IPsec as IKEv2 with AES-256-GCM, DH/PFS group 20+ and short lifetimes; there is no PPK or ML-KEM option yet.

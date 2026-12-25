@@ -6,24 +6,28 @@ license: MIT
 
 # Unbound
 
-This skill covers Unbound (NLnet Labs), a high-performance recursive DNS resolver. Areas of expertise include:
+This skill covers Unbound (NLnet Labs), a high-performance recursive DNS resolver.
+
+**Current version (as of December 2026):** 1.26.3, released 9 December 2026 as a security release (several CVEs, including DNS-over-QUIC code-execution flaws). Run `unbound -V` and upgrade older builds, or confirm the distributor has backported the fixes.
+
+Areas of expertise include:
 
 - Multi-threaded architecture with shared cache and per-thread iterators
 - `unbound.conf` configuration and performance tuning
 - DNSSEC validation with automatic trust anchor management (RFC 5011)
-- DNS over TLS (DoT) upstream forwarding and incoming DoH server (1.17+)
+- DNS over TLS (DoT) upstream forwarding and incoming DoT, DoH (1.12.0+) and DoQ (1.22.0+) service
 - Module pipeline architecture: validator, iterator, respip, cachedb, python, dynlib
 - Local zones and local-data for split-horizon, internal resolution, and ad-blocking
-- pfSense and OPNsense integration (default resolver since OPNsense 17.7)
+- pfSense and OPNsense integration (standard resolver on OPNsense since 17.7)
 - Pi-hole upstream configuration for DNSSEC + ad-blocking combination
 - Serve-expired for DNS resilience during upstream outages
-- Qname minimisation (RFC 7816) for privacy
+- Qname minimisation (RFC 9156) for privacy
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
    - **Configuration** -- `unbound.conf` settings, forwarding, local zones, access control
-   - **Performance tuning** -- Thread count, cache sizing, prefetch, TCP fast open
+   - **Performance tuning** -- Thread count, cache sizing, prefetch, outgoing ports
    - **Security** -- DNSSEC validation, DoT/DoH, access control, hardening
    - **Integration** -- pfSense/OPNsense GUI config, Pi-hole upstream, systemd-resolved
    - **Architecture** -- Load `references/architecture.md` for module pipeline and deployment patterns
@@ -39,23 +43,24 @@ This skill covers Unbound (NLnet Labs), a high-performance recursive DNS resolve
 ### Multi-Threaded Design
 
 - `num-threads`: worker threads handling queries in parallel (match CPU core count)
-- Shared cache across threads (or per-thread with optional sync via `msg-cache-slabs`)
+- Caches are shared across threads; `*-cache-slabs` partition them to reduce lock contention
 - Each thread runs independent iterator state machine for recursive lookups
 - Infra cache: tracks per-server performance (RTT, lame detection)
 - Key cache: DNSSEC key material for validated zones
 
 ### Module Pipeline
 
-Each query traverses a chain of modules:
+`module-config` lists the modules in processing order (default `"validator iterator"`):
 
-1. **validator**: DNSSEC validation (signature verification, chain of trust)
-2. **iterator**: recursive resolution logic (root -> TLD -> authoritative)
-3. **respip**: response IP policy (EDNS client subnet, policy filtering)
-4. **cachedb**: external cache database (Redis) for shared cache across instances
-5. **python**: Python module for custom query/response manipulation
-6. **dynlib**: C dynamic library for high-performance custom logic
+- **validator**: DNSSEC validation (signature verification, chain of trust)
+- **iterator**: recursive resolution (root -> TLD -> authoritative); listed last
+- **respip**: response-IP actions and RPZ; place first
+- **dns64**: AAAA synthesis; list after respip
+- **subnetcache**: EDNS Client Subnet; place just before iterator
+- **cachedb**: second-level external cache (Redis); between validator and iterator
+- **python** / **dynlib**: custom query/response logic in Python or a C shared library
 
-Module order configured via `module-config: "validator iterator"` (default).
+Optional modules require the matching build flag (for example `--enable-cachedb`, `--enable-subnet`).
 
 ## Core Configuration
 
@@ -77,7 +82,7 @@ server:
     # Privacy
     hide-identity: yes
     hide-version: yes
-    qname-minimisation: yes                # RFC 7816
+    qname-minimisation: yes                # RFC 9156; default
 
     # Performance
     prefetch: yes                          # refresh popular entries before TTL expiry
@@ -88,14 +93,14 @@ server:
     cache-max-ttl: 86400
 
     # Resilience
-    serve-expired: yes                     # return stale on upstream failure
-    serve-expired-ttl: 86400              # max stale age (24 hours)
+    serve-expired: yes                     # serve stale if resolution fails or is slow
+    serve-expired-ttl: 86400              # max stale age (24 hours; default)
 
     # Hardening
     harden-glue: yes
     harden-dnssec-stripped: yes
     harden-below-nxdomain: yes
-    use-caps-for-id: yes                   # 0x20 encoding for cache poisoning defense
+    use-caps-for-id: yes                   # 0x20 encoding; experimental, default no
 ```
 
 ### DoT Upstream Forwarding
@@ -110,7 +115,7 @@ forward-zone:
     forward-addr: 8.8.4.4@853#dns.google
 ```
 
-### DoH Server (Incoming, 1.17+)
+### DoH Server (Incoming, 1.12.0+, libnghttp2 build)
 
 ```ini
 server:
@@ -160,10 +165,10 @@ forward-zone:
 
 - Unbound is default DNS resolver since OPNsense 17.7
 - GUI: Services > Unbound DNS > General (enable, interfaces, access networks)
-- Advanced settings via "Custom options" text box in GUI
-- DNSBL integration: OPNsense supports DNS block lists via Unbound plugin
+- No GUI custom-options box (removed in 21.x): put extra config in `/usr/local/etc/unbound.opnsense.d/`
+- DNS block lists are built in (Services > Unbound DNS > Blocklist)
 - DoT upstream: configurable in GUI (Services > Unbound DNS > DNS over TLS)
-- DHCP registration: auto-registers DHCP leases as DNS entries
+- DHCP registration: optional registration of ISC DHCPv4 leases and ISC/Kea static mappings
 
 ### pfSense
 
@@ -220,22 +225,24 @@ infra-cache-slabs: 4
 key-cache-slabs: 4
 ```
 
+Left unset, current releases size slabs automatically from `num-threads`.
+
 ### TCP Optimization
 
 ```ini
-outgoing-range: 8192                       # concurrent queries (per thread)
+outgoing-range: 8192                       # ports per thread (keep about 2x queries)
 num-queries-per-thread: 4096
-so-reuseport: yes                          # distribute sockets across threads
+so-reuseport: yes                          # default; per-thread listening sockets
 ```
 
 ## Common Pitfalls
 
 1. **rrset-cache-size < 2x msg-cache-size** -- RRset cache should be approximately 2x message cache. Incorrect ratio causes premature cache evictions and query amplification.
-2. **Forwarding to upstream with DNSSEC validation** -- When forwarding (not recursing), Unbound cannot fully validate DNSSEC unless the upstream also signs responses. Use `forward-tls-upstream` for trusted forwarding or full recursion for strict DNSSEC.
-3. **serve-expired without TTL limit** -- `serve-expired: yes` without `serve-expired-ttl` can return very stale records. Always set a max stale age.
+2. **Forwarding with DNSSEC validation** -- When forwarding, validation needs an upstream that returns DNSSEC records; a non-DNSSEC upstream makes signed names fail. Internal unsigned zones need `domain-insecure`. TLS to the forwarder protects the transport and does not replace validation.
+3. **serve-expired limit disabled** -- `serve-expired-ttl: 0` removes the stale-age limit. Keep it at the 86400 default or within the RFC 8767 range (1 to 3 days).
 4. **Pi-hole + Unbound port conflict** -- Both default to port 53. Run Unbound on a non-standard port (5335) when co-located with Pi-hole.
-5. **qname-minimisation breaking legacy authoritative servers** -- Some old authoritative servers do not handle minimized queries correctly. Use `qname-minimisation-strict: no` (default) to fall back gracefully.
-6. **OPNsense custom options overwritten on upgrade** -- Custom unbound.conf edits outside the GUI may be overwritten during OPNsense upgrades. Use the GUI "Custom options" field instead.
+5. **qname-minimisation breaking legacy authoritative servers** -- Some old authoritative servers do not handle minimized queries correctly. Keep `qname-minimisation-strict: no` (default) to fall back gracefully.
+6. **OPNsense generated config overwritten** -- Never edit the generated `unbound.conf`. Use the GUI, or drop-in files in `/usr/local/etc/unbound.opnsense.d/`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Unbound; anything else needs owner vetting.

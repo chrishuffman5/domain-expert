@@ -1,12 +1,26 @@
 ---
 name: nginx
-description: "Expert coverage of NGINX OSS and NGINX Plus across all versions: master/worker event-driven architecture, reverse proxy and upstream configuration, load balancing algorithms, SSL/TLS termination, rate limiting, caching, NGINX Plus active health checks and session persistence, NGINX Ingress Controller for Kubernetes, and VirtualServer CRDs. Use for \"NGINX\", \"nginx.conf\", \"upstream\", \"proxy_pass\", \"NGINX Plus\", \"NGINX Ingress\", \"Ingress Controller\", \"VirtualServer CRD\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `load-balancing` skill. Do NOT use for Kubernetes-native service mesh sidecar/mTLS questions -- that's the `istio` skill (in the `containers` plugin)."
+description: "Expert coverage of NGINX OSS and NGINX Plus across all versions: master/worker event-driven architecture, reverse proxy and upstream configuration, load balancing algorithms, SSL/TLS termination, rate limiting, caching, session persistence, NGINX Plus active health checks, NGINX Ingress Controller for Kubernetes, and VirtualServer CRDs. Use for \"NGINX\", \"nginx.conf\", \"upstream\", \"proxy_pass\", \"NGINX Plus\", \"NGINX Ingress\", \"Ingress Controller\", \"VirtualServer CRD\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `load-balancing` skill. Do NOT use for Kubernetes-native service mesh sidecar/mTLS questions -- that's the `istio` skill (in the `containers` plugin)."
 license: MIT
 ---
 
 # NGINX
 
-This skill covers NGINX OSS and NGINX Plus across all supported versions (NGINX OSS 1.x, NGINX Plus R30 through R35). Areas of expertise include:
+This skill covers NGINX OSS and NGINX Plus across supported versions.
+
+**Current releases, as of December 2026:**
+
+| Product | Current |
+|---|---|
+| NGINX Open Source | stable 1.30.9, mainline 1.31.11 (both 9 December 2026); 1.28 and older are legacy ([download](https://nginx.org/en/download.html)) |
+| NGINX Plus | LTS PLS.37.0.10.1, Continuous Release PLS.37.3.2.1 (both 9 December 2026); R36 and R35 are in technical support only ([NGINX Plus releases](https://docs.nginx.com/nginx/releases/)) |
+| NGINX Ingress Controller | 5.8.2; a separate annual LTS line also exists ([repository](https://github.com/nginx/kubernetes-ingress)) |
+| NGINX Gateway Fabric (Gateway API) | 2.9.2 ([changelog](https://github.com/nginx/nginx-gateway-fabric/blob/main/CHANGELOG.md)) |
+| njs | 1.0.3 ([news](https://nginx.org/)) |
+
+**Security:** 1.30.9 / 1.31.11 and PLS.37.0.10.1 / 37.3.2.1 fix six CVEs, including memory-safety bugs ([advisories](https://nginx.org/en/security_advisories.html)). Upgrade anything older.
+
+Areas of expertise include:
 
 - Master/worker event-driven architecture (epoll/kqueue)
 - Reverse proxy and upstream configuration (proxy_pass, upstream blocks)
@@ -14,10 +28,11 @@ This skill covers NGINX OSS and NGINX Plus across all supported versions (NGINX 
 - SSL/TLS termination and certificate management
 - Rate limiting (limit_req_zone, limit_conn_zone)
 - Proxy caching (proxy_cache_path, cache keys, stale content)
-- NGINX Plus features: active health checks, session persistence (sticky), live API, key-value store, JWT auth
+- NGINX Plus features: active health checks, live API, key-value store, JWT auth
+- Session persistence (`sticky`; open source since 1.29.6)
 - NGINX Ingress Controller for Kubernetes (VirtualServer CRD, annotations)
 - Configuration patterns for microservices, API gateways, and web applications
-- NGINX App Protect (WAF) for Plus deployments
+- F5 WAF for NGINX (formerly NGINX F5 WAF for NGINX) for Plus deployments
 
 When a question is version-specific, consult the matching `references/versions/` file. When the version is unknown, provide general guidance and note OSS vs Plus differences.
 
@@ -30,7 +45,7 @@ When a question is version-specific, consult the matching `references/versions/`
    - **Kubernetes** -- Apply Ingress Controller guidance below
    - **Performance** -- Worker tuning, connection limits, buffer sizing
 
-2. **Determine OSS vs Plus** -- Many features (active health checks, sticky sessions, live API, JWT auth) require NGINX Plus. Always clarify which edition is in use.
+2. **Determine OSS vs Plus** -- Some features (active health checks, live API, key-value store, JWT auth) require NGINX Plus; `sticky` is open source from 1.29.6. Always clarify which edition is in use.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -77,7 +92,7 @@ upstream app_backend {
     server 192.168.10.12:8080 weight=2;
     server 192.168.10.13:8080 backup;
     
-    keepalive 32;    # persistent connections to upstream
+    keepalive 64;    # idle connections kept per worker (default since 1.29.7: 32 local)
 }
 
 server {
@@ -86,6 +101,8 @@ server {
     
     location / {
         proxy_pass http://app_backend;
+        proxy_http_version 1.1;              # default since 1.29.7; needed on older
+        proxy_set_header Connection        "";
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -106,6 +123,7 @@ server {
 | IP Hash | `ip_hash` | Client IP-based affinity |
 | Generic Hash | `hash $key` | Hash of any variable (URI, cookie) |
 | Random | `random` | Random; `random two least_conn` for P2C |
+| Least Time | `least_time` | Lowest latency and fewest connections (open source from 1.31.0, previously Plus) |
 
 ### Server Parameters
 
@@ -118,6 +136,7 @@ server {
 | `fail_timeout=Ns` | Time to consider server unavailable after max_fails |
 | `max_conns=N` | Limit concurrent connections to server |
 | `slow_start=Ns` | Gradually ramp traffic to recovered server (Plus only) |
+| `drain` | Serve only requests already bound by `sticky` (open source from 1.29.6) |
 
 ### Passive Health Checks (OSS)
 NGINX OSS uses passive health detection based on actual traffic:
@@ -135,8 +154,7 @@ server {
     ssl_certificate      /etc/ssl/certs/example.crt;
     ssl_certificate_key  /etc/ssl/private/example.key;
     ssl_protocols        TLSv1.2 TLSv1.3;
-    ssl_ciphers          HIGH:!aNULL:!MD5;
-    ssl_prefer_server_ciphers on;
+    ssl_prefer_server_ciphers off;
     ssl_session_cache    shared:SSL:10m;
     ssl_session_timeout  10m;
     ssl_stapling         on;
@@ -151,6 +169,7 @@ server {
 - Use `ssl_session_cache shared:SSL:10m` for session resumption across workers
 - Enable HSTS header
 - Redirect HTTP to HTTPS at the server block level
+- Enable HTTP/2 with `http2 on;` (the `listen ... http2` parameter is deprecated since 1.25.1)
 - Prefer hybrid post-quantum key exchange (`ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1`, needs OpenSSL 3.5+) -- see Post-Quantum Cryptography (PQC) below
 
 ## Rate Limiting
@@ -204,6 +223,10 @@ server {
 - `proxy_cache_use_stale`: Serve stale content when backend is unavailable (resilience)
 - `$upstream_cache_status`: Reports HIT/MISS/BYPASS/STALE in response header
 
+## Upstream Defaults Changed in 1.29.7
+
+Proxying now defaults to HTTP/1.1, upstream keepalive is on (`keepalive 32 local`), and the `Connection` header is no longer sent. This applies to 1.30, 1.31 and PLS.37. Before upgrading, set `keepalive 0;` or `proxy_http_version 1.0;` for backends that cannot handle connection reuse or HTTP/1.1. `proxy_http_version 2` (1.29.4+) speaks HTTP/2 to backends.
+
 ## NGINX Plus Features
 
 ### Active Health Checks
@@ -227,6 +250,7 @@ server {
 - Requires `zone` directive in upstream block (shared memory for state)
 
 ### Session Persistence (Sticky Sessions)
+Open source since 1.29.6 (Plus only before that); the `sync` option of `sticky learn` is still Plus.
 ```nginx
 upstream app_backend {
     zone backend 64k;
@@ -240,7 +264,7 @@ upstream app_backend {
 Three sticky methods:
 - `sticky cookie`: LB inserts a cookie identifying the server
 - `sticky learn`: LB learns from application-set cookies
-- `sticky route`: Route based on cookie or URI value
+- `sticky route`: Route on a variable (cookie or URI value) matched against `server ... route=`
 
 ### Live Activity Monitoring API
 ```nginx
@@ -254,7 +278,7 @@ server {
 }
 ```
 
-API endpoints: `/api/8/http/upstreams`, `/api/8/stream/upstreams`, `/api/8/connections`, `/api/8/ssl`
+API endpoints (current API version 10): `/api/10/http/upstreams`, `/api/10/stream/upstreams`, `/api/10/connections`, `/api/10/ssl`
 
 Enables dynamic upstream management without configuration reload.
 
@@ -285,7 +309,7 @@ server {
 ## NGINX Ingress Controller for Kubernetes
 
 ### Context
-The official F5 NGINX Ingress Controller (nginx/kubernetes-ingress) is the recommended Kubernetes ingress solution. The community ingress-nginx project was retired in November 2025.
+F5 NGINX Ingress Controller (nginx/kubernetes-ingress) is F5's Ingress implementation; NGINX Gateway Fabric is its Gateway API implementation. The community ingress-nginx project (a different codebase) is retired: maintenance ended in March 2026 ([project notice](https://github.com/kubernetes/ingress-nginx)).
 
 ### Standard Ingress Resource
 ```yaml
@@ -344,7 +368,7 @@ VirtualServer CRD advantages over standard Ingress:
 - Traffic splitting (canary deployments)
 - Custom error pages
 - Per-route rate limiting
-- Advanced health checks
+- Advanced health checks (active checks need NGINX Plus)
 - Circuit breaker patterns
 
 ### ConfigMap Global Configuration
@@ -382,11 +406,11 @@ Use for: Database load balancing, MQTT, custom TCP protocols, DNS (UDP).
 
 ## Common Pitfalls
 
-1. **Forgetting `proxy_set_header Host`** -- Without it, the upstream receives the upstream group name as the Host header, not the original client hostname. Always set `Host $host`.
+1. **Forgetting `proxy_set_header Host`** -- Without it, the upstream receives `$proxy_host` (the name in `proxy_pass`), not the client's hostname. Set `Host $host` when the backend needs it.
 
-2. **OSS without health checks** -- NGINX OSS has only passive health detection. Dead servers receive traffic until a real request fails. Use NGINX Plus for active health checks in production.
+2. **OSS without health checks** -- NGINX OSS has only passive health detection. Dead servers receive traffic until a real request fails. Active checks need NGINX Plus.
 
-3. **`keepalive` misunderstanding** -- The `keepalive` directive in upstream sets the maximum number of idle keepalive connections PER WORKER, not total. With 4 workers and `keepalive 32`, up to 128 idle connections are maintained.
+3. **`keepalive` misunderstanding** -- The `keepalive` directive in upstream sets the maximum number of idle keepalive connections PER WORKER, not total. With 4 workers and `keepalive 32`, up to 128 idle connections are maintained. Since 1.29.7 it is on by default.
 
 4. **Configuration reload is not instant** -- `nginx -s reload` spawns new workers but old workers drain connections. During drain, both old and new configs are active. Long-lived connections (WebSocket) may delay old worker shutdown.
 
@@ -394,9 +418,9 @@ Use for: Database load balancing, MQTT, custom TCP protocols, DNS (UDP).
 
 6. **Rate limiting without `nodelay`** -- Without `nodelay`, requests exceeding the rate are delayed (queued) up to the burst limit. This can cause unexpected latency spikes. Use `nodelay` for API rate limiting.
 
-7. **Missing `zone` for Plus features** -- Active health checks, session persistence, and the live API all require a `zone` directive in the upstream block. Without it, these features silently fail.
+7. **Missing `zone`** -- Active health checks require the upstream group in shared memory, and the API can only manage groups that have a `zone`.
 
-8. **Using community ingress-nginx in new deployments** -- The community ingress-nginx project was retired in November 2025. Use the official F5 NGINX Ingress Controller for new Kubernetes deployments.
+8. **Using community ingress-nginx** -- It is retired and receives no security fixes. Move to a maintained controller or a Gateway API implementation.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for NGINX; anything else needs owner vetting.
@@ -421,7 +445,11 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| plus-r35 | `references/versions/plus-r35.md` | NGINX Plus R35, latest features, API version updates |
+| OSS 1.31 (mainline) | `references/versions/1.31.md` | Control API, JSON module, `least_time`, stricter request parsing |
+| OSS 1.30 (stable) | `references/versions/1.30.md` | Keepalive/HTTP/1.1 defaults, open source `sticky`, HTTP/2 upstreams, ECH |
+| PLS.37 | `references/versions/pls-37.md` | Current Plus line: LTS and CR tracks, upgrade notes |
+| Plus R36 | `references/versions/plus-r36.md` | Technical support until November 2027; no more security updates |
+| Plus R35 | `references/versions/plus-r35.md` | Technical support until August 2027; no more security updates |
 
 ## Reference Files
 

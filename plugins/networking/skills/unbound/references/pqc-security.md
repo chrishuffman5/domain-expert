@@ -11,7 +11,7 @@ Unbound is a validating recursive resolver. Its quantum exposure splits in two:
 
 | Use of crypto | Unbound settings | Quantum risk | Urgency |
 |---|---|---|---|
-| Incoming DoT (853) / DoH (443, 1.17+) | `interface: ...@853`, `tls-service-key`, `tls-service-pem`, `https-port`, `http-endpoint` | HNDL of client query streams | **Urgent** for privacy-sensitive resolvers |
+| Incoming DoT (853) / DoH (443, 1.12.0+) | `interface: ...@853`, `tls-service-key`, `tls-service-pem`, `https-port`, `http-endpoint` | HNDL of client query streams | **Urgent** for privacy-sensitive resolvers |
 | Incoming DoQ | `quic-port` (downstream DoQ from 1.22.0; libngtcp2 build; 1.22 needed the openssl+quic fork, 1.24.0+ can use OpenSSL 3.5.0+) | HNDL | Urgent where enabled |
 | Outgoing DoT to forwarders | `forward-tls-upstream: yes` / `tls-upstream: yes`, `tls-cert-bundle` | HNDL of the resolver-to-upstream leg (all your clients' queries aggregated) | **Urgent** -- this leg carries everything |
 | Server certificate for DoT/DoH | `tls-service-pem` | Certificate forgery later | Lower; no ML-DSA certs in public PKI yet |

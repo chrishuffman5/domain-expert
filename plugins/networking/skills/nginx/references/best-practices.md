@@ -24,7 +24,7 @@ server {
 }
 ```
 
-**Critical**: `proxy_http_version 1.1` and `proxy_set_header Connection ""` are required for upstream keepalive to work. HTTP/1.0 defaults to `Connection: close`.
+**Version matters**: from 1.29.7 (1.30, 1.31, PLS.37) HTTP/1.1 and upstream keepalive are the defaults and `Connection` is not sent. On 1.28 and older, or R36 and older, `proxy_http_version 1.1` and `proxy_set_header Connection ""` are required.
 
 ### Timeout Configuration
 
@@ -77,7 +77,8 @@ location / {
 
 ```nginx
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    http2 on;
     server_name secure.example.com;
     
     # Certificate and key
@@ -201,11 +202,11 @@ location / {
 
 ### Cache Key Design
 ```nginx
-# Default cache key (sufficient for most cases)
-proxy_cache_key "$scheme$request_method$host$request_uri";
+# Default is $scheme$proxy_host$request_uri. Add $host if one upstream serves several virtual hosts
+proxy_cache_key "$scheme$host$request_uri";
 
 # Cache key with cookie (for user-specific content)
-proxy_cache_key "$scheme$request_method$host$request_uri$cookie_session";
+proxy_cache_key "$scheme$host$request_uri$cookie_session";
 
 # Cache bypass for authenticated users
 proxy_cache_bypass $cookie_session;
@@ -281,8 +282,8 @@ spec:
 When migrating from retired community ingress-nginx to F5 NGINX Ingress Controller:
 1. Install F5 NGINX Ingress Controller alongside existing ingress
 2. Create equivalent VirtualServer CRDs for each Ingress resource
-3. Update `ingressClassName` from `nginx` to the F5 controller class name
-4. Map community annotations to F5 annotations (similar but not identical)
+3. Point `ingressClassName` at the IngressClass owned by the F5 controller (controller `nginx.org/ingress-controller`)
+4. Map community annotations to `nginx.org/` annotations or Policy resources (not identical); see the [migration guide](https://docs.nginx.com/nginx-ingress-controller/install/migrate-ingress-nginx/)
 5. Test each service with the new controller
 6. Switch DNS/service to point to the new controller
 7. Remove old community ingress-nginx deployment

@@ -93,7 +93,7 @@ Session table: core state database.
 
 Log types: Traffic, Threat, URL, WildFire, Data Filtering, Authentication, Tunnel, GTP, SCTP, HIP Match, GlobalProtect, System, Config, Correlation.
 
-Destinations: Panorama, Cortex Data Lake, syslog (UDP/TCP/SSL), SNMP, email, HTTP/HTTPS webhooks.
+Destinations: Panorama, Strata Logging Service (formerly Cortex Data Lake), syslog (UDP/TCP/SSL), SNMP, email, HTTP/HTTPS webhooks.
 
 - Traffic/Threat logs require explicit enablement per security policy rule
 - Log forwarding profiles attached at the rule level

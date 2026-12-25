@@ -12,7 +12,7 @@ PowerDNS has three products with different exposure. **DNSdist** terminates DoT/
 | DoQ / DoH3 frontends | DNSdist `addDOQLocal`, `addDOH3Local` (quiche-based) | HNDL | Urgent where enabled; PQ depends on quiche's TLS stack [UNVERIFIED] |
 | DoT/DoH to backends | DNSdist `newServer{tls=...}` / YAML backend `tls` | HNDL on the backend leg | Urgent when backends sit across untrusted networks |
 | Outgoing DoT | Recursor `outgoing.dot_to_port_853` / forwarders on port 853 | HNDL on the resolver-to-upstream leg | Urgent where used |
-| DNSSEC online signing | Auth `pdnsutil secure-zone`, `add-zone-key` | Signature forgery later | Lower; planning item |
+| DNSSEC online signing | Auth `pdnsutil zone secure`, `zone add-key` | Signature forgery later | Lower; planning item |
 | DNSSEC validation | Recursor `dnssec.validation` | Forged answers accepted after a CRQC | Lower |
 | HTTP API / webserver | Auth/Recursor `webserver`, DNSdist `webserver` | Plain HTTP + API key; if fronted by TLS, HNDL of API keys and zone data | Medium: put behind a PQ-capable TLS proxy |
 | TSIG (AXFR, RFC 2136) | Auth `tsig` keys | Symmetric HMAC; Grover halving only | **Low** |
@@ -20,7 +20,7 @@ PowerDNS has three products with different exposure. **DNSdist** terminates DoT/
 ## Vendor PQC status
 
 - **No PQC-specific release note or roadmap found in PowerDNS documentation as of 2026-12-04.**
-- **DNSdist exposes a group knob**: the TLS frontend option `ecdheCurves` ("The curves to use with TLS ECDHE ciphers, in OpenSSL format (see `openssl list -tls1_3 -tls-groups`)") in `addTLSLocal`/`addDOHLocal`, and `ecdhe_curves` in the 2.0 YAML schema for incoming TLS and for backend TLS. The value is passed to OpenSSL's `SSL_CTX_set1_groups_list`, so with **OpenSSL 3.5+** it accepts `X25519MLKEM768` (source: `pdns/libssl.cc`, `pdns/tcpiohandler.cc`, `dnsdist-settings-definitions.yml`).
+- **DNSdist exposes a group knob**: the TLS frontend option `ecdheCurves` ("The curves to use with TLS ECDHE ciphers, in OpenSSL format (see `openssl list -tls1_3 -tls-groups`)") in `addTLSLocal`/`addDOHLocal`, and `ecdhe_curves` in the 2.x YAML schema for incoming TLS and for backend TLS. The value is passed to OpenSSL's `SSL_CTX_set1_groups_list`, so with **OpenSSL 3.5+** it accepts `X25519MLKEM768` (source: `pdns/libssl.cc`, `pdns/tcpiohandler.cc`, `dnsdist-settings-definitions.yml`).
 - When `ecdheCurves` is unset, OpenSSL defaults apply; OpenSSL 3.5 defaults already offer `X25519MLKEM768` first. OpenSSL 3.0.x builds (Debian 12, Ubuntu 22.04/24.04, RHEL 9 default) are classical only.
 - **GnuTLS provider** (`provider='gnutls'`): PQ group support depends on the GnuTLS version and priority string [UNVERIFIED]. Prefer the OpenSSL provider for PQC.
 - **Recursor outgoing DoT** uses the same TLS I/O layer with OpenSSL defaults [UNVERIFIED: no Recursor group setting documented].
@@ -46,9 +46,9 @@ addDOHLocal('0.0.0.0:443', '/etc/dnsdist/dns.pem', '/etc/dnsdist/dns.key', '/dns
 
 Never set `ecdheCurves` to a list that OpenSSL on the host does not know: DNSdist throws "Failed to set the TLS ECDHE curve" at startup. Check with `openssl list -tls1_3 -tls-groups` first.
 
-### DNSdist 2.0 (YAML)
+### DNSdist 2.x (YAML)
 
-The YAML key is `ecdhe_curves` inside a bind's (and a backend's) `tls` block; confirm the surrounding field names against `dnsdist-settings-definitions.yml` for your version [UNVERIFIED nesting]:
+The YAML key is `ecdhe_curves` inside a bind's (and a backend's) `tls` block:
 
 ```yaml
 binds:
@@ -65,7 +65,7 @@ binds:
 
 - Recursor: no group setting; use a distribution with OpenSSL 3.5+ or pin via `openssl.cnf` `Groups = X25519MLKEM768:X25519:secp256r1`.
 - Auth / Recursor / DNSdist webserver and API: bind to localhost or a management network and front with a PQ-capable TLS proxy (see the `nginx`, `haproxy`, `envoy` skills).
-- DNSSEC: keep ECDSAP256SHA256 or ED25519; practise algorithm rollovers (`pdnsutil add-zone-key`, `activate-zone-key`) so a PQC move is routine.
+- DNSSEC: keep ECDSAP256SHA256 or ED25519; practise algorithm rollovers (`pdnsutil zone add-key`, `zone activate-key`) so a PQC move is routine.
 
 ## Verification
 

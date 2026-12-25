@@ -48,49 +48,14 @@ Zone matching: longest suffix match wins. `cluster.local:53` handles `foo.cluste
 
 ### Plugin.cfg (Compile-Time Order)
 
-Default plugin order (abridged):
+Plugin order in 1.15.0:
 ```
-metadata
-cancel
-tls
-reload
-nsid
-bufsize
-root
-bind
-debug
-trace
-ready
-health
-pprof
-prometheus
-errors
-log
-dnstap
-local
-dns64
-acl
-any
-chaos
-loadbalance
-cache
-rewrite
-dnssec
-autopath
-template
-transfer
-hosts
-route53
-clouddns
-k8s_external
-kubernetes
-file
-auto
-secondary
-etcd
-loop
-forward
-grpc
+root metadata geoip cancel proxyproto quic grpc_server https https3 timeouts
+multisocket reload nsid bufsize bind debug trace ready health pprof shed
+prometheus errors log dnstap local dns64 siit any chaos loadbalance tsig
+rewrite autopath acl cache header dnssec tls minimal template transfer
+dynupdate hosts route53 azure clouddns k8s_external kubernetes file auto
+secondary etcd loop forward grpc erratic whoami on sign view nomad
 ```
 
 Plugins earlier in the list execute first. This order is fixed at compile time.
@@ -120,7 +85,7 @@ my-external.my-namespace.svc.cluster.local → external.example.com (CNAME)
 10-244-1-5.my-namespace.pod.cluster.local → 10.244.1.5 (A record)
 ```
 
-Pod IP dashes replace dots. Available when `pods insecure` or `pods verified` is set.
+Pod IP dashes replace dots. Available only when `pods insecure` or `pods verified` is set (default is `disabled`).
 
 ### SRV Records
 
@@ -142,7 +107,7 @@ This allows short names: `my-service` resolves via search domain expansion.
 
 ### ndots Problem
 
-Default ndots=5 in Kubernetes. Queries with fewer than 5 dots try all search domains before external lookup. For external DNS queries (e.g., `api.example.com` has 2 dots), this generates 4 failed queries before the real one.
+Default ndots=5 in Kubernetes. Queries with fewer than 5 dots try all search domains before external lookup. For external names (e.g., `api.example.com`, 2 dots), each of the three cluster search domains (plus any node search domains) returns NXDOMAIN before the name itself is tried, per record type.
 
 Mitigation options:
 - Set `dnsConfig.options.ndots: 1` on pods that primarily query external DNS
@@ -186,13 +151,12 @@ In standard Kubernetes DNS:
 
 **NodeLocal DNSCache fixes:**
 - Local cache on every node eliminates cross-node queries for cached entries
-- TCP to upstream eliminates UDP conntrack issues
+- TCP to the cluster DNS service avoids UDP conntrack issues
 - No iptables DNAT for cached queries
-- Measured improvement: 5-10x reduction in p99 DNS latency
 
 ### Configuration
 
-NodeLocal DNSCache Corefile:
+NodeLocal DNSCache Corefile (abridged from the sample manifest, which also has an `ip6.arpa` block):
 ```
 cluster.local:53 {
     errors
@@ -321,11 +285,10 @@ Key metrics:
 | `coredns_dns_responses_total` | Total responses by rcode |
 | `coredns_dns_request_duration_seconds` | Query latency histogram |
 | `coredns_cache_hits_total` | Cache hits |
-| `coredns_cache_misses_total` | Cache misses |
-| `coredns_cache_size` | Current cache size |
-| `coredns_forward_requests_total` | Forwarded queries |
-| `coredns_forward_responses_total` | Forwarded responses |
-| `coredns_kubernetes_dns_programming_duration` | Time for DNS programming after API change |
+| `coredns_cache_requests_total` | Cache requests (`cache_misses_total` is deprecated) |
+| `coredns_cache_entries` | Current cache size |
+| `coredns_proxy_request_duration_seconds` | Forwarded queries and latency per upstream (`proxy_name="forward"`; replaces the deprecated `coredns_forward_requests_total`/`responses_total`) |
+| `coredns_kubernetes_dns_programming_duration_seconds` | Time for DNS programming after API change |
 
 ### Health and Readiness
 

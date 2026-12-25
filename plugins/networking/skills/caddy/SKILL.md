@@ -6,7 +6,7 @@ license: MIT
 
 # Caddy
 
-Caddy 2.x as a web server, TLS terminator and reverse proxy. Checked against v2.11.9 (2026-12-24). Only the latest 2.x release is supported, so check `caddy version` first: several defaults changed inside 2.11.
+Caddy 2.x as a web server, TLS terminator and reverse proxy. The latest release is v2.11.9 (released 2026-11-04), as of December 2026. Only the latest 2.x release is supported, so check `caddy version` first: several defaults changed inside 2.11.
 
 ## Routing
 

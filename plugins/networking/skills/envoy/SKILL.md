@@ -6,18 +6,23 @@ license: MIT
 
 # Envoy Proxy
 
-This skill covers Envoy Proxy and Envoy Gateway across all current versions. Areas of expertise include:
+This skill covers Envoy Proxy and Envoy Gateway. Areas of expertise include:
 
 - xDS APIs: LDS, RDS, CDS, EDS, SDS, ADS -- dynamic configuration from control planes
 - Filter chains: HTTP Connection Manager, L7 HTTP filters, L4 network filters
 - WASM extensions: WebAssembly custom filters (Rust, C++, TinyGo, AssemblyScript)
 - Envoy Gateway: Kubernetes Gateway API implementation (GatewayClass, HTTPRoute, BackendTrafficPolicy)
-- Service mesh data plane: Istio sidecar, Consul Connect, AWS App Mesh, ambient mesh
+- Service mesh data plane: Istio sidecar, Consul Connect, ambient mesh
 - Load balancing: Round robin, least request, ring hash, Maglev, random
 - Resilience: Circuit breaking, outlier detection, retry, timeout, fault injection
 - Observability: Access logging, distributed tracing (Zipkin, Jaeger, OpenTelemetry), metrics (Prometheus)
 - TLS: SDS-based certificate rotation, mTLS, SPIFFE identity
 - Protocol support: HTTP/1.1, HTTP/2, HTTP/3 (QUIC), gRPC, TCP, UDP, MongoDB, Redis
+
+## Versions (as of December 2026)
+
+- **Envoy Proxy**: latest is **1.40.2** (1.40.0 released 2026-10-13). Each minor is maintained for 12 months: 1.37 (ends 2027-01-13), 1.38 (2027-04-23), 1.39 (2027-07-14), 1.40 (2027-10-13). 1.36 and earlier are end of life. 1.41.0 is expected January 2027. Run the newest patch of a maintained minor (schedule: https://github.com/envoyproxy/envoy/blob/main/RELEASES.md).
+- **Envoy Gateway**: latest is **v1.10.1** (2026-12-09), which ships Envoy 1.40, Gateway API v1.6.1, tested on Kubernetes 1.34-1.37; end of life 2027-05-05. v1.9 (Envoy 1.39) is supported to 2027-02-14; v1.8 and earlier are end of life. v1.11 is at release candidate. v1.10.1 carries several security fixes (SSRF, xDS authentication bypasses): upgrade v1.10.0 installs. Matrix: https://github.com/envoyproxy/gateway/blob/main/site/content/en/news/releases/matrix.md
 
 ## How to Approach Tasks
 
@@ -54,8 +59,8 @@ The xDS (x Discovery Service) APIs enable dynamic Envoy configuration from a con
 
 ### xDS Protocol
 
-- Transport: **gRPC** (preferred) or REST (HTTP/2 + protobuf)
-- Version: **xDS v3** (current); v2 deprecated
+- Transport: **gRPC** (preferred), REST-JSON polling, or files watched on disk
+- Version: **xDS v3** (current); v2 support was removed in 2021
 - Control planes implementing xDS: Istio (istiod), Consul, go-control-plane, custom
 - **Incremental xDS (Delta)** -- Send only changed resources, not full state
 
@@ -111,7 +116,7 @@ The primary L7 filter; handles HTTP/1.1, HTTP/2, HTTP/3 (QUIC):
 | Filter | Purpose | Configuration |
 |---|---|---|
 | **router** | Route to upstream cluster | Required; always last in chain |
-| **rate_limit** | External Rate Limit Service (RLS) | gRPC call to RLS for rate decisions |
+| **ratelimit** | External Rate Limit Service (RLS) | gRPC call to RLS for rate decisions |
 | **ext_authz** | External authorization | gRPC or HTTP call to auth service |
 | **jwt_authn** | JWT token validation | JWKS endpoint, issuer, audience validation |
 | **cors** | CORS header management | Allow origins, methods, headers |
@@ -141,7 +146,7 @@ Filters execute in the order listed in the configuration. The `router` filter mu
 http_filters:
   - name: envoy.filters.http.jwt_authn      # 1st: Validate JWT
   - name: envoy.filters.http.ext_authz      # 2nd: External authorization
-  - name: envoy.filters.http.rate_limit     # 3rd: Rate limiting
+  - name: envoy.filters.http.ratelimit      # 3rd: Rate limiting
   - name: envoy.filters.http.fault          # 4th: Fault injection (testing)
   - name: envoy.filters.http.router         # LAST: Route to upstream
 ```
@@ -152,7 +157,7 @@ Envoy supports WebAssembly modules as pluggable filters:
 
 - **Languages**: Rust, C++, AssemblyScript, TinyGo
 - **Code sources**: HTTP URL, OCI image, local file
-- **TLS for code source**: TLS-authenticated fetch of WASM binaries (added March 2026)
+- **TLS for code source**: Envoy Gateway's HTTP code source takes a `tls` block; OCI registries must serve HTTPS unless configured as insecure
 - **Capabilities**: Custom auth, telemetry, transformation, protocol handling
 
 ### EnvoyExtensionPolicy (Envoy Gateway)
@@ -163,20 +168,21 @@ kind: EnvoyExtensionPolicy
 metadata:
   name: custom-auth
 spec:
-  targetRef:
-    group: gateway.networking.k8s.io
-    kind: HTTPRoute
-    name: my-route
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: my-route
   wasm:
     - name: custom-auth-filter
       code:
-        type: OCI
-        oci:
-          image: registry.example.com/envoy-filters/auth:v1
+        type: Image
+        image:
+          url: registry.example.com/envoy-filters/auth:v1
       config:
-        type: String
-        string: '{"auth_endpoint":"https://auth.example.com"}'
+        auth_endpoint: https://auth.example.com
 ```
+
+Use `targetRefs` (or `targetSelectors`): the singular `targetRef` is deprecated and scheduled for removal in v1.11.
 
 ## Envoy Gateway
 
@@ -193,7 +199,7 @@ Envoy Gateway implements the Kubernetes **Gateway API** using Envoy as the data 
 | **TCPRoute** | L4 TCP routing |
 | **BackendTrafficPolicy** | Circuit breaking, retry, timeout, health checks |
 | **SecurityPolicy** | JWT auth, ext_authz, CORS per route |
-| **EnvoyExtensionPolicy** | WASM filters, extension servers |
+| **EnvoyExtensionPolicy** | Wasm, external processing, Lua and dynamic module filters |
 
 ### Example Gateway + HTTPRoute
 
@@ -241,7 +247,7 @@ spec:
 - Allows external modification of generated xDS resources
 - Enables custom logic not possible with standard Gateway API resources
 
-Current version: **Envoy Gateway v1.5.3** (March 2026).
+Lua in `EnvoyExtensionPolicy` is disabled by default since v1.9 (enable with `enableLua` under `extensionApis`).
 
 ## Service Mesh Data Plane
 
@@ -260,10 +266,9 @@ Envoy is the universal data plane for major service meshes:
 - Service intentions map to Envoy filter policies
 - mTLS with Consul-issued certificates (SPIFFE)
 
-### AWS App Mesh
+### AWS App Mesh (discontinued)
 
-- AWS-managed control plane programs Envoy sidecars in ECS/EKS
-- Virtual nodes, virtual services, virtual routers map to Envoy config
+AWS ended support for App Mesh on September 30, 2026; its console and resources are no longer accessible. Never propose it. Migrate ECS workloads to Amazon ECS Service Connect (https://docs.aws.amazon.com/app-mesh/latest/userguide/what-is-app-mesh.html).
 
 ## Load Balancing Policies
 
@@ -334,10 +339,10 @@ Cite and fetch only these domains for Envoy; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Envoy 1.40.0+ (released 2026-10-13) includes hybrid `X25519MLKEM768` in the default `ecdh_curves` for downstream and upstream TLS 1.3, FIPS builds included (revert flag `envoy.reloadable_features.pqc_default_ecdh_curves`); earlier releases negotiate it only when `tls_params.ecdh_curves` lists it. No ML-DSA certificate support is documented.
+As of December 2026, Envoy 1.40.0+ includes hybrid `X25519MLKEM768` in the default `ecdh_curves` for downstream and upstream TLS, FIPS builds included (revert flag `envoy.reloadable_features.pqc_default_ecdh_curves`); earlier releases negotiate it only when `tls_params.ecdh_curves` lists it. **On the upstream leg the 1.40 default is not enough**: through 1.40.x the client-side maximum TLS version defaults to TLS 1.2, which cannot carry the hybrid group. No ML-DSA certificate support is documented.
 
 - **Always set `ecdh_curves: ["X25519MLKEM768", "X25519", "P-256"]` explicitly** on both `DownstreamTlsContext` and `UpstreamTlsContext` on releases before 1.40 (their defaults have no PQ group); on 1.40+ check the runtime flag is not `false`.
-- **Always pin `tls_maximum_protocol_version: TLSv1_3` on upstream contexts.** Current Envoy docs default it to TLSv1_3, but older releases and some control planes cap the upstream leg at TLS 1.2, which silently disables PQ groups.
+- **Always pin `tls_maximum_protocol_version: TLSv1_3` on upstream contexts.** The default is TLS 1.2 in every release through 1.40.x, which silently disables PQ groups. The default becomes TLS 1.3 only in the unreleased main branch (the `latest` docs describe that branch, not 1.40).
 - **Never serve `tls_certificates`/SDS chains containing an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not the `P-256` ECDH curve (Google Chrome announcement; see the `pki` skill in the security plugin).
 - **Never treat accepted config as proof.** Check `ssl.curves.X25519MLKEM768` in `/stats` increases on new connections.
 - With a control plane (Istio, Consul 2.1+, Envoy Gateway, OpenShift Service Mesh), set PQ groups through the control plane, not by patching Envoy -- see the `istio` skill for mesh-wide settings.

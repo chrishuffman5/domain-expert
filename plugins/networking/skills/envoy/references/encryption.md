@@ -14,7 +14,7 @@ Read this for: where Envoy keeps keys, TLS defaults on listeners and clusters, c
 ## Transport encryption
 
 - TLS library: BoringSSL by default; `--config=boringssl-fips` builds BoringSSL-FIPS (Linux x86_64 only; `--version` shows `BoringSSL-FIPS`). OpenSSL builds exist but are not covered by the Envoy security policy and lose HTTP/3. Envoy 1.40.0 removed AWS-LC as a selectable library.
-- `TlsParameters` defaults (current docs): minimum TLSv1_2, maximum TLSv1_3, for both clients (upstream) and servers (downstream). Older releases and some control planes capped upstream at TLS 1.2: pin `tls_maximum_protocol_version: TLSv1_3` on upstream contexts.
+- `TlsParameters` defaults through 1.40.x: minimum TLSv1_2 for both sides; maximum TLSv1_3 for servers (downstream) but **TLSv1_2 for clients (upstream)**. Pin `tls_maximum_protocol_version: TLSv1_3` on upstream contexts. The main branch (next release) raises the client maximum to TLSv1_3.
 - **Insecure default:** certificate verification on upstream and downstream connections is off unless the validation context sets trusted CAs, and `trusted_ca` alone checks the chain but not the subject name. Always add SAN matching (`match_typed_subject_alt_names`) for upstreams.
 - Other permissive defaults: if no certificate matches SNI Envoy can fall back to the first certificate; expired OCSP responses are accepted by default; session tickets are supported on server connections.
 - mTLS: upstream contexts can present a client certificate; downstream client verification uses `validation_context` (`require_client_certificate` on the downstream context).
@@ -25,14 +25,14 @@ Read this for: where Envoy keeps keys, TLS defaults on listeners and clusters, c
 
 ## Post-quantum status
 
-- Envoy 1.40.0 (2026-10-13) puts `X25519MLKEM768` in the default ECDH curves for downstream and upstream TLS, FIPS builds included. Revert with runtime flag `envoy.reloadable_features.pqc_default_ecdh_curves: false` or an explicit `ecdh_curves`.
+- Envoy 1.40.0 (2026-10-13) puts `X25519MLKEM768` in the default ECDH curves for downstream and upstream TLS, FIPS builds included. Upstream connections still stop at TLS 1.2 by default, so they negotiate it only with the maximum raised to TLSv1_3. Revert with runtime flag `envoy.reloadable_features.pqc_default_ecdh_curves: false` or an explicit `ecdh_curves`.
 - Before 1.40 the defaults are `X25519`, `P-256` (FIPS: `P-256`): list `X25519MLKEM768` explicitly. The `common.proto` page still prints the old defaults; trust the 1.40.0 release notes.
 - No ML-DSA certificate support is documented.
 - Details, YAML, control-plane notes and verification: `references/pqc-security.md`.
 
 ## Actions
 
-1. Upgrade to Envoy 1.40+ (or set `ecdh_curves: ["X25519MLKEM768", "X25519", "P-256"]` on every TLS context), and check `ssl.curves.X25519MLKEM768` rises in `/stats`.
+1. Upgrade to Envoy 1.40+ and raise the upstream maximum to TLSv1_3 (or set `ecdh_curves: ["X25519MLKEM768", "X25519", "P-256"]` on every TLS context), and check `ssl.curves.X25519MLKEM768` rises in `/stats`.
 2. Turn on upstream certificate verification: `trusted_ca` plus SAN matching on every `UpstreamTlsContext`.
 3. Pin `tls_minimum_protocol_version: TLSv1_2` (TLSv1_3 where clients allow) and `tls_maximum_protocol_version: TLSv1_3` on both legs.
 4. Secure the xDS/SDS channel with mTLS, and keep the admin listener on localhost.
@@ -41,7 +41,6 @@ Read this for: where Envoy keeps keys, TLS defaults on listeners and clusters, c
 ## Verification gaps
 
 - Encryption of secrets at rest is not described in Envoy docs (2026-12-05).
-- The release that changed the upstream maximum TLS default from 1.2 to 1.3 is not stated in pages read.
 - Whether QUIC (HTTP/3) listeners use the same PQ default was not stated separately.
 
 ## Sources
@@ -49,4 +48,5 @@ Read this for: where Envoy keeps keys, TLS defaults on listeners and clusters, c
 - https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/security/ssl (TLS overview, verification defaults, FIPS, PQ default; fetched 2026-12-05)
 - https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/transport_sockets/tls/v3/common.proto (TlsParameters, private keys, compliance policies; fetched 2026-12-05)
 - https://www.envoyproxy.io/docs/envoy/v1.40.0/version_history/v1.40/v1.40.0 (PQ default, AWS-LC removal; fetched 2026-12-05)
+- https://github.com/envoyproxy/envoy/blob/v1.40.2/api/envoy/extensions/transport_sockets/tls/v3/common.proto (1.40 version defaults; fetched 2026-12-25)
 - https://github.com/envoyproxy/envoy/pull/47225 (PR adding the PQ default and runtime flag; fetched 2026-12-05)

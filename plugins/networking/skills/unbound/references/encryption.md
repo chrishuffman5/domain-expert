@@ -9,7 +9,7 @@
 
 ## Transport encryption
 
-- **Client to resolver**: port 53 cleartext by default. Encrypted options: DoT (`interface: ...@853` with `tls-service-key`/`tls-service-pem`), DoH (1.17+, `https-port`, `http-endpoint`) and DoQ (1.22.0+, `quic-port`, libngtcp2; 1.24.0+ works with OpenSSL 3.5.0+ instead of the openssl+quic fork).
+- **Client to resolver**: port 53 cleartext by default. Encrypted options: DoT (`interface: ...@853` with `tls-service-key`/`tls-service-pem`), DoH (1.12.0+, `https-port`, `http-endpoint`) and DoQ (1.22.0+, `quic-port`, libngtcp2; 1.24.0+ works with OpenSSL 3.5.0+ instead of the openssl+quic fork).
 - **Resolver to upstream**: plaintext iteration by default; `forward-tls-upstream: yes` / `tls-upstream: yes` with `tls-cert-bundle` for DoT to forwarders.
 - **unbound-control**: TLS with `control-use-cert` and its own key pair, or a local Unix socket (preferred).
 - **TLS library**: OpenSSL (or the configured backend). `tls-ciphers` (TLS 1.2) and `tls-ciphersuites` (TLS 1.3) pick ciphers only; there is no key-exchange group option, so groups follow OpenSSL defaults or system policy.

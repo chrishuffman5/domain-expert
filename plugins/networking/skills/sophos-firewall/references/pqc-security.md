@@ -28,7 +28,7 @@ Net effect: as of 2026-12, Sophos Firewall can see and control PQC, but does not
 
 ### PQC detection and control (v22 MR2+)
 
-- Keep IPS signatures current and attach an IPS policy to rules carrying outbound web traffic; the MR2 signatures identify ML-KEM pure/hybrid key exchanges.
+- Keep IPS signatures current and attach an IPS policy to rules carrying outbound web traffic. The MR2 PQC patterns identify pure and hybrid ML-KEM key exchanges but ship disabled by default: enable them in the IPS policy.
 - In Web Protection / TLS inspection rules, the firewall prevents negotiation of PQC algorithms it cannot inspect. Decide per category:
   - **Inspect** (default behaviour): client is held to classical key exchange; accept that these sessions lose PQ protection.
   - **Do not decrypt**: lets browser-to-server hybrid ML-KEM survive end to end for categories where long-term confidentiality outweighs inspection (finance, health, legal).
@@ -45,7 +45,7 @@ No PQ options exist. Configure the strongest classical profile (Site-to-site VPN
 - Log viewer > IPS: filter for the PQC detection signatures to measure how much traffic already offers ML-KEM.
 - Log viewer > Web filter / TLS inspection: check for sessions where PQC negotiation was blocked or downgraded.
 - From a test client behind the firewall: `openssl s_client -connect pq.cloudflareresearch.com:443 -groups X25519MLKEM768` (OpenSSL 3.5+) -- if the session is decrypted the output shows the firewall's re-signing CA and a classical group; with Do-not-decrypt it shows the origin certificate and `X25519MLKEM768`.
-- Console: `show tls-inspection stats` for decrypt/bypass counts.
+- Log viewer and reports: compare decrypted and bypassed session counts.
 
 ## Interim hardening
 

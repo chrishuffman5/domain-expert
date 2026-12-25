@@ -1,32 +1,44 @@
 ---
 name: powerdns
-description: "Expert coverage of the PowerDNS suite (Authoritative Server 5.0, Recursor 5.4, and DNSdist 2.0): pluggable backends (MySQL/PostgreSQL/LDAP), DNSSEC auto-signing, REST API, Lua scripting, views, RPZ threat blocking, YAML configuration, DoH/DoT termination, and DNS load balancing. Use for \"PowerDNS\", \"pdns\", \"pdnsutil\", \"Recursor\", \"DNSdist\", \"PowerDNS API\", \"PowerDNS backend\", \"PowerDNS DNSSEC\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `dns` skill."
+description: "Expert coverage of the PowerDNS suite (Authoritative Server 5.1, Recursor 5.4, and DNSdist 2.1): pluggable backends (MySQL/PostgreSQL/LDAP), DNSSEC auto-signing, REST API, Lua scripting, views, RPZ threat blocking, YAML configuration, DoH/DoT termination, and DNS load balancing. Use for \"PowerDNS\", \"pdns\", \"pdnsutil\", \"Recursor\", \"DNSdist\", \"PowerDNS API\", \"PowerDNS backend\", \"PowerDNS DNSSEC\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `dns` skill."
 license: MIT
 ---
 
 # PowerDNS
 
-This skill covers the PowerDNS suite -- three distinct products with separate roles. Areas of expertise include:
+This skill covers the PowerDNS suite -- three distinct products with separate roles.
 
-- **Authoritative Server 5.0**: pluggable backends (gmysql, gpgsql, gsqlite3, gldap, bind, pipe, remote), DNSSEC auto-signing with `pdnsutil`, REST API for zone/record CRUD, Lua scripting hooks, views for split-horizon DNS
+**Current releases (as of December 2026):**
+
+| Product | Current train (latest) | Older trains, critical fixes only | Pre-release only |
+|---|---|---|---|
+| Authoritative Server | 5.1 (5.1.8) | 5.0 (until about March 2027), 4.9 | 5.2 |
+| Recursor | 5.4 (5.4.9) | 5.3 | 5.5 (release candidate) |
+| DNSdist | 2.1 (2.1.4) | 2.0 (until 2 July 2027); 1.9 is end of life | 2.2 |
+
+Only the latest minor release of a train gets open-source support.
+
+Areas of expertise include:
+
+- **Authoritative Server 5.x**: pluggable backends (gmysql, gpgsql, gsqlite3, gldap, bind, pipe, remote), DNSSEC auto-signing with `pdnsutil`, REST API for zone/record CRUD, LUA records, experimental views for split-horizon DNS
 - **Recursor 5.4**: high-performance recursive resolver, YAML configuration, DNSSEC validation, RPZ (Response Policy Zones) for threat blocking, Lua scripting, serve-stale/serve-expired resilience, conditional forwarding
-- **DNSdist 2.0**: DNS load balancer and protocol frontend, YAML configuration (2.0), DoH/DoT/DoQ termination, rate limiting, DDoS protection, query routing rules, DNSdist Defender for advanced threat mitigation
+- **DNSdist 2.x**: DNS load balancer and protocol frontend, YAML or Lua configuration, DoH/DoT/DoQ/DoH3 termination, rate limiting, dynamic blocking, query routing rules
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
-   - **Authoritative DNS** -- Backend selection, zone management, DNSSEC, API, Lua hooks, views
+   - **Authoritative DNS** -- Backend selection, zone management, DNSSEC, API, LUA records, views
    - **Recursive resolution** -- Recursor configuration, DNSSEC validation, RPZ, forwarding
    - **Load balancing / Security** -- DNSdist deployment, DoH/DoT, rate limiting, DDoS protection
    - **Architecture** -- Load `references/architecture.md` for component relationships and deployment patterns
 
 2. **Identify component** -- Authoritative, Recursor, or DNSdist. These are separate binaries with separate configurations. Never combine authoritative and recursive in the same PowerDNS instance.
 
-3. **Identify version** -- Auth 5.0 introduces views and enhanced Lua hooks. Recursor 5.2+ uses YAML as recommended config format. DNSdist 2.0 introduces YAML configuration alternative to Lua.
+3. **Identify version** -- Auth 5.0 introduced views and the `pdnsutil <object> <action>` syntax; 5.1 refuses LUA record updates (AXFR, DNS Update, API) unless `enable-lua-record-updates=yes`. Recursor 5.2+ refuses old-style settings by default. DNSdist 2.0 added YAML; 2.1 looks for `dnsdist.yml` first and dropped `h2o` for DoH.
 
 4. **Recommend** -- Provide specific configuration (YAML for Recursor/DNSdist, pdnsutil commands for Auth, API calls for automation).
 
-## Authoritative Server 5.0
+## Authoritative Server 5.x
 
 ### Backend Architecture
 
@@ -34,25 +46,27 @@ PowerDNS Auth does NOT perform recursive lookups. It answers queries for zones i
 
 | Backend | Database | Use Case |
 |---|---|---|
-| gmysql | MySQL/MariaDB | Most common; production |
+| gmysql | MySQL/MariaDB | Common production choice |
 | gpgsql | PostgreSQL | Production; advanced SQL |
 | gsqlite3 | SQLite3 | Dev/small deployments |
-| gldap | LDAP | ISP/hosting with directory |
+| lmdb | LMDB | Embedded key-value store; supports views |
+| ldap | LDAP | Directory-based hosting |
 | bind | Zone files | Legacy compatibility |
 | pipe | External process | Custom backends |
-| remote | JSON/REST/Unix | Custom resolver integration |
+| remote | JSON over Unix socket, pipe, HTTP or ZeroMQ | External integration |
 
 ### DNSSEC
 
-Built-in with automated key management:
+Built in, with signing performed by the server:
 
 ```bash
-pdnsutil secure-zone example.com           # enable DNSSEC
-pdnsutil set-nsec3 example.com             # enable NSEC3
-pdnsutil show-zone example.com             # view DNSKEY + DS hashes
+pdnsutil zone secure example.com           # enable DNSSEC
+pdnsutil zone set-nsec3 example.com        # NSEC3, default '1 0 0 -' (RFC 9276)
+pdnsutil zone show example.com             # keys and DS records
+pdnsutil zone export-ds example.com        # DS records for the parent
 ```
 
-Supported algorithms: ED25519, ED448, ECDSA P-256/P-384, RSA. Online signing with key material stored in database. Auto ZSK rollover; manual KSK rollover with DS publication at parent.
+Algorithms: ED25519, ED448, ECDSA P-256/P-384, RSA. Key material is stored in the backend. Signatures are refreshed automatically; key rollovers are operator actions (CDS/CDNSKEY publication helps parents that consume it).
 
 ### REST API
 
@@ -71,115 +85,112 @@ curl -X PATCH http://localhost:8081/api/v1/servers/localhost/zones/example.com. 
        "changetype":"REPLACE","records":[{"content":"10.1.1.1","disabled":false}]}]}'
 ```
 
-### Lua Scripting
+### LUA Records
 
-Dynamic query/response handling via hooks: `preresolve`, `postresolve`, `preaxfr`, `nodata`, `nxdomain`. Use cases: geo-based responses, A/B testing, real-time block lists.
+Dynamic answers are expressed as `LUA` records (geo and health-aware responses, weighted pools). Enable with `enable-lua-records` or per zone with `ENABLE-LUA-RECORDS` metadata. The `preresolve`/`postresolve` query hooks belong to the Recursor, not Auth.
 
-### Views (5.0)
+### Views (5.0+, experimental)
 
-Split-horizon DNS -- different responses based on client source:
+Split-horizon DNS: a client network maps to a view, and a view selects zone variants (`example.com..internal`). Requires `views=yes` and the zone cache; backends: LMDB, plus PostgreSQL from 5.2 (pre-release). MySQL and SQLite do not support views. The narrowest matching network wins.
 
-```yaml
-views:
-  internal:
-    networks: [10.0.0.0/8, 192.168.0.0/16]
-    zones:
-      - name: example.com
-        backend: gmysql
-        database: internal_db
-  external:
-    networks: [0.0.0.0/0]
-    zones:
-      - name: example.com
-        backend: gmysql
-        database: external_db
+```bash
+pdnsutil network set 10.0.0.0/8 internal
+pdnsutil zone create example.com..internal
+pdnsutil view add-zone internal example.com..internal
 ```
 
 ## Recursor 5.4
 
-### YAML Configuration (Recommended)
+### YAML Configuration
 
 ```yaml
 dnssec:
-  validate: validate                       # validate | log-fail | off
+  validation: validate          # off | process-no-validate | process (default) | log-fail | validate
 
 incoming:
   listen: ["0.0.0.0:53", "[::]:53"]
   allow_from: ["127.0.0.0/8", "192.168.0.0/16"]
 
-forwarding:
-  zones:
+recursor:
+  forward_zones:                # to authoritative servers (no recursion desired)
     - zone: internal.corp
-      recurse: false
       forwarders: ["10.0.0.53"]
-
-rpz:
-  - name: security-policy
-    url: https://rpz.example.com/feed.zone
-    defpol: Policy.Drop
-    refresh: 300
+  rpzs:
+    - name: rpz.example.com     # zone name when addresses is set, else a file path
+      addresses: ["192.0.2.4"]
+      defpol: Drop
+      refresh: 300
 ```
+
+Use `forward_zones_recurse` for forwarding to another resolver. Convert old settings with `rec_control show-yaml`.
 
 ### DNSSEC Validation
 
-Modes: `off`, `process` (log failures), `log-fail` (log + continue), `validate` (strict -- BOGUS = SERVFAIL). Built-in root zone trust anchors with automatic updates.
+`process` (default) validates only when the client asks (AD/DO); `log-fail` validates everything and logs; `validate` returns SERVFAIL for bogus data regardless of client flags (unless CD is set). Root trust anchors are built in.
 
 ### RPZ (Response Policy Zones)
 
-DNS-based threat blocking with feed support:
-- Actions: NXDOMAIN, DROP, PASSTHRU, NODATA, REDIRECT to walled garden
-- Multiple feeds with priority ordering
+DNS-based threat blocking, loaded from a file or by AXFR/IXFR from a primary:
+- Override policies (`defpol`): Custom, Drop, NXDOMAIN, NODATA, Truncate, NoAction
+- Multiple zones with priority ordering
 - Providers: Spamhaus, SURBL, self-managed
-- 5.4 feature: `includeSoA` for RPZ zone SOA propagation
+- `includeSOA` (4.9+) adds the RPZ SOA to rewritten answers
+- `dumpFile`/`seedFile` speed up loading after a restart
 
 ### Serve-Stale / Serve-Expired
 
-Return expired cache entries when upstream unreachable. Configurable max-stale age. Essential for DNS resilience during outages.
+Return expired cache entries when they cannot be refreshed. Set `recordcache.serve_stale_extensions` (default 0, off): each extension adds 30 seconds.
 
-## DNSdist 2.0
+## DNSdist 2.x
 
 ### Architecture
 
-Sits in front of DNS servers providing: load balancing, DoH/DoT/DoQ frontend termination, rate limiting, DDoS protection, query routing.
+Sits in front of DNS servers providing: load balancing, DoH/DoT/DoQ/DoH3 frontend termination, rate limiting, DDoS protection, query routing.
 
-### YAML Configuration (2.0)
+### YAML Configuration (2.0+)
 
 ```yaml
-listen_addresses:
-  - "0.0.0.0:53"
-  - "0.0.0.0:853"                          # DoT
-  - "0.0.0.0:443"                          # DoH
+binds:
+  - listen_address: "0.0.0.0:53"
+    protocol: Do53
+  - listen_address: "0.0.0.0:853"
+    protocol: DoT
+    tls:
+      certificates:
+        - certificate: "/etc/ssl/dns.pem"
+          key: "/etc/ssl/dns.key"
+  - listen_address: "0.0.0.0:443"
+    protocol: DoH
+    doh:
+      paths: ["/dns-query"]
+    tls:
+      certificates:
+        - certificate: "/etc/ssl/dns.pem"
+          key: "/etc/ssl/dns.key"
 
 backends:
   - address: "192.168.1.10:53"
     name: "recursor1"
+    protocol: Do53
   - address: "192.168.1.11:53"
     name: "recursor2"
+    protocol: Do53
 
-policy: "leastOutstanding"
-
-tls:
-  certificates:
-    - cert: "/etc/ssl/dns.pem"
-      key: "/etc/ssl/dns.key"
-
-doh:
-  paths: ["/dns-query"]
-  http_version: "h2"
+load_balancing_policies:
+  default_policy: "leastOutstanding"
 ```
 
 ### Rules Engine (Lua)
 
 ```lua
-addAction(MaxQPSIPRule(100), DropAction())                    # rate limit per IP
-addAction(QTypeRule(dnsdist.ANY), RCodeAction(dnsdist.REFUSED))  # block ANY queries
-addAction(SuffixMatchNodeRule(newSuffixMatchNode({"internal.corp."})),
-          PoolAction("internal"))                              # route internal queries
+addAction(MaxQPSIPRule(100), DropAction())                         -- rate limit per IP
+addAction(QTypeRule(DNSQType.ANY), RCodeAction(DNSRCode.REFUSED))  -- refuse ANY queries
+addAction(QNameSuffixRule("internal.corp."), PoolAction("internal"))
 ```
 
-### DNSdist Defender
+### Dynamic Blocking
 
-Advanced threat mitigation: DNS tunneling detection, PRSD (pseudo-random subdomain) attack mitigation, amplification/reflection prevention, CEF/syslog threat intelligence export.
+Dynamic block rules act on live traffic statistics (query rate, response codes, response bytes) to throttle or block abusive clients, including pseudo-random subdomain attacks.
 
 ### Health Checks and Monitoring
 
@@ -187,11 +198,17 @@ Advanced threat mitigation: DNS tunneling detection, PRSD (pseudo-random subdoma
 backends:
   - address: "192.168.1.10:53"
     name: "recursor1"
-    healthcheck: true
-    check_interval: 5
+    protocol: Do53
+    health_checks:
+      interval: 5
+
+webserver:
+  listen_addresses: ["127.0.0.1:8083"]
+  password: "change-me"
+  api_key: "change-me-too"
 ```
 
-Built-in web dashboard, Prometheus metrics endpoint, Carbon/Graphite export. Per-backend query statistics, latency percentiles, error rates.
+Built-in web dashboard, Prometheus metrics endpoint, Carbon/Graphite export. Per-backend query statistics and latency.
 
 ## Deployment Patterns
 
@@ -259,7 +276,7 @@ gmysql-password=secret
 api=yes
 api-key=changeme
 webserver=yes
-webserver-address=0.0.0.0
+webserver-address=10.0.0.5
 webserver-port=8081
 webserver-allow-from=10.0.0.0/8
 
@@ -281,26 +298,29 @@ only-notify=10.0.0.100,10.0.0.101
 
 ### Zone Management via pdnsutil
 
+The pre-5.0 verbs (`create-zone`, `secure-zone`, ...) still work; use the new syntax in new scripts.
+
 ```bash
 # Create zone
-pdnsutil create-zone example.com ns1.example.com
+pdnsutil zone create example.com
 
-# Add records
-pdnsutil add-record example.com www A 300 10.1.1.1
-pdnsutil add-record example.com @ MX 300 "10 mail.example.com"
-pdnsutil add-record example.com @ TXT 300 "v=spf1 ip4:10.1.1.0/24 -all"
+# Add records (names are absolute)
+pdnsutil rrset add example.com example.com NS 3600 ns1.example.com
+pdnsutil rrset add example.com www.example.com A 300 10.1.1.1
+pdnsutil rrset add example.com example.com MX 300 "10 mail.example.com"
+pdnsutil rrset add example.com example.com TXT 300 '"v=spf1 ip4:10.1.1.0/24 -all"'
 
 # List zone contents
-pdnsutil list-zone example.com
+pdnsutil zone list example.com
 
 # DNSSEC operations
-pdnsutil secure-zone example.com
-pdnsutil show-zone example.com
-pdnsutil set-nsec3 example.com '1 0 1 -' optout
-pdnsutil rectify-zone example.com
+pdnsutil zone secure example.com
+pdnsutil zone show example.com
+pdnsutil zone set-nsec3 example.com '1 0 0 -'
+pdnsutil zone rectify example.com
 
 # Zone transfer management
-pdnsutil increase-serial example.com
+pdnsutil zone increase-serial example.com
 ```
 
 ## Recursor Lua Scripting
@@ -338,38 +358,29 @@ function postresolve(dq)
 end
 ```
 
-### Geo-Based Responses (Auth Lua)
+### Source-Based Responses (Auth LUA record)
 
-```lua
-function preresolve(dq)
-    if dq.qname:equal(newDN("geo.example.com")) then
-        local src = dq.remoteaddr:toString()
-        -- Route based on source network
-        if dq.remoteaddr:isPartOf(newNMG({"10.0.0.0/8"})) then
-            dq:addAnswer(pdns.A, "10.1.1.1", 60)
-        else
-            dq:addAnswer(pdns.A, "203.0.113.1", 60)
-        end
-        return true
-    end
-    return false
-end
 ```
+view.example.com  60  IN  LUA  A ("view({ {{'10.0.0.0/8'}, {'10.1.1.1'}}, "
+                                   "{{'0.0.0.0/0'}, {'203.0.113.1'}} })")
+```
+
+For location- or latency-aware answers use `country()`, `pickclosest()` and `ifportup()` (geographic functions need the `geoip` backend).
 
 ## Common Pitfalls
 
 1. **Mixing authoritative and recursive** -- PowerDNS Auth and Recursor are separate products. Never configure recursion on Auth or authoritative zones on Recursor. Use DNSdist to combine them behind a single IP.
-2. **DNSSEC without DS at parent** -- Securing a zone with `pdnsutil secure-zone` only signs locally. The DS record must be published at the parent registrar, or DNSSEC validation will fail for resolvers.
-3. **RPZ startup race** -- Recursor may serve unprotected queries before RPZ zones finish loading. Enable `servfail-until-ready` for strict RPZ enforcement.
-4. **gmysql schema version** -- Auth 5.0 requires updated database schema. Run schema migration scripts before upgrading from 4.x.
-5. **DNSdist YAML vs Lua confusion** -- DNSdist 2.0 supports both YAML and Lua configuration. Do not mix them in the same deployment. Choose one format and use consistently.
-6. **Recursor YAML migration** -- Recursor 5.2+ recommends YAML but still supports legacy config format. Plan migration to YAML for future compatibility.
+2. **DNSSEC without DS at parent** -- Securing a zone with `pdnsutil zone secure` only signs locally. The DS record must be published at the parent registrar, or DNSSEC validation will fail for resolvers.
+3. **Slow RPZ loads** -- Large zones take time to transfer. Configure `dumpFile` and `seedFile` so a restart loads policy from disk. (`servfail-until-ready` is a BIND option, not a Recursor one.)
+4. **Upgrade notes** -- Read every version step in the upgrade notes. 5.0 changed the LMDB schema (no downgrade); 5.1 blocks LUA record updates by default.
+5. **DNSdist YAML vs Lua confusion** -- If `dnsdist.yml` exists, a `dnsdist.lua` beside it is loaded without configuration directives. Do not mix formats. Choose one and use it consistently.
+6. **Recursor YAML migration** -- Since 5.2.0 old-style settings stop the service from starting unless `--enable-old-settings` is passed. Convert to YAML.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for PowerDNS; anything else needs owner vetting.
 - Vendor: PowerDNS (Open-Xchange)
 - Domains: `doc.powerdns.com`, `www.dnsdist.org`, `github.com/PowerDNS`
-- Key pages: https://doc.powerdns.com/authoritative/dnssec/profile.html , https://doc.powerdns.com/authoritative/dnssec/pkcs11.html , https://www.dnsdist.org/reference/config.html
+- Key pages: https://doc.powerdns.com/authoritative/dnssec/profile.html , https://doc.powerdns.com/authoritative/dnssec/pkcs11.html , https://www.dnsdist.org/reference/config.html , https://doc.powerdns.com/authoritative/appendices/EOL.html , https://doc.powerdns.com/recursor/appendices/EOL.html , https://www.dnsdist.org/eol.html
 - Embedded TLS library vendor: OpenSSL (`openssl-library.org`)
 
 ## Post-Quantum Cryptography (PQC)

@@ -1,6 +1,6 @@
 # PowerDNS Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against the running version (Auth 5.0, Recursor 5.4, DNSdist 2.0 in this skill).
+> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against the running version (Auth 5.1, Recursor 5.4, DNSdist 2.1 as of December 2026).
 
 ## Storage encryption
 

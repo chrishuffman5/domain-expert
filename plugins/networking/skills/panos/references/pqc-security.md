@@ -28,6 +28,7 @@ Key exchange is the urgent item: anything recorded today can be decrypted later.
 | PQC Cipher Translation (PQ on one leg, classical on the other) | 12.1+ | KEM families: PQC-Standard (ML-KEM, Kyber) and PQC-Experimental (Frodo, BIKE, HQC) in the decryption profile |
 | PQC crypto agility framework | 12.1+ | |
 | Quantum-safe TLS on management plane (NGFW and Panorama) | 12.1+ | |
+| PQC-TLSv1.3 on the Authentication Portal (SSL/TLS service profile) | 12.2+ | https://docs.paloaltonetworks.com/ngfw/new-features/by-version/panos/12-2 |
 | Quantum Key Distribution (ETSI GS QKD 014) between NGFWs | 12.1+ | |
 | ML-DSA / SLH-DSA certificates for IKE or GlobalProtect auth | Not documented | No vendor statement found as of 2026-12-04 |
 | FIPS 140-3 validation of the ML-KEM implementation | Not documented | [UNVERIFIED] check the CMVP listing for your PAN-OS module |
