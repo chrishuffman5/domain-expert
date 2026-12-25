@@ -62,7 +62,7 @@ The 31B checkpoint has a documented 256K context. Visual inputs consume context 
 
 Gemma 4 introduces native `system` role support and a different prompt convention from Gemma 3. Test system-message behavior, tool schemas, stop markers, and structured output when upgrading. Do not simply replace a Gemma 3 checkpoint while retaining an unverified template.
 
-The selected Gemma 4 models (E4B, 12B, 26B A4B, 31B) are listed under Apache 2.0 (HF metadata and gemma.ai; the 12B card links the Gemma 4 terms as well, so review them). Keep this license boundary specific to Gemma 4; it does not convert Gemma 3 or Gemma 3n terms to Apache 2.0.
+The selected Gemma 4 models (E4B, 12B, 26B A4B, 31B) are listed under Apache 2.0 (Hugging Face metadata; the 12B card links the Gemma 4 terms as well, so review them). Keep this license boundary specific to Gemma 4; it does not convert Gemma 3 or Gemma 3n terms to Apache 2.0.
 
 > Source: https://ai.google.dev/gemma/docs/core/model_card_4 ; https://huggingface.co/google/gemma-4-31B-it
 
@@ -240,5 +240,5 @@ Use the model-specific reference before quoting any limit.
 - https://huggingface.co/google/gemma-3n-E4B-it
 
 Fetched: 2026-10-16
-Re-verified 2026-12-14: https://ai.google.dev/gemma/docs/core/model_card_4, https://ai.google.dev/gemma/docs/core/model_card_4, https://ai.google.dev/gemma/docs/releases (ai.google.dev/gemma pages 301-redirect to gemma.ai), https://huggingface.co/google/gemma-4-31B-it, https://huggingface.co/google/gemma-4-12B-it, https://huggingface.co/google/gemma-4-26B-A4B-it, https://huggingface.co/google/gemma-4-E4B-it, https://huggingface.co/google/gemma-3-12b-it, https://huggingface.co/google/gemma-3-27b-it, https://huggingface.co/google/gemma-3n-E4B-it
+Re-verified 2026-12-14: https://ai.google.dev/gemma/docs/core/model_card_4, https://ai.google.dev/gemma/docs/releases (ai.google.dev/gemma pages 301-redirect to gemma.ai), https://huggingface.co/google/gemma-4-31B-it, https://huggingface.co/google/gemma-4-12B-it, https://huggingface.co/google/gemma-4-26B-A4B-it, https://huggingface.co/google/gemma-4-E4B-it, https://huggingface.co/google/gemma-3-12b-it, https://huggingface.co/google/gemma-3-27b-it, https://huggingface.co/google/gemma-3n-E4B-it
 Re-verified 2026-12-25: https://github.com/google-deepmind/gemma (README and changelog only; no release newer than Gemma 4 family appears there). Model cards, terms and Hugging Face pages were not reopened; the Hugging Face organization listing returned a copy dated 2026-11-13.
