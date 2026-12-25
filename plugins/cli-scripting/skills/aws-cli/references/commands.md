@@ -23,7 +23,7 @@ Subcommands: `get-resources`, `tag-resources`, `untag-resources`, `get-tag-keys`
 aws resourcegroupstaggingapi get-resources \
   --tag-filters Key=Environment,Values=Production Key=CostCenter \
   --resource-type-filters ec2:instance s3:bucket \
-  --query 'ResourceTagMappingList[].ResourceARN' -o json
+  --query 'ResourceTagMappingList[].ResourceARN' --output json
 
 # Apply / remove tags across services in one call
 aws resourcegroupstaggingapi tag-resources \
@@ -62,7 +62,7 @@ aws resourcegroupstaggingapi get-compliance-summary --region us-east-1 \
 
 # Pre-flight: which tag keys does the effective tag policy expect for this resource type?
 aws resourcegroupstaggingapi list-required-tags \
-  --query 'RequiredTags[].{Type:ResourceType,Keys:ReportingTagKeys}' -o json
+  --query 'RequiredTags[].{Type:ResourceType,Keys:ReportingTagKeys}' --output json
 ```
 
 `get-compliance-summary` returns a `SummaryList` of `{LastUpdated, TargetId, TargetIdType (ACCOUNT|OU|ROOT), Region, ResourceType, NonCompliantResources}`; `--group-by` accepts `TARGET_ID`, `REGION`, `RESOURCE_TYPE`. Per-resource compliance status is also available inline on `get-resources --include-compliance-details`, and `--exclude-compliant-resources` narrows to noncompliant resources only — it is usable **only** alongside `--include-compliance-details`.
@@ -73,7 +73,7 @@ aws resourcegroupstaggingapi list-required-tags \
 
 ```bash
 aws resource-explorer-2 search --query-string "tag:none resourcetype:ec2:instance" \
-  --query 'Resources[].Arn' -o json
+  --query 'Resources[].Arn' --output json
 ```
 
 - `--query-string` is required and case-insensitive; an empty string returns everything up to the cap.
@@ -120,7 +120,7 @@ aws iam create-role --role-name lambda-role --assume-role-policy-document '{
 aws iam attach-role-policy --role-name lambda-role \
   --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
 aws iam list-attached-role-policies --role-name lambda-role \
-  --query 'AttachedPolicies[].{Name:PolicyName,Arn:PolicyArn}' -o table
+  --query 'AttachedPolicies[].{Name:PolicyName,Arn:PolicyArn}' --output table
 aws iam update-assume-role-policy --role-name lambda-role --policy-document file://trust.json
 aws iam get-role --role-name lambda-role --query 'Role.MaxSessionDuration'
 aws iam update-role --role-name lambda-role --max-session-duration 3600      # 3600–43200
@@ -156,7 +156,7 @@ Only for the cases AWS names as legitimate (workloads that cannot assume a role,
 ```bash
 aws iam create-user --user-name svc-legacy --tags Key=Team,Value=platform \
   --permissions-boundary arn:aws:iam::123456789012:policy/XCompanyBoundaries
-aws iam create-access-key --user-name svc-legacy --query 'AccessKey.[AccessKeyId,SecretAccessKey]' -o text
+aws iam create-access-key --user-name svc-legacy --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text
 #   the secret is displayed ONCE and cannot be retrieved again; max 2 keys per user
 
 # Rotation: create → cut over → verify unused → DEACTIVATE → delete. Never skip the deactivate step.
@@ -212,7 +212,7 @@ aws s3api put-bucket-encryption --bucket my-bucket --server-side-encryption-conf
 aws s3api put-bucket-lifecycle-configuration --bucket my-bucket --lifecycle-configuration '{
   "Rules":[{"ID":"expire-logs","Status":"Enabled","Filter":{"Prefix":"logs/"},"Expiration":{"Days":90}}]}'
 aws s3api list-objects-v2 --bucket my-bucket --prefix logs/ \
-  --query 'Contents[].{Key:Key,Size:Size,Modified:LastModified}' -o table
+  --query 'Contents[].{Key:Key,Size:Size,Modified:LastModified}' --output table
 aws s3api put-object --bucket my-bucket --key data/file.json --body file://file.json \
   --content-type application/json --storage-class INTELLIGENT_TIERING
 ```
@@ -234,7 +234,7 @@ aws s3api put-object --bucket my-bucket --key data/file.json --body file://file.
 > Source: https://docs.aws.amazon.com/cli/latest/reference/lambda/invoke.html
 
 ```bash
-aws lambda create-function --function-name my-func --runtime python3.13 --handler index.handler \
+aws lambda create-function --function-name my-func --runtime python3.14 --handler index.handler \
   --role arn:aws:iam::123456789012:role/lambda-role --zip-file fileb://function.zip \
   --timeout 30 --memory-size 256 --environment 'Variables={DB_HOST=mydb,LOG_LEVEL=INFO}'
 aws lambda wait function-active-v2 --function-name my-func
@@ -249,9 +249,9 @@ aws lambda invoke --function-name my-func --payload '{"key":"value"}' \
   --cli-binary-format raw-in-base64-out response.json
 
 aws lambda publish-layer-version --layer-name my-deps --zip-file fileb://layer.zip \
-  --compatible-runtimes python3.13 --compatible-architectures arm64
+  --compatible-runtimes python3.14 --compatible-architectures arm64
 LAYER_ARN=$(aws lambda list-layer-versions --layer-name my-deps \
-  --query 'LayerVersions[0].LayerVersionArn' -o text)
+  --query 'LayerVersions[0].LayerVersionArn' --output text)
 aws lambda update-function-configuration --function-name my-func --layers "$LAYER_ARN"
 
 aws lambda create-event-source-mapping --function-name my-func \
@@ -284,7 +284,7 @@ aws lambda add-permission --function-name my-func --statement-id allow-apigw \
 
 ```bash
 aws rds describe-db-engine-versions --default-only --engine postgres \
-  --query 'DBEngineVersions[0].EngineVersion' -o text
+  --query 'DBEngineVersions[0].EngineVersion' --output text
 aws rds describe-db-major-engine-versions --engine postgres     # support-window dates
 ```
 
@@ -293,7 +293,7 @@ aws rds create-db-subnet-group --db-subnet-group-name my-db-subnets \
   --db-subnet-group-description "DB subnets" --subnet-ids subnet-aaa subnet-bbb
 
 PG_VERSION=$(aws rds describe-db-engine-versions --default-only --engine postgres \
-  --query 'DBEngineVersions[0].EngineVersion' -o text)
+  --query 'DBEngineVersions[0].EngineVersion' --output text)
 aws rds create-db-instance --db-instance-identifier prod-pg --db-instance-class db.t3.medium \
   --engine postgres --engine-version "$PG_VERSION" \
   --master-username dbadmin --master-user-password "$DB_PASS" \
@@ -302,9 +302,9 @@ aws rds create-db-instance --db-instance-identifier prod-pg --db-instance-class 
   --backup-retention-period 7 --multi-az --deletion-protection
 aws rds wait db-instance-available --db-instance-identifier prod-pg
 
-aws rds describe-db-instances --query 'DBInstances[].{ID:DBInstanceIdentifier,Class:DBInstanceClass,Engine:Engine,Status:DBInstanceStatus,Endpoint:Endpoint.Address}' -o table
+aws rds describe-db-instances --query 'DBInstances[].{ID:DBInstanceIdentifier,Class:DBInstanceClass,Engine:Engine,Status:DBInstanceStatus,Endpoint:Endpoint.Address}' --output table
 aws rds describe-db-instances --db-instance-identifier prod-pg \
-  --query 'DBInstances[0].Endpoint.Address' -o text
+  --query 'DBInstances[0].Endpoint.Address' --output text
 aws rds modify-db-instance --db-instance-identifier prod-pg --db-instance-class db.t3.large --apply-immediately
 
 aws rds create-db-snapshot --db-instance-identifier prod-pg --db-snapshot-identifier "prod-pg-$(date +%Y%m%d)"
@@ -314,13 +314,13 @@ aws rds restore-db-instance-from-db-snapshot --db-instance-identifier prod-pg-re
 
 # Aurora — same version-discovery rule (--engine aurora-postgresql)
 aws rds create-db-cluster --db-cluster-identifier my-aurora --engine aurora-postgresql \
-  --master-username admin --master-user-password "$DB_PASS" --db-subnet-group-name my-db-subnets \
+  --master-username dbadmin --master-user-password "$DB_PASS" --db-subnet-group-name my-db-subnets \
   --vpc-security-group-ids sg-xxx --storage-encrypted
 aws rds create-db-instance --db-instance-identifier my-aurora-writer --db-cluster-identifier my-aurora \
   --db-instance-class db.r6g.large --engine aurora-postgresql
 ```
 
-Pass `--master-user-password` from a variable sourced at runtime (SSM SecureString, Secrets Manager), never a literal in a committed script.
+Pass `--master-user-password` from a variable sourced at runtime (SSM SecureString, Secrets Manager), never a literal in a committed script. Better, replace it with `--manage-master-user-password`: RDS then creates the password in Secrets Manager and rotates it.
 
 ---
 
@@ -345,21 +345,21 @@ aws cloudformation deploy --stack-name my-stack --template-file template.yaml \
 #   --no-execute-changeset creates and previews the change set without executing it.
 
 aws cloudformation describe-stacks --stack-name my-stack \
-  --query 'Stacks[0].Outputs[].{Key:OutputKey,Value:OutputValue}' -o table
+  --query 'Stacks[0].Outputs[].{Key:OutputKey,Value:OutputValue}' --output table
 
 aws cloudformation create-change-set --stack-name my-stack --change-set-name preview \
   --template-body file://template.yaml --capabilities CAPABILITY_NAMED_IAM
 aws cloudformation wait change-set-create-complete --stack-name my-stack --change-set-name preview
 aws cloudformation describe-change-set --stack-name my-stack --change-set-name preview \
-  --query 'Changes[].{Action:ResourceChange.Action,Type:ResourceChange.ResourceType,ID:ResourceChange.LogicalResourceId}' -o table
+  --query 'Changes[].{Action:ResourceChange.Action,Type:ResourceChange.ResourceType,ID:ResourceChange.LogicalResourceId}' --output table
 aws cloudformation execute-change-set --stack-name my-stack --change-set-name preview
 
 aws cloudformation delete-stack --stack-name my-stack
 aws cloudformation wait stack-delete-complete --stack-name my-stack
 
-DRIFT_ID=$(aws cloudformation detect-stack-drift --stack-name my-stack --query 'StackDriftDetectionId' -o text)
+DRIFT_ID=$(aws cloudformation detect-stack-drift --stack-name my-stack --query 'StackDriftDetectionId' --output text)
 aws cloudformation describe-stack-resource-drifts --stack-name my-stack \
-  --stack-resource-drift-status-filters MODIFIED DELETED -o table
+  --stack-resource-drift-status-filters MODIFIED DELETED --output table
 ```
 
 `--capabilities` takes `CAPABILITY_IAM` and `CAPABILITY_NAMED_IAM`; stacks that use macros or nested transforms (SAM) additionally need `CAPABILITY_AUTO_EXPAND`. Wait on `change-set-create-complete` before describing or executing a change set — otherwise the describe can race the creation.
@@ -414,11 +414,11 @@ aws ecs execute-command --cluster prod --task "$TASK_ARN" --container api --comm
 ```bash
 # Discover, or omit the flag and take the EKS default
 aws eks describe-cluster-versions \
-  --query 'clusterVersions[?defaultVersion].clusterVersion' -o text
+  --query 'clusterVersions[?defaultVersion].clusterVersion' --output text
 aws eks describe-cluster-versions \
-  --query 'clusterVersions[].{Version:clusterVersion,Status:status,EndStandard:endOfStandardSupportDate}' -o table
+  --query 'clusterVersions[].{Version:clusterVersion,Status:status,EndStandard:endOfStandardSupportDate}' --output table
 
-K8S=$(aws eks describe-cluster-versions --query 'clusterVersions[?defaultVersion].clusterVersion' -o text)
+K8S=$(aws eks describe-cluster-versions --query 'clusterVersions[?defaultVersion].clusterVersion' --output text)
 aws eks create-cluster --name prod --kubernetes-version "$K8S" \
   --role-arn arn:aws:iam::123456789012:role/EKSClusterRole \
   --resources-vpc-config subnetIds=subnet-aaa,subnet-bbb,securityGroupIds=sg-xxx
@@ -451,7 +451,7 @@ done
 aws cloudwatch get-metric-statistics --namespace AWS/RDS --metric-name CPUUtilization \
   --dimensions Name=DBInstanceIdentifier,Value=prod-pg \
   --start-time $(date -u -d '24 hours ago' '+%Y-%m-%dT%H:%M:%SZ') \
-  --end-time $(date -u '+%Y-%m-%dT%H:%M:%SZ') --period 3600 --statistics Average Maximum -o table
+  --end-time $(date -u '+%Y-%m-%dT%H:%M:%SZ') --period 3600 --statistics Average Maximum --output table
 
 aws cloudwatch put-metric-data --namespace "MyApp" --metric-name OrdersProcessed --value 150 --unit Count
 
@@ -465,7 +465,7 @@ aws logs create-log-group --log-group-name /app/my-service
 aws logs put-retention-policy --log-group-name /app/my-service --retention-in-days 30
 aws logs tail /app/my-service --follow --since 15m --format short
 aws logs filter-log-events --log-group-name /app/my-service --filter-pattern "ERROR" \
-  --start-time $(date -d '1 hour ago' +%s000) --query 'events[].message' -o text
+  --start-time $(date -d '1 hour ago' +%s000) --query 'events[].message' --output text
 ```
 
 - `get-metric-statistics --period` constraints depend on how old `--start-time` is: multiples of 60 s for 3–15 days back, 300 s for 15–63 days, 3600 s beyond 63 days. Max 1,440 data points per request, returned in **no guaranteed order**.
@@ -485,15 +485,15 @@ aws logs filter-log-events --log-group-name /app/my-service --filter-pattern "ER
 ```bash
 aws ssm put-parameter --name /app/prod/db-host --value "prod-pg.example.com" --type String --overwrite
 aws ssm put-parameter --name /app/prod/db-pass --value "$SECRET" --type SecureString --overwrite
-aws ssm get-parameter --name /app/prod/db-pass --with-decryption --query 'Parameter.Value' -o text
+aws ssm get-parameter --name /app/prod/db-pass --with-decryption --query 'Parameter.Value' --output text
 aws ssm get-parameters-by-path --path /app/prod/ --recursive --with-decryption \
-  --query 'Parameters[].{Name:Name,Value:Value}' -o table
+  --query 'Parameters[].{Name:Name,Value:Value}' --output table
 
 COMMAND_ID=$(aws ssm send-command --document-name AWS-RunShellScript \
   --targets 'Key=tag:Env,Values=prod' --parameters 'commands=["df -h","uptime"]' \
-  --query 'Command.CommandId' -o text)
+  --query 'Command.CommandId' --output text)
 aws ssm list-command-invocations --command-id "$COMMAND_ID" \
-  --query 'CommandInvocations[].{Instance:InstanceId,Status:Status}' -o table
+  --query 'CommandInvocations[].{Instance:InstanceId,Status:Status}' --output table
 
 aws ssm start-session --target i-0123456789abcdef0
 aws ssm start-session --target i-0123456789abcdef0 --document-name AWS-StartPortForwardingSession \
@@ -518,11 +518,11 @@ aws ssm start-session --target i-0123456789abcdef0 \
 
 ```bash
 ZONE_ID=$(aws route53 create-hosted-zone --name example.com --caller-reference "$(date +%s)" \
-  --query 'HostedZone.Id' -o text | cut -d'/' -f3)     # Id comes back as /hostedzone/Z123…
+  --query 'HostedZone.Id' --output text | cut -d'/' -f3)     # Id comes back as /hostedzone/Z123…
 
 CHANGE_ID=$(aws route53 change-resource-record-sets --hosted-zone-id "$ZONE_ID" --change-batch '{
   "Changes":[{"Action":"UPSERT","ResourceRecordSet":{"Name":"app.example.com","Type":"A","TTL":300,
-    "ResourceRecords":[{"Value":"1.2.3.4"}]}}]}' --query 'ChangeInfo.Id' -o text)
+    "ResourceRecords":[{"Value":"1.2.3.4"}]}}]}' --query 'ChangeInfo.Id' --output text)
 aws route53 wait resource-record-sets-changed --id "$CHANGE_ID"      # polls until INSYNC
 
 # Alias record. The hosted zone ID is region- AND load-balancer-type-specific:
@@ -535,7 +535,7 @@ aws route53 change-resource-record-sets --hosted-zone-id "$ZONE_ID" --change-bat
     "EvaluateTargetHealth":true}}}]}'
 
 aws route53 list-resource-record-sets --hosted-zone-id "$ZONE_ID" \
-  --query 'ResourceRecordSets[].{Name:Name,Type:Type}' -o table
+  --query 'ResourceRecordSets[].{Name:Name,Type:Type}' --output table
 ```
 
 - `--caller-reference` is **required** and must be unique per real create — a timestamp works.
@@ -552,14 +552,14 @@ aws route53 list-resource-record-sets --hosted-zone-id "$ZONE_ID" \
 
 ```bash
 aws sts get-caller-identity
-aws sts get-caller-identity --query Account -o text          # account ID for building ARNs
-aws sts get-caller-identity --query Arn -o text | grep -q ':root$' && { echo "refusing to run as root"; exit 1; }
+aws sts get-caller-identity --query Account --output text          # account ID for building ARNs
+aws sts get-caller-identity --query Arn --output text | grep -q ':root$' && { echo "refusing to run as root"; exit 1; }
 
 # Prefer a role_arn/source_profile config profile (auto-cached and auto-refreshed) — see auth.md.
 # Use the explicit call only for one-shot MFA sessions or when a profile isn't available:
 creds=$(aws sts assume-role --role-arn arn:aws:iam::123456789012:role/DeployRole \
   --role-session-name "deploy-$(date +%s)" --duration-seconds 900 \
-  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' -o text)
+  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
 export AWS_ACCESS_KEY_ID=$(echo "$creds" | awk '{print $1}')
 export AWS_SECRET_ACCESS_KEY=$(echo "$creds" | awk '{print $2}')
 export AWS_SESSION_TOKEN=$(echo "$creds" | awk '{print $3}')
@@ -581,29 +581,29 @@ aws sts get-session-token --serial-number arn:aws:iam::123456789012:mfa/my-devic
 ```bash
 VPC_ID=$(aws ec2 create-vpc --cidr-block 10.0.0.0/16 \
   --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=prod-vpc}]' \
-  --query 'Vpc.VpcId' -o text)
+  --query 'Vpc.VpcId' --output text)
 aws ec2 wait vpc-available --vpc-ids "$VPC_ID"
 aws ec2 modify-vpc-attribute --vpc-id "$VPC_ID" --enable-dns-hostnames '{"Value":true}'
 
 # Discover AZs — letter suffixes map to different physical zones per account
 mapfile -t AZS < <(aws ec2 describe-availability-zones \
-  --filters "Name=state,Values=available" --query 'AvailabilityZones[].ZoneName' -o text | tr '\t' '\n')
+  --filters "Name=state,Values=available" --query 'AvailabilityZones[].ZoneName' --output text | tr '\t' '\n')
 
 PUB_SUBNET=$(aws ec2 create-subnet --vpc-id "$VPC_ID" --cidr-block 10.0.1.0/24 \
-  --availability-zone "${AZS[0]}" --query 'Subnet.SubnetId' -o text)
+  --availability-zone "${AZS[0]}" --query 'Subnet.SubnetId' --output text)
 PRIV_SUBNET=$(aws ec2 create-subnet --vpc-id "$VPC_ID" --cidr-block 10.0.2.0/24 \
-  --availability-zone "${AZS[1]}" --query 'Subnet.SubnetId' -o text)
+  --availability-zone "${AZS[1]}" --query 'Subnet.SubnetId' --output text)
 aws ec2 wait subnet-available --subnet-ids "$PUB_SUBNET" "$PRIV_SUBNET"
 
-IGW_ID=$(aws ec2 create-internet-gateway --query 'InternetGateway.InternetGatewayId' -o text)
+IGW_ID=$(aws ec2 create-internet-gateway --query 'InternetGateway.InternetGatewayId' --output text)
 aws ec2 attach-internet-gateway --internet-gateway-id "$IGW_ID" --vpc-id "$VPC_ID"
 
-RTB_ID=$(aws ec2 create-route-table --vpc-id "$VPC_ID" --query 'RouteTable.RouteTableId' -o text)
+RTB_ID=$(aws ec2 create-route-table --vpc-id "$VPC_ID" --query 'RouteTable.RouteTableId' --output text)
 aws ec2 create-route --route-table-id "$RTB_ID" --destination-cidr-block 0.0.0.0/0 --gateway-id "$IGW_ID"
 aws ec2 associate-route-table --route-table-id "$RTB_ID" --subnet-id "$PUB_SUBNET"
 
 SG_ID=$(aws ec2 create-security-group --group-name web-sg --description "Web SG" \
-  --vpc-id "$VPC_ID" --query 'GroupId' -o text)
+  --vpc-id "$VPC_ID" --query 'GroupId' --output text)
 aws ec2 authorize-security-group-ingress --group-id "$SG_ID" --protocol tcp --port 22 --cidr 10.0.0.0/8
 aws ec2 authorize-security-group-ingress --group-id "$SG_ID" --protocol tcp --port 443 --cidr 0.0.0.0/0
 ```

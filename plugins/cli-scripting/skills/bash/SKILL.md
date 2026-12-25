@@ -20,6 +20,8 @@ This skill covers Bash 5.x scripting and the Unix command-line tool ecosystem. R
 - Networking: curl (REST, auth, retry, timing), ssh (tunnels, config, jump hosts), scp, rsync, nc
 - Script patterns: argument parsing (getopts, manual), logging with colors, file locking (flock), parallel execution (xargs -P, GNU parallel)
 
+Current releases as of 2026-12-25: Bash 5.3 (patch 20), jq 1.8.2, curl 8.24.0, OpenSSH 10.6. Never assume them: many LTS distributions ship Bash 5.1 or 5.2, and macOS ships Bash 3.2, which has no associative arrays, `mapfile`, `${var^^}` or namerefs.
+
 ## How to Approach Tasks
 
 1. **Classify** the request:
@@ -35,7 +37,7 @@ This skill covers Bash 5.x scripting and the Unix command-line tool ecosystem. R
    set -euo pipefail
    ```
 
-4. **Recommend** -- Provide complete, tested code. Always include error handling and cleanup traps.
+4. **Recommend** -- Provide complete, tested code. Always include error handling and cleanup traps. Run `bash -n` and ShellCheck on every script before you hand it over.
 
 ## Core Expertise Overview
 
@@ -115,14 +117,26 @@ Without it, errors are silently ignored. The script continues after failed comma
 **7. Not handling filenames with spaces/newlines**
 Always use `find -print0 | xargs -0` for safe filename handling.
 
-**8. Missing `|| true` after optional commands with `set -e`**
+**8. Using `((count++))` with `set -e`**
+An arithmetic command returns 1 when its result is 0, so `count=0; ((count++))` ends the script. Use `count=$((count + 1))`.
+
+**9. Trusting `set -e` everywhere**
+It is off inside `if`, `while`, `&&`, `||` and `!` conditions, and `$(...)` does not inherit it unless you run `shopt -s inherit_errexit` (4.4+). Check critical commands explicitly.
+
+**10. Declaring and assigning together**
+`local out=$(cmd)` hides the exit status of `cmd`. Write `local out; out=$(cmd)`.
+
+**11. Using `\b` in awk**
+In awk `\b` is a backspace, so `/\bERROR\b/` matches nothing. Use `(^|[^A-Za-z_])ERROR([^A-Za-z_]|$)`.
+
+**12. Missing `|| true` after optional commands with `set -e`**
 With `set -e`, any command that fails exits the script. Use `command || true` for commands allowed to fail.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Bash; anything else needs owner vetting.
-- Vendor: GNU Project (Bash); embedded-tool vendors OpenSSL, OpenSSH, curl
-- Domains: `www.gnu.org/software/bash`, `openssl-library.org`, `www.openssh.com`, `curl.se`
-- Key pages: https://www.gnu.org/software/bash/manual/, https://openssl-library.org/news/openssl-3.5-notes, https://www.openssh.com/releasenotes.html
+- Vendor: GNU Project (Bash); embedded-tool vendors OpenSSL, OpenSSH, curl, jq
+- Domains: `www.gnu.org/software/bash`, `openssl-library.org`, `www.openssh.com`, `curl.se`, `jqlang.org`
+- Key pages: https://www.gnu.org/software/bash/manual/, https://openssl-library.org/news/openssl-3.5-notes, https://www.openssh.com/releasenotes.html, https://jqlang.org/manual/
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -138,7 +152,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these for deep knowledge:
 
-- `references/language.md` -- Variables, parameter expansion, quoting, control flow, functions, I/O redirection, strings, error handling. Read for syntax questions.
+- `references/language.md` -- Variables, parameter expansion, quoting, control flow, functions, I/O redirection, strings, error handling. Includes what Bash 5.0 to 5.3 added. Read for syntax questions.
 - `references/tools.md` -- grep, sed, awk, jq, find, sort, uniq, cut, process management, networking (curl, ssh, rsync). Read for tool usage questions.
 - `references/patterns.md` -- Script template, argument parsing (getopts + manual), logging with colors, file locking (flock), parallel execution. Read for script structure questions.
 - `references/encryption.md` -- Storage (credential/config caches) and transport (TLS stack) encryption, post-quantum status, actions, vendor sources. **Load when:** encryption at rest, credential storage, TLS, or PQC questions.

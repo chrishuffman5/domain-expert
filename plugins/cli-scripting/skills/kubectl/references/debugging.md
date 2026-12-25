@@ -29,11 +29,17 @@ kubectl exec -it my-pod -- /bin/sh
 kubectl exec my-pod -- ps aux
 kubectl exec my-pod -- cat /etc/resolv.conf
 
-# Ephemeral debug container (Kubernetes 1.23+)
+# Ephemeral debug container
 kubectl debug my-pod -it --image=busybox --target=my-app
 
 # Debug with copy of pod
 kubectl debug my-pod -it --image=ubuntu --copy-to=my-pod-debug
+
+# Node shell; the host filesystem is mounted at /host. Delete the pod afterwards.
+kubectl debug node/my-node -it --image=ubuntu --profile=sysadmin
+
+# Profiles: general (default since 1.36), baseline, restricted, netadmin, sysadmin
+kubectl debug my-pod -it --image=busybox --target=my-app --profile=netadmin
 
 # Temporary debug pod in same namespace
 kubectl run debug-pod --image=busybox --restart=Never --rm -it -- /bin/sh
@@ -79,7 +85,7 @@ kubectl logs my-pod --previous
 # Check exit code
 kubectl get pod my-pod -o jsonpath='{.status.containerStatuses[0].lastState.terminated.exitCode}'
 # Exit code 1   = application error
-# Exit code 137 = OOMKilled (128 + signal 9)
+# Exit code 137 = SIGKILL (128 + signal 9): OOMKilled, or killed after the grace period
 # Exit code 139 = segfault (128 + signal 11)
 # Exit code 143 = SIGTERM (128 + signal 15)
 
@@ -158,7 +164,7 @@ kubectl describe node | grep -A 10 Conditions
 
 ```bash
 # Test service from within cluster
-kubectl run net-test --image=busybox:1.28 --rm -it --restart=Never -- \
+kubectl run net-test --image=busybox --rm -it --restart=Never -- \
   wget -qO- http://my-svc.my-ns.svc.cluster.local:80
 
 # Test with curl
@@ -166,15 +172,15 @@ kubectl run curl-test --image=curlimages/curl --rm -it --restart=Never -- \
   curl -v http://my-svc:80
 
 # DNS resolution
-kubectl run dns-test --image=busybox:1.28 --rm -it --restart=Never -- \
+kubectl run dns-test --image=busybox --rm -it --restart=Never -- \
   nslookup my-svc.my-ns.svc.cluster.local
 
 # Check CoreDNS logs
 kubectl logs -n kube-system -l k8s-app=kube-dns
 
 # Verify endpoints behind a service
-kubectl get endpoints my-svc
-# Empty endpoints = service selector does not match pod labels
+kubectl get endpointslices -l kubernetes.io/service-name=my-svc
+# No addresses = selector matches no pods, or the pods are not Ready
 
 # Port-forward for local testing
 kubectl port-forward service/my-svc 8080:80 &
@@ -196,6 +202,11 @@ kubectl delete pod dnsutils
 ## Events
 
 ```bash
+# Dedicated command: sorted by time, simpler filters
+kubectl events --for pod/my-pod
+kubectl events --types=Warning -A
+kubectl events --watch
+
 # All events sorted by time (most recent last)
 kubectl get events --sort-by=.metadata.creationTimestamp
 
@@ -262,11 +273,11 @@ When a pod is not working:
 5. `kubectl get events --field-selector=involvedObject.name=my-pod` -- Check events
 6. `kubectl get pod my-pod -o jsonpath='{.status.containerStatuses[0]}'` -- Container state details
 7. `kubectl exec -it my-pod -- /bin/sh` -- If running, exec in and investigate
-8. `kubectl debug my-pod -it --image=busybox` -- If no shell in image, use ephemeral container
+8. `kubectl debug my-pod -it --image=busybox --target=my-app` -- If no shell in image, use ephemeral container
 
 When a service is not reachable:
 
-1. `kubectl get endpoints my-svc` -- Check if pods are registered
+1. `kubectl get endpointslices -l kubernetes.io/service-name=my-svc` -- Check if pods are registered
 2. `kubectl get pods -l <selector>` -- Verify selector matches pods
 3. `kubectl describe svc my-svc` -- Check service config
 4. `kubectl run curl-test --image=curlimages/curl --rm -it --restart=Never -- curl -v http://my-svc:80` -- Test from inside cluster

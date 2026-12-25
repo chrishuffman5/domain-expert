@@ -77,19 +77,15 @@ path.extname('/base/sub/file.txt');          // .txt
 path.parse('/base/sub/file.txt');
 // { root: '/', dir: '/base/sub', base: 'file.txt', ext: '.txt', name: 'file' }
 
-// ESM __dirname / __filename
-import { fileURLToPath } from 'node:url';
-const __filename = fileURLToPath(import.meta.url);
-const __dirname  = path.dirname(__filename);
-
-// Or use import.meta.dirname (Node 21.2+)
-const dir = import.meta.dirname;
+// ESM replacements for __dirname / __filename
+const dir  = import.meta.dirname;
+const file = import.meta.filename;
 ```
 
 ### Glob Patterns
 
 ```js
-// Node 22+ — built-in glob
+// Node 22+ — built-in glob (stable since 22.17)
 import { glob } from 'node:fs/promises';
 const jsFiles = await Array.fromAsync(glob('**/*.js', { cwd: '/project' }));
 
@@ -128,7 +124,7 @@ const isProd = process.env.NODE_ENV === 'production';
 
 // Directories
 const cwd       = process.cwd();
-const scriptDir = import.meta.dirname; // Node 21.2+
+const scriptDir = import.meta.dirname;
 
 // Exit
 process.exit(0); // success
@@ -141,7 +137,7 @@ process.stderr.write('error\n');
 
 // Node executable
 process.execPath;  // /usr/local/bin/node
-process.version;   // v20.12.0
+process.version;   // v26.15.1
 process.versions;  // { node, v8, openssl, ... }
 ```
 
@@ -206,7 +202,7 @@ os.EOL;                     // '\n' or '\r\n'
 
 ## HTTP / API Clients
 
-### Built-in fetch (stable Node 21+, available Node 18+)
+### Built-in fetch
 
 ```js
 // Simple GET
@@ -221,15 +217,9 @@ const res2 = await fetch('https://api.example.com/users', {
   body: JSON.stringify({ name: 'Alice' }),
 });
 
-// Timeout with AbortController
-const ac = new AbortController();
-const timer = setTimeout(() => ac.abort(), 5000);
-try {
-  const res3 = await fetch('https://slow-api.com/data', { signal: ac.signal });
-  const text = await res3.text();
-} finally {
-  clearTimeout(timer);
-}
+// Timeout: covers the headers and the body, throws a TimeoutError
+const res3 = await fetch('https://api.example.com/slow', { signal: AbortSignal.timeout(5000) });
+const text = await res3.text();
 
 // Stream download to file
 import { createWriteStream } from 'node:fs';
@@ -252,7 +242,10 @@ async function fetchWithRetry(url, options = {}, maxRetries = 3) {
     try {
       const res = await fetch(url, options);
       if (res.status === 429 || res.status >= 500) {
-        const delay = Math.min(1000 * 2 ** attempt + Math.random() * 100, 30_000);
+        lastError = new Error(`HTTP ${res.status}`);
+        if (attempt === maxRetries) break;
+        const retryAfter = Number(res.headers.get('retry-after')) * 1000; // NaN if it is a date
+        const delay = retryAfter || Math.min(1000 * 2 ** attempt + Math.random() * 100, 30_000);
         await new Promise(r => setTimeout(r, delay));
         continue;
       }
@@ -330,9 +323,9 @@ const pkg = JSON.parse(await fs.readFile('package.json', 'utf8'));
 
 ```js
 import { createReadStream } from 'node:fs';
-import { chain } from 'stream-chain';
+import chain from 'stream-chain';
 import { parser } from 'stream-json';
-import { streamArray } from 'stream-json/streamers/StreamArray.js';
+import { streamArray } from 'stream-json/streamers/stream-array.js'; // StreamArray.js before v3
 
 const pipeline2 = chain([
   createReadStream('large.json'),
@@ -368,10 +361,10 @@ await fs.writeFile('out.csv', csvText);
 ### YAML
 
 ```js
-import yaml from 'js-yaml';
+import { load, dump } from 'js-yaml'; // v5 has no default export
 
-const config = yaml.load(await fs.readFile('config.yaml', 'utf8'));
-const yamlText = yaml.dump({ host: 'localhost', port: 5432 });
+const config = load(await fs.readFile('config.yaml', 'utf8'));
+const yamlText = dump({ host: 'localhost', port: 5432 });
 await fs.writeFile('config.yaml', yamlText);
 ```
 
@@ -460,11 +453,12 @@ setTimeout(() => controller.abort(new Error('Timeout')), 10_000);
 try {
   const res = await fetch('https://example.com/large', { signal });
 } catch (err) {
-  if (err.name === 'AbortError') console.error('Request aborted');
+  // fetch rejects with the reason passed to abort(); AbortError only if none was given
+  if (signal.aborted) console.error('Request aborted:', err.message);
   else throw err;
 }
 
-// Combine signals (Node 20+)
+// Combine signals
 const combined = AbortSignal.any([signal1, signal2]);
 ```
 
@@ -533,5 +527,5 @@ const toJson = new Transform({
 | Streaming JSON | `stream-json` | Process huge JSON files |
 | HTTP advanced | `undici` | Connection pooling, built into Node |
 | Concurrency | `p-limit`, `p-queue` | Precise concurrency control |
-| SQLite (24+) | `node:sqlite` | Built-in, no install |
+| SQLite | `node:sqlite` | Built-in; release candidate on 24 and 26 |
 | Date/time (26+) | `Temporal` (global) | Built-in, replaces Luxon/Day.js/date-fns for most needs |

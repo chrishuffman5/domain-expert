@@ -12,7 +12,8 @@
 
 - `ssl`, `urllib`, `http.client`, `requests`, `httpx`, and boto3 use the OpenSSL linked into the interpreter's `_ssl` module.
 - `ssl.create_default_context()` (client) sets `CERT_REQUIRED` and `check_hostname`; `PROTOCOL_TLS_CLIENT` / `PROTOCOL_TLS_SERVER` use TLS 1.2 as minimum. Never disable verification (`verify=False`, `CERT_NONE`).
-- python.org Windows/macOS installers bundle OpenSSL: 3.14.8 (2026-09-30) bundles 3.5.9 (python.org release page). Linux builds link the system libssl and follow the distro crypto policy.
+- python.org Windows/macOS installers bundle OpenSSL: 3.14.8 (2026-09-30) bundles 3.5.9 (python.org release page); the CPython build files for 3.14.11 and 3.15.3 (2026-12-08) use 3.5.10 on Windows.
+- Since 3.13, `ssl.create_default_context()` also sets `VERIFY_X509_STRICT` and `VERIFY_X509_PARTIAL_CHAIN`, so malformed private-CA certificates that 3.12 accepted can fail. 3.15.2 rejects chains with a set of compromised eMudhra intermediates (CVE-2026-115557). Linux builds link the system libssl and follow the distro crypto policy.
 - Python 3.15 adds `SSLContext.set_groups()`, `get_groups()`, and `SSLSocket.group()` for key-exchange group control and inspection.
 
 ## Post-quantum status
@@ -23,7 +24,7 @@
 
 ## Actions
 
-1. Use python.org 3.14.8+ installers, Homebrew Python, or images with OpenSSL 3.5+; assert `ssl.OPENSSL_VERSION` in CI.
+1. Use current python.org installers (3.14.11 or 3.15.3), Homebrew Python, or images with OpenSSL 3.5+; assert `ssl.OPENSSL_VERSION` in CI.
 2. On Linux, enable PQ groups in the system crypto policy where the distro supports it.
 3. Never call `set_ecdh_curve()` with a classical curve; on 3.15+ use `set_groups("X25519MLKEM768:X25519:...")` if you must set groups.
 4. Remove `verify=False` and plaintext tokens in `.pypirc` / `.netrc`; inject credentials at runtime.

@@ -1,6 +1,6 @@
 # Node.js Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify with `node -p process.versions.openssl`.
+> Baseline from vendor documentation fetched 2026-12-05; bundled OpenSSL versions checked 2026-12-25 by running the official builds. Documentation baseline, not a runtime audit: verify with `node -p process.versions.openssl`.
 
 ## Storage encryption
 
@@ -11,15 +11,15 @@
 ## Transport encryption
 
 - `node:tls`, `node:https`, and `fetch` (Undici) use the OpenSSL statically bundled in official builds. Third-party builds that link an external OpenSSL inherit the system version and crypto policy instead.
-- OpenSSL by line: Node 20 bundles OpenSSL 3.0.x (EOL); Node 22.20.0+ bundles OpenSSL 3.5.2 (moved off 3.0.x because 3.0 support ends September 2026); Node 24.9.0+ bundles OpenSSL 3.5 [UNVERIFIED on nodejs.org].
+- OpenSSL by line: Node 20 bundles OpenSSL 3.0.x (EOL); Node 22.20.0+ bundles OpenSSL 3.5.2 (moved off 3.0.x because 3.0 support ended in September 2026); Node 24.9.0+ and Node 26 bundle OpenSSL 3.5. The current builds (22.24.0, 24.24.0, 26.15.1) all carry 3.5.10.
 - Certificate verification is on by default. Never set `NODE_TLS_REJECT_UNAUTHORIZED=0` or `rejectUnauthorized: false`; add private CAs with `NODE_EXTRA_CA_CERTS`.
 - Set `minVersion: 'TLSv1.3'` for internal servers you control.
 
 ## Post-quantum status
 
-- Node 22.20+ and 24.9.0+: hybrid `X25519MLKEM768` supported and preferred by default (`ecdhCurve: 'auto'`).
+- Node 22.20+, 24.9.0+ and 26: hybrid `X25519MLKEM768` supported and preferred by default (`ecdhCurve: 'auto'`).
 - Node 24.7.0+ adds ML-KEM and ML-DSA in `node:crypto` and WebCrypto.
-- Node 20 has no PQ TLS and is EOL. Node 26's bundled OpenSSL version is not yet confirmed from nodejs.org.
+- Node 20 has no PQ TLS and is EOL.
 - Read `pqc-security.md` for the exposure inventory, version matrix, API usage, and verification.
 
 ## Actions
@@ -31,8 +31,7 @@
 
 ## Verification gaps
 
-- Node 26 bundled OpenSSL: not listed on the nodejs.org v26.0.0 archive page as of 2026-12-05 [UNVERIFIED].
-- Node 24.9.0 OpenSSL 3.5 bundling: nodejs.org 24.9.0 release note not fetched this round (fetch budget).
+- The first Node 24 build with OpenSSL 3.5 is recorded here as 24.9.0; the current build was checked, that exact release was not.
 
 ## Sources
 

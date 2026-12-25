@@ -5,7 +5,7 @@
 # Purpose : Cluster overview including nodes, pod summary, resource usage,
 #           unhealthy pods detail, and recent warning events.
 # Version : 1.0.0
-# Targets : Kubernetes 1.24+
+# Targets : Kubernetes 1.35+ (supported releases)
 # Safety  : Read-only. No modifications to cluster state.
 #
 # Usage:

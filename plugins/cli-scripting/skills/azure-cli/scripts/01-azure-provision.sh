@@ -4,12 +4,13 @@
 #
 # Purpose : Idempotent provisioning of Resource Group, VNet, NSG, VM,
 #           Storage Account with full networking and security setup.
-# Version : 1.0.0
-# Targets : Azure CLI 2.x
+# Version : 1.1.0
+# Targets : Azure CLI 2.87+
 # Safety  : Idempotent. Check-before-create for all resources.
 #
 # Usage:
-#   ./01-azure-provision.sh                # provision environment
+#   SSH_CIDR=203.0.113.4/32 ./01-azure-provision.sh   # provision, SSH from this range
+#   ./01-azure-provision.sh                # provision, no inbound SSH rule
 #   ./01-azure-provision.sh --cleanup      # delete everything
 #
 # Requirements:
@@ -37,15 +38,26 @@ SUBNET_PREFIX="10.10.1.0/24"
 NSG="app-nsg"
 VM_NAME="app-vm-01"
 VM_SIZE="Standard_B2s"
-VM_IMAGE="Ubuntu2204"
+VM_IMAGE="Canonical:ubuntu-24_04-lts:server:latest"
 ADMIN_USER="azureuser"
 SSH_KEY="$HOME/.ssh/id_rsa.pub"
 STORAGE_ACCOUNT="demostorage$(openssl rand -hex 4)"
 PIP_NAME="app-pip"
+SSH_CIDR="${SSH_CIDR:-}"          # source range allowed to reach port 22; empty = no rule
 # ----------------------------------------------------------------------------
 
 log()     { echo "[$(date -u +%H:%M:%S)] $*"; }
-res_ok()  { az resource show -g "$RG" --resource-type "$1" -n "$2" &>/dev/null 2>&1; }
+
+# az show commands exit with 3 for "not found"; any other failure must stop the script.
+res_ok() {
+  local rc=0
+  az resource show -g "$RG" --resource-type "$1" -n "$2" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    3) return 1 ;;
+    *) log "ERROR: checking $1/$2 failed (exit $rc)" >&2; exit "$rc" ;;
+  esac
+}
 
 cleanup() {
   log "Cleanup: deleting resource group $RG..."
@@ -59,7 +71,8 @@ if [[ "${1:-}" == "--cleanup" ]]; then
 fi
 
 # -- Section 1: Resource Group -----------------------------------------------
-if ! az group show --name "$RG" &>/dev/null; then
+RG_EXISTS=$(az group exists --name "$RG")
+if [[ "$RG_EXISTS" == "false" ]]; then
   log "Creating resource group: $RG in $LOCATION"
   az group create --name "$RG" --location "$LOCATION" \
     --tags env=demo provisioned-by=az-script
@@ -86,12 +99,16 @@ if ! res_ok "Microsoft.Network/networkSecurityGroups" "$NSG"; then
   az network nsg create --resource-group "$RG" --name "$NSG"
 
   log "Adding NSG rules"
-  az network nsg rule create \
-    --resource-group "$RG" --nsg-name "$NSG" \
-    --name AllowSSH --priority 100 \
-    --protocol Tcp --direction Inbound \
-    --source-address-prefixes '*' \
-    --destination-port-ranges 22 --access Allow
+  if [[ -n "$SSH_CIDR" ]]; then
+    az network nsg rule create \
+      --resource-group "$RG" --nsg-name "$NSG" \
+      --name AllowSSH --priority 100 \
+      --protocol Tcp --direction Inbound \
+      --source-address-prefixes "$SSH_CIDR" \
+      --destination-port-ranges 22 --access Allow
+  else
+    log "SSH_CIDR not set -- no inbound SSH rule"
+  fi
 
   az network nsg rule create \
     --resource-group "$RG" --nsg-name "$NSG" \
@@ -159,11 +176,6 @@ fi
 PUBLIC_IP=$(az network public-ip show \
   --resource-group "$RG" --name "$PIP_NAME" \
   --query ipAddress --output tsv)
-
-SA_CONN=$(az storage account show-connection-string \
-  --name "$STORAGE_ACCOUNT" \
-  --resource-group "$RG" \
-  --output tsv)
 
 log "=========================================="
 log "Provisioning complete!"

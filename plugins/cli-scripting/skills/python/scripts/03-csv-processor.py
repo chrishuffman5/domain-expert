@@ -6,7 +6,7 @@ Python - CSV/JSON File Processor
 Purpose : Import CSV/JSON files, filter, transform, and export to
           multiple formats with argparse-driven CLI.
 Version : 1.0.0
-Targets : Python 3.10+
+Targets : Python 3.11+
 Safety  : Read-only on input. Creates new output files.
 
 Usage:

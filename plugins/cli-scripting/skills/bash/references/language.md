@@ -27,7 +27,7 @@ ls "$file"                     # correct
 
 # Command substitution
 today=$(date +%Y-%m-%d)
-parent=$(dirname $(realpath "$0"))
+parent=$(dirname "$(realpath "$0")")
 output=$(printf 'line1\nline2')
 echo "$output"                 # preserves newlines
 
@@ -148,7 +148,7 @@ for fruit in apple banana cherry; do echo "$fruit"; done
 for i in {1..5}; do echo $i; done
 for ((i=0; i<5; i++)); do echo "i=$i"; done
 
-while [[ $count -lt 5 ]]; do ((count++)); done
+while [[ $count -lt 5 ]]; do count=$((count + 1)); done
 
 # Read file line by line
 while IFS= read -r line || [[ -n "$line" ]]; do
@@ -197,7 +197,8 @@ counter=10; increment counter; echo "$counter"   # 11
 command > out.txt              # stdout to file (overwrite)
 command >> out.txt             # append
 command 2> err.txt             # stderr to file
-command &> all.txt             # both to file (bash 4+)
+command &> all.txt             # both to file
+command &>> all.txt            # both, append (bash 4+)
 command > /dev/null 2>&1       # discard both
 
 # Here-docs
@@ -231,8 +232,8 @@ set -euo pipefail
 IFS=$'\n\t'
 
 # trap
-TMPDIR=$(mktemp -d)
-cleanup() { rm -rf "$TMPDIR"; }
+workdir=$(mktemp -d)            # do not reuse the name TMPDIR; other tools read it
+cleanup() { rm -rf "$workdir"; }
 trap cleanup EXIT
 trap 'echo "Error at line $LINENO (exit $?)"; exit 1' ERR
 trap 'echo "Interrupted"; exit 130' INT
@@ -255,7 +256,7 @@ retry() {
     sleep "$delay"; ((attempt++)); ((delay *= 2))
   done
 }
-retry 3 2 curl -s https://api.example.com/health
+retry 3 2 curl -fsS https://api.example.com/health
 ```
 
 ## 8. String Operations
@@ -279,3 +280,23 @@ printf "%05d\n" 42              # 00042
 printf "%.2f\n" 3.14159        # 3.14
 formatted=$(printf "%04d-%02d-%02d" 2025 3 5)
 ```
+
+## 9. Bash 5.x Additions
+
+Check `${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}` before you use these. Bash 5.3 is the current release; many LTS distributions still ship 5.1 or 5.2, and macOS ships 3.2 as `/bin/bash`.
+
+```bash
+# 5.0+
+echo "$EPOCHSECONDS $EPOCHREALTIME"    # time without calling date
+
+# 5.1+
+echo "$SRANDOM"                        # 32-bit random number from the system
+wait -n -p done_pid                    # which background job finished
+
+# 5.3+: command substitution in the current shell, with no fork
+today=${ date +%F; }                   # captures output; variables set inside persist
+upper=${| REPLY=${name^^}; }           # returns the value of REPLY
+GLOBSORT=mtime                         # order of glob results: name, size, mtime ...
+```
+
+Keep `$(...)` in scripts that must run on 5.2 or older: `${ cmd; }` fails there with "bad substitution".

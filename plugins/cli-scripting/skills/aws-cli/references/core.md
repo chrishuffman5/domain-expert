@@ -18,7 +18,7 @@ Output formats, JMESPath queries, pagination, the client-side pager, waiters, an
 | `table` | Human-readable ASCII table. |
 | `off` | Suppresses all stdout. "Useful in automation scripts and CI/CD pipelines where you only need to check the command's exit code" — replaces `> /dev/null`. |
 
-Set per command with `--output`/`-o`, per profile with `output`, or globally with `AWS_DEFAULT_OUTPUT`.
+Set per command with `--output` (there is no `-o` short form; `aws` rejects it as an unknown option), per profile with `output`, or globally with `AWS_DEFAULT_OUTPUT`.
 
 ---
 
@@ -72,7 +72,7 @@ Rule: any indexing, `length()`, `sum()`, `max_by`, or `sort_by` spanning the ful
 
 ```bash
 VPC=$(aws ec2 describe-vpcs --filters "Name=tag:Name,Values=prod-vpc" \
-  --query 'Vpcs[0].VpcId' -o text 2>/dev/null || echo "None")
+  --query 'Vpcs[0].VpcId' --output text 2>/dev/null || echo "None")
 [[ "$VPC" == "None" ]] && echo "not found"
 ```
 Note this sentinel arrives from two independent directions — the CLI's own null rendering, and the shell `|| echo "None"` fallback when the command itself fails. Both collapse to the same string, which is why the idiom works.
@@ -81,36 +81,36 @@ Note this sentinel arrives from two independent directions — the CLI's own nul
 
 ```bash
 # Single field / multiple fields
-aws sts get-caller-identity --query Account -o text
-aws sts get-caller-identity --query '[Account, Arn, UserId]' -o text
+aws sts get-caller-identity --query Account --output text
+aws sts get-caller-identity --query '[Account, Arn, UserId]' --output text
 
 # Flatten nested arrays
-aws ec2 describe-instances --query 'Reservations[].Instances[].InstanceId' -o text
+aws ec2 describe-instances --query 'Reservations[].Instances[].InstanceId' --output text
 
 # Filter by value
-aws ec2 describe-instances --query 'Reservations[].Instances[?State.Name==`running`].InstanceId' -o text
+aws ec2 describe-instances --query 'Reservations[].Instances[?State.Name==`running`].InstanceId' --output text
 
 # Named projection (readable tables)
 aws ec2 describe-instances \
-  --query 'Reservations[].Instances[].{ID:InstanceId,Type:InstanceType,State:State.Name}' -o table
+  --query 'Reservations[].Instances[].{ID:InstanceId,Type:InstanceType,State:State.Name}' --output table
 
 # Most recent / top N  (slice syntax; use JSON output for the aggregate)
 aws ec2 describe-images --owners amazon --filters "Name=name,Values=al2023-ami-2023*-x86_64" \
-  --query 'sort_by(Images, &CreationDate)[-1].[ImageId,Name]' -o text
+  --query 'sort_by(Images, &CreationDate)[-1].[ImageId,Name]' --output text
 aws ec2 describe-images --owners amazon --query 'reverse(sort_by(Images,&CreationDate))[:5].ImageId'
 
 # Functions: length, contains, starts_with, not_null
 aws iam list-users --query 'length(Users)'
-aws iam list-roles --query 'Roles[?contains(RoleName, `lambda`)].RoleName' -o text
-aws s3api list-buckets --query 'Buckets[?starts_with(Name, `prod-`)].Name' -o text
+aws iam list-roles --query 'Roles[?contains(RoleName, `lambda`)].RoleName' --output text
+aws s3api list-buckets --query 'Buckets[?starts_with(Name, `prod-`)].Name' --output text
 aws ec2 describe-volumes --query 'Volumes[?!not_null(Tags[?Value == `test`].Value)]'
 
 # Piped expression — take the first result after a filter
-aws ec2 describe-instances --query 'Reservations[].Instances[?State.Name==`running`] | [0].InstanceId' -o text
+aws ec2 describe-instances --query 'Reservations[].Instances[?State.Name==`running`] | [0].InstanceId' --output text
 
 # Nested stack output
 aws cloudformation describe-stacks --stack-name my-stack \
-  --query 'Stacks[0].Outputs[?OutputKey==`LoadBalancerUrl`].OutputValue' -o text
+  --query 'Stacks[0].Outputs[?OutputKey==`LoadBalancerUrl`].OutputValue' --output text
 ```
 
 ---
@@ -205,14 +205,16 @@ The `-v2` Lambda waiters check the same field for the same target value as the o
 | `region` | region code or `aws_global` | `AWS_REGION`, `AWS_DEFAULT_REGION` | `--region` |
 | `cli_pager` | pager program; empty disables paging | `AWS_PAGER` | — |
 | `cli_binary_format` | `base64` (v2 default) \| `raw-in-base64-out` (v1 behavior) | — | `--cli-binary-format` |
-| `retry_mode` | `standard` (v2 default) \| `legacy` \| `adaptive` (experimental) | `AWS_RETRY_MODE` | — |
-| `max_attempts` | integer; standard mode defaults to 3 total calls | `AWS_MAX_ATTEMPTS` | — |
+| `retry_mode` | `standard` (default) \| `adaptive` (experimental) | `AWS_RETRY_MODE` | — |
+| `max_attempts` | integer; standard mode defaults to 3 total calls (4 for DynamoDB) | `AWS_MAX_ATTEMPTS` | — |
 | `parameter_validation` | `true` (default) \| `false` | — | — |
 | `cli_timestamp_format` | `iso8601` (v2 default) \| `wire` | — | — |
 | `cli_auto_prompt` | `on` \| `on-partial` | `AWS_CLI_AUTO_PROMPT` | `--cli-auto-prompt` |
+| `cli_error_format` | format of error output, for scripts that parse failures | `AWS_CLI_ERROR_FORMAT` | `--cli-error-format` |
+| `credential_cache` | `memory` keeps assumed-role credentials out of `~/.aws/cli/cache` (2.42.0+) | — | — |
 | `ca_bundle` | path to a `.pem` | `AWS_CA_BUNDLE` | `--ca-bundle` |
 
-Retry modes: **`standard`** (v2 default) retries a wide documented set of transient/throttling errors plus HTTP 5xx, 2 retries by default, exponential backoff capped at 20 seconds. **`legacy`** (v1 default) allows 4 retries — 9 for DynamoDB — over a narrower error list with uncapped backoff. **`adaptive`** adds client-side rate limiting via a token bucket that reacts to observed throttling, and is explicitly labeled experimental and "subject to change." Debug with `--debug 2> debug.txt` and grep for `retry`.
+Retry modes: **`standard`** (v2 default) retries a wide documented set of transient/throttling errors plus HTTP 5xx, 2 retries by default (3 for DynamoDB), exponential backoff capped at 20 seconds. Since 2.40.0 it starts from a 50 ms delay, honors the `x-amz-retry-after` header, and treats every HTTP 429 as throttling, so older hand-written retry loops around the CLI are often no longer needed. **`legacy`** was the v1 default; current v2 releases reject it ("must be one of: standard or adaptive"), so remove `retry_mode = legacy` from old profiles. **`adaptive`** adds client-side rate limiting via a token bucket that reacts to observed throttling, and is explicitly labeled experimental and "subject to change." Debug with `--debug 2> debug.txt` and grep for `retry`.
 
 ### S3 transfer tuning (per profile)
 
@@ -233,6 +235,26 @@ s3 =
 ```
 
 Raise concurrency for many small files; raise `multipart_chunksize` for few very large ones. `use_dualstack_endpoint`, `payload_signing_enabled`, and `disable_s3_express_session_auth` apply to both `s3` and `s3api`.
+
+---
+
+## Changes in recent v2 releases
+
+> Source: https://github.com/aws/aws-cli/blob/v2/CHANGELOG.rst
+
+Latest checked: 2.44.8 (2026-12-25). Minor versions ship often, so pin one in CI and upgrade on purpose.
+
+| Version | Change that affects scripts |
+|---|---|
+| 2.44.0 | Expired-token errors refresh the credentials and retry; `s3 mv --recursive` onto the same prefix is now an error instead of deleting objects |
+| 2.44.5 | Fixes `aws s3 cp`/`mv`/`sync` exiting 0 after some failed uploads. Use this version or later in backup jobs |
+| 2.42.0 | `credential_cache = memory` for assume-role profiles |
+| 2.41.0 | `aws signup` creates an AWS account from the terminal |
+| 2.40.0 | New standard-mode retry behavior (see above) |
+| 2.39.5 | `--tags` on `aws s3 cp`, `mv` and `sync` for uploads |
+| 2.38.0 | The faster CRT client is the default for `aws s3` transfers on every host. Test proxies, custom endpoints and bandwidth limits after you upgrade |
+| 2.36.50 | `aws configure` and `aws login` can prompt to install the Agent Toolkit; set `AWS_CLI_AGENT_TOOLKIT_HINT_DISABLED=true` to suppress it |
+| 2.36.0 | `aws update` downloads and installs the latest version. Do not run it in CI |
 
 ---
 

@@ -8,7 +8,7 @@
 
 ```powershell
 #Requires -Version 7.0
-#Requires -Modules @{ModuleName='PSReadLine'; ModuleVersion='2.0.0'}
+#Requires -Modules @{ModuleName='Microsoft.PowerShell.PSResourceGet'; ModuleVersion='1.1.0'}
 
 <#
 .SYNOPSIS
@@ -40,10 +40,10 @@ param(
     [string]$Format = 'CSV'
 )
 
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
-
+# With begin/process/end, every statement must sit inside a block.
 begin {
+    Set-StrictMode -Version Latest
+    $ErrorActionPreference = 'Stop'
     Write-Verbose "Script starting. Output: $OutputPath"
     $results = [System.Collections.Generic.List[PSCustomObject]]::new()
     if (-not (Test-Path $OutputPath)) {
@@ -67,7 +67,7 @@ end {
     if ($Format -in 'CSV','Both') {
         $csvPath = Join-Path $OutputPath 'results.csv'
         if ($PSCmdlet.ShouldProcess($csvPath, 'Write CSV')) {
-            $results | Export-Csv $csvPath -NoTypeInformation
+            $results | Export-Csv $csvPath
         }
     }
     if ($Format -in 'JSON','Both') {
@@ -96,7 +96,7 @@ Import-Csv employees.csv |
             [math]::Round(((Get-Date) - [datetime]$_.HireDate).TotalDays / 365, 1)
         }} |
     Sort-Object YearsEmployed -Descending |
-    Export-Csv engineers.csv -NoTypeInformation
+    Export-Csv engineers.csv
 
 # Process large CSV with batching
 $batch = [System.Collections.Generic.List[PSCustomObject]]::new()
@@ -116,7 +116,7 @@ $joined = $orders | ForEach-Object {
     $user = $users[$_.UserId]
     [PSCustomObject]@{
         OrderId  = $_.Id
-        UserName = $user?.Name
+        UserName = ${user}?.Name
         Total    = $_.Total
     }
 }
@@ -233,30 +233,39 @@ $accessToken = $token.access_token
 ### Pagination
 
 ```powershell
-# Link header pagination (GitHub style)
-$allItems = [System.Collections.Generic.List[object]]::new()
+# Link header pagination (GitHub style): built in. Each page arrives as one array.
 $uri = 'https://api.github.com/orgs/microsoft/repos?per_page=100'
+$allItems = Invoke-RestMethod -Uri $uri -Headers $headers -FollowRelLink -MaximumFollowRelLink 50 |
+    ForEach-Object { $_ }
 
-do {
+# Manual version, when you need status codes or rate-limit headers per page
+$allItems = [System.Collections.Generic.List[object]]::new()
+while ($uri) {
     $response = Invoke-WebRequest -Uri $uri -Headers $headers
-    $data     = $response.Content | ConvertFrom-Json
-    $allItems.AddRange($data)
-    $linkHeader = $response.Headers['Link']
-    $nextUri = if ($linkHeader -match '<([^>]+)>;\s*rel="next"') { $Matches[1] } else { $null }
-    $uri = $nextUri
-} while ($uri)
+    $response.Content | ConvertFrom-Json | ForEach-Object { $allItems.Add($_) }
+    $uri = $response.RelationLink['next']     # $null on the last page
+}
 
 # Offset pagination
 $page = 1
 $allResults = [System.Collections.Generic.List[object]]::new()
 do {
     $resp = Invoke-RestMethod -Uri "${baseUri}?page=${page}&limit=100" -Headers $headers
-    $allResults.AddRange($resp.data)
+    foreach ($item in $resp.data) { $allResults.Add($item) }   # safe for 0 or 1 items
     $page++
 } while ($resp.hasMore -or $resp.data.Count -eq 100)
 ```
 
 ### Retry Logic
+
+Prefer the built-in retry: it covers status codes 400-599 and 304, and on HTTP 429 it uses the server's `Retry-After` value (7.4+).
+
+```powershell
+Invoke-RestMethod -Uri $uri -MaximumRetryCount 4 -RetryIntervalSec 5 `
+    -ConnectionTimeoutSeconds 10 -OperationTimeoutSeconds 30
+```
+
+Write your own only to limit which status codes are retried:
 
 ```powershell
 function Invoke-RestWithRetry {
@@ -276,7 +285,7 @@ function Invoke-RestWithRetry {
             $code = $_.Exception.Response?.StatusCode.value__
             if ($attempt -ge $MaxRetries -or $code -notin @(429, 500, 502, 503, 504)) { throw }
             $delay = if ($code -eq 429) {
-                [int]($_.Exception.Response.Headers['Retry-After'] ?? ($DelaySeconds * $attempt))
+                [int]($_.Exception.Response.Headers.RetryAfter?.Delta?.TotalSeconds ?? ($DelaySeconds * $attempt))
             } else { $DelaySeconds * $attempt }
             Write-Warning "Attempt $attempt failed (HTTP $code). Retrying in ${delay}s..."
             Start-Sleep -Seconds $delay

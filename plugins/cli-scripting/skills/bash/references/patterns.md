@@ -233,7 +233,7 @@ LOCKFILE="/var/lock/${0##*/}.lock"
 exec 9>"$LOCKFILE"
 flock -n 9 || { echo "Script already running"; exit 1; }
 
-# PID file pattern
+# PID file pattern (has a race between the check and the write; prefer flock)
 PIDFILE="/var/run/myscript.pid"
 check_already_running() {
   if [[ -f "$PIDFILE" ]]; then
@@ -256,7 +256,7 @@ echo $$ > "$PIDFILE"
 ### xargs -P
 
 ```bash
-find . -name "*.jpg" | xargs -P 4 -I{} convert {} {}.png
+find . -name "*.jpg" | xargs -P 4 -I{} magick {} {}.png   # ImageMagick 7; "convert" is the old name
 find . -name "*.log" -print0 | xargs -0 -P 8 gzip
 cat urls.txt | xargs -P 5 -I{} curl -s -o /dev/null -w "%{http_code} {}\n" {}
 
@@ -277,7 +277,7 @@ done
 
 failed=0
 for pid in "${pids[@]}"; do
-  wait "$pid" || ((failed++))
+  wait "$pid" || failed=$((failed + 1))   # ((failed++)) returns 1 at 0 and trips set -e
 done
 echo "Failed: $failed"
 

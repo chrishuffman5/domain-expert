@@ -5,7 +5,7 @@
 // Purpose : Full CLI tool with parseArgs, subcommands, colors, spinner,
 //           interactive prompts, and structured output.
 // Version : 1.0.0
-// Targets : Node.js 20+
+// Targets : Node.js 22+
 // Safety  : Read-only scanning. No modifications to system configuration.
 //
 // Dependencies (optional, graceful degradation):

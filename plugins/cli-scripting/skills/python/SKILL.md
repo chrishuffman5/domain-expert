@@ -1,12 +1,22 @@
 ---
 name: python
-description: "Python 3.10-3.14 scripting and IT automation: file operations (pathlib, shutil, csv, json, yaml, toml), subprocess management, HTTP/API interaction (requests with retry/pagination), logging (basicConfig, handlers, JSON), argument parsing (argparse, click), regex, error handling patterns, system administration (psutil, platform), SSH (paramiko, fabric), email (smtplib), scheduling, and data processing (pandas). WHEN: \"Python\", \"python\", \"python script\", \"pip\", \"venv\", \"pathlib\", \"argparse\", \"requests\", \"subprocess\", \"psutil\", \"shutil\", \"csv\", \"json\", \"yaml\", \"toml\", \"paramiko\", \"fabric\", \"logging\", \"schedule\", \"click\", \"typer\", \".py\", \"python automation\". Do NOT use for Django/Flask/FastAPI web-framework questions — that's the `backend` plugin. This skill covers Python for scripting and automation, not web-service development."
+description: "Python 3.11-3.15 scripting and IT automation: file operations (pathlib, shutil, csv, json, yaml, toml), subprocess management, HTTP/API interaction (requests with retry/pagination), logging (basicConfig, handlers, JSON), argument parsing (argparse, click), regex, error handling patterns, system administration (psutil, platform), SSH (paramiko, fabric), email (smtplib), scheduling, and data processing (pandas). WHEN: \"Python\", \"python\", \"python script\", \"pip\", \"venv\", \"pathlib\", \"argparse\", \"requests\", \"subprocess\", \"psutil\", \"shutil\", \"csv\", \"json\", \"yaml\", \"toml\", \"paramiko\", \"fabric\", \"logging\", \"schedule\", \"click\", \"typer\", \".py\", \"python automation\". Do NOT use for Django/Flask/FastAPI web-framework questions — that's the `backend` plugin. This skill covers Python for scripting and automation, not web-service development."
 license: MIT
 ---
 
 # Python Scripting & Automation Expert
 
-This skill covers Python 3.10-3.14 for scripting, IT automation, and system administration. It has deep coverage of:
+This skill covers Python 3.11-3.15 for scripting, IT automation, and system administration. Status on 2026-12-25:
+
+| Version | Latest patch | Support |
+|---|---|---|
+| **3.15** (current) | 3.15.3 | Bug fixes for two years, security fixes to 2031-10 |
+| **3.14** | 3.14.11 | Bug fixes, security fixes to 2030-10 |
+| 3.13 | 3.13.18 | Security fixes only, to 2029-10 |
+| 3.12 / 3.11 | source-only releases | Security fixes only, to 2028-10 / 2027-10 |
+| 3.10 | 3.10.22 (final) | **End of life since 2026-10-01** |
+
+Target 3.13 or newer for new scripts. Never start new work on 3.10. It has deep coverage of:
 
 - File operations: pathlib (preferred over os.path), shutil (copy/move/archive), tempfile, os module
 - Data formats: csv, json, yaml (PyYAML), toml (tomllib 3.11+), XML
@@ -58,7 +68,7 @@ import shutil
 p = Path.home() / ".config" / "myapp" / "settings.json"
 text = p.read_text(encoding="utf-8")
 p.mkdir(parents=True, exist_ok=True)
-for f in Path("./data").rglob("**/*.csv"): print(f)
+for f in Path("./data").rglob("*.csv"): print(f)
 
 shutil.copytree(src, dst, dirs_exist_ok=True)
 shutil.make_archive("backup", "zip", root_dir="./data")
@@ -107,33 +117,36 @@ args = parser.parse_args()
 **2. Using `subprocess.run()` with `shell=True`**
 Command injection risk. Pass a list: `subprocess.run(["git", "status"])`, not a string.
 
-**3. Not specifying `encoding="utf-8"` for file operations**
-Default encoding varies by platform. Always explicit: `open(f, encoding="utf-8")`.
+**3. Relying on `fork` for worker processes**
+On Linux, 3.14 changed the default `multiprocessing`/`ProcessPoolExecutor` start method from `fork` to `forkserver`. Guard the entry point with `if __name__ == "__main__":` and pass state explicitly instead of through inherited globals.
 
-**4. Bare `except:` clauses**
+**4. Not specifying `encoding="utf-8"` for file operations**
+Before 3.15 the default encoding depends on the platform locale (Windows especially). 3.15 defaults to UTF-8. Always be explicit while any older version can run the script: `open(f, encoding="utf-8")`.
+
+**5. Bare `except:` clauses**
 Never use `except:` or `except Exception:` without logging the error. Catch specific exceptions.
 
-**5. Using `print()` instead of `logging`**
+**6. Using `print()` instead of `logging`**
 `print()` goes to stdout and cannot be configured. Use `logging` for operational output.
 
-**6. Not using `timeout` with `requests`**
+**7. Not using `timeout` with `requests`**
 Without timeout, HTTP calls can hang indefinitely. Always set `timeout=10` or similar.
 
-**7. Mutable default arguments**
+**8. Mutable default arguments**
 `def f(items=[])` shares the list across calls. Use `def f(items=None): items = items or []`.
 
-**8. Not closing resources**
+**9. Not closing resources**
 Always use `with` statements for files, HTTP sessions, database connections.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Python; anything else needs owner vetting.
 - Vendor: Python Software Foundation; library vendor PyCA (`cryptography`)
-- Domains: `docs.python.org`, `www.python.org`, `github.com/python`, `cryptography.io`
-- Key pages: https://docs.python.org/3.15/library/ssl.html, https://www.python.org/downloads/release/python-3148/, https://cryptography.io/en/latest/hazmat/primitives/asymmetric/mlkem/
+- Domains: `docs.python.org`, `www.python.org`, `devguide.python.org`, `peps.python.org`, `github.com/python`, `cryptography.io`
+- Key pages: https://docs.python.org/3.15/library/ssl.html, https://www.python.org/downloads/, https://docs.python.org/3.15/whatsnew/3.15.html, https://devguide.python.org/versions/, https://cryptography.io/en/latest/hazmat/primitives/asymmetric/mlkem/
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Python's `ssl` (and `requests`, `httpx`, boto3) gets hybrid `X25519MLKEM768` by default when linked against OpenSSL 3.5+ (python.org 3.14.6+ installers bundle 3.5.7, 3.14.8 bundles 3.5.9; Linux depends on system OpenSSL and crypto policy); Python 3.15 adds `SSLContext.set_groups()`; `cryptography` 48+ provides ML-KEM and ML-DSA on OpenSSL 3.5.
+As of 2026-12, Python's `ssl` (and `requests`, `httpx`, boto3) gets hybrid `X25519MLKEM768` by default when linked against OpenSSL 3.5+ (python.org installers have bundled 3.5.x since 3.14.6, and the 3.14.11 and 3.15.3 Windows builds use 3.5.10; Linux depends on system OpenSSL and crypto policy); Python 3.15 adds `SSLContext.set_groups()`; `cryptography` 48+ provides ML-KEM and ML-DSA on OpenSSL 3.5.
 
 - Always check `ssl.OPENSSL_VERSION` (>= 3.5) in the interpreter that actually runs the script.
 - Never call `set_ecdh_curve()` with a classical curve in new code; it pins one group and removes the hybrid.
@@ -145,9 +158,11 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 3.10 | `references/versions/3.10.md` | match/case structural pattern matching, type union `X \| Y`, parenthesized context managers |
+| 3.15 | `references/versions/3.15.md` | `lazy` imports, UTF-8 default, `frozendict`, unpacking in comprehensions, removals to check before upgrading |
+| 3.14 | `references/versions/3.14.md` | Template strings `t"..."`, deferred annotations, `forkserver` default, `compression.zstd`, subinterpreters |
+| 3.13 | `references/versions/3.13.md` | Removed standard-library modules (`cgi`, `telnetlib`, `crypt`, `pipes`), stricter TLS verification |
 | 3.12 | `references/versions/3.12.md` | Type parameter syntax `[T]`, `type` keyword, f-string improvements (nested quotes, backslashes) |
-| 3.14 | `references/versions/3.14.md` | Template strings `t"..."`, deferred annotation evaluation |
+| 3.10 (end of life) | `references/versions/3.10.md` | match/case, type union `X \| Y`, parenthesized context managers; what blocks an upgrade |
 
 ## Reference Files
 

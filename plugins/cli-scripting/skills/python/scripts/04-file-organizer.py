@@ -6,7 +6,7 @@ Python - File Organizer
 Purpose : Organize files by type, date, year, or size into subdirectories.
           Supports dry-run mode and undo via JSON log.
 Version : 1.0.0
-Targets : Python 3.10+
+Targets : Python 3.11+
 Safety  : Dry-run by default when --dry-run flag is used.
 
 Usage:

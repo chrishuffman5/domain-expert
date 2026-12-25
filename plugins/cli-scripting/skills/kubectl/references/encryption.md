@@ -17,13 +17,13 @@
 
 ## Post-quantum status
 
-- Go 1.24+ enables hybrid `X25519MLKEM768` by default in `crypto/tls` (needs the module's `go.mod` `go` line >= 1.24). Kubernetes 1.33 is built with Go 1.24 (`go.mod` `go 1.24.0`).
+- Go 1.24+ enables hybrid `X25519MLKEM768` by default in `crypto/tls` (needs the module's `go.mod` `go` line >= 1.24). Kubernetes 1.33 was the first release built with Go 1.24 (`go.mod` `go 1.24.0`); 1.38.0 is built with Go 1.27 and patched 1.35 to 1.37 releases with Go 1.26.
 - Both ends must be Go 1.24+ builds (kubectl and API server, plus any load balancer or proxy that terminates TLS); otherwise the handshake falls back to classical X25519.
 - Client certificates and service-account tokens stay classical (RSA/ECDSA).
 
 ## Actions
 
-1. Use kubectl and clusters at 1.33+; check `goVersion` for client and server in `kubectl version -o json`.
+1. Use kubectl and clusters on a supported release (1.35 to 1.38 in December 2026); all of them are built with Go 1.24 or later; check `goVersion` for client and server in `kubectl version -o json`.
 2. Replace embedded client keys and static tokens with exec plugins / OIDC / short-lived tokens.
 3. `chmod 600` kubeconfig files, never commit them, and never accept kubeconfigs from untrusted sources.
 4. Remove `insecure-skip-tls-verify` from every context.

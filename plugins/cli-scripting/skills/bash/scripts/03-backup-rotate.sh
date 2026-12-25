@@ -5,7 +5,7 @@
 # Purpose : Create compressed backups of a directory with date-stamped names.
 #           Automatically rotates old backups based on retention policy.
 # Version : 1.0.0
-# Targets : Bash 4.0+, Linux/macOS
+# Targets : Bash 4.0+, Linux (verbose listing uses GNU find)
 # Safety  : Only deletes old backups matching the naming pattern.
 #
 # Usage:
@@ -23,9 +23,9 @@ VERBOSE=false
 # ── Colors ───────────────────────────────────────────────────────────────────
 if [[ -t 1 ]]; then
   RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
-  CYAN='\033[0;36m'; RESET='\033[0m'
+  RESET='\033[0m'
 else
-  RED=''; GREEN=''; YELLOW=''; CYAN=''; RESET=''
+  RED=''; GREEN=''; YELLOW=''; RESET=''
 fi
 
 log()   { printf "${GREEN}[INFO]${RESET}  %s\n" "$*"; }
@@ -124,6 +124,8 @@ done < <(find "$BACKUP_DIR" -maxdepth 1 -name "$PATTERN" -mtime +"$RETENTION_DAY
 
 if [[ $OLD_COUNT -eq 0 ]]; then
   log "No old backups to remove."
+elif $DRY_RUN; then
+  log "[DRY RUN] Would remove $OLD_COUNT old backup(s)."
 else
   log "Removed $OLD_COUNT old backup(s)."
 fi

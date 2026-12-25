@@ -47,7 +47,7 @@ Get-ChildItem C:\Logs -Filter '*.log' -Recurse |
     Where-Object { $_.LastWriteTime -gt (Get-Date).AddDays(-7) } |
     Select-Object FullName, Length, LastWriteTime |
     Sort-Object LastWriteTime -Descending |
-    Export-Csv recent-logs.csv -NoTypeInformation
+    Export-Csv recent-logs.csv
 
 # Tee-Object — split pipeline to file/variable AND continue
 Get-Process | Tee-Object -Variable procs | Where-Object CPU -gt 50
@@ -210,8 +210,8 @@ $true -xor $false                # $true
 $status = ($age -ge 18) ? 'Adult' : 'Minor'       # Ternary
 $setting = $envVar ?? 'fallback-value'              # Null-coalescing
 $cache ??= @{}                                      # Null-coalescing assignment
-$city = $user?.Address?.City                        # Null-conditional
-$arr?[0]                                            # Safe index
+$city = ${user}?.Address?.City                      # Null-conditional; braces required
+${arr}?[0]                                          # Safe index; braces required
 git pull && git push                                # Pipeline chain
 Test-Path file.txt || Write-Error "Missing!"
 ```
@@ -229,10 +229,10 @@ elseif ($score -ge 70) { 'C' }
 else { 'F' }
 
 # switch — multiple matches execute unless break
-switch ($env:OS) {
-    'Windows_NT' { 'Running on Windows' }
-    'Linux'      { 'Running on Linux' }
-    default      { "Unknown: $env:OS" }
+switch ($PSVersionTable.Platform) {
+    'Win32NT' { 'Running on Windows' }
+    'Unix'    { 'Running on Linux or macOS' }   # then test $IsLinux / $IsMacOS
+    default   { "Unknown: $_" }
 }
 
 # switch -Wildcard
@@ -275,8 +275,8 @@ do {
 } while (-not $result -and $attempts -lt 3)
 
 do {
-    $input = Read-Host 'Enter value'
-} until ($input -match '^\d+$')
+    $value = Read-Host 'Enter value'      # never name it $input: automatic variable
+} until ($value -match '^\d+$')
 
 # break / continue
 foreach ($file in $files) {
@@ -390,7 +390,7 @@ function Process-Item {
     Write-Verbose  "Processing: $Name"
     Write-Debug    "Debug detail for: $Name"
     Write-Warning  "This may cause issues: $Name"
-    Write-Output [PSCustomObject]@{ Item = $Name; Status = 'Done' }
+    [PSCustomObject]@{ Item = $Name; Status = 'Done' }   # emit the object; no Write-Output needed
 }
 
 # -WhatIf and -Confirm
@@ -472,6 +472,11 @@ git status
 if (-not $?) { Write-Error "git status failed" }
 git push
 if ($LASTEXITCODE -ne 0) { Write-Error "git push failed with code $LASTEXITCODE" }
+
+# 7.4+: let non-zero native exit codes follow $ErrorActionPreference (default: $false)
+$PSNativeCommandUseErrorActionPreference = $true
+$ErrorActionPreference = 'Stop'
+try { git push } catch { "native command failed: $_" }
 ```
 
 ---
@@ -591,11 +596,12 @@ $params = @{
 Get-ChildItem @params
 
 # Array splatting
-$args = @('C:\source', 'C:\dest')
-Copy-Item @args
+$paths = @('C:\source', 'C:\dest')     # avoid $args: automatic variable
+Copy-Item @paths
 
 # Generic Dictionary
 $dict = [System.Collections.Generic.Dictionary[string,int]]::new()
 $dict.Add('alpha', 1)
-$dict.TryGetValue('alpha', [ref]$out)
+$out = 0
+$dict.TryGetValue('alpha', [ref]$out)   # $true; $out = 1
 ```

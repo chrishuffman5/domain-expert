@@ -61,6 +61,7 @@ kubectl get pods -o wide                               # extra columns
 kubectl get deployment my-app -o yaml                  # full YAML
 kubectl get pods -o json                               # full JSON
 kubectl get pods -o name                               # kind/name format
+kubectl get pods -o kyaml                              # stricter YAML, less ambiguous (1.34+)
 ```
 
 ### JSONPath
@@ -128,6 +129,23 @@ kubectl get pods -l 'app!=redis'
 kubectl get pods --show-labels
 ```
 
+### User Preferences (kuberc)
+
+`~/.kube/kuberc` holds default flags and aliases, separate from credentials. It is stable in 1.38 with `kubectl.config.k8s.io/v1`; older formats are deprecated.
+
+```yaml
+apiVersion: kubectl.config.k8s.io/v1
+kind: Preference
+aliases:
+- name: getn
+  command: get
+  options:
+  - name: output
+    default: json
+```
+
+Scripts must not depend on a user's preferences. Set `KUBERC=off` in CI and automation.
+
 ---
 
 ## Core Verbs
@@ -147,6 +165,10 @@ kubectl get pods --show-labels
 | `cp` | Copy files to/from container |
 | `top` | CPU/memory usage |
 | `explain` | Show field documentation |
+| `events` | List events, with `--for` and `--types` filters |
+| `wait` | Block until a condition is met |
+| `debug` | Ephemeral containers, pod copies, node shells |
+| `kuberc` | View and set user preferences |
 | `auth can-i` | Check RBAC permissions |
 | `diff` | Diff local vs live manifest |
 | `rollout` | Manage rollouts |

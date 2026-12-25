@@ -1,12 +1,25 @@
 ---
 name: nodejs
-description: "Node.js as a scripting, CLI, automation, and file-processing tool across versions 20, 22, 24, and 26: file system operations, child_process/spawn, HTTP fetch with retry/pagination, JSON/CSV/YAML data processing, stream pipelines, argument parsing (parseArgs/commander/yargs), building CLI tools, output formatting (chalk/ora/cli-table3), shell integration (zx/execa), npm/npx workflow, and async concurrency patterns. WHEN: \"Node.js\", \"node\", \"npm\", \"npx\", \"nvm\", \"mjs\", \"cjs\", \"node:fs\", \"node:os\", \"child_process\", \"parseArgs\", \"commander\", \"yargs\", \"zx\", \"execa\", \"CLI tool\", \"node script\", \"node automation\", \"node --test\", \"node:sqlite\". Do NOT use for Express/Fastify/NestJS web servers or REST API framework questions — that's the `backend` plugin. This skill covers Node.js as a scripting/CLI/automation tool, not web-service development."
+description: "Node.js as a scripting, CLI, automation, and file-processing tool across versions 22, 24, and 26: file system operations, child_process/spawn, HTTP fetch with retry/pagination, JSON/CSV/YAML data processing, stream pipelines, argument parsing (parseArgs/commander/yargs), building CLI tools, output formatting (chalk/ora/cli-table3), shell integration (zx/execa), npm/npx workflow, and async concurrency patterns. WHEN: \"Node.js\", \"node\", \"npm\", \"npx\", \"nvm\", \"mjs\", \"cjs\", \"node:fs\", \"node:os\", \"child_process\", \"parseArgs\", \"commander\", \"yargs\", \"zx\", \"execa\", \"CLI tool\", \"node script\", \"node automation\", \"node --test\", \"node:sqlite\". Do NOT use for Express/Fastify/NestJS web servers or REST API framework questions — that's the `backend` plugin. This skill covers Node.js as a scripting/CLI/automation tool, not web-service development."
 license: MIT
 ---
 
 # Node.js CLI & Scripting Expert
 
-This skill covers Node.js for scripting, CLI tools, automation, and file processing across all supported LTS and current versions (20, 22, 24, 26). It has deep coverage of:
+This skill covers Node.js for scripting, CLI tools, automation, and file processing across the supported release lines (22, 24, 26; Node 20 only for migration).
+
+Support status as of 2026-12-25 (check https://nodejs.org/en/about/previous-releases before quoting it later):
+
+| Line | Latest | Status | End of life |
+|---|---|---|---|
+| 26 "Lithium" | 26.15.1 | **Active LTS** since 2026-10-28 (default for new work) | 2029-04-30 |
+| 24 "Krypton" | 24.24.0 | Maintenance LTS since 2026-10-20 | 2028-04-30 |
+| 22 "Jod" | 22.24.0 | Maintenance LTS | 2027-04-30 |
+| 20 "Iron" | 20.20.2 | **End of life** since 2026-04-30, no security fixes | 2026-04-30 |
+
+Node 27 is in alpha; its first Current release is planned for 2027-04-22. From 27 on there is one major release a year, and every one becomes LTS. 26.15.0 and 24.24.0 (December 2026) are security releases with high-severity fixes, so patch older builds of those lines.
+
+This skill has deep coverage of:
 
 - File system operations (node:fs/promises, streams, glob, watch)
 - Process management (child_process, spawn, exec, fork, signals)
@@ -30,14 +43,15 @@ This skill covers Node.js for scripting, CLI tools, automation, and file process
    - **Shell scripting** -- Load `references/cli-tools.md` (zx, execa, shelljs)
    - **Version features** -- Check the Version-specific guidance table below
 
-2. **Identify version** -- Determine which Node.js version the user targets. If unclear, default to Node 20 (widest LTS compatibility). Version matters for:
+2. **Identify version** -- Determine which Node.js version the user targets. If unclear, write for Node 24 and later, and recommend installing 26. Never target Node 20 in new work. Version matters for:
    - `Temporal` global date/time API (default-on 26+)
    - `Map`/`WeakMap.getOrInsert()`, `Iterator.concat()` (26+)
-   - `node:sqlite` (stable 24+)
-   - `require()` ESM (experimental 22, stable 24+)
+   - `node:sqlite` (no flag since 22.13; release candidate, not yet stable, on 24.15+ and 26)
+   - `require()` of ES modules (no flag since 22.12; marked stable in 24.15+)
+   - Running `.ts` files directly (type stripping: on by default since 22.18, stable in 24.12+)
    - Built-in WebSocket (22+)
-   - Built-in glob (22+)
-   - Permission model (experimental 20+)
+   - Built-in glob (22+, stable since 22.17)
+   - Permission model (`--permission`, stable since 22.13; `--allow-net` only in 25+)
 
 3. **Load context** -- Read the relevant reference file for detailed patterns.
 
@@ -100,7 +114,7 @@ process.env.NODE_ENV ?? '(unset)';
 process.exit(1);
 
 // ESM __dirname equivalent
-const __dirname = import.meta.dirname; // Node 21.2+
+const __dirname = import.meta.dirname; // every supported version
 
 // Signal handling
 process.on('SIGINT', () => { cleanup(); process.exit(0); });
@@ -139,12 +153,11 @@ await fetch('https://api.example.com/items', {
   body: JSON.stringify({ name: 'item' }),
 });
 
-// Timeout with AbortController
-const ac = new AbortController();
-const timer = setTimeout(() => ac.abort(), 5000);
-const res2 = await fetch(url, { signal: ac.signal });
-clearTimeout(timer);
+// Timeout (throws a TimeoutError)
+const res2 = await fetch(url, { signal: AbortSignal.timeout(5000) });
 ```
+
+`fetch` ignores `HTTP_PROXY`/`HTTPS_PROXY` unless you start Node with `NODE_USE_ENV_PROXY=1` (22.21+ or 24+, still in active development).
 
 ### Argument Parsing (built-in)
 
@@ -220,26 +233,35 @@ Without it, `.js` files default to CommonJS. Set `"type": "module"` or use `.mjs
 Always call `process.exit(1)` on failure. Scripts used in pipelines or CI depend on non-zero exit codes for error detection.
 
 **7. Hardcoding `__dirname` in ESM**
-ESM does not have `__dirname`. Use `import.meta.dirname` (Node 21.2+) or `path.dirname(fileURLToPath(import.meta.url))`.
+ESM does not have `__dirname`. Use `import.meta.dirname` and `import.meta.filename`; the older `path.dirname(fileURLToPath(import.meta.url))` is no longer needed.
 
 **8. Not using `--watch` for development**
-Node 20+ has built-in `--watch` mode. Use `node --watch script.mjs` instead of installing nodemon.
+Node has a built-in, stable `--watch` mode. Use `node --watch script.mjs` instead of installing nodemon.
 
 **9. Using `JSON.parse` without try/catch**
 Always wrap in try/catch or use a safe parse helper. Malformed input will throw and crash the process.
 
 **10. Installing packages when built-ins suffice**
-Node 20+ has `fetch`, `parseArgs`, `test runner`, `--watch`. Node 22+ has `glob`, `WebSocket`. Node 24+ has `sqlite`. Node 26+ has `Temporal` (replaces date libs like Luxon/Day.js for most needs). Check built-in availability before adding dependencies.
+Node 22+ has `fetch`, `parseArgs`, a test runner, `--watch`, `--env-file`, `util.styleText`, `glob`, `WebSocket` and `node:sqlite` (still a release candidate on 24 and 26). Node 26+ has `Temporal` (replaces date libs like Luxon/Day.js for most needs). Check built-in availability before adding dependencies.
+
+**11. Assuming type stripping is TypeScript support**
+`node script.ts` removes types and never checks them. Enums, parameter properties and other syntax that needs code generation fail. Run `tsc --noEmit` in CI for type checks.
+
+**12. Trusting the permission model as a sandbox**
+`--permission` stops trusted code from touching unintended resources. The Node.js documentation says it does not protect against malicious code. Run untrusted code in a container or VM.
+
+**13. Letting dependency install scripts run unreviewed**
+npm 12 blocks dependency lifecycle scripts until you approve them in `allowScripts`. npm 11, bundled with Node 24 and 26, does not block them, so use `npm ci --ignore-scripts` in CI where the packages allow it.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Node.js; anything else needs owner vetting.
-- Vendor: OpenJS Foundation / Node.js project; embedded runtime vendor OpenSSL
-- Domains: `nodejs.org`, `r2.nodejs.org`, `openssl-library.org`
-- Key pages: https://nodejs.org/en/blog/release/v22.20.0, https://nodejs.org/en/about/previous-releases, https://nodejs.org/api/tls.html, https://nodejs.org/api/webcrypto.md
+- Vendor: OpenJS Foundation / Node.js project; npm (GitHub); embedded runtime vendor OpenSSL
+- Domains: `nodejs.org`, `r2.nodejs.org`, `docs.npmjs.com`, `openssl-library.org`
+- Key pages: https://nodejs.org/en/blog/release/v22.20.0, https://nodejs.org/en/about/previous-releases, https://nodejs.org/api/tls.html, https://nodejs.org/api/webcrypto.md, https://nodejs.org/api/sqlite.html, https://nodejs.org/api/permissions.html, https://nodejs.org/api/typescript.html, https://docs.npmjs.com/cli/
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Node.js v22.20+ (LTS) and v24.9.0+ bundle OpenSSL 3.5, so `tls`/`https`/`fetch` offer and prefer hybrid `X25519MLKEM768` by default; Node 24.7.0 added ML-KEM (`crypto.encapsulate`/`decapsulate`) and ML-DSA in `node:crypto` and WebCrypto. Node 20 (OpenSSL 3.0) has no PQ TLS.
+As of 2026-12, Node.js v22.20+, v24.9.0+ and every v26 bundle OpenSSL 3.5, so `tls`/`https`/`fetch` offer and prefer hybrid `X25519MLKEM768` by default; Node 24.7.0 added ML-KEM (`crypto.encapsulate`/`decapsulate`) and ML-DSA in `node:crypto` and WebCrypto. Node 20 (OpenSSL 3.0, end of life) has no PQ TLS.
 
 - Always check `process.versions.openssl` (>= 3.5) in CI and container images; distro builds with shared OpenSSL inherit the system version.
 - Never hard-code `ecdhCurve: 'X25519:P-256'`; leave it `'auto'` or list `X25519MLKEM768` first.
@@ -251,10 +273,10 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 20 LTS | `references/versions/20.md` | Stable test runner, stable fetch, permission model (experimental), SEA, watch mode |
-| 22 LTS | `references/versions/22.md` | require() ESM (experimental), built-in WebSocket, built-in glob, snapshot testing |
-| 24 LTS | `references/versions/24.md` | node:sqlite stable, require() ESM stable, URLPattern, npm 11 |
-| 26 Current | `references/versions/26.md` | Temporal API default-on, V8 14.6 (Map/WeakMap.getOrInsert, Iterator.concat), Undici 8, legacy _stream_*/writeHeader removed |
+| 26 Active LTS | `references/versions/26.md` | Temporal default-on, V8 14.6 (Map/WeakMap.getOrInsert, Iterator.concat), Undici 8, sqlite `Database` rename, `--build-sea`, removals |
+| 24 Maintenance LTS | `references/versions/24.md` | node:sqlite (release candidate), require() ESM and type stripping stable, URLPattern, proxy support, npm 11 |
+| 22 Maintenance LTS | `references/versions/22.md` | require() ESM, built-in WebSocket and glob, `--permission`, snapshot testing |
+| 20 End of life | `references/versions/20.md` | What is missing on 20, and how to migrate off it |
 
 ## Reference Files
 

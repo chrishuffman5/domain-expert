@@ -16,15 +16,20 @@ Import-Module ./MyModule.psm1           # import by path
 Import-Module PSReadLine -Force         # reload
 Remove-Module PSReadLine                # unload
 
-# PSGallery / PSGet
-Find-Module -Name 'Pester'
-Find-Module -Tag 'Azure'
+# PSGallery with PSResourceGet (ships in 7.4+; prefer it for new scripts)
+Find-PSResource -Name 'Pester'
+Find-PSResource -Tag 'Azure'
+Install-PSResource Pester -Scope CurrentUser
+Install-PSResource Az -Scope AllUsers -TrustRepository
+Install-PSResource PSScriptAnalyzer -Prerelease
+Install-PSResource Pester -Version '[5.0,6.0)'        # NuGet version range
+Update-PSResource Pester
+Uninstall-PSResource Pester -Version '*'
+Get-InstalledPSResource
+Set-PSResourceRepository -Name PSGallery -Trusted
+
+# PowerShellGet 2.2.5+ still ships side by side; 5.1 has only this family by default
 Install-Module Pester -Scope CurrentUser
-Install-Module Az -Scope AllUsers -Force
-Install-Module PSScriptAnalyzer -AllowPrerelease
-Update-Module Pester
-Uninstall-Module Pester -AllVersions
-Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
 
 # Module path
 $env:PSModulePath -split [System.IO.Path]::PathSeparator
@@ -54,7 +59,8 @@ New-ModuleManifest -Path MyModule.psd1 `
 # Microsoft.PowerShell.Utility    — data manipulation, formatting, type conversion
 # Microsoft.PowerShell.Core       — core pipeline, session, job management
 # PSReadLine                      — enhanced command-line editing
-# ThreadJob / Microsoft.PowerShell.ThreadJob (7.6) — lightweight jobs
+# Microsoft.PowerShell.ThreadJob  — lightweight jobs (named ThreadJob before 7.6)
+# Microsoft.PowerShell.PSResourceGet — package management for PSGallery and other feeds
 # CimCmdlets                      — CIM/WMI access
 # Microsoft.PowerShell.Archive    — Compress-Archive / Expand-Archive
 ```
@@ -112,8 +118,8 @@ Get-Content api-response.json | ConvertFrom-Json | Select-Object -ExpandProperty
 Import-Csv data.csv
 Import-Csv data.csv -Delimiter ';'
 Import-Csv data.csv | Where-Object { $_.Status -eq 'Active' }
-Export-Csv output.csv -NoTypeInformation
-Export-Csv output.csv -Append -NoTypeInformation
+$rows | Export-Csv output.csv                    # 5.1 also needs -NoTypeInformation
+$rows | Export-Csv output.csv -Append
 
 # XML
 [xml]$doc = Get-Content config.xml
@@ -142,12 +148,17 @@ Wait-Process -Name 'notepad' -Timeout 30
 ### Networking
 
 ```powershell
-# Test-NetConnection — ping + port test
+# Test-Connection — ping and port test on every platform
+Test-Connection google.com -Count 2
+Test-Connection db01 -TcpPort 5432 -TimeoutSeconds 3        # $true / $false
+[System.Net.Dns]::GetHostAddresses('example.com')           # cross-platform DNS lookup
+
+# Test-NetConnection — Windows only (NetTCPIP module)
 Test-NetConnection google.com
 Test-NetConnection -ComputerName db01 -Port 5432
 Test-NetConnection -ComputerName api.example.com -Port 443 -InformationLevel Detailed
 
-# Resolve-DnsName
+# Resolve-DnsName — Windows only (DnsClient module)
 Resolve-DnsName google.com
 Resolve-DnsName google.com -Type MX
 
@@ -217,7 +228,7 @@ Invoke-Command -Session $sshSession -ScriptBlock { Get-Process | Measure-Object 
 Remove-PSSession $sshSession
 
 # SSH with key file
-Enter-PSSession -HostName linuxserver -UserName admin -KeyFilePath ~/.ssh/id_rsa
+Enter-PSSession -HostName linuxserver -UserName admin -KeyFilePath ~/.ssh/id_ed25519
 ```
 
 ### Implicit Remoting

@@ -6,7 +6,7 @@ Python - Cross-Platform System Report
 Purpose : Collect OS, CPU, memory, disk, and network information.
           Outputs structured text or JSON report.
 Version : 1.0.0
-Targets : Python 3.10+
+Targets : Python 3.11+
 Requires: psutil (optional -- graceful fallback if not installed)
 Safety  : Read-only. No system modifications.
 
