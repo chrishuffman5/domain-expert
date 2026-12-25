@@ -237,7 +237,7 @@ Read the matching reference when the question involves features introduced in a 
 ## Official Vendor Sources
 Cite and fetch only these domains for ASP.NET Core; anything else needs owner vetting.
 - Vendor: Microsoft (.NET / ASP.NET Core)
-- Domains: `learn.microsoft.com`, `devblogs.microsoft.com`, `support.microsoft.com`, `github.com/dotnet`
+- Domains: `learn.microsoft.com`, `devblogs.microsoft.com`, `support.microsoft.com`, `github.com/dotnet`, `msrc.microsoft.com`, `www.microsoft.com/en-us/security/blog`
 - Key pages: https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings, https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/kestrel/endpoints, https://devblogs.microsoft.com/dotnet/post-quantum-cryptography-in-dotnet/, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
 
 ## Post-Quantum Cryptography (PQC)
