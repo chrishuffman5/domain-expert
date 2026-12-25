@@ -227,7 +227,7 @@ Third-party drivers are the leading cause of BSODs. Keep storage controller, NIC
 **10. Leaving IIS or ASP.NET servers on pre-December 2026 updates**
 CVE-2026-142748 (.NET Framework, actively exploited) and CVE-2026-105519 (IIS) need two separate updates and a full reboot. Replace ASP.NET machine keys if compromise is suspected. Read the IIS section of `references/best-practices.md` before advising on any IIS server.
 
-**10. Not testing patch rollbacks**
+**11. Not testing patch rollbacks**
 Always test cumulative updates in a pilot ring before production deployment. Maintain a documented rollback procedure using `wusa /uninstall /kb:XXXXXXX` or DISM.
 
 ## Official Vendor Sources
