@@ -16,6 +16,8 @@ This skill covers AWS Secrets Manager and AWS Key Management Service (KMS). It h
 - **Kubernetes:** AWS Secrets Store CSI Driver provider 2.1.1.
 - **Recent features:** managed external secrets (managed rotation for supported third-party partners' credentials) and cross-account replica secrets.
 
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/secrets-manager/pricing/
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -281,6 +283,8 @@ Use tags for attribute-based access control:
 
 **Customer managed keys (CMK)**: You create and control. Full key policy control, rotation control, grants. $1/month/key + $0.03/10,000 requests.
 
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/kms/pricing/
+
 **AWS owned keys**: Used internally by AWS services; you cannot see or control them.
 
 ### Key Policies
@@ -434,6 +438,8 @@ Secrets Manager replication does not require multi-Region keys, because each rep
 | Resource policies | Yes | No |
 | Use when | Database creds, API keys needing rotation | Config values, feature flags, ARNs |
 | Encryption | KMS (mandatory) | KMS (SecureString), plaintext option |
+
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/secrets-manager/pricing/
 
 For pure configuration that does not require rotation, SSM Parameter Store is more cost-effective. For credentials and secrets requiring lifecycle management, Secrets Manager is appropriate.
 

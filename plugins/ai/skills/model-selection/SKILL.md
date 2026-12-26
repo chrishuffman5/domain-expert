@@ -6,6 +6,8 @@ license: MIT
 
 # Model Selection (cross-vendor)
 
+Prices checked (this file, unless noted) 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing; 2026-12-25: https://developers.openai.com/api/docs/pricing; 2026-12-26: https://aistudio.google.com/docs/pricing
+
 Choosing a capability tier within a user-constrained platform or existing Anthropic/OpenAI/Google stack, including how hosting availability constrains the choice and when catalog facts expire. For source-traced comparisons across model families/providers and canonical model identity lookup, route to `ai-models-specialist` when installed.
 
 ## Freshness contract — read first

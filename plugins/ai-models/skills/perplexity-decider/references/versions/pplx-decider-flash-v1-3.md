@@ -12,6 +12,8 @@ Typed probability answers over a supplied state (text, JSON or images). Question
 
 Docs list the 4B Flash model at $0.01 per 1M input tokens, output tokens free, no per-request fee. Context window: 256K tokens (docs: both latest models); input tokens must stay under 256K for the state, its images and each question, otherwise requests are split into groups and the state is billed again per group. Request body 32 MiB; more than 8 images per request accepted (number not stated). Rate limits: 10 requests per second per organization and 4M tokens per minute. Optional `mode: "web_grounding"` runs a Perplexity Fast Search per question at $0.001 per search (billed even when empty, not when failed; up to 5 results kept per search, 10 unique URLs per request, 3-second shared budget), and a single page URL as `state` is fetched at $0.0005 per successful fetch (up to 40,000 characters). A changelog correction says `max_staleness` is accepted but currently ignored.
 
+Prices checked 2026-12-26: https://docs.perplexity.ai/docs/getting-started/pricing
+
 > Source: https://docs.perplexity.ai/docs/decisions/decisions ; https://docs.perplexity.ai/docs/getting-started/pricing ; https://docs.perplexity.ai/docs/resources/changelog (inspected 2026-12-14)
 
 Not supported in the Batch API. The predecessor `pplx-decider-flash-v1.2` is deprecated and sunsets 2026-12-28. Checked 2026-12-25.

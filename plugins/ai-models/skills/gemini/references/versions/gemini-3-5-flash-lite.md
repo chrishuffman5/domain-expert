@@ -1,5 +1,7 @@
 # Gemini 3.5 Flash-Lite
 
+Prices checked (this file, unless noted) 2026-12-26: https://aistudio.google.com/docs/pricing
+
 Canonical model ID: `gemini-3.5-flash-lite`
 
 ## Identity and status

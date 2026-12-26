@@ -34,6 +34,8 @@ This skill covers MiniMax M-series model-level capabilities, lifecycle, terms an
 
 MiniMax-M4 (released 2026-12-03, 2.74T total / 66B active, 1M context) is the current flagship. The model overview lists M4, M4-Highspeed, M3.1-Flash (released 2026-10-19) as current and M3 (released 2026-06-01) as Legacy. Pay-as-you-go per 1M tokens: M4 $0.80 in / $3.10 out / $0.05 cache read; M4-Highspeed $1.60 / $6.20 / $0.10; M3.1-Flash $0.15 / $0.60 / $0.015; M3 (legacy, 50% off) $0.30 / $1.20 / $0.06 up to 512k input. Always default to M4 for quality and M3.1-Flash for cost. M4 thinking is always on (effort low to max, default max); sending thinking disabled or effort none returns 400. Highspeed is a serving variant, not a separate identity. Keep this identity separate from MiniMax speech, music, image or video products.
 
+Prices checked 2026-12-26: https://platform.minimax.io/docs/guides/pricing-paygo
+
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
 > Source: https://platform.minimax.io/docs/guides/models-intro

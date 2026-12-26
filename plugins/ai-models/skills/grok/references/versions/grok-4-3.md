@@ -11,6 +11,8 @@ Status: active, listed in the xAI text-model catalog as of 2026-12-14; the model
 - Batch API supported at 20% below standard rates.
 - Rate limits: 37 requests per second and 10,000,000 tokens per minute. Regions: us-east-1, eu-west-1, us-west-2.
 
+Prices checked 2026-12-25: https://docs.x.ai/developers/pricing
+
 > Source: https://docs.x.ai/developers/models/grok-4.3 ; https://docs.x.ai/developers/models (inspected 2026-12-14)
 
 ## Availability, identity and licensing

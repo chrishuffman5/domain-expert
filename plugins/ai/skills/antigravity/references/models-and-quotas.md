@@ -26,6 +26,8 @@ Load this to pick a model ID for `--model`, set effort, configure Orchestrator, 
 - With ADC, models older than Gemini 3 Flash are unsupported.
 - Claude in Gemini Enterprise is billed per token and needs admin opt-in; first-party Gemini draws from pooled seat credits ($10/month Standard, $15/month Plus). A "hybrid execution" note says lightweight Gemini models still run in the background for summaries and context management, consuming first-party tokens.
 
+Prices checked 2026-12-25 (last read): https://antigravity.google/docs/enterprise
+
 ## Which model is the default
 > Source: https://antigravity.google/docs/models
 

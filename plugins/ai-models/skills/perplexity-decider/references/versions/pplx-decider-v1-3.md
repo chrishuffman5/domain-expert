@@ -12,6 +12,8 @@ Typed probability answers over a supplied state (text, JSON or images). Question
 
 Docs list the 27B model at $0.02 per 1M input tokens, output tokens free, no per-request fee. Context window: 256K tokens (docs: both latest models); input tokens must stay under 256K for the state, its images and each question, otherwise requests are split into groups and the state is billed again per group. Request body 32 MiB; up to 8 images per request. Rate limits: 10 requests per second per organization and 15M tokens per minute. Optional `mode: "web_grounding"` runs a Perplexity Fast Search per question at $0.001 per search (billed even when empty, not when failed; up to 5 results kept per search, 10 unique URLs per request, 3-second shared budget), and a single page URL as `state` is fetched at $0.0005 per successful fetch (up to 40,000 characters). A changelog correction says `max_staleness` is accepted but currently ignored.
 
+Prices checked 2026-12-26: https://docs.perplexity.ai/docs/getting-started/pricing
+
 > Source: https://docs.perplexity.ai/docs/decisions/decisions ; https://docs.perplexity.ai/docs/getting-started/pricing ; https://docs.perplexity.ai/docs/resources/changelog (inspected 2026-12-14)
 
 Runs in the Batch API (from 2026-12-16). Checked 2026-12-25.

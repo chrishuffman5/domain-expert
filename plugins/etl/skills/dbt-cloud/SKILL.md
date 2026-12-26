@@ -6,6 +6,8 @@ license: MIT
 
 # dbt Cloud
 
+Prices checked (this file, unless noted) 2026-12-26: https://www.getdbt.com/pricing
+
 This skill covers the dbt platform (formerly dbt Cloud; docs and users still use both names), the managed SaaS for dbt that provides web-based development, job orchestration, the Semantic Layer, Catalog (formerly dbt Explorer), dbt Mesh, and enterprise governance. dbt Labs merged with Fivetran in 2026 and the company is now Fivetran; the dbt product names remain. It provides deep knowledge of the Studio IDE, dbt Wizard, the dbt v2 engine, CI/CD workflows, environment management, APIs, and enterprise features (RBAC, SSO, audit logging). For dbt Core-specific questions (Jinja, materializations, incremental strategies, macros, testing), see the `dbt-core` skill.
 
 ## When to Use This Skill

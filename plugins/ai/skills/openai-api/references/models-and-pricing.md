@@ -1,5 +1,7 @@
 # Models and pricing
 
+Prices checked (this file, unless noted) 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 Read before any cost estimate, model pin, or capacity plan. **Re-verify against the live pricing page** — this reflects the docs as of 2026-12-25 (original snapshot 2026-08-05).
 
 Prices are USD per 1M tokens unless noted. A `-` means the figure was not shown on the page, **not** that the feature is unavailable.
@@ -73,7 +75,7 @@ GPT-6 Astra notes (changelog 2026-09-03): no `none` reasoning effort, no custom 
 | `gpt-4o` | $2.50 | $1.25 | $10.00 |
 | `gpt-4o-mini` | $0.15 | $0.075 | $0.60 |
 
-The changelog says `gpt-5.6-sol` was cut to $4 input / $20 output on 2026-08-21 as a promotion through at least 2026-11-21; the pricing page showed $5 / $30 on 2026-12-14, so treat the cut as ended. The rows above were last confirmed 2026-12-14; the 2026-12-25 read of the pricing page returned only GPT-6.x and specialized rows. `-pro` variants cost 6-12x their base and show no cached-input rate. GPT-4o's cached-input discount is only 2x versus 10x on GPT-5.x.
+The changelog says `gpt-5.6-sol` was cut to $4 input / $20 output on 2026-08-21 as a promotion through at least 2026-11-21; the pricing page showed $5 / $30 on 2026-12-25, so the cut has ended. `-pro` variants cost 6-12x their base and show no cached-input rate. GPT-4o's cached-input discount is only 2x versus 10x on GPT-5.x.
 
 ## Shutdowns that affect model pins
 
@@ -127,8 +129,10 @@ The deprecations page lists selected entries; check it for any other ID.
 | `gpt-realtime-2.1` / `gpt-realtime-2` | Text | $4.00 | $0.40 | $24.00 |
 | `gpt-realtime-mini` (shuts down 2027-01-20) | Audio | $10.00 | $0.30 | $20.00 |
 | `gpt-realtime-mini` | Text | $0.60 | $0.06 | $2.40 |
+| `gpt-realtime-2.1-mini` | Audio | $10.00 | $0.30 | $20.00 |
+| `gpt-realtime-2.1-mini` | Text | $0.60 | $0.06 | $2.40 |
 
-GPT-Live (`gpt-live-1.2`) bills $0.05/minute audio, $0.07/minute with video and $0.02/minute standby; delegated backend model and tool usage bills separately. The pricing extraction did not show a separate `gpt-realtime-2.1-mini` row (unverified; confirm before quoting). Transcription per minute: `gpt-transcribe` $0.0045, `gpt-live-transcribe` and `gpt-realtime-whisper` $0.017, `gpt-realtime-translate` $0.034; `whisper-1` and `gpt-4o*-transcribe` shut down 2027-02-26. Budget realtime by audio minute, not text-token intuition.
+GPT-Live (`gpt-live-1.2`) bills $0.05/minute audio, $0.07/minute with video and $0.02/minute standby; delegated backend model and tool usage bills separately. Transcription per minute: `gpt-transcribe` $0.0045, `gpt-live-transcribe` and `gpt-realtime-whisper` $0.017, `gpt-realtime-translate` $0.034; `whisper-1` and `gpt-4o*-transcribe` shut down 2027-02-26. Budget realtime by audio minute, not text-token intuition.
 
 ## Image generation
 

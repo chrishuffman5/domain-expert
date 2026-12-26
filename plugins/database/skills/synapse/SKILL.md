@@ -114,6 +114,8 @@ Serverless SQL pool enables querying data lake files (Parquet, Delta Lake, CSV, 
 - **Delta Lake support** -- Read-only, Delta reader version 1: no time travel, and deletion vectors are ignored (deleted rows are returned).
 - **Logical data warehouse** -- Create databases, schemas, views, and external tables to build a metadata layer over the data lake without moving data.
 
+Prices checked 2026-12-26 (East US): https://prices.azure.com/api/retail/prices
+
 ```sql
 -- OPENROWSET reading Parquet files
 SELECT TOP 100 *

@@ -19,6 +19,8 @@ All 22H2 editions (Home, Pro, Enterprise, Education) reached end of support on O
 - **No extra cost:** Windows 10 VMs in Azure, Azure Virtual Desktop, Azure Local and similar, and Windows 365; Windows 10 endpoints connecting to Windows 365 Cloud PCs.
 - Critical and Important security updates only; no features, no technical support.
 
+Prices checked 2026-12-24: https://learn.microsoft.com/en-us/windows/whats-new/extended-security-updates; 2026-12-25: https://www.microsoft.com/windows/extended-security-updates
+
 ### Enterprise vs LTSC Feature Matrix
 
 | Feature | Enterprise 22H2 (ESU only) | LTSC 2021 | LTSC 2019 |

@@ -56,6 +56,8 @@ Canonical model ID: `MiniMax-M3.1-Flash`
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
+Prices checked 2026-12-26: https://platform.minimax.io/docs/guides/pricing-paygo
+
 > Source: https://platform.minimax.io/docs/guides/models-intro
 
 > Source: https://platform.minimax.io/docs/guides/text-generation

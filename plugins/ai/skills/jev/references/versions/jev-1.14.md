@@ -18,6 +18,8 @@ Read this when you are pinning a model id, checking where an alias points, upgra
 | Input | Text, PNG/JPEG images (images need `TypeSafe-Danger-Zone-Images: true`) | same ("also works on Jev 1.13") |
 | Question types | Choice, Score, Noul, **Box** | Choice, Score, Noul |
 
+Prices checked 2026-12-26: https://docs.typesafe.ai/models
+
 Changelog entry for Jev 1.14: better multilingual support; new Box question type; images in `state`, `instructions` or `criteria`; long-context header.
 
 - Audio and video input are not supported on either version.

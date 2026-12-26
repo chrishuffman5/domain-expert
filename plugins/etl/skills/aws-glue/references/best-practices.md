@@ -1,5 +1,7 @@
 # AWS Glue Best Practices
 
+Prices checked (this file, unless noted) 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/glue/pricing/
+
 ## Job Design
 
 ### Script Architecture
@@ -147,7 +149,7 @@ aws glue batch-create-partition --database-name my_db --table-name orders \
 
 1. **Right-size workers**: Start with 2-5 G.1X; scale based on CloudWatch metrics
 2. **Enable Auto Scaling**: Let Glue optimize worker count per stage
-3. **Use Flex execution**: 34% savings for non-urgent batch jobs ($0.29 vs $0.44/DPU-hour)
+3. **Use Flex execution**: 34% savings for non-urgent batch jobs ($0.203 vs $0.308 per DPU-hour on Glue 6.0+, $0.29 vs $0.44 on earlier versions)
 4. **Set appropriate timeouts**: Prevent runaway jobs from consuming DPU-hours indefinitely
 5. **Use Python Shell for lightweight tasks**: 1 DPU max at $0.44/DPU-hour vs multi-DPU Spark jobs
 

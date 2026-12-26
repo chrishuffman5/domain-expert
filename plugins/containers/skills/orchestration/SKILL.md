@@ -63,6 +63,8 @@ Versions, prices and SLAs as of 2026-12; recheck in the provider skill before qu
 | Cost model | $0.10/hr per cluster ($0.60 in extended support) + nodes | Free tier, or paid Standard/Premium tier, + nodes | $0.10/hr per cluster ($0.60 in extended support) + nodes; Autopilot: per-pod |
 | Best for | AWS-heavy orgs, Karpenter-first | Azure/hybrid orgs, .NET workloads | GCP orgs, ML/AI, Autopilot simplicity |
 
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/eks/pricing/; 2026-12-26: https://cloud.google.com/kubernetes-engine/pricing
+
 ### OpenShift
 
 **When to choose**: Enterprise requiring integrated CI/CD (S2I builds), operator marketplace, hardened-by-default security (SCC), integrated monitoring/logging stack, and Red Hat enterprise support. Common in financial services, government, and regulated industries.

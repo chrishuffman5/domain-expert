@@ -1,5 +1,7 @@
 # Server Tools: Web Search, Web Fetch, Code Execution
 
+Prices checked (this file, unless noted) 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 Read when enabling Anthropic-hosted tools, sizing their cost, or debugging their result blocks. Computer use is in `computer-use.md`, the MCP connector in `mcp-connector.md`, the advisor tool in `advisor-tool.md`, and the tool search tool in `tool-use.md`.
 
 ## Web search tool

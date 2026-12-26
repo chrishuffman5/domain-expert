@@ -23,6 +23,8 @@ When you receive a request:
 
 3. **Include cost context** -- Full-Stack on a 64 GiB host lists at about $467 a month under DPS (4 Host Units under classic), against about $29 in Infrastructure mode. Before recommending full-stack monitoring on every host, evaluate whether infrastructure-only mode suffices.
 
+Prices checked 2026-12-24: https://www.dynatrace.com/pricing/rate-card/
+
 4. **Recommend Grail + DQL for log analysis** -- Grail replaces Log Monitoring Classic. DQL provides unified querying across all data types.
 
 5. **Default to automatic** -- OneAgent's automatic instrumentation is the core value proposition. Recommend manual configuration only when automatic detection fails.

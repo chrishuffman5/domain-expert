@@ -26,6 +26,8 @@ Canonical model ID: `gemini-transcribe-1`
 - $1.25 per 1M audio input tokens (about $0.0019/min), $7.50 per 1M text output; free tier at no charge, where data is used to improve Google products.
 - Treat rates as provider- and tier-specific; confirm current terms before budgeting.
 
+Prices checked 2026-12-26: https://aistudio.google.com/docs/pricing
+
 ## Selection tradeoffs
 
 - Strengths: long-form transcription at a lower rate than 3.5 Transcribe.

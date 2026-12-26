@@ -1,5 +1,7 @@
 # GPT-6.1 Terra
 
+Prices checked (this file, unless noted) 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 **Canonical ID:** `gpt-6.1-terra`  
 **Family:** `gpt`  
 **Provider:** OpenAI  

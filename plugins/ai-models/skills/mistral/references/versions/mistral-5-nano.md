@@ -15,6 +15,8 @@
 - Pricing: Mistral API: $0.105/M input, $0.0125/M cached input, $0.30/M output (USD)
 - Availability: Mistral API (mistral-5-nano); Hugging Face (repository ID not confirmed); Mistral Vibe (paid users)
 
+Prices checked 2026-12-26: https://docs.mistral.ai/inference/pricing
+
 Mistral calls both Mistral 5 models previews ("NemoChonk" is the informal name) with more improvements to come. API aliases: `mistral-5-0-flash` / `mistral-5-0-nano`.
 
 > Source: https://mistral.ai/news/mistral-5/ ; https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview ; https://docs.mistral.ai/inference/pricing

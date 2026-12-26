@@ -19,6 +19,8 @@ Read when answering "can my plan do X," when configuring org/enterprise policy, 
 
 Credits: 1 AI credit = $0.01; usage beyond allowances is billed per credit; inline suggestions are unlimited and use no credits (Free: 2,000 completions/month). Spend controls and budgets (e.g. a $0 "Bundled AI credits" budget with stop-at-limit) cap overage.
 
+Prices checked 2026-12-26: https://docs.github.com/en/copilot/get-started/plans
+
 Feature gating that matters most often:
 
 - **Cloud agent / Copilot in the cloud**: the plans table includes agent work from Student upward, not Free, while a note on the same page says Copilot in the cloud is on all plans. Confirm in the product for Free.

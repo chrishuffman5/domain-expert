@@ -148,6 +148,8 @@ Each host running Infra + APM + Cloud Network Monitoring + Workload Protection m
 **3. Serverless billing surprises**
 Serverless is billed on two meters: active functions (about $5 per function per month) and traced invocations (about $10 per million). A few high-traffic functions are cheap per function but expensive to trace, so sample them.
 
+Prices checked 2026-12-26: https://www.datadoghq.com/pricing/list/
+
 **4. Log rehydration without budget**
 Rehydrating archives is billed per GB. Unplanned incident investigation of large archives generates unexpected charges. Set archive rehydration alerts.
 

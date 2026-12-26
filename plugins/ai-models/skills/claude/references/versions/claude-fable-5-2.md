@@ -1,5 +1,7 @@
 # Claude Fable 5.2
 
+Prices checked (this file, unless noted) 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 Canonical model ID: `claude-fable-5-2`
 
 ## Identity and status

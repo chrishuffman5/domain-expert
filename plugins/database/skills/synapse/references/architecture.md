@@ -223,6 +223,8 @@ Client Connection
 
 Serverless SQL pool charges $5 per TB of data processed:
 
+Prices checked 2026-12-26 (East US): https://prices.azure.com/api/retail/prices
+
 - Data processed = bytes read from storage after column pruning and row group elimination
 - Minimum charge per query: 10 MB
 - Parquet with column projection can reduce cost by 10-100x compared to CSV

@@ -302,6 +302,8 @@ Automated path analysis between two endpoints:
 
 4. **Inter-AZ data transfer costs** -- Every cross-AZ packet incurs $0.01/GB each direction ($0.02/GB round trip). This adds up for high-volume east-west traffic. Design accordingly.
 
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/ec2/pricing/on-demand/
+
 5. **TGW appliance mode not enabled** -- When routing through a centralized firewall/NVA in an inspection VPC, TGW appliance mode must be enabled on the inspection VPC attachment. Without it, return traffic may take an asymmetric path and be dropped by the stateful firewall.
 
 6. **Overlapping CIDR with default VPC** -- Every region has a default VPC with 172.31.0.0/16. If your corporate allocation uses this range, delete or modify the default VPC before deploying.

@@ -15,6 +15,8 @@ Read this when you are estimating cost, sizing requests, handling failures, or w
 - Cost estimate: `usage.input_tokens × 0.042 / 1e6`. State and every question's text count as input, so filtered state and short criteria cut cost directly. In the content-audit demo, 45 questions were about 40% of the $0.10 cost of scoring 279 pages.
 - **Batch questions, not requests.** The parallel-questions cookbook measured one 13-question request as 12.2× cheaper and 11.8× faster than 13 single-question requests over the same ~54,000-character document, with no change in answers, because the state is billed once per request.
 
+Prices checked 2026-12-26: https://docs.typesafe.ai/models
+
 ## Limits
 
 > Source: https://docs.typesafe.ai/models.md

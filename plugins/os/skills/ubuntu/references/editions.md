@@ -91,6 +91,8 @@ Year 10-15: Legacy add-on on top of Ubuntu Pro (Pro price +50%)
 | Legacy add-on | Pro price +50% |
 | Public cloud | Metered per hour, about 3-4.5% of list compute price |
 
+Prices checked 2026-12-25: https://ubuntu.com/pricing/pro
+
 ### Ubuntu Pro CLI
 
 ```bash

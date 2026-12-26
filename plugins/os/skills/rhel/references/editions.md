@@ -10,7 +10,7 @@
 | Sev 2 initial response | None | 4 business hours | 2 hours |
 | US list price, RHEL Server, 1 year | $383.90 | $878.90 | $1,428.90 |
 
-Prices are from the redhat.com store page on 2026-12-24; confirm before quoting.
+Prices checked 2026-12-24: https://www.redhat.com/en/store/red-hat-enterprise-linux-server
 
 **Self-Support**: physical systems only, not intended for production, cannot be stacked.
 **Standard**: business-hours support; physical, cloud or virtual guest.

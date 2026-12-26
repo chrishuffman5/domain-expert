@@ -44,6 +44,8 @@ This catalog subset does not include the older Nova Premier/Pro/Lite/Micro line,
 - Nova 2 Lite on Bedrock: reasoning is off by default (low/medium/high when enabled), structured outputs are not supported, and only Converse/Invoke APIs work. Nova 2 Sonic supports only `InvokeModelWithBidirectionalStream`, 20 concurrent sessions per account per Region (non-adjustable).
 - The Nova 2 guide's "What's new" page lists only Nova 2 Lite, Nova 2 Sonic and Nova Multimodal Embeddings; no Nova 2 Pro/Premier was found in the pages fetched.
 
+Prices checked 2026-12-26: https://aws.amazon.com/bedrock/pricing/
+
 > Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-sonic.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/whats-new.html (inspected 2026-12-14)
 
 ## Nova 2.5 Sonic (2026-10-05)

@@ -28,6 +28,8 @@ Canonical model ID: `claude-sonnet-5-6`
 - $2 input / $10 output per million tokens; cache writes $2.50 (5 minutes) / $4 (1 hour); cache read $0.10; Batch 50% off. Same rates as Sonnet 5.5.
 - No fast mode is listed for Sonnet.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 > Source: https://platform.claude.com/docs/en/about-claude/pricing
 > Source: https://platform.claude.com/docs/en/build-with-claude/fast-mode
 

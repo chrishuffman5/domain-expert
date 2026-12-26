@@ -286,7 +286,9 @@ Parameter groups control engine configuration. Default parameter groups are read
 
 ### Cost Optimization
 
-**Reserved nodes** -- 1-year or 3-year reservations for 30-60% savings over on-demand pricing. Best for stable, predictable workloads. Available for ElastiCache and MemoryDB. Also check whether Database Savings Plans (https://aws.amazon.com/savingsplans/database-pricing/) fit better.
+**Reserved nodes** -- 1-year or 3-year reservations for roughly 30-55% savings over on-demand pricing. Best for stable, predictable workloads. Available for ElastiCache and MemoryDB. Also check whether Database Savings Plans (https://aws.amazon.com/savingsplans/database-pricing/) fit better.
+
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/elasticache/pricing/
 
 **Right-sizing strategies:**
 - Monitor `DatabaseMemoryUsagePercentage` -- if consistently below 50%, consider downsizing

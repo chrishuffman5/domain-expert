@@ -1,5 +1,7 @@
 # Gemini 3.8 Live
 
+Prices checked (this file, unless noted) 2026-12-26: https://aistudio.google.com/docs/pricing
+
 Canonical model ID: `gemini-3.8-live`
 
 ## Identity and status

@@ -52,6 +52,8 @@ Canonical model ID: `kimi-k3`
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
+Prices checked 2026-12-14 (last read; the page showed empty tables on 2026-12-26): https://platform.moonshot.ai/docs/pricing/chat
+
 > Source: https://platform.moonshot.ai/docs/guide/kimi-k3-quickstart
 
 > Source: https://platform.moonshot.ai/docs/models

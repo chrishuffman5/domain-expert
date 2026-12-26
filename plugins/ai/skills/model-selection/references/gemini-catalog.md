@@ -117,6 +117,8 @@ Cache storage per 1M tokens/hour: $0.50 through 2026-12-31 then $1.00 on 3.8/3.6
 - Embeddings: `gemini-embedding-2` text $0.20, image $0.45, audio $6.50, video $12.00 (batch half); `gemini-embedding-001` $0.15 text ($0.075 batch). `gemini-decision-1` $0.10 input, zero output tokens.
 - Lyria per request: `lyria-3.5` $0.08/song, `lyria-3-clip-preview` $0.04, `lyria-3-pro-preview` $0.08. `gemini-robotics-er-2-preview` $1.00/$5.00 through 2026-12-31, then $2.00/$10.00.
 
+Prices checked 2026-12-26: https://aistudio.google.com/docs/pricing
+
 ## Vertex AI (Gemini Enterprise Agent Platform) pricing
 
 > Source: https://cloud.google.com/vertex-ai/generative-ai/pricing (now serves the Model Garden pricing page; fetched 2026-12-14)

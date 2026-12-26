@@ -113,7 +113,9 @@ No inbound ports are required. This makes SHIR compatible with restrictive firew
 
 **Provisioning time**: 20-30 minutes standard, up to 40 minutes with VNet join. Plan for this in operational workflows.
 
-**Cost**: Billed per node based on uptime. Standard tier ~$0.844/hr per node. Enterprise tier higher. Stop the IR when not executing packages to control cost.
+**Cost**: Billed per node based on uptime. East US, license included, per node: Standard A4 v2 $0.84/hr, D2 v3 $0.68/hr, D4 v3 $0.969/hr; Enterprise D4 v3 $2.042/hr. Stop the IR when not executing packages to control cost.
+
+Prices checked 2026-12-26 (East US): https://prices.azure.com/api/retail/prices
 
 ## Data Flow Spark Backend
 

@@ -43,6 +43,8 @@ For computer use specifically, `medium` is the recommended default on Sonnet 4.6
 - `inference_geo` becomes available: `"us"` applies a **1.1x** multiplier to every token category; `"global"` (default) is standard. Earlier models 400 on the parameter.
 - Base rates: Opus 4.6 at $5/$25 per MTok; Sonnet 4.6 at $3/$15.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 ## Caching
 
 > Source: https://platform.claude.com/docs/en/build-with-claude/prompt-caching

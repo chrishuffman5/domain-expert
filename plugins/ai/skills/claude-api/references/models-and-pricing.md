@@ -64,6 +64,8 @@ Retired models (Opus 4.1/4 at $15/$75, Sonnet 4.5/4 at $3/$15) remain listed on 
 
 **Sonnet 5 is $2/$10 permanently.** The introductory rate announced for through Aug 31, 2026 became the standard price on Aug 10, 2026; the scheduled increase to $3/$15 on Sep 1, 2026 never happened. Do not model Sonnet 5 at $3/$15.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 **Long context is not surcharged** on Claude 4.6+ except **Haiku 5.5**, which is priced by prompt length: a request whose prompt (all input tokens including cache reads/writes) exceeds 100,000 tokens pays the higher row, even if part of it is a cache hit. The 1.1x data-residency multiplier also applies to the higher rows.
 
 ### Batch pricing (50% off base)
@@ -78,6 +80,8 @@ Retired models (Opus 4.1/4 at $15/$75, Sonnet 4.5/4 at $3/$15) remain listed on 
 | Claude Sonnet 4.6 | $1.50 | $7.50 |
 | Claude Haiku 5.5 (up to 100k / over 100k prompt) | $0.05 / $0.25 | $0.25 / $1.25 |
 | Claude Haiku 4.5 | $0.50 | $2.50 |
+
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
 
 ### Fast mode
 
@@ -134,11 +138,15 @@ Per-tool costs on top of that overhead:
 - **Web fetch**: no surcharge beyond tokens. Sizing: ~10 kB page ≈ 2,500 tokens; ~100 kB doc ≈ 25,000; ~500 kB PDF ≈ 125,000. Cap with `max_content_tokens`.
 - **Code execution**: free alongside `web_search_20260209`+ or `web_fetch_20260209`+. Standalone, billed by execution time with a 5-minute minimum, **1,550 free hours/org/month**, then **$0.05/hour/container**. Attaching files bills execution time even if the tool is never called, because files preload onto the container.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 ## Claude Platform on AWS billing
 
 > Source: https://platform.claude.com/docs/en/about-claude/pricing
 
 Bills through AWS/Azure Marketplace in **Claude Consumption Units**: token usage is rated in USD at standard per-model/feature rates, discounts are applied, then converted at **$0.01/CCU** and reported hourly. Postpaid only, no prepaid credits. `inference_geo: "us"` applies its 1.1x before CCU conversion.
+
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
 
 ## Worked cost example
 
@@ -153,11 +161,15 @@ Claude Managed Agents, Opus 5.5, one hour, 50k input / 15k output:
 
 With 40k of the 50k input served from cache (0.05x on Opus 5.5): uncached input $0.04 + cache read $0.008 + output $0.30 + runtime $0.08 = **$0.428** — a 26% cut from caching alone.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 ## Spend caps
 
 > Source: https://platform.claude.com/docs/en/about-claude/pricing
 
 Monthly spend caps by tier: Start $500, Build $1,000, Scale $200,000, Custom negotiated (no cap). Rate-limit tables are in `rate-limits-and-token-counting.md`.
+
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/api/rate-limits
 
 ## Sources
 

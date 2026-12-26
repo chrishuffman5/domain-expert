@@ -27,6 +27,8 @@ Availability recorded for this identity: Hugging Face, Mistral model catalog, vL
 
 Pricing: Not listed on the Mistral pricing page or the Large 3 docs page fetched 2026-12-14 (previously recorded $0.50/M input, $0.05/M cached, $1.50/M output); self-host cost varies.
 
+Prices checked 2026-10-16 (last listed; absent on 2026-12-26): https://docs.mistral.ai/inference/pricing
+
 > Source: https://docs.mistral.ai/models/mistral-large-3-25-12, https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512, https://docs.mistral.ai/getting-started/models/models_overview/, https://docs.mistral.ai/inference/pricing
 
 ## Adoption evidence and interpretation

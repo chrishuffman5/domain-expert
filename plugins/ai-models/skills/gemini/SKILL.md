@@ -6,6 +6,8 @@ license: MIT
 
 # Gemini model selection
 
+Prices checked (this file, unless noted) 2026-12-26: https://aistudio.google.com/docs/pricing
+
 This skill covers Google's hosted Gemini model identities and selection tradeoffs. It distinguishes general reasoning models from low-cost processing and specialist audio endpoints. It does not document API call mechanics.
 
 The selected catalog covers Gemini Helium, Gemini 4 Carbon, Neon, Hydrogen and Live, Gemini 3.8 Flash, 3.5 Flash-Lite, 3.8 Live, Gemini Transcribe 1 and 3.5 Transcribe, plus the retired-from-AI-Studio Gemini 4 Argon. It does not include every Google model: `gemini-4-live-translate`, `gemini-decision-1` (typed Decisions API), TTS, image, video and music models have no row. Gemma is an open-weight family with a separate selection skill; Gemini and Gemma are not interchangeable deployment choices.

@@ -25,6 +25,8 @@ Covers `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable
 
 Fable 5.2 / Mythos 5.2 $8/$40; Opus 5.5 $4/$20; Sonnet 5.5 and Sonnet 5 $2/$10; Haiku 5.5 $0.10/$0.50 (up to 100k prompt) or $0.50/$2.50 (over); cache reads 0.05x on Opus/Sonnet 5.5 and 0.025x on Fable/Mythos 5.1/5.2. Fast mode: Fable/Mythos 5.2 $16/$80, Opus 5.5 $8/$40. Fast mode is not offered on Opus 4.8.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 ## API version 2026-10-21
 
 > Source: https://platform.claude.com/docs/en/api/migration-2026-10-21

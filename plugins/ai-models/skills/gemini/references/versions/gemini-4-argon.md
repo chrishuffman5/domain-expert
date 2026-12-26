@@ -1,5 +1,7 @@
 # Gemini 4 Argon
 
+Prices checked (this file, unless noted) 2026-12-14 (last read; no longer listed on 2026-12-26): https://ai.google.dev/gemini-api/docs/pricing
+
 Canonical model ID: `gemini-4-argon`
 
 ## Identity and status

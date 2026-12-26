@@ -111,6 +111,8 @@ This skill covers cross-platform mail, messaging, and collaboration expertise: e
 | **Pricing (enterprise)** | Microsoft 365 E3 $39, E5 $60 per user/mo with Teams (since 2026-07-01) | Enterprise by quote; Business Starter $7, Standard $14, Plus $22 |
 | **Education** | A1 free, A3/A5 discounted | Education Fundamentals free |
 
+Prices checked 2026-12-26: https://www.microsoft.com/en-us/microsoft-365/enterprise/microsoft365-plans-and-pricing; 2026-10-27: https://workspace.google.com/pricing
+
 ### Step 3: Migration path?
 
 | Source | Target | Recommended Path |

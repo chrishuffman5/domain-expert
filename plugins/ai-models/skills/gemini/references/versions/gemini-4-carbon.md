@@ -1,5 +1,7 @@
 # Gemini 4 Carbon
 
+Prices checked (this file, unless noted) 2026-12-26: https://aistudio.google.com/docs/pricing
+
 Canonical model ID: `gemini-4-carbon`
 
 ## Identity and status

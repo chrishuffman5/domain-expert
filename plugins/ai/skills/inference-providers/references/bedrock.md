@@ -208,6 +208,8 @@ Shape, not current numbers — the per-model figures on AWS's page at fetch time
 - **Guardrails**: ~$0.15 per 1,000 text units for content filters.
 - **Bedrock-integrated web search**: ~$12.00 per 1,000 queries.
 
+Prices checked 2026-12-25 (web search fee last read 2026-08-05): https://aws.amazon.com/bedrock/pricing/
+
 Confirm every figure at the pricing page before it reaches a budget.
 
 ## Guardrails

@@ -91,7 +91,9 @@
 
 Standard edition: purchase additional licenses for more VMs (each full license = 2 more VMs).
 
-US list price per 16 cores (checked 2026-12): Standard $1,176, Datacenter $6,771 (about 5.8x). At list price, stacking Standard licenses passes Datacenter at about 11-12 VMs per 16-core host (six Standard licenses, 12 VMs, cost more). Recalculate with the customer's actual agreement price.
+US list price per 16 cores: Standard $1,176, Datacenter $6,771 (about 5.8x). At list price, stacking Standard licenses passes Datacenter at about 11-12 VMs per 16-core host (six Standard licenses, 12 VMs, cost more). Recalculate with the customer's actual agreement price.
+
+Prices checked 2026-10-27: https://www.microsoft.com/en-us/windows-server/pricing
 
 ### CAL Requirements
 
@@ -105,6 +107,8 @@ US list price per 16 cores (checked 2026-12): Standard $1,176, Datacenter $6,771
 ### PAYG Licensing (2025)
 
 New in 2025: $33.58 per physical core per month ($0.046 per hour), same rate for Standard and Datacenter, billed through Azure Arc with a 7-day trial. Windows Server CALs are not needed (RDS CALs still are). Requires Azure Arc (agent 1.47+) and an Azure subscription; AVMA is not supported.
+
+Prices checked 2026-12-26 (East US): https://prices.azure.com/api/retail/prices
 
 ---
 

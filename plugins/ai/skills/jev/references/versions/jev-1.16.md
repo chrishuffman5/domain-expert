@@ -20,6 +20,8 @@ As of 2026-12-25, `jev-1.16.0` (released 2026-12-16) is the newest Jev release.
 | Input | text, PNG/JPEG images; no audio or video |
 | Question types | Choice, Score, Noul, Box |
 
+Prices checked 2026-12-26: https://docs.typesafe.ai/models
+
 Vendor-stated changes: better numerical verification (unit conversions, date formats, expiry checks), stronger separation of instructions from untrusted text and more resistance to prompt injection, better tracking of details in long lists and logs, less reliance on keyword triggers, better visual fidelity including counting objects.
 
 - **Ask for it by versioned id.** The SDK default and `jev-latest` do not reach it.
@@ -53,5 +55,7 @@ Vendor-stated changes: better numerical verification (unit conversions, date for
 - Netlify AI Gateway: `jev-1.16.0`, half price through 2026-12-31.
 - Databricks Unity Gateway: TypeSafe AI Jev 1.16.0 since 2026-12-16, behind the "TypeSafe AI Models" preview.
 - Other routes: see `../purchase-routes.md`; check each for 1.16 before pinning it.
+
+Prices checked 2026-12-18: https://vercel.com/ai-gateway/models
 
 Fetched: 2026-12-25

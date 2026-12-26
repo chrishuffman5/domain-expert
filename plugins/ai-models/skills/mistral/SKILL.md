@@ -6,6 +6,8 @@ license: MIT
 
 # Mistral AI open-weight models
 
+Prices checked (this file, unless noted) 2026-12-26: https://docs.mistral.ai/inference/pricing
+
 This family skill covers six selected Mistral identities: Mistral 5 Flash and Mistral 5 Nano (public previews, 2026-12-17, the newest releases), Large 4, Large 3, Ministral 3 14B, and Small 4. Large 3, Ministral 3 and Small 4 are Apache 2.0; Large 4 uses the Mistral Ecosystem Open-Weight License (modified MIT, separate commercial license for Model-as-a-Service businesses). The hosted Mistral API rates listed for some models are separate service prices; they do not price self-hosted use.
 
 ## Select by capacity and task

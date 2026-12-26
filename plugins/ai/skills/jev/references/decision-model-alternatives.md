@@ -44,6 +44,8 @@ Naming note: TypeSafe deliberately calls jev a "System One model", not a "decisi
 | Cloudflare Clef | `@cf/cloudflare/clef`, `@cf/cloudflare/clef-flash` | available 2026-10-01 | $0.24 (clef) | 64 | text, up to 4 images; 65,536 ctx | official |
 | Baseten | `decision-models/baseten-elephant-9b-latest`, `...-mammoth-27b-latest` | available 2026-10-21 | not stated | not stated | not stated | vendor |
 
+Prices checked 2026-12-26: https://docs.typesafe.ai/models, https://aistudio.google.com/docs/pricing; 2026-12-25: https://developers.openai.com/api/docs/pricing; 2026-12-26: https://docs.perplexity.ai/docs/getting-started/pricing; 2026-12-18: https://developers.cloudflare.com/workers-ai/models/clef/. Not rechecked, last read 2026-11-13: https://techcommunity.microsoft.com/blog/azure-ai-foundry-blog/introducing-microsoft-decision-1-in-microsoft-foundry-for-decision-and-classific/4562742, https://www.liquid.ai/blog/d1-ultra
+
 ### Google: Gemini Decisions API
 
 > Source: https://aistudio.google.com/docs/decisions-api

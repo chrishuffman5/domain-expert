@@ -1,5 +1,7 @@
 # Anthropic Claude: model catalog, pricing, and mechanics (as of 2026-12-25)
 
+Prices checked (this file, unless noted) 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 Read when the question names Claude, Anthropic, Fable, Mythos, Opus, Sonnet, or Haiku, or asks for a Claude model ID / price / limit. Re-verify against the source URLs before quoting. Sections and rows still carrying 2026-08-05 data say so. The newest releases are Claude Opus 5.6 and Claude Sonnet 5.6 (2026-12-21).
 
 ## Current lineup

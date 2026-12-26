@@ -25,6 +25,8 @@ Treat the parameter label, quantization, or vendor context headline as insuffici
 
 Availability recorded for this identity: Hugging Face (gated, meta-models org), self-host via SGLang, vLLM, TensorRT-LLM, Transformers, llama.cpp, Unsloth, MLX, third-party hosted providers (per Meta model list). The weight license is **Muse Model License with Usage Policy (requires "Built with Muse Spark Open" attribution; separate written agreement needed to offer as Model-as-a-Service above $20M aggregate affiliate gross revenue; custom terms, not OSI-approved)**. Weight terms do not automatically cover serving code, datasets, tokenizer assets, training data, or separate API services. Review the license text and any gated-download terms before redistribution, commercial use, or derivative training.
 
+Prices checked 2026-12-26: https://dev.meta.ai/docs/pricing-rate-limits
+
 Pricing: No hosted rate stated in the sources fetched; Meta lists it as having no Model API ID (self-host or hosted provider).
 
 > Source: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B, https://dev.meta.ai/docs/models.md, https://dev.meta.ai/

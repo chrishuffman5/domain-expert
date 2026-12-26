@@ -1,5 +1,7 @@
 # Dynatrace Cost Reference
 
+Prices checked (this file, unless noted) 2026-12-24: https://www.dynatrace.com/pricing/rate-card/
+
 > Platform Subscription (DPS) rates, classic Host Units and DDUs, log pricing, optimization strategies, and commitments.
 
 ---

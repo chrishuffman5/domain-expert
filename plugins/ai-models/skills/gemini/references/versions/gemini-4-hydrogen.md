@@ -1,5 +1,7 @@
 # Gemini 4 Hydrogen
 
+Prices checked (this file, unless noted) 2026-12-26: https://aistudio.google.com/docs/pricing
+
 Canonical model ID: `gemini-4-hydrogen`
 
 ## Identity and status
@@ -37,7 +39,7 @@ Canonical model ID: `gemini-4-hydrogen`
 
 ## Price and billing conditions
 
-- Catalog price: Standard $1.50/1M input, $7.50/1M output (incl. thinking), implicit cache $0.075; Batch and Flex $0.75/$3.75 (cache $0.0375); Priority $2.70/$13.50 (cache $0.135); free tier available on Standard and Priority; Contributor tier (invite-only private preview) $0.75/$3.75; Search/Maps grounding 5,000 free requests per month shared across Gemini 3+ then $14 per 1,000 (not on free tier).
+- Catalog price: Standard $1.50/1M input, $7.50/1M output (incl. thinking), implicit cache $0.075; Batch and Flex $0.75/$3.75 (cache $0.0375); Priority $2.70/$13.50 (cache $0.135); free tier available on Standard and Priority; Search/Maps grounding 5,000 free requests per month shared across Gemini 3+ then $14 per 1,000 (not on free tier).
 - Treat rates as provider- and tier-specific; modality, region, cache, batch, long-context, and contract modifiers may apply. Confirm current terms before budgeting.
 
 > Source: https://aistudio.google.com/docs/models/gemini-4-hydrogen

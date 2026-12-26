@@ -1,5 +1,7 @@
 # New Relic Cost Reference
 
+Prices checked (this file, unless noted) 2026-12-25: https://newrelic.com/pricing
+
 > Consumption pricing, Pipeline Control cloud rules, ingest monitoring, user seat optimization, and cost estimation.
 
 ---

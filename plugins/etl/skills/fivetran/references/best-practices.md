@@ -109,6 +109,8 @@ Monthly Active Rows (MAR) is the primary cost driver. Key strategies:
 - Consolidate schemas to reduce connection count (and $5/connection base charges)
 - Remove or pause connectors that are no longer needed
 
+Prices checked 2026-12-25: https://www.fivetran.com/pricing
+
 ### Annual Contracts
 
 - Annual subscriptions provide discounts starting at 5%

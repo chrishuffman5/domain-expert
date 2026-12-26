@@ -13,6 +13,8 @@
 - Pricing: $4.00/M input, $0.20/M cached input, $20.00/M output (USD, Standard mode)
 - Availability: Meta Model API
 
+Prices checked 2026-12-26: https://dev.meta.ai/docs/pricing-rate-limits
+
 Hosted Muse models are not Llama checkpoints and are not covered by any Llama license.
 
 > Source: https://dev.meta.ai/docs/models.md ; https://dev.meta.ai/docs/pricing-rate-limits

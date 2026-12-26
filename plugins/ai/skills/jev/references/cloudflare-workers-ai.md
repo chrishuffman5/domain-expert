@@ -28,6 +28,8 @@ Read this when you are calling jev from a Worker, through Cloudflare's REST API,
 | Provider | third party (TypeSafe) | third party |
 | Zero data retention | Yes | Yes |
 
+Prices checked 2026-12-21: https://developers.cloudflare.com/ai/models/typesafe/jev/
+
 - Access paths on the card: Workers AI binding (`env.AI.run`), AI Gateway REST API, or Unified API.
 - "32,000 tokens" is TypeSafe's **inner** limit (state + the longest single question), not a smaller model. TypeSafe's defaults are 64k per request and 32k per question. **No card says whether Cloudflare forwards the `TypeSafe-Danger-Zone-Long-Context` header**, so assume 262k is unavailable here.
 - Cloudflare still calls jev a "structured evaluation model" and publishes JSON Schemas at `.../schema-input.json` and `.../schema-output.json`. The input schema has **no `model` field** and sets `additionalProperties: false`.
@@ -102,6 +104,8 @@ The only official jev figure is the card price ($0.042 per 1M input, $0 output).
 - The Workers AI pricing page (Neurons: 10,000 free per day, then $0.011 per 1,000 on Workers Paid) does not mention jev. It says some third-party providers' models need Workers Paid or prepaid AI Gateway credits, naming moonshotai, zai-org, deepseek-ai and thinkingmachines, not typesafe.
 - Unified Billing (prepaid credits, 5% fee on purchases, inference passed through with no markup) names OpenAI, Anthropic, Google AI Studio, Vertex, xAI and Groq, not TypeSafe. The 2026-08-07 changelog extended credits to Workers AI and names kimi and glm models, not jev.
 - The limits page is organised by task type (Text Generation 300 rpm, paid-gated models 20 rpm standard / 50 rpm with credits) and does not name jev or its task type.
+
+Prices checked 2026-12-26: https://developers.cloudflare.com/workers-ai/platform/pricing/; 2026-12-21: https://developers.cloudflare.com/ai/models/typesafe/jev/
 
 **Never state a Cloudflare billing path or rate limit for jev.** Say "not stated" and send the user to the dashboard (`https://dash.cloudflare.com/?to=/:account/ai/models/typesafe/jev`). Handle 429s instead of hardcoding a ceiling.
 

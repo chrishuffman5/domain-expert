@@ -6,6 +6,8 @@ license: MIT
 
 # New Relic Technology Expert
 
+Prices checked (this file, unless noted) 2026-12-25: https://newrelic.com/pricing
+
 This skill covers the New Relic One observability platform: NRQL, APM, infrastructure monitoring, log management, alerting, dashboards, and consumption-based cost optimization. Every recommendation addresses the tradeoff triangle: **observability depth**, **data ingest cost**, and **operational complexity**.
 
 New Relic uses consumption-based pricing (data ingest GB/month plus user seats, or compute capacity units on the Compute model). Prices here were checked on 2026-12-25. Always remind users to verify current pricing at https://newrelic.com/pricing.

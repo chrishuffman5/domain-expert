@@ -6,6 +6,8 @@ license: MIT
 
 # Google BigQuery
 
+Prices checked (this file, unless noted) 2026-12-26: https://cloud.google.com/bigquery/pricing
+
 This skill covers Google BigQuery, Google Cloud's serverless, petabyte-scale enterprise data warehouse. It covers the Dremel execution engine, Colossus distributed storage, slot-based compute, partitioning and clustering, BigQuery ML, BI Engine, streaming ingestion, multi-cloud analytics (BigQuery Omni), BigLake, BigQuery Studio, data governance, and cost optimization. BigQuery is a fully managed service -- there are no user-installed versions; all projects run against the latest platform release.
 
 **As of December 2026:**

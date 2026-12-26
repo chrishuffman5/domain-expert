@@ -62,6 +62,8 @@ Canonical model ID: `qwen3.8-max`
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
+Prices checked 2026-12-25 (Beijing; other regions last read 2026-12-14): https://help.aliyun.com/en/model-studio/model-pricing
+
 > Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/

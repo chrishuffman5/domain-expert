@@ -1,5 +1,7 @@
 # AWS Glue Architecture Deep Dive
 
+Prices checked (this file, unless noted) 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/glue/pricing/
+
 ## Data Catalog
 
 ### Structure and Purpose
@@ -165,7 +167,7 @@ G.12X, G.16X, and R-series need Glue 4.0+, are available only in some Regions, s
 ### Flex Execution
 
 For non-urgent batch workloads tolerating delayed starts:
-- 34% cost reduction ($0.29/DPU-hour vs $0.44 standard)
+- 34% cost reduction ($0.203 vs $0.308 per DPU-hour on Glue 6.0+, $0.29 vs $0.44 on earlier versions)
 - Jobs may wait for available capacity before starting
 - Same runtime behavior once execution begins
 - Glue 3.0+ Spark batch jobs on G.1X or G.2X only
@@ -278,13 +280,16 @@ Connections store VPC configuration (subnet, security groups) and can reference 
 
 | Component | Unit | Rate (US East) |
 |---|---|---|
-| ETL Jobs (Standard) | DPU-hour | $0.44 |
-| ETL Jobs (Flex) | DPU-hour | $0.29 |
-| Interactive Sessions | DPU-hour | $0.44 |
+| ETL Jobs (Standard), Glue 6.0+ | DPU-hour | $0.308 x86, $0.277 Graviton |
+| ETL Jobs (Flex), Glue 6.0+ | DPU-hour | $0.203 |
+| Interactive Sessions, Glue 6.0+ | DPU-hour | $0.308 x86, $0.277 Graviton |
+| ETL Jobs (Standard), Glue 5.x and earlier | DPU-hour | $0.44 |
+| ETL Jobs (Flex), Glue 5.x and earlier | DPU-hour | $0.29 |
+| Interactive Sessions, Glue 5.x and earlier | DPU-hour | $0.44 |
 | Data Catalog Storage | Per 100K objects/month | $1.00 (first 1M free) |
 | Data Catalog Requests | Per 1M requests/month | $1.00 (first 1M free) |
 | Crawlers | DPU-hour | $0.44 |
 | DataBrew jobs | Node-hour | $0.48 |
 | DataBrew interactive sessions | 30-minute session | $1.00 |
 
-Billing: per-second with 1-minute minimum (Glue 2.0+). Glue 6.0 and 6.1 are priced lower than earlier versions; confirm the rate on https://aws.amazon.com/glue/pricing/.
+Billing: per-second with 1-minute minimum (Glue 2.0+). Memory-optimized workers (R types) cost more per DPU-hour: $0.364 x86 or $0.328 Graviton on Glue 6.0+, $0.52 on earlier versions.

@@ -229,9 +229,11 @@ Replace the manual Publish button with a CI pipeline:
 |---|---|---|
 | **Orchestration** | $1.00/1,000 activity runs (cloud), $1.50 (on-prem) | Consolidate activities, metadata-driven patterns |
 | **Data Movement** | Based on DIU-hours | Right-size DIU, use Auto |
-| **Data Flow** | ~$0.274/vCore-hr (GP, pay-as-you-go) | TTL management, cluster sizing, reserved capacity |
+| **Data Flow** | $0.273/vCore-hr (GP, pay-as-you-go) | TTL management, cluster sizing, reserved capacity |
 | **Pipeline Activities** | Per activity execution | Minimize unnecessary Lookup/Get Metadata calls |
-| **SSIS IR** | ~$0.844/hr per node (Standard) | Stop when not running packages |
+| **SSIS IR** | From $0.68/hr per node (Standard D2 v3, license included) | Stop when not running packages |
+
+Prices checked 2026-12-26 (East US): https://prices.azure.com/api/retail/prices
 
 ### Cost Reduction Strategies
 

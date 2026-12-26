@@ -29,6 +29,8 @@ Key characteristics:
 - **The use case is operational monitoring** -- Grafana is better for time-series dashboards with alerting against Prometheus/InfluxDB/Loki.
 - **The data model is simple and the audience is technical** -- A shared SQL query in a notebook or Superset dashboard may be sufficient.
 
+Prices checked 2026-10-27: https://www.microsoft.com/en-us/power-platform/products/power-bi/pricing; 2026-12-25: https://www.tableau.com/pricing/cloud
+
 ## Technology Comparison Within This Paradigm
 
 List prices checked 2026-12-25 (billed annually).
@@ -45,6 +47,8 @@ List prices checked 2026-12-25 (billed annually).
 | **AI/ML integration** | Copilot (needs Fabric or P capacity), AI visuals | Tableau Agent, Pulse, Explain Data | Qlik Answers, Insight Advisor, Qlik Predict | None native (Power BI layer adds AI) |
 | **Licensing cost** | Pro: $14/user/mo; PPU: $24/user/mo; Fabric: capacity (F SKUs) | Tableau Cloud Standard: Creator $75, Explorer $42, Viewer $15 per user/mo; Enterprise: $115/$70/$35 | Qlik Cloud Starter: $300/mo for 10 users; larger plans by data capacity | Included with SQL Server Enterprise or Standard (Standard: 16 GB Tabular memory, no multiple partitions or perspectives) |
 | **Best for** | Microsoft shops, self-service, cost-effective at scale | Data storytelling, visual exploration, mixed environments | Associative exploration, complex data discovery | Enterprise semantic layer, large-scale OLAP |
+
+Prices checked 2026-10-27: https://www.microsoft.com/en-us/power-platform/products/power-bi/pricing; 2026-12-25: https://www.tableau.com/pricing/cloud
 
 ## Common Patterns
 
@@ -76,6 +80,8 @@ Enterprise BI teams follow a development lifecycle similar to software engineeri
 - Cost per user matters (Power BI Pro is $14/user/mo)
 - DAX modeling capability exists or can be built on the team
 - Microsoft Fabric's unified data platform (lakehouse + warehouse + BI) is the strategic direction
+
+Prices checked 2026-10-27: https://www.microsoft.com/en-us/power-platform/products/power-bi/pricing
 
 **Choose Tableau when:**
 - Visual data exploration and storytelling are the primary use case

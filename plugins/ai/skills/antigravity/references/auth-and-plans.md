@@ -98,12 +98,14 @@ export GOOGLE_CLOUD_LOCATION=us     # optional; global (default), us, eu
 | Gemini Enterprise / PAYG | Seat credits or per token | Adds Argon, 3.x Flash, 3.1 Pro |
 
 - Limits track the amount of agent work, not prompt count, and are "subject to modification". Per-model numeric quotas: docs do not state them.
-- Pricing page: individual plan $0; Pro/Ultra prices are not shown on the page; business Standard/Plus "from $30/seat/month"; PAYG has a $0 seat fee. AI credits are consumed at Gemini Enterprise consumption pricing.
+- Pricing page: individual plan $0; Google AI Pro $19.99/month; Google AI Ultra from $99.99/month; Gemini Team Standard from $20 and Premium from $100 per seat per month billed annually ($25 and $125 monthly); Gemini Enterprise from $30 per seat per month billed annually; PAYG has a $0 seat fee. AI credits are consumed at Gemini Enterprise consumption pricing.
 - `/upgrade` and a `PLAN` section in `/usage` exist for consumer accounts (1.6.0+).
 - Observe quota: `/usage` (alias `/quota`) opens the Models & Quota panel; `agy usage` (v1.5.22+) prints one row per limit, `--json` or `--output-format text|json|stream-json`, same as `agy -p "/usage"`. Status line: `usageIndicators: ["quota","reset"]`.
 - AI credits (Pro/Ultra): `"useG1Credits": true` or `/config` > **Use AI Credits**; `/credits` opens the panel. Not for business accounts.
 - Quota-exhaustion error text: docs do not state it.
 - CONFLICT: the `/usage` page groups "Claude and GPT models"; the models table lists only Claude. Do not claim GPT models are selectable.
+
+Prices checked 2026-12-25: https://antigravity.google/pricing
 
 ## Workspace (business) accounts
 > Source: https://antigravity.google/docs/workspace

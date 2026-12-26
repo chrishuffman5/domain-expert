@@ -24,6 +24,8 @@
       ],
       "context": "1M tokens; 128K max output",
       "pricing": "$4/MTok input, $20/MTok output; cache writes $5/$8 (5m/1h), read $0.20; batch 50% discount; fast mode only on Google Cloud ($8/$40 on Anthropic managed)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "availability": [
         "Claude API",
         "Amazon Bedrock (bedrock-runtime `global.anthropic.claude-opus-5-6`, `us.anthropic.claude-opus-5-6`)",
@@ -86,6 +88,8 @@
       ],
       "context": "1M tokens; 128K max output",
       "pricing": "$2/MTok input, $10/MTok output; cache writes $2.50/$4 (5m/1h), read $0.10; batch 50% discount",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "availability": [
         "Claude API",
         "Amazon Bedrock (bedrock-runtime `global.anthropic.claude-sonnet-5-6`, `us.anthropic.claude-sonnet-5-6`)",
@@ -149,6 +153,8 @@
       ],
       "context": "1M tokens; 128K max output",
       "pricing": "$4/MTok input, $20/MTok output; cache writes $5/$8 MTok (5m/1h), reads $0.20; batch input/output 50% discount; fast mode $8/$40 (GA 2026-10-15, no beta header)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "availability": [
         "Claude API",
         "Amazon Bedrock (bedrock-mantle `anthropic.claude-opus-5-5`; access gated per account)",
@@ -210,6 +216,8 @@
       ],
       "context": "1M tokens; 128K max output",
       "pricing": "$2/MTok input, $10/MTok output; cache writes $2.50/$4 (5m/1h), read $0.10 (cut from $0.20 on 2026-10-07)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "availability": [
         "Claude API",
         "Amazon Bedrock (bedrock-mantle `anthropic.claude-sonnet-5-5`; access gated per account)",
@@ -269,6 +277,8 @@
       ],
       "context": "1M tokens; 128K max output",
       "pricing": "Prompts up to 100K: $0.10/MTok input, $0.50 output (cache writes $0.125/$0.20 5m/1h, read $0.01); over 100K: $0.50/$2.50 (cache writes $0.625/$1, read $0.05); batch 50% discount; the 1.1x US data-residency multiplier applies to both tiers",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "availability": [
         "Claude API",
         "Amazon Bedrock (bedrock-mantle `anthropic.claude-haiku-5-5`; access gated per account)",
@@ -329,6 +339,8 @@
       ],
       "context": "1M tokens; 128K max output (not on the Batch API 300K-output beta list)",
       "pricing": "$8/MTok input, $40/MTok output; cache writes $10/$16 (5m/1h), read $0.20; batch 50% discount ($4/$20); fast mode $16/$80",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "availability": [
         "Claude API",
         "Amazon Bedrock (bedrock-runtime only: `global.anthropic.claude-fable-5-2` or `us.anthropic.claude-fable-5-2`; not on bedrock-mantle)",
@@ -393,6 +405,8 @@
       ],
       "context": "1M tokens; 128K max output",
       "pricing": "$10/MTok input, $50/MTok output; cache writes $12.50/$20, read $0.25; batch input/output 50% discount",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "availability": [
         "Claude API",
         "Amazon Bedrock (bedrock-mantle `anthropic.claude-fable-5-1`, open access)",
@@ -452,6 +466,8 @@
       ],
       "context": "1,048,576 input tokens; 65,536 output tokens",
       "pricing": "Standard $0.75/1M input and $3.75/1M output through 2026-12-31, then $1.50/$7.50 from 2027-01-01 (Batch/Flex half; Priority $1.35/$6.75 then $2.70/$13.50; cache $0.075 then $0.15); free tier on Standard and Priority",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API",
         "Google AI Studio"
@@ -508,6 +524,8 @@
       ],
       "context": "1,048,576 input tokens; 65,536 output tokens; knowledge cutoff not stated",
       "pricing": "Standard $0.30/1M input, $2.50/1M output, cache $0.03 (+ $1.00 per 1M tokens/hour storage); Batch $0.15/$1.25; Flex $0.15/$1.25; Priority $0.54/$4.50",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API",
         "Google AI Studio"
@@ -560,6 +578,8 @@
       ],
       "context": "131,072 input tokens; 65,536 output tokens",
       "pricing": "Paid $0.75/1M text input, $3.00 audio input ($0.005/min), $1.00 image/video input; output $4.50 text, $12.00 audio ($0.018/min) incl. thinking; free tier available; no Batch, Flex or Priority",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API Live API",
         "Google AI Studio"
@@ -614,6 +634,8 @@
       ],
       "context": "Audio transcription model: file processing up to 1 hour per request (30 minutes with diarization or word timestamps); live streaming 10 minutes per session; custom vocabulary up to 1,000 terms; diarization up to 8 speakers",
       "pricing": "$2.00/1M audio input (about $0.003/min) and $12.00/1M text output; gemini-3.5-transcribe-live $3.50/$21.00; free tier available; no Batch, Flex or Priority; Google Search grounding unsupported",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API",
         "Google AI Studio"
@@ -676,6 +698,8 @@
       ],
       "context": "1,048,576 shared input/output tokens; max output 65,536 synchronous and up to 1,048,576 with long decode; knowledge cutoff not stated",
       "pricing": "Standard $4/1M input, $20/1M output (incl. thinking), implicit cache $0.20; Batch and Flex $2/$10 (cache $0.10); Priority $7.20/$36 (cache $0.36); paid tier only, no free tier; Search/Maps grounding 5,000 free requests per month shared across Gemini 3+ then $14 per 1,000; the introductory $2/$10 ended 2026-11-30",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API",
         "Google AI Studio (paid tier only)",
@@ -741,7 +765,9 @@
         "1M shared context and long decode"
       ],
       "context": "1,048,576 shared input/output tokens; max output 65,536 synchronous and up to 1,048,576 with long decode; knowledge cutoff not stated",
-      "pricing": "Standard $1.50/1M input, $7.50/1M output (incl. thinking), implicit cache $0.075; Batch and Flex $0.75/$3.75 (cache $0.0375); Priority $2.70/$13.50 (cache $0.135); free tier available on Standard and Priority; Contributor tier (invite-only private preview) $0.75/$3.75; Search/Maps grounding 5,000 free requests per month shared across Gemini 3+ then $14 per 1,000 (not on free tier)",
+      "pricing": "Standard $1.50/1M input, $7.50/1M output (incl. thinking), implicit cache $0.075; Batch and Flex $0.75/$3.75 (cache $0.0375); Priority $2.70/$13.50 (cache $0.135); free tier available on Standard and Priority; Search/Maps grounding 5,000 free requests per month shared across Gemini 3+ then $14 per 1,000 (not on free tier)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API (free and paid tiers)",
         "Google AI Studio",
@@ -803,6 +829,8 @@
       ],
       "context": "131,072 input tokens; 65,536 output tokens; knowledge cutoff and session limits not stated",
       "pricing": "Paid: $0.75/1M text input, $3.00 audio input ($0.005/min), $1.00 image/video input ($0.002/min); output $4.50 text, $12.00 audio ($0.018/min), incl. thinking; free tier available; Search grounding 5,000 free requests per month shared across Gemini 3+ then $14 per 1,000; token pricing unchanged from gemini-3.8-live; no Batch, Flex or Priority",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API Live API",
         "Google AI Studio"
@@ -859,7 +887,9 @@
         "1M shared context and long decode"
       ],
       "context": "1,048,576 shared input/output tokens; long decode up to 1,048,576 minus input; interactive requests capped at 65,536; knowledge cutoff unknown",
-      "pricing": "Standard $1.50/1M input, $7.50/1M output; free tier available; other service tiers unknown",
+      "pricing": "Standard $1.50/1M input, $7.50/1M output; implicit cache $0.075; Batch and Flex $0.75/$3.75; Priority $2.70/$13.50; free tier available",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API (free and paid tiers)",
         "Google AI Studio"
@@ -912,7 +942,9 @@
         "text output"
       ],
       "context": "1,048,576 shared input/output tokens; 64K default max output, up to 1M with long decode; knowledge cutoff unknown",
-      "pricing": "Standard $3/1M input, $15/1M output; other service tiers unknown",
+      "pricing": "Standard $3/1M input, $15/1M output, implicit cache $0.15; Batch and Flex $1.50/$7.50; Priority $5.40/$27; no free tier",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API (paid tier)",
         "Google AI Studio"
@@ -965,6 +997,8 @@
       ],
       "context": "1,048,576 input tokens; 262,144 output tokens; audio up to 8 hours per request (15 minutes with diarization)",
       "pricing": "$1.25/1M audio input (about $0.0019/min), $7.50/1M text output; free tier available; no Batch, Flex or Priority",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aistudio.google.com/docs/pricing",
       "availability": [
         "Gemini API",
         "Google AI Studio"
@@ -1016,6 +1050,8 @@
       ],
       "context": "1.05M tokens (922K max input); 128K max output; knowledge cutoff 2026-04-30",
       "pricing": "$10 input / $1 cached / $12.50 cache write / $50 output per MTok (prompts <=272K); >272K: 2x input and cache, 1.5x output ($20/$75); Batch and Flex 50%; Fast 2x ($20/$100); Ultrafast about 6x Standard (US data residency only)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API (tool calling requires the Responses API)",
         "Microsoft Foundry (model version 2026-09-03)",
@@ -1074,6 +1110,8 @@
       ],
       "context": "1.05M tokens (922K max input); 128K max output; knowledge cutoff 2026-06-01",
       "pricing": "$1 input / $0.05 cached / $1.25 cache write (30 min) or $2.50 (12 h) / $5 output per MTok (prompts <=272K); >272K: 2x input and cache, 1.5x output; Batch and Flex 50%; Fast 2x; regional +10%",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API (Chat Completions, Responses, Batch; not Realtime, fine-tuning or embeddings)",
         "Amazon Bedrock `openai.gpt-6.1-terra`",
@@ -1131,6 +1169,8 @@
       ],
       "context": "1.05M tokens (922K max input); 128K max output; knowledge cutoff 2026-05-18",
       "pricing": "$0.10 input / $0.01 cached / $0.125 cache write / $0.50 output per MTok (prompts <=272K); Batch and Flex half; Fast 2x; regional +10%; >272K costs more. Decisions API: output tokens not charged",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API (Responses; Chat Completions function calling only at effort `none`)",
         "OpenAI Decisions API (`POST /v1/decisions`; GA 2026-10-22; only supported model)",
@@ -1188,6 +1228,8 @@
       ],
       "context": "1.05M context (922K max input); 128K max output; knowledge cutoff 2026-02-16",
       "pricing": "$5 input / $0.50 cached / $6.25 cache write (30 min) or 2.5x input (12 h) / $30 output per MTok (Standard, prompts <=272K); >272K: $10 / $1 / $45; Batch/Flex $2.50/$15; Fast $10/$60 (the $4/$20 promotion through 2026-11-30 has ended)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API / Codex (alias `gpt-5.6`)",
         "Amazon Bedrock `openai.gpt-5.6-sol`",
@@ -1241,6 +1283,8 @@
       ],
       "context": "1M context window per family launch page",
       "pricing": "$2 input / $0.20 cached / $12 output per MTok (Standard, prompts <=272K)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API / Codex (listed under More models)",
         "Microsoft Foundry (version 2026-07-09)"
@@ -1291,6 +1335,8 @@
       ],
       "context": "1M context window per family launch page",
       "pricing": "$0.20 input / $0.02 cached / $1.20 output per MTok (Standard, prompts <=272K)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API / Codex (listed under More models)",
         "Microsoft Foundry (version 2026-07-09)"
@@ -1344,6 +1390,8 @@
       ],
       "context": "1M tokens on launch page",
       "pricing": "$5 input / $0.50 cached / $30 output per MTok (Standard, prompts <=272K)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "Responses API",
         "Chat Completions API",
@@ -1394,6 +1442,8 @@
       ],
       "context": "unknown",
       "pricing": "$30 input / $180 output per MTok (Standard, prompts <=272K; no cached rate listed)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "Responses API",
         "Chat Completions API"
@@ -1445,6 +1495,8 @@
       ],
       "context": "272K standard; experimental 1M in Codex only",
       "pricing": "$2.50 input / $0.25 cached / $15 output per MTok (Standard, prompts <=272K)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "API",
         "Codex",
@@ -1496,6 +1548,8 @@
       ],
       "context": "unknown",
       "pricing": "$30 input / $180 output per MTok (Standard, prompts <=272K; no cached rate listed)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API"
       ],
@@ -1547,6 +1601,8 @@
       ],
       "context": "1.05M tokens (922K max input); 128K max output; knowledge cutoff 2026-05-18",
       "pricing": "$8 input / $0.40 cached / $10 cache write (30 min) or $20 (12 h) / $40 output per MTok (prompts <=272K); >272K: $16 / $0.80 / $20-$40 write / $60 output; Batch 50% ($4/$20); Fast 2x ($16/$80); Ultrafast not supported; Flex not supported (pricing page: Batch-only, no Flex)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API (Responses and Chat Completions; Batch; Responses accepts audio input)",
         "Google Cloud (model page lists `gpt-6.3-astra`)",
@@ -1601,6 +1657,8 @@
       ],
       "context": "1.05M tokens (922K max input); 128K max output; knowledge cutoff 2026-06-01 (OpenAI; Azure lists July 2026)",
       "pricing": "$2 input / $0.10 cached / $2.50 cache write (30 min) or $5 (12 h) / $10 output per MTok (prompts <=272K); >272K: $4 / $0.20 / $15 output; Batch 50% ($1/$5); Fast 2x ($4/$20); Ultrafast 3x Standard ($6/$30) through 2027-02-28 then 6x from 2027-03-01 (Pacific); Flex not supported; background 2-hour/8-hour windows 30%/40% below Standard (beta)",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://developers.openai.com/api/docs/pricing",
       "availability": [
         "OpenAI API (Chat Completions, Responses, Batch; tool calling requires Responses)",
         "Microsoft Foundry (`gpt-6.2-sol`, version 2026-11-17, per the Azure models page)",
@@ -2053,6 +2111,8 @@
       ],
       "context": "1,048,576 tokens; max output unknown",
       "pricing": "$4.00/M input, $0.20/M cached input, $20.00/M output (USD, Standard mode)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://dev.meta.ai/docs/pricing-rate-limits",
       "availability": [
         "Meta Model API"
       ],
@@ -2097,6 +2157,8 @@
       ],
       "context": "1,048,576 tokens; max output unknown",
       "pricing": "$1.25/M input, $0.15/M cached input, $4.25/M output (USD, Standard mode)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://dev.meta.ai/docs/pricing-rate-limits",
       "availability": [
         "Meta Model API"
       ],
@@ -2141,6 +2203,8 @@
       ],
       "context": "unknown (the pages fetched state no limit for 1.1)",
       "pricing": "$0.07/M input, $0.002/M cached input, $0.35/M output (USD); no long-context premium",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://dev.meta.ai/docs/pricing-rate-limits",
       "availability": [
         "Meta Model API"
       ],
@@ -2187,6 +2251,8 @@
       ],
       "context": "256K context listed in Mistral model overview/known-limitations material; confirm exact runtime and modality limits before using maximum lengths.",
       "pricing": "Not listed on the Mistral pricing page or the Large 3 docs page fetched 2026-12-14 (previously recorded $0.50/M input, $0.05/M cached, $1.50/M output); self-host cost varies.",
+      "pricing_checked": "2026-10-16",
+      "pricing_source": "https://docs.mistral.ai/inference/pricing",
       "availability": [
         "Hugging Face",
         "Mistral model catalog",
@@ -2237,6 +2303,8 @@
       ],
       "context": "256K context window documented by Mistral; runtime memory and modality input budgets reduce practical usable context.",
       "pricing": "Mistral API: $0.2/M input, $0.2/M output (USD; docs pricing page lists no cached-input price; previously recorded $0.02/M cached input); self-host cost varies.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.mistral.ai/inference/pricing",
       "availability": [
         "Hugging Face",
         "Mistral model catalog",
@@ -2288,6 +2356,8 @@
       ],
       "context": "256K context in official Mistral docs; confirm max sequence length and memory on selected engine.",
       "pricing": "Mistral API: $0.15/M input, $0.6/M output (USD; docs pages list no cached-input price; previously recorded $0.015/M cached input); self-host cost varies.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.mistral.ai/inference/pricing",
       "availability": [
         "Hugging Face",
         "Mistral model catalog",
@@ -2342,6 +2412,8 @@
       ],
       "context": "1M tokens per Mistral docs and the Hugging Face card; max output not stated; confirm memory and sequence limits on the selected engine.",
       "pricing": "Mistral API: $0.7/M input, $0.07/M cached input, $2.1/M output (USD; provider-hosted, subject to change); self-host cost varies (card examples use 8-GPU tensor parallelism).",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.mistral.ai/inference/pricing",
       "availability": [
         "Hugging Face",
         "Mistral API and Studio (mistral-large-4)",
@@ -2395,6 +2467,8 @@
       ],
       "context": "1M tokens; max output 256K (Mistral release note)",
       "pricing": "Mistral API: $0.21/M input, $0.025/M cached input, $0.60/M output (USD)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.mistral.ai/inference/pricing",
       "availability": [
         "Mistral API (mistral-5-flash)",
         "Hugging Face",
@@ -2446,6 +2520,8 @@
       ],
       "context": "1M tokens; max output 256K (Mistral release note)",
       "pricing": "Mistral API: $0.105/M input, $0.0125/M cached input, $0.30/M output (USD)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.mistral.ai/inference/pricing",
       "availability": [
         "Mistral API (mistral-5-nano)",
         "Hugging Face (repository ID not confirmed)",
@@ -3347,6 +3423,8 @@
       ],
       "context": "1,048,576 tokens (list-models) / 1M (pricing page); max output 393,216 (384K); thinking effort low/high/max (default high); concurrency limit 2,500.",
       "pricing": "USD per 1M tokens: cache-hit input $0.003 off-peak / $0.006 peak; cache-miss input $0.15 / $0.30; output $0.60 / $1.20. Peak is 01:00-04:00 and 06:00-10:00 UTC Mon-Fri excluding Chinese public holidays; all else off-peak (half price). On Alibaba Model Studio (CNY, input/output): deepseek-v4.1-flash Beijing 2/8 busy, 1/4 idle. The Alibaba rate was read 2026-12-14; Alibaba lists deepseek-v4.1-flash-1214 from 2026-12-15, whose rate was not read.",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://api-docs.deepseek.com/quick_start/pricing/",
       "availability": [
         "DeepSeek API",
         "OpenAI-compatible and Anthropic-compatible API"
@@ -3401,6 +3479,8 @@
       ],
       "context": "1,048,576 tokens; max output 393,216 (384K); thinking effort low/high/max (default high); concurrency limit 500.",
       "pricing": "USD per 1M tokens: cache-hit input $0.022 off-peak / $0.044 peak; cache-miss input $0.66 / $1.32; output $1.98 / $3.96. Peak is 01:00-04:00 and 06:00-10:00 UTC Mon-Fri excluding Chinese public holidays; off-peak is half price. On Alibaba Model Studio (CNY, input/output): deepseek-v4-pro-0813 Beijing 9/27 busy, 4.5/13.5 idle.",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://api-docs.deepseek.com/quick_start/pricing/",
       "availability": [
         "DeepSeek API",
         "OpenAI-compatible and Anthropic-compatible API"
@@ -3503,6 +3583,8 @@
       ],
       "context": "1,000,000-token context; max input 991,808 (983,616 thinking); max output 131,072; max chain-of-thought 262,144. Snapshot qwen3.8-max-0902 (alias qwen3.8-max-2026-09-02).",
       "pricing": "Model Studio list price, CNY per 1M tokens (input/output): China (Beijing) and Global scopes (US Virginia, Germany, Japan) 12/36; US (Virginia) US scope and Singapore International 14.988/44.965; Hong Kong not listed on the model page. Implicit cache input 1.5 (Beijing/Global) or 1.874. Excludes promotions.",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://help.aliyun.com/en/model-studio/model-pricing",
       "availability": [
         "Alibaba Cloud Model Studio API",
         "Qwen Cloud"
@@ -3555,6 +3637,8 @@
       ],
       "context": "1,000,000-token context; max input 991,808 (983,616 thinking); max output 131,072; max thinking chain 262,144.",
       "pricing": "Model Studio list price, CNY per 1M tokens (input/output), single tier up to 1M input: Beijing and Global scopes (Singapore, Frankfurt, Tokyo, US Virginia, Hong Kong) 0.8/2.7; US deployment, Singapore International, Frankfurt EU and Hong Kong (China) 1.094/3.427. Cache hit 0.1 (0.117 regional). Excludes promotions.",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://help.aliyun.com/en/model-studio/model-pricing",
       "availability": [
         "Alibaba Cloud Model Studio",
         "OpenAI- and Anthropic-compatible API protocols"
@@ -3605,6 +3689,8 @@
       ],
       "context": "262K native context; official card says extendable to 1M via YaRN.",
       "pricing": "Model Studio hosted price, CNY per 1M tokens (input/output): China (Beijing) 3/12; Singapore International 3.646/21.875. Open weights have no provider inference price.",
+      "pricing_checked": "2026-12-14",
+      "pricing_source": "https://help.aliyun.com/en/model-studio/model-pricing",
       "availability": [
         "Hugging Face",
         "ModelScope",
@@ -3661,6 +3747,8 @@
       ],
       "context": "1,000,000-token context; max input 991,808 (983,616 thinking); max output 131,072 (262,144 in thinking mode); max chain-of-thought 262,144; default thinking budget 131,072.",
       "pricing": "Model Studio list price, CNY per 1M tokens (input/output), up to 1M input per request: China (Beijing) 10/30 (batch file 5/15, listed at a limited-time 50% discount); Global scopes (US Virginia, Singapore, Frankfurt, Tokyo, Hong Kong) 10/30; US (Virginia) Virginia scope and Singapore International 10.938/32.813. Beijing free quota 1M tokens for 90 days.",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://help.aliyun.com/en/model-studio/model-pricing",
       "availability": [
         "Alibaba Cloud Model Studio (China Beijing, Singapore, US Virginia, Frankfurt, Tokyo, Hong Kong)",
         "Batch inference in China (Beijing) only",
@@ -3716,6 +3804,8 @@
       ],
       "context": "1,048,576 tokens native on the HF card (1M on Model Studio); recommended output up to 262,144 tokens for reasoning and 131,072 for the final response. 35B total, 3B activated (plus 20B n-gram embedding and 2B MTP; Safetensors lists 57B BF16).",
       "pricing": "Model Studio hosted price, CNY per 1M tokens (input/output): China (Beijing) and Global scopes (US Virginia, Frankfurt, Tokyo, Hong Kong) 0.4/2.4; Singapore International 0.438/2.625; cache hit 0.02 (0.022 Singapore). Open weights have no provider inference price. Also on OpenRouter and Qwen Cloud per the card.",
+      "pricing_checked": "2026-12-14",
+      "pricing_source": "https://help.aliyun.com/en/model-studio/model-pricing",
       "availability": [
         "Hugging Face",
         "ModelScope",
@@ -3774,6 +3864,8 @@
       ],
       "context": "1,048,576 tokens; 2.8T total parameters and 104B activated parameters per official model card.",
       "pricing": "Kimi API pricing page per MTok: uncached input $3.00, output $15.00, cached input $0.30 (column order inferred from table layout); flat pricing, cache writes billed by TTL (5m/1h); batch at 60% of standard.",
+      "pricing_checked": "2026-12-14",
+      "pricing_source": "https://platform.moonshot.ai/docs/pricing/chat",
       "availability": [
         "Kimi API",
         "Kimi app and developer products",
@@ -3826,6 +3918,8 @@
       ],
       "context": "262,144 tokens (pricing page states this for all K2-series models).",
       "pricing": "Kimi API pricing page per MTok: uncached input $0.95, output $4.00, cached input $0.19 (column order inferred); kimi-k2.7-code-highspeed $1.90 / $8.00 / $0.38. Last read 2026-12-14; the pricing tables were empty on 2026-12-25.",
+      "pricing_checked": "2026-12-14",
+      "pricing_source": "https://platform.moonshot.ai/docs/pricing/chat",
       "availability": [
         "Kimi API",
         "Kimi Code",
@@ -3877,6 +3971,8 @@
       ],
       "context": "1,048,576 tokens; 2.8T total parameters and 104B activated per Hugging Face model card.",
       "pricing": "Kimi API pricing page lists per MTok: kimi-k3.1-pro uncached input $2.00, output $10.00, cached input $0.20; kimi-k3.1-pro-highspeed $4.00 / $20.00 / $0.20. Flat pricing with no context-length tiering; cache writes billed by TTL (5m/1h); batch API at 60% of standard price. Column order inferred from table layout; verify on the live page.",
+      "pricing_checked": "2026-12-14",
+      "pricing_source": "https://platform.moonshot.ai/docs/pricing/chat",
       "availability": [
         "Kimi API (platform.kimi.ai)",
         "Kimi app, Kimi Code and developer products",
@@ -3933,6 +4029,8 @@
       ],
       "context": "1,048,576 tokens; max_completion_tokens default 131,072, settable up to 1,048,576.",
       "pricing": "Per MTok: uncached input $0.30, output $1.20, cached input $0.006 (quickstart page); flat across the context window.",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://platform.moonshot.ai/docs/guide/kimi-k3-2-flash-quickstart",
       "availability": [
         "Kimi API Platform on request via sales (general availability not yet)"
       ],
@@ -3982,6 +4080,8 @@
       ],
       "context": "1M tokens; max output 128K; text-only input; reasoning effort low/high/max.",
       "pricing": "Z.ai list price USD per 1M tokens: input $1.40, cached input $0.26, output $4.40. Alibaba Model Studio (CNY input/output): Beijing/Global 8/28; US Virginia US scope and Singapore International 10.208/32.084.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.z.ai/guides/overview/pricing",
       "availability": [
         "Z.ai API",
         "Z.ai Coding Plan",
@@ -4036,6 +4136,8 @@
       ],
       "context": "1M tokens; max output 128K; 320B total parameters and 18B activated per Z.ai docs.",
       "pricing": "Z.ai list price USD per 1M tokens: GLM-5.3-Flash input $0.15, cached input $0.03, output $0.50; FlashX (faster serving tier, not separate weights) $0.37 / $0.075 / $1.25. Coding Plan quota 3x GLM-5.3.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.z.ai/guides/overview/pricing",
       "availability": [
         "Z.ai API",
         "GLM Coding Plan",
@@ -4089,6 +4191,8 @@
       ],
       "context": "1M tokens; max output 128K; input video, image, text, file; Loop Transformer architecture (28 GLM-5 base layers looped twice). Weights: 744B-A40B per the GitHub README (Hugging Face shows 754B); main repo is MXFP8.",
       "pricing": "Z.ai list price USD per 1M tokens: input $1.40, cached input $0.26, output $4.40 (same as GLM-5.3). Alibaba Model Studio glm-5.4 (CNY input/output): Beijing and Global scopes 8/28; Singapore International 10.208/32.084. Coding Plan weekly-quota plans get 1.5x the GLM-5.3 quota.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.z.ai/guides/overview/pricing",
       "availability": [
         "Z.ai API",
         "GLM Coding Plan",
@@ -4147,6 +4251,8 @@
       ],
       "context": "1M tokens; approximately 428B total and 23B activated parameters in official repository.",
       "pricing": "MiniMax pay-as-you-go per 1M tokens (legacy, 50% off shown): input $0.30, output $1.20, cache read $0.06 for up to 512k input tokens; $0.60 / $2.40 / $0.12 above 512k. Priority tier at 1.5x standard.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.minimax.io/docs/guides/pricing-paygo",
       "availability": [
         "MiniMax API",
         "MiniMax Agent",
@@ -4202,6 +4308,8 @@
       ],
       "context": "1,000,000 tokens context; max output not stated; 2.74T total / 66B active parameters per MiniMax text-generation guide.",
       "pricing": "MiniMax pay-as-you-go per 1M tokens: MiniMax-M4 input $0.80, output $3.10, cache read $0.05; MiniMax-M4-Highspeed (about 2-3x output speed, pay-as-you-go only) input $1.60, output $6.20, cache read $0.10.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.minimax.io/docs/guides/pricing-paygo",
       "availability": [
         "MiniMax API",
         "MiniMax paid plans",
@@ -4255,6 +4363,8 @@
       ],
       "context": "1,000,000 tokens; about 428B total and 23B active parameters per Hugging Face card (card's safetensors metadata lists 220B, a source discrepancy).",
       "pricing": "MiniMax pay-as-you-go per 1M tokens: input $0.15, output $0.60, cache read $0.015.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://platform.minimax.io/docs/guides/pricing-paygo",
       "availability": [
         "MiniMax API",
         "official Hugging Face weights MiniMaxAI/MiniMax-M3.1-Flash"
@@ -4365,7 +4475,7 @@
         "office productivity"
       ],
       "context": "256K tokens; max input 256K and max output (including chain-of-thought) 256K per BytePlus ModelArk catalog.",
-      "pricing": "BytePlus ModelArk standard online pricing (last verified 2026-10-16) is USD 0.50/M uncached input and USD 2.50/M output for prompts up to 256K; cached input USD 0.10/M. Flex prices are approximately half standard for input/output.",
+      "pricing": "BytePlus ModelArk standard online pricing is USD 0.50/M uncached input and USD 2.50/M output for prompts up to 256K; cached input USD 0.10/M. Flex prices are approximately half standard for input/output.",
       "availability": [
         "BytePlus ModelArk API, ap-southeast-1 region"
       ],
@@ -4518,6 +4628,8 @@
       ],
       "context": "500,000 tokens; higher rates at 200K+ prompt tokens (all tokens in request); default reasoning effort high; supported low/medium/high/xhigh; 150 requests/s and 50M tokens/min; knowledge cutoff May 2026",
       "pricing": "$2.00/M input, $0.50/M cached input, $6.00/M output; at 200K+ prompt tokens $4.00/$1.00/$12.00; Batch API supported at 20% below standard rates",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://docs.x.ai/developers/pricing",
       "availability": [
         "xAI API (us-east-1, us-west-2, us-central-1)",
         "Grok Build (Grok 4.7 Fast variant, plan-billed, not on public API)"
@@ -4566,6 +4678,8 @@
       ],
       "context": "1,000,000 tokens; higher rates at 200K+ prompt tokens; default reasoning effort low; supported none/low/medium/high/xhigh; 37 requests/s and 10M tokens/min",
       "pricing": "$1.25/M input, $0.20/M cached input, $2.50/M output; at 200K+ prompt tokens $2.50/$0.40/$5.00; Batch API supported at 20% below standard rates",
+      "pricing_checked": "2026-12-25",
+      "pricing_source": "https://docs.x.ai/developers/pricing",
       "availability": [
         "xAI API (us-east-1, eu-west-1, us-west-2)"
       ],
@@ -4710,6 +4824,8 @@
       ],
       "context": "1M tokens; max output 131,072 tokens; knowledge cutoff June 2026; 1.1T-parameter MoE with 55B active",
       "pricing": "Bedrock on-demand per 1M tokens: Global CRIS $1.00 input / $3.00 output / $0.03 cache read / $1.25 cache write; US CRIS $1.10 / $3.30 / $0.033 / $1.375; Standard, Flex and Batch tiers at the same rate",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://aws.amazon.com/bedrock/pricing/",
       "availability": [
         "Amazon Bedrock via US Geo (us.amazon.ergo-1.0) and Global (global.amazon.ergo-1.0) cross-Region inference only; in-Region not supported; base ID amazon.ergo-1.0",
         "Hugging Face open weights (Amazon-FMR/Ergo)"
@@ -4952,6 +5068,8 @@
       ],
       "context": "256K tokens listed for the latest models; not stated for v1.1 specifically",
       "pricing": "$0.02/M input tokens; output tokens free; no per-request fee (legacy alias of pplx-decider-v1-27b per 2026-12-14 pricing page)",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.perplexity.ai/docs/getting-started/pricing",
       "availability": [
         "Perplexity Decisions API"
       ],
@@ -5006,6 +5124,8 @@
       ],
       "context": "256K tokens; request body 32 MiB; up to 8 images per request; 10 requests/s per organization; 15M tokens/min; Batch API supported",
       "pricing": "$0.02/M input tokens; output tokens free; no per-request fee; web grounding $0.001 per search, $0.0005 per URL fetch",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.perplexity.ai/docs/getting-started/pricing",
       "availability": [
         "Perplexity Decisions API",
         "Hugging Face repository perplexity-ai/pplx-decider-v1.3 (gated; token required per card)"
@@ -5060,6 +5180,8 @@
       ],
       "context": "256K tokens; request body 32 MiB; more than 8 images per request (number not stated); 10 requests/s per organization; 4M tokens/min; no Batch API",
       "pricing": "$0.01/M input tokens; output tokens free; no per-request fee; web grounding $0.001 per search, $0.0005 per URL fetch",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.perplexity.ai/docs/getting-started/pricing",
       "availability": [
         "Perplexity Decisions API",
         "Hugging Face repository perplexity-ai/pplx-decider-flash-v1.3 (gated; token required per card)"
@@ -5110,6 +5232,8 @@
       ],
       "context": "262,144 tokens (state plus one question); up to 8 images per request; Batch API supported",
       "pricing": "$0.02/M input tokens; output tokens free; no per-request fee",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.perplexity.ai/docs/getting-started/pricing",
       "availability": [
         "Perplexity Decisions API and Batch API",
         "OpenRouter (perplexity/guardian-1-decider, per vendor announcement)"
@@ -5163,6 +5287,8 @@
       ],
       "context": "64k tokens per request / 32k per question by default; optional 262k per request and per question with `TypeSafe-Danger-Zone-Long-Context: true` (also works on 1.13). TypeSafe says long-context is slower and less accurate than staying within defaults. Image tokens are billed as input and count toward context.",
       "pricing": "$0.042 per million input tokens; output tokens free, per official TypeSafe model docs (docs.typesafe.ai/models.md) retrieved 2026-11-13.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.typesafe.ai/models",
       "availability": [
         "TypeSafe hosted API at https://api.typesafe.ai/v1/systemone",
         "official SDKs and browser Playground documented by TypeSafe"
@@ -5230,6 +5356,8 @@
       ],
       "context": "64k tokens per request / 32k per question by default; 262k with `TypeSafe-Danger-Zone-Long-Context: true` (beta).",
       "pricing": "$0.042 per million input tokens, output free; introductory $0.021 through 2026-12-31 (UTC); US-only endpoint 1.1x.",
+      "pricing_checked": "2026-12-26",
+      "pricing_source": "https://docs.typesafe.ai/models",
       "availability": [
         "TypeSafe hosted API at https://api.typesafe.ai/v1/systemone",
         "official SDKs and browser Playground documented by TypeSafe"

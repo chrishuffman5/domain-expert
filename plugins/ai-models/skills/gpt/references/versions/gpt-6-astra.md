@@ -82,6 +82,8 @@ Use this model when a representative workload demonstrates that its documented s
 - The models index (2026-12-14) now lists gpt-6.3-astra as the flagship ($8/$40) and no longer lists gpt-6-astra; the deprecations page has no gpt-6-astra row.
 - Pricing page: Ultrafast $60/$300 and Flex/Batch $5/$25 still listed.
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 > Source: https://developers.openai.com/api/docs/models/gpt-6-astra
 > Source: https://developers.openai.com/api/docs/pricing.md
 > Source: https://developers.openai.com/api/docs/deprecations

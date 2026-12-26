@@ -6,6 +6,8 @@ license: MIT
 
 # Cloudflare R2
 
+Prices checked (this file, unless noted) 2026-12-26: https://developers.cloudflare.com/r2/pricing/
+
 R2 is S3-compatible object storage with free egress. Two facts shape every design:
 
 1. **It has no versioning, no undelete and no replication.** A delete or overwrite is final.

@@ -10,6 +10,8 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 
+PRICE = re.compile(r"\$\s?\d|CNY[^.;]*?\d+(?:\.\d+)?/\d")
+
 
 def validate(root: Path) -> list[str]:
     errors: list[str] = []
@@ -80,6 +82,15 @@ def validate(root: Path) -> list[str]:
         if not isinstance(ref, str):
             continue
         references.append(ref)
+        priced = isinstance(model.get("pricing"), str) and bool(PRICE.search(model["pricing"]))
+        price_source = model.get("pricing_source", "")
+        price_date = model.get("pricing_checked", "")
+        if priced:
+            try:
+                date.fromisoformat(price_date)
+            except (ValueError, TypeError):
+                errors.append(f"{label}: a price needs pricing_checked as an ISO date")
+            check(isinstance(price_source, str) and urlparse(price_source).scheme == "https", f"{label}: a price needs an HTTPS pricing_source")
         path = root / ref
         check(path.resolve().is_relative_to(root.resolve()), f"{label}: reference escapes plugin")
         check(ref.startswith(f"skills/{family}/references/versions/") and ref.endswith(".md"), f"{label}: reference must be in its family's references/versions directory")
@@ -87,6 +98,8 @@ def validate(root: Path) -> list[str]:
             text = path.read_text(encoding="utf-8")
             check(label in text, f"{label}: reference does not mention canonical id")
             check("## Sources" in text and "Fetched:" in text, f"{label}: reference lacks provenance footer")
+            if priced:
+                check(any("Prices checked" in line and str(price_date) in line and str(price_source) in line for line in text.splitlines()), f"{label}: reference lacks the dated price source")
             if isinstance(sources, list):
                 for source in sources:
                     if isinstance(source, str):

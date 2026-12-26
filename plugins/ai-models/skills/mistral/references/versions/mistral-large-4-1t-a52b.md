@@ -27,6 +27,8 @@ Availability recorded for this identity: Hugging Face, Mistral API and Studio (m
 
 Pricing: Mistral API: $0.7/M input, $0.07/M cached input, $2.1/M output (USD; provider-hosted, subject to change); self-host cost varies (card examples use 8-GPU tensor parallelism).
 
+Prices checked 2026-12-26: https://docs.mistral.ai/inference/pricing
+
 > Source: https://docs.mistral.ai/models/mistral-large-4-0, https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B, https://mistral.ai/news/mistral-large-4, https://docs.mistral.ai/inference/pricing, https://docs.mistral.ai/getting-started/models/models_overview/
 
 ## Adoption evidence and interpretation

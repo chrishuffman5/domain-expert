@@ -162,6 +162,8 @@ resource "aws_wafv2_web_acl_association" "alb" {
 
 **Pricing from February 1, 2027:** $0.01 per protected resource per hour, $0.60 per million requests, and $5 per million premium requests (for example Targeted Bot Control, ATP, ACFP, API Security, AI Security). No web ACL, rule or rule group fees; up to 2,500 WCUs per web ACL included; Common Bot Control and Anti-DDoS included. Shield Advanced customers have different premium add-on rates.
 
+Prices checked 2026-12-24: https://aws.amazon.com/waf/pricing/
+
 Always confirm on https://aws.amazon.com/waf/pricing/ before estimating.
 
 ---

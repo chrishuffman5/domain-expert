@@ -6,6 +6,8 @@ license: MIT
 
 # Claude model selection
 
+Prices checked (this file, unless noted) 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 This skill covers Claude model identity and suitability. It helps choose a Claude family member, distinguish provider model IDs and versions, and reason about capability, context, cost, and lifecycle. It does not teach API implementation.
 
 Claude is a family, not a single interchangeable endpoint. The catalog has seven selected identities. Current: Fable 5.2 (2026-11-09), Opus 5.6 and Sonnet 5.6 (both 2026-12-21), and Haiku 5.5. Superseded but still Active: Opus 5.5, Sonnet 5.5 and Fable 5.1. Limited-access models such as Mythos 5.2 have no catalog rows; see the limited-access section. Their release status, API ID, context, prices, limitations, and source links are in the linked reference files. Check a reference before relying on a volatile number.

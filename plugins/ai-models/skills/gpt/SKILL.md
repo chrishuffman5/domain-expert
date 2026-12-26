@@ -43,6 +43,8 @@ Do not use broad benchmark rank as a substitute for testing the user’s workloa
 | Earlier mainline reasoning and professional tasks | [GPT-5.4](references/versions/gpt-5-4.md) | API release combines reasoning and coding capability | Do not treat Codex experimental context as standard API context |
 | Older high-accuracy GPT-5 option | [GPT-5.4 Pro](references/versions/gpt-5-4-pro.md) | Pro tier targets maximum performance on complex tasks | High price and unspecified context in the catalog |
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 The table narrows candidates. The exact model reference documents identity, catalog facts, availability and sources. A suggested starting point is not a guarantee of best quality or lowest total cost.
 
 ## Compare cost and quality together
@@ -62,6 +64,8 @@ If a higher tier reduces costly human review or failure recovery, measure that d
 Do not infer a model’s latency from price or from a different family tier.
 
 A release post’s launch price can become stale after price changes. Rates were rechecked on a 2026-12-24 copy of the pricing page; the GPT-5.6 Sol $4/$20 promotion ended 2026-11-30 and the page now shows $5/$30. A new promotion applies to Ultrafast on GPT-6.2 Astra and Sol: 3x Standard through 2027-02-28 (Pacific), then 6x.
+
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
 
 Price modifiers that change model choice (OpenAI pricing page, 2026-12-24):
 
@@ -176,6 +180,8 @@ GPT-5.6 Sol, Terra, and Luna have separate tier identities within one family.
 
 GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra, and GPT-6 Luna are the four flagship models on the OpenAI models index (2026-12-24). GPT-6 Astra, GPT-6.1 Sol, and GPT-6 Sol are older, superseded identities that are still served with no deprecation row; none is an alias of its successor. GPT-6.2 Astra (2026-11-17, same $8/$40 as 6.3 Astra) is also served but has no catalog row because 6.3 Astra supersedes it.
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 GPT-6 Astra's release date conflicts by source: the OpenAI changelog says 2026-09-29, Microsoft Foundry lists version 2026-09-03. The catalog uses the first-party date.
 
 Check status, region access, project eligibility, price and deprecation before a production migration.
@@ -219,6 +225,8 @@ These models have no catalog rows: they are restricted, or they serve a modality
 - **Voice and realtime:** `gpt-live-1.2` (changelog 2026-12-18) adds live video input during voice conversations on `v1/live/sessions`; price not captured. `gpt-live-1.1` (changelog 2026-11-19) and `gpt-live-1` (GA 2026-09-10) are full-duplex voice models at $0.05 per minute active ($0.02 standby for 1.1) on `v1/live/sessions`; the deprecations page lists `gpt-live-1` and `gpt-realtime-2` shutting down 2027-06-01 in favor of `gpt-live-1.1` and `gpt-realtime-2.1`. `gpt-realtime-2.1` costs audio $32/$64, text $4/$24, image input $5 per MTok; `gpt-realtime-2.1-mini` audio $10/$20, text $0.60/$2.40; `gpt-realtime-2`, `gpt-realtime-translate`, and `gpt-realtime-1.5` are also listed.
 - **Transcription:** `gpt-transcribe` $0.0045 per minute; `gpt-live-transcribe` and `gpt-realtime-whisper` $0.017 per minute. Release dates were not stated.
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 > Source: https://developers.openai.com/api/docs/pricing.md
 > Source: https://developers.openai.com/api/docs/models/gpt-6-cyber
 > Source: https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst
@@ -260,6 +268,8 @@ The Assistants API shut down on 2026-08-26.
 | gpt-5.6-sol / terra / luna | `openai.gpt-5.6-sol`; Terra and Luna not established | Version 2026-07-09 | Not listed |
 
 Bedrock bills gpt-6.1-sol at $2/$10 for Standard Global, +10% for US or in-Region, and $12/$60 for Ultrafast Global; it follows OpenAI's 6-month GA deprecation notice. Vertex AI access is through the Google account team. Cloud model availability, prices, and lifecycle can differ from the OpenAI API; endpoint configuration belongs to `ai`.
+
+Prices checked 2026-12-24: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-6-1-sol.html
 
 > Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-6-1-sol.html
 > Source: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/partner-models/openai

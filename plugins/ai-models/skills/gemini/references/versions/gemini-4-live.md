@@ -39,6 +39,8 @@ Canonical model ID: `gemini-4-live`
 - Catalog price: Paid: $0.75/1M text input, $3.00 audio input ($0.005/min), $1.00 image/video input ($0.002/min); output $4.50 text, $12.00 audio ($0.018/min), incl. thinking; free tier available; Search grounding 5,000 free requests per month shared across Gemini 3+ then $14 per 1,000; token pricing unchanged from gemini-3.8-live; no Batch, Flex or Priority.
 - Treat rates as provider- and tier-specific; modality, region, cache, batch, long-context, and contract modifiers may apply. Confirm current terms before budgeting.
 
+Prices checked 2026-12-26: https://aistudio.google.com/docs/pricing
+
 > Source: https://aistudio.google.com/docs/models/gemini-4-live
 > Source: https://aistudio.google.com/docs/pricing
 

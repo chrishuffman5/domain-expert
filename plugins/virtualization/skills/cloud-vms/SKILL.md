@@ -236,8 +236,10 @@ gcloud compute ssh my-instance --zone=us-central1-a --tunnel-through-iap
 | Instance identity | IAM Instance Profile | Managed Identity (MSI) | Service Account |
 | Marketplace images | AMI (owner + region-scoped) | Publisher/offer/SKU | Public image projects |
 | Auto-scale | Auto Scaling Group | VM Scale Set | Managed Instance Group |
-| Preemptible/Spot | Spot Instances (~70% off) | Spot VMs (~80% off) | Spot VMs (~60-80% off) |
+| Preemptible/Spot | Spot Instances (up to 90% off) | Spot VMs (variable price by region and size) | Spot VMs (up to 91% off) |
 | Sustained use discount | None (use RI/SP) | None (use reservations or savings plan) | Automatic, but only on N1, N2, N2D, C2, M1, M2. Not on E2, N4, C3, C4 |
+
+Prices checked 2026-12-07: https://aws.amazon.com/ec2/spot/pricing/; 2026-12-26: https://cloud.google.com/spot-vms
 
 ## Common Pitfalls
 

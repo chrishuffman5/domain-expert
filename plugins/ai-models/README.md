@@ -116,6 +116,8 @@ Rows are grouped by family. The catalog ID is the exact identity recorded for ea
 | GPT-6.3 Astra | `gpt-6.3-astra` | frontier | current (flagship; "Latest" on its model page; recommended if unsure on the OpenAI models index) | Unknown | [details](skills/gpt/references/versions/gpt-6-3-astra.md) |
 | GPT-6.2 Sol | `gpt-6.2-sol` | frontier | current ("go-to for everyday work" on the OpenAI models index) | Unknown | [details](skills/gpt/references/versions/gpt-6-2-sol.md) |
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 ### gpt-oss
 
 | Model | Catalog ID | Role | Status | Adoption evidence | Family reference |

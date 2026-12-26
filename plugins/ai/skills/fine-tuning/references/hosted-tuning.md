@@ -51,15 +51,16 @@ Tuning-job configuration (`supervisedTuningSpec.hyperParameters`, re-verified 20
 > Source: https://cloud.google.com/vertex-ai/generative-ai/pricing
 
 - Training tokens are computed as `(total tokens in the training dataset) × (number of epochs)`, billed per 1M training tokens processed rather than per wall-clock hour.
-- Example per-1M-training-token rates from the docs: Gemini 2.0 Flash — $3.00; Gemini 2.0 Flash Lite — $1.00.
-- Inference pricing for a tuned model endpoint is identical to the base model's: "Tuned model endpoint has the same prediction price as the base model." There is no inference premium for calling a fine-tuned Gemini endpoint.
+- Supervised tuning per 1M training tokens: Gemini 3.8 Flash and 3.5 Flash $10; 3.5 Flash-Lite and 3.1 Flash-Lite $3; 2.5 Pro $25.
+- Tuned-endpoint inference costs the same as the base model in the global region. For Gemini 3.5 Flash, 3.5 Flash-Lite and 3.1 Flash-Lite it costs 1.5x the base price in non-global regions.
+
+Prices checked 2026-12-26: https://cloud.google.com/vertex-ai/generative-ai/pricing
 
 ## Gaps — unverified, check live before relying on these
 
 - **Vertex adapterSize default** and numeric epoch/LR defaults — still not stated (2026-12-14).
-- **Vertex facts on this page** — last read 2026-12-14 (role names and pricing earlier); not re-read 2026-12-25.
+- **Vertex facts on this page** — last read 2026-12-14 (role names earlier); not re-read 2026-12-25 except pricing.
 - **Vertex JSONL role names/schema** — neither SFT page restates them on 2026-12-14 (they point to per-modality dataset pages); the `user`/`model` text above is from 2026-08-05 and unverified now.
-- **Vertex pricing** — the pricing page returned only its title on 2026-12-14; the $3.00 / $1.00 per-1M figures for Gemini 2.0 Flash/Flash-Lite above are 2026-08-05 data for models that are not in the current SFT supported list. UNVERIFIED for any current model. The "same price as base" tuned-endpoint statement was also not re-confirmed.
 
 ## Sources
 

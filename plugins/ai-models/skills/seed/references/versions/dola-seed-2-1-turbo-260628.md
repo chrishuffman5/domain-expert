@@ -56,6 +56,8 @@ Canonical model ID: `dola-seed-2-1-turbo-260628`
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
+Prices checked 2026-10-27: https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing
+
 > Source: https://seed.bytedance.com/en/seed2_1
 
 > Source: https://seed.bytedance.com/en/blog/seed2-1-officially-released-advancing-ai-productivity

@@ -46,6 +46,8 @@ This skill covers Amazon Elastic Kubernetes Service (EKS), including:
 - Cluster endpoint: public, private, or public+private. Private access goes through EKS-managed ENIs in your VPC.
 - Envelope encryption: all Kubernetes API data is encrypted by default on 1.28+; a customer managed KMS key is optional
 
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/eks/pricing/
+
 ### Kubernetes Versions (as of 2026-12)
 
 A version gets 14 months of standard support, then 12 months of extended support (on by default). At the end of extended support the cluster is auto-upgraded.

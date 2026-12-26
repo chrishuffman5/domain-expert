@@ -27,6 +27,8 @@ Availability recorded for this identity: Hugging Face, Mistral model catalog, vL
 
 Pricing: Mistral API: $0.15/M input, $0.6/M output (USD; docs pages list no cached-input price; previously recorded $0.015/M cached input); self-host cost varies.
 
+Prices checked 2026-12-26: https://docs.mistral.ai/inference/pricing
+
 > Source: https://docs.mistral.ai/models/mistral-small-4-0-26-03, https://huggingface.co/mistralai/Mistral-Small-4-119B-2603, https://docs.mistral.ai/getting-started/models/models_overview/, https://docs.mistral.ai/inference/pricing
 
 ## Adoption evidence and interpretation

@@ -6,6 +6,8 @@ description: "Select Perplexity Decider (v1.3 27B, Flash v1.3 4B, Guardian 1 Dec
 
 # Perplexity Decider selection
 
+Prices checked (this file, unless noted) 2026-12-26: https://docs.perplexity.ai/docs/getting-started/pricing
+
 This skill covers the selected Perplexity decision model's identity, behavior and workload fit. It distinguishes a typed decision model from a text-generating chat model. API mechanics, search API usage and integration operations belong to the existing `ai` plugin where covered.
 
 ## Routing
