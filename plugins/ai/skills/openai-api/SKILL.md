@@ -183,6 +183,8 @@ Three transports: WebRTC for browser/mobile clients capturing audio, WebSocket f
 
 Models: `gpt-realtime-2.1` (voice agents), `gpt-realtime-translate`, `gpt-live-transcribe`; the separate full-duplex GPT-Live product (`gpt-live-1.2`, `/v1/live/sessions`, adds live video) bills per minute ($0.05 audio / $0.07 with video / $0.02 standby). Start sessions at reasoning effort `"low"` in production. Audio tokens are expensive — $32/MTok in, $64/MTok out on `gpt-realtime-2.1` — so budget realtime by audio minutes, not by text-token intuition.
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 ## Cost estimation checklist
 
 Never quote a per-request cost from the input/output columns alone. Sum:

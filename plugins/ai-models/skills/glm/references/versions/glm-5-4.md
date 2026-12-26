@@ -62,6 +62,8 @@ Canonical model ID: `glm-5.4`
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
+Prices checked 2026-12-26 (USD): https://docs.z.ai/guides/overview/pricing; 2026-12-14 (CNY, last read): https://help.aliyun.com/en/model-studio/model-pricing
+
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview

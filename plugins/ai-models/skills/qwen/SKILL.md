@@ -96,6 +96,8 @@ Qwen4-Max and Qwen4-35B-A3B accept text, image and video and output text only. Q
 
 Model Studio prices are CNY per 1M tokens and vary by region and deployment scope: qwen4-max 10/30 (Beijing and Global scopes) and 10.938/32.813 (Singapore International, US Virginia scope); qwen4-35b-a3b 0.4/2.4 (0.438/2.625 Singapore International); qwen3.8-flash 0.8/2.7 (1.094/3.427 regional); qwen3.8-max 12/36. Never present one region's rates as universal.
 
+Prices checked 2026-12-25 (qwen4-max, qwen3.8-max and qwen3.8-flash in Beijing; other rates last read 2026-12-14): https://help.aliyun.com/en/model-studio/model-pricing
+
 > Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/

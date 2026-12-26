@@ -12,6 +12,8 @@ A decision model for cybersecurity: prompt injection, agent session review, audi
 
 $0.02 per 1M input tokens; output tokens free; no per-request fee. Context window 262,144 tokens for the state plus one question. Up to 8 images per request. Accepts `mode: "web_grounding"` (not in batches). Batch API: up to 50,000 requests per file, 768,000 bytes per line, completion targeted within 24 hours.
 
+Prices checked 2026-12-26: https://docs.perplexity.ai/docs/getting-started/pricing
+
 > Source: https://docs.perplexity.ai/docs/decisions/guardian ; https://docs.perplexity.ai/docs/decisions/decisions ; https://docs.perplexity.ai/docs/getting-started/pricing
 
 ## Availability and license

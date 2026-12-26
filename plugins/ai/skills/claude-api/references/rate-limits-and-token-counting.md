@@ -21,6 +21,8 @@ Rate limits are per model — different models do not share a bucket, except whe
 | Scale | $200,000 |
 | Custom | No cap (negotiated) |
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/api/rate-limits
+
 ### Cache-aware ITPM — the main throughput lever
 
 Only **uncached** input counts toward ITPM on most models:

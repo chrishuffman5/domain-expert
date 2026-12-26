@@ -1,5 +1,7 @@
 # Amazon Ergo-1.0 (`us.amazon.ergo-1.0`)
 
+Prices checked (this file, unless noted) 2026-12-26: https://aws.amazon.com/bedrock/pricing/
+
 Status: active. Amazon announced Ergo on 2026-12-01 (Bedrock model card launch date: December 1, 2026; Hugging Face card: release December 1, 2026). Ergo is branded "Amazon Ergo", not "Nova", but it is Amazon's own first-party model served on Bedrock and listed on aws.amazon.com/nova beside Nova 2 Lite and Sonic, so it is catalogued in this family. Bedrock base model ID `amazon.ergo-1.0`; the callable IDs are the cross-Region inference profiles `us.amazon.ergo-1.0` (US Geo) and `global.amazon.ergo-1.0`. The model card states that Ergo is available through US Geo and Global cross-Region inference only; in-Region inference is not supported. The catalog uses the US profile as the callable ID, consistent with the Nova 2 rows.
 
 ## Capabilities and limits

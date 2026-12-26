@@ -165,6 +165,8 @@ Since January 1, 2026 for pay-as-you-go accounts (annual contracts at renewal), 
 
 Base charge: pay-as-you-go $5 minimum per connection with 1 to 1M MAR (not on Free); annual contracts have a $12,000 minimum. Transformations: 5,000 model runs free/month.
 
+Prices checked 2026-12-25: https://www.fivetran.com/pricing
+
 ### Fivetran + dbt Labs Merger
 
 The all-stock merger announced in October 2025 closed on June 1, 2026. The company operates as Fivetran (CEO George Fraser, President Tristan Handy) and spans extraction, loading, transformation (dbt), and Activations.

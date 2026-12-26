@@ -48,6 +48,8 @@ Read this alongside the provider's current pricing page and model availability b
 - Healthcare configuration `gpt-6.3-astra-healthcare` exists for eligible customers (changelog 2026-12-11); it is a configuration, not a separate catalog model.
 - Not stated: data residency, snapshot IDs, deprecation notices, whether it replaces gpt-6.2-astra or gpt-6-astra.
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 > Source: https://developers.openai.com/api/docs/models/gpt-6.3-astra
 > Source: https://developers.openai.com/api/docs/changelog
 > Source: https://developers.openai.com/api/docs/pricing.md

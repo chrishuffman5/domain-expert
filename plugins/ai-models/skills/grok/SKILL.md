@@ -6,6 +6,8 @@ description: "Select and compare xAI Grok model identities, capabilities, costs,
 
 # xAI Grok model selection
 
+Prices checked (this file, unless noted) 2026-12-25: https://docs.x.ai/developers/pricing
+
 This family skill identifies which selected Grok model fits a workload and what its documented tradeoffs are. It owns model identity, model-level capabilities, selection, price/limit caveats and lifecycle checks. It does not explain how to call the xAI API or wire an agent harness.
 
 Docs host note: xAI's developer docs now live at `docs.grok.com`; `docs.x.ai` URLs 301-redirect there. xAI/SpaceX also operates the "Grok Build" coding product (CLI/agent). The Grok Build docs section states that Grok Build's coding model is `grok-4.7`; there is no separate current `grok-build-*` model ID on the API.

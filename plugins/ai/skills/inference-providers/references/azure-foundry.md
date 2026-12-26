@@ -214,6 +214,8 @@ Claude in Microsoft Foundry bills through **Azure Marketplace** in **Claude Cons
 
 100 CCU = $1.00 of Claude API fees at applicable post-discount rates.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 **Inference geography**: deployments on the **US Data Zone Standard** type are equivalent to the first-party API's `inference_geo: "us"` and carry the same **1.1x pricing multiplier** over global/default pricing.
 
 This CCU model is **distinct from** the generic "Foundry Models from partners and community" Azure-Marketplace billing: Anthropic bills its own CCU-metered rate derived from its own per-model USD rates (including negotiated private-offer discounts), rather than Azure setting an independent per-token price for Claude the way it might for other partner models. Do not generalize CCU mechanics to other partner models.

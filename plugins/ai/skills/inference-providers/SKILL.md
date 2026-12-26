@@ -150,6 +150,8 @@ Directives:
 - **BYOK** is the lever for "keep the routing layer, pay vendor rates": your own provider credentials, **5% of the equivalent OpenRouter cost**, with a plan-based free allowance measured in inference cost (pay-as-you-go: $25,000/month). Guardrail and workspace budgets **exclude BYOK spend by default** — turn inclusion on or your caps do not cap.
 - Rate limits are **account-global**. Minting more API keys or accounts does not raise them. Insufficient balance is **HTTP 402**, not 429 (read `error.metadata.limit_source`); budget-limit hits are **403**.
 
+Prices checked 2026-12-25: https://openrouter.ai/pricing
+
 Full routing-field table, auto-router mechanics, session stickiness, and free-tier limits in `references/openrouter.md`.
 
 ## Porting checklist
@@ -174,6 +176,8 @@ Never quote a per-request cost from a per-token rate alone. Sum:
 5. Reserved capacity as a **fixed hourly floor**, not a discount — Bedrock PT bills until deleted.
 6. Platform add-ons metered separately: Bedrock Guardrails (~$0.15/1,000 text units), Bedrock-integrated web search (~$12/1,000 queries), Knowledge Bases storage and retrieval, Foundry Content Safety.
 7. Aggregator margin: OpenRouter BYOK adds 5% above the underlying provider's rate (free allowance now plan-based, $25,000/month list-price cost on pay-as-you-go). Non-BYOK usage carries provider list prices with no markup; a separate fee applies when buying credits.
+
+Prices checked 2026-12-25 (web search fee last read 2026-08-05): https://aws.amazon.com/bedrock/pricing/; 2026-12-25: https://openrouter.ai/pricing
 
 ## Common failure modes
 

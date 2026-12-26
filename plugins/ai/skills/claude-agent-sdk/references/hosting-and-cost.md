@@ -111,6 +111,8 @@ Measure the per-session ceiling with a representative session at target length a
 
 Anthropic token cost typically dominates infra cost by an order of magnitude or more. A minimally provisioned container runs roughly **$0.05/hour**; a single long agent session can spend dollars in tokens.
 
+Prices checked 2026-12-26: https://code.claude.com/docs/en/agent-sdk/hosting, https://platform.claude.com/docs/en/about-claude/pricing
+
 ### Multi-tenant isolation in a shared container
 
 ```typescript

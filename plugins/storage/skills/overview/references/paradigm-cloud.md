@@ -35,6 +35,8 @@ Cloud object storage (AWS S3, Azure Blob, Google Cloud Storage) is the right cho
 | **Pricing Model** | Per-GB stored + per-request + egress | Per-GB stored + per-operation + egress | Per-GB stored + per-operation + egress |
 | **Free Tier** | Credits (accounts since 2025-07: up to $200, 6-month free plan) | 5 GB (12 months) | 5 GB (always free) |
 
+AWS credits checked 2026-12-26: https://aws.amazon.com/free/
+
 ## Storage Class Strategy
 
 ### AWS S3 Storage Classes
@@ -101,6 +103,8 @@ IAM Role (who) ──> Bucket Policy (what bucket) ──> Prefix-based access (
 
 1. **"Store everything in Standard tier"** — Use lifecycle policies. Most data becomes cold quickly. Tiering can reduce costs 60-90%.
 2. **"Public buckets for convenience"** — Data breaches from misconfigured public buckets are a leading cause of cloud security incidents. Always enable Block Public Access.
-3. **"Ignoring egress costs"** — Egress from cloud storage is $0.05-0.12/GB. A 100 TB monthly egress = $5,000-12,000/month. Model this before architecting.
+3. **"Ignoring egress costs"** — Internet egress from US regions lists at $0.05-0.12/GB depending on provider and volume. A 100 TB monthly egress = $5,000-12,000/month. Model this before architecting.
 4. **"Single-region without replication"** — Cloud regions can have outages. For critical data, enable cross-region replication or use multi-region storage classes.
 5. **"No versioning on critical buckets"** — Without versioning, a delete or overwrite is permanent. Enable versioning and lifecycle policies for version expiration.
+
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/s3/pricing/; 2026-12-26: https://cloud.google.com/storage/pricing

@@ -1,5 +1,7 @@
 # OpenRouter
 
+Prices checked (this file, unless noted) 2026-12-25: https://openrouter.ai/pricing
+
 Read when you are putting an aggregator in front of multiple model vendors, configuring provider or model routing and fallbacks, enforcing compliance constraints on which host serves a request, or wiring BYOK.
 
 Snapshot of OpenRouter docs on 2026-08-05. Routing fields, slugs, and limits change — re-verify at the URLs below.

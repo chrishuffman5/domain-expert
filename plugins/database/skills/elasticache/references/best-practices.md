@@ -638,10 +638,12 @@ aws elasticache purchase-reserved-cache-nodes-offering \
 **Strategy:**
 - Purchase reservations for baseline capacity (the minimum number of nodes you always run)
 - Use on-demand for burst capacity and development environments
-- 1-year No Upfront: ~30% savings (good for uncertain long-term needs)
-- 1-year Partial Upfront: ~35-40% savings
-- 3-year All Upfront: ~55-60% savings (best for stable, predictable workloads)
+- 1-year No Upfront: ~29-32% savings (good for uncertain long-term needs)
+- 1-year Partial Upfront: ~32-36% savings
+- 3-year All Upfront: ~55% savings (best for stable, predictable workloads)
 - Review and adjust reservations quarterly
+
+Prices checked 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/elasticache/pricing/
 
 ### Data Tiering Cost Savings
 

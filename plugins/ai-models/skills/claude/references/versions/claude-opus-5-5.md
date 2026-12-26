@@ -1,5 +1,7 @@
 # Claude Opus 5.5
 
+Prices checked (this file, unless noted) 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 Canonical model ID: `claude-opus-5-5`
 
 ## Identity and status

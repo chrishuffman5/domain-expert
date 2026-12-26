@@ -84,6 +84,8 @@ Hosted Flash and Pro each list 1,048,576 context and 393,216 (384K) maximum outp
 
 Prices are USD per million tokens, split into cache-hit input, cache-miss input and output. Flash off-peak/peak: $0.003/$0.006, $0.15/$0.30, $0.60/$1.20. Pro: $0.022/$0.044, $0.66/$1.32, $1.98/$3.96. Peak is 01:00-04:00 and 06:00-10:00 UTC Mon-Fri excluding Chinese public holidays; off-peak is half price. Since 2026-11-18 search/fetch tool calls from model calls are no longer billed separately and count as input tokens. Alibaba Model Studio resells under its own CNY busy/idle schedule (08:00-22:00 Beijing busy).
 
+Prices checked 2026-12-25 (USD): https://api-docs.deepseek.com/quick_start/pricing/; 2026-12-14 (CNY, last read): https://help.aliyun.com/en/model-studio/model-pricing
+
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/

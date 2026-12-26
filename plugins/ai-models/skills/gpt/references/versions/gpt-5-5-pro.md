@@ -1,5 +1,7 @@
 # GPT-5.5 Pro
 
+Prices checked (this file, unless noted) 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 **Canonical ID:** `gpt-5.5-pro`  
 **Family:** `gpt`  
 **Provider:** OpenAI  

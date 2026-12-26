@@ -15,6 +15,8 @@ Status: active and xAI's current flagship in the model catalog as of 2026-12-14.
 - The models page gives a May 2026 knowledge cutoff. On the Responses API the model always returns `reasoning.encrypted_content` (release notes, September 2026).
 - Grok 4.7 Fast is the same model at 2x standard token rates (1.5x for long-context), available only inside Grok Build and billed through the plan there, not on the public API (release notes).
 
+Prices checked 2026-12-25: https://docs.x.ai/developers/pricing
+
 > Source: https://docs.x.ai/developers/models/grok-4.7 (inspected 2026-10-16)
 
 ## Availability, identity, and licensing

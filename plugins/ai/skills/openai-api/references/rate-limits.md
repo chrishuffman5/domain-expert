@@ -15,6 +15,8 @@ Four tiers, auto-upgraded as cumulative credit purchases reach each threshold (t
 | Launch | $100 total credit purchases | $5,000 |
 | Grow | $500 total credit purchases | $200,000 |
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/guides/rate-limits
+
 Standard limits (RPM / TPM): Build 5,000 / 1,000,000 (Luna 5,000 / 2,000,000); Launch 10,000 / 4,000,000 (Luna 10,000 / 10,000,000); Grow 15,000 / 40,000,000 (Luna 30,000 / 180,000,000) for Astra, Sol, Terra. Spend limits are separate from tiers (an alert only notifies; a hard limit returns 429). Scale Tier and Reserved Tier (GPT-5.6 and later) exist for predictable capacity, and meeting a tier threshold does not guarantee access to every model.
 
 Check the tier first when a team is throttled, before optimizing prompts.

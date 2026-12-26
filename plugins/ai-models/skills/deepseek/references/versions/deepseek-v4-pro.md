@@ -62,6 +62,8 @@ Canonical model ID: `deepseek-v4-pro`
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
+Prices checked 2026-12-25 (USD): https://api-docs.deepseek.com/quick_start/pricing/; 2026-12-14 (CNY, last read): https://help.aliyun.com/en/model-studio/model-pricing
+
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/

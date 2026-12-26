@@ -88,7 +88,9 @@ Always account for: storage price + retrieval price + operation prices + minimum
 
 - Co-locate compute and storage in same region (intra-region free)
 - Use Cloud CDN for frequently accessed public content
-- Cross-region: $0.08-0.23/GB -- design pipelines to stay in one region
+- Between regions: $0.02-0.14/GiB by location pair; to the internet: $0.08-0.23/GiB by destination and volume -- design pipelines to stay in one region
+
+Prices checked 2026-12-26: https://cloud.google.com/storage/pricing
 
 ### Soft Delete
 

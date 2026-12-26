@@ -298,9 +298,11 @@ For steady Data Flow workloads, reserved capacity provides significant savings:
 
 | Term | Rate (GP) | Savings vs Pay-As-You-Go |
 |---|---|---|
-| Pay-as-you-go | ~$0.274/vCore-hr | Baseline |
+| Pay-as-you-go | $0.273/vCore-hr | Baseline |
 | 1-year reserved | ~$0.205/vCore-hr | ~25% |
 | 3-year reserved | ~$0.178/vCore-hr | ~35% |
+
+Prices checked 2026-12-26 (East US): https://prices.azure.com/api/retail/prices
 
 Evaluate reserved capacity when Data Flow vCore-hours are consistent month-over-month.
 

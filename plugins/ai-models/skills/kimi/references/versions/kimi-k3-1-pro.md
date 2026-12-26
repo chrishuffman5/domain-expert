@@ -1,5 +1,7 @@
 # Kimi K3.1 Pro
 
+Prices checked (this file, unless noted) 2026-12-14 (last read; the page showed empty tables on 2026-12-26): https://platform.moonshot.ai/docs/pricing/chat
+
 Canonical model ID: `kimi-k3.1-pro`
 
 ## Identity and status

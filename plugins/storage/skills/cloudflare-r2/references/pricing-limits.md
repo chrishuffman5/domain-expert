@@ -1,5 +1,7 @@
 # R2 Pricing and Limits
 
+Prices checked (this file, unless noted) 2026-12-26: https://developers.cloudflare.com/r2/pricing/
+
 Read before giving a cost figure or sizing a workload. Prices in US dollars.
 
 ## Prices

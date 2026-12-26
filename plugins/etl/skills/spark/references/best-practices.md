@@ -347,10 +347,12 @@ def test_dedup_logic(spark):
 ## Cost Optimization
 
 ### Compute
-- **Spot/preemptible instances** for executors (70-90% savings). Run drivers on on-demand.
+- **Spot/preemptible instances** for executors (list discounts up to 90% on AWS and 91% on Google Cloud). Run drivers on on-demand.
 - **Dynamic allocation** to auto-scale executors
 - **Right-size** clusters -- monitor utilization before adding capacity
 - **Serverless** (EMR Serverless, Databricks Serverless) for intermittent workloads
+
+Prices checked 2026-12-07: https://aws.amazon.com/ec2/spot/pricing/; 2026-12-26: https://cloud.google.com/spot-vms
 
 ### Processing
 - **Enable AQE** -- free 20-40% improvement on skewed workloads

@@ -8,6 +8,8 @@ Covers `claude-opus-5-6` and `claude-sonnet-5-6`, both released Dec 21, 2026. Re
 
 Both: 1M context, 128k max output, adaptive thinking always on, default effort `medium`, reliable knowledge cutoff Oct 2026. Opus 5.6 is $4/$20 and Sonnet 5.6 $2/$10 per MTok, cache reads 0.05x. The IDs are dateless pinned snapshots. Bedrock `bedrock-runtime` IDs are `global.anthropic.claude-opus-5-6` / `...-sonnet-5-6`.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 ## Request rules (400 when violated)
 
 > Source: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide

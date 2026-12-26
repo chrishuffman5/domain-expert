@@ -24,8 +24,10 @@ Canonical model ID: `gemini-helium`
 
 ## Price and billing conditions
 
-- Standard $1.50 / $7.50 per 1M input / output tokens; free tier available. Implicit cache discount 95% on prefixes of 4,096+ tokens (cookbook). Batch, Flex and Priority rates: unknown.
+- Standard $1.50 / $7.50 per 1M input / output tokens; free tier available. Implicit cache discount 95% on prefixes of 4,096+ tokens (cookbook). Implicit cache $0.075; Batch and Flex $0.75 / $3.75; Priority $2.70 / $13.50.
 - Treat rates as provider- and tier-specific; confirm current terms before budgeting.
+
+Prices checked 2026-12-26: https://aistudio.google.com/docs/pricing
 
 ## Selection tradeoffs
 

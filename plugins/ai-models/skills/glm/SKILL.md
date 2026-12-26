@@ -6,6 +6,8 @@ license: MIT
 
 # GLM model selection
 
+Prices checked (this file, unless noted) 2026-12-26 (USD): https://docs.z.ai/guides/overview/pricing; 2026-12-14 (CNY, last read): https://help.aliyun.com/en/model-studio/model-pricing
+
 ## Scope and decision boundary
 
 This skill covers GLM model identities, capability, lifecycle, adoption, weight terms and task selection. It does not provide implementation or evaluation workflows.

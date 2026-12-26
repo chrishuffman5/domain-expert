@@ -1,5 +1,7 @@
 # Datadog Cost Reference
 
+Prices checked (this file, unless noted) 2026-12-26: https://www.datadoghq.com/pricing/list/
+
 > Pricing model, custom metric cardinality, log cost optimization, APM sampling, estimated usage metrics, and common cost traps.
 
 ---

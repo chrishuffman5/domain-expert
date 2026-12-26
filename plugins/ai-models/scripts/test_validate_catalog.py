@@ -51,6 +51,17 @@ class CatalogValidationTests(unittest.TestCase):
         self.assert_failure("sources must be a nonempty array")
         self.assert_failure("adoption evidence")
 
+    def test_undated_or_unsourced_price_rejected(self):
+        self.mutate_catalog(lambda d: (d["models"][0].pop("pricing_checked"), d["models"][0].pop("pricing_source")))
+        self.assert_failure("a price needs pricing_checked")
+        self.assert_failure("a price needs an HTTPS pricing_source")
+
+    def test_reference_without_price_stamp_rejected(self):
+        data = json.loads((self.root / "catalog.json").read_text(encoding="utf-8"))
+        path = self.root / data["models"][0]["reference"]
+        path.write_text(path.read_text(encoding="utf-8").replace("Prices checked", "Prices"), encoding="utf-8")
+        self.assert_failure("reference lacks the dated price source")
+
     def test_missing_model_reference_rejected(self):
         data = json.loads((self.root / "catalog.json").read_text(encoding="utf-8"))
         (self.root / data["models"][0]["reference"]).unlink()

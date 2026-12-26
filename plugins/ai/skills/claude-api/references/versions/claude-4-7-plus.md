@@ -44,6 +44,8 @@ Generation-specific behaviors:
 - Full 1M window at standard per-token rates; `inference_geo: "us"` applies 1.1x.
 - **Fast mode**: in this group only Opus 5 has it (research preview, $10/$50 per MTok across the full window). Not available with the Batch API. Opus 4.8 and 4.7 return an error.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 Tool-use system prompt overhead varies unusually within this generation — Opus 4.7 is by far the most expensive: 675 (`auto`/`none`) / 804 (`any`/`tool`), versus Opus 5 at 286/406, Opus 4.8 at 290/410, and Sonnet 5 at 354/474. Bash tool overhead is **+325** per definition on Opus 5/4.8/4.7 (up from +244 earlier).
 
 ## Caching

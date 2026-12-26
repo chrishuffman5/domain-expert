@@ -3,6 +3,7 @@
 # Read-only diagnostic: it changes nothing, but it DOES spend tokens.
 #
 # REQUIRES AN API KEY AND SPENDS A FEW HUNDRED INPUT TOKENS (at most about $0.00002 at $0.042/M).
+# Price checked 2026-12-26: https://docs.typesafe.ai/models
 #
 #   direct:      TYPESAFE_API_KEY=...                                        ./smoke-test.sh direct
 #   cloudflare:  CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=...          ./smoke-test.sh cloudflare

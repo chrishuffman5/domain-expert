@@ -54,6 +54,8 @@ Check the [release schedule](https://docs.cloud.google.com/kubernetes-engine/doc
 - Pricing: $0.10 per cluster-hour management fee; Extended-channel clusters past standard support add $0.50 (total $0.60). $74.40 monthly free-tier credit per billing account (zonal and Autopilot clusters only).
 - SLA: control plane 99.95% (regional, Autopilot), 99.5% (zonal); Autopilot Pods in multiple zones 99.9% (lower figures in some regions, e.g. Stockholm). Not covered: minors offered only in Rapid, or past standard support without the Extended channel.
 
+Prices checked 2026-12-26: https://cloud.google.com/kubernetes-engine/pricing
+
 ## Autopilot vs Standard
 
 | Dimension | Autopilot | Standard |

@@ -240,10 +240,12 @@ Writes per second * ceil(item_size_KB / 1) * 2 = WCU (transactional)
 | New application (unknown traffic) | On-demand initially | Switch to provisioned once patterns emerge |
 
 **2. Reserved capacity (provisioned mode only):**
-- 1-year commitment: ~53% discount on provisioned throughput
-- 3-year commitment: ~77% discount on provisioned throughput
+- 1-year commitment: up to 54% discount on provisioned throughput
+- 3-year commitment: up to 77% discount on provisioned throughput
 - Purchase in increments of 100 RCU/WCU
 - Reserved capacity applies at the account level per region (not per table)
+
+Prices checked 2026-12-26: https://aws.amazon.com/dynamodb/reserved-capacity/
 
 **3. Table class selection:**
 - Standard: higher storage price, lower request price

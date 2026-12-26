@@ -165,6 +165,8 @@ Never quote a per-request cost from base input/output rates alone. Sum:
 5. Advisor calls, billed at the **advisor model's** rates via `usage.iterations[]`.
 6. Multipliers: 0.5x for batch, 1.1x for `inference_geo: "us"`, Fast-mode repricing.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 ## Common failure modes
 
 | Symptom | Cause | Fix |

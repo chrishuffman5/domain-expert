@@ -304,6 +304,8 @@ Two embedding scenarios with different authentication and licensing models:
 | **PPU** | $24/user/month | Pro + 100 GB models, 48 refreshes/day, XMLA, deployment pipelines, most other Premium features (not Copilot) |
 | **Fabric F SKUs** | Azure capacity billing, regional; reservation optional | All Fabric workloads, Direct Lake, XMLA, deployment pipelines, pause/resume; F64+ adds viewing by free-license users |
 
+Prices checked 2026-10-27: https://www.microsoft.com/en-us/power-platform/products/power-bi/pricing
+
 **Critical:** F2-F32 are not missing Premium features such as XMLA, paginated reports, deployment pipelines or Copilot. They have smaller resource limits (model memory 3 GB on F2-F8, 5 GB on F16, 10 GB on F32, 25 GB on F64), and every viewer needs Pro, PPU or a trial license. Creators need Pro or PPU on any capacity size.
 
 **P SKUs are being retired:** no new purchases or renewals; each ends with the current agreement term (sovereign clouds excepted). Migrate to F SKUs.

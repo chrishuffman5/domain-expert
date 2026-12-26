@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 — 2026-12-26
+
+- Every price now carries the date it was checked and the vendor page it came from. Priced catalog rows gain `pricing_checked` and `pricing_source`, and `validate_catalog.py` rejects a price without them.
+- Corrected: `gpt-5.6-sol` reference back to the $5/$0.50/$30 list price; Batch, Flex and Priority rates added for `gemini-helium` and `gemini-4-neon`; the unconfirmed Contributor tier removed from `gemini-4-hydrogen`.
+
 ## 1.3.0 — 2026-12-25
 
 - Fold the unreleased 1.2.0 refresh below into main's encryption work, and check every family again for newer releases. The catalog goes from 88 to 103 model identities (16 added, 1 removed); evidence split is 5 observed / 45 proxy / 53 unknown.

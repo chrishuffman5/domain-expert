@@ -486,13 +486,15 @@ Create a dashboard with panels for: CPU, Memory, BufferCacheHitRatio, Requests/s
 
 1. **Compare Graviton classes (r8g, r7g, r6g, x2g)** against Intel equivalents for price-performance
 2. **Use Neptune Serverless** for variable workloads to avoid paying for idle capacity
-3. **Reserved instances:** 1-year or 3-year commitments for 30-60% savings on steady-state workloads
+3. **Database Savings Plans:** 1-year commitment for up to 35% savings on steady-state workloads; covers Neptune instances, Serverless and Analytics. The AWS price list has no reserved-instance terms for Neptune.
 4. **Right-size instances:** Use CloudWatch metrics (CPU, memory, buffer cache hit ratio) to identify over-provisioned instances
 5. **Use read replicas efficiently:** Remove underutilized replicas; add during peak hours
 6. **Gzip bulk load files:** Reduces S3 storage costs and transfer time
 7. **Clean up manual snapshots:** Old snapshots incur storage charges
 8. **Disable streams if not needed:** Streams consume additional I/O
 9. **Neptune Analytics:** Only keep analytical graphs active when needed; delete idle graphs
+
+Prices checked 2026-12-24: https://aws.amazon.com/savingsplans/database-pricing/
 
 ## Troubleshooting Playbooks
 

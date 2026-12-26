@@ -6,6 +6,8 @@ license: MIT
 
 # Jev (TypeSafe AI)
 
+Prices checked (this file, unless noted) 2026-12-26: https://docs.typesafe.ai/models
+
 Jev is TypeSafe AI's hosted "System One" model. You send one `state` plus a map of typed questions; it returns typed answers with calibrated probabilities that your code acts on. It does not generate text. TypeSafe's own framing: "Jev makes judgments, code makes decisions." This skill covers choosing primitives, calling jev on every documented route, acting on probabilities, cost and failure handling, its weaknesses, and porting jev code to wire-compatible APIs or local servers. For a source-traced comparison of Jev against other models or a decision about whether Jev fits a workload, use `ai-models-specialist` when installed; use this skill once Jev is selected and the task is its API, SDK, or integration mechanics.
 
 ## Volatility rule

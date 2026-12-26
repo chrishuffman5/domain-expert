@@ -19,6 +19,8 @@ Using Claude as the worked example — the taxonomy generalizes even where the p
 | **Vendor-operated marketplace** — Claude Platform on AWS, Claude in Microsoft Foundry | The cloud marketplace, but metered by the vendor | The **model vendor**, converted to CCUs at $0.01/CCU | "Typically same-day feature access" per Anthropic's Bedrock docs |
 | **Aggregator** — OpenRouter | The aggregator (credits) or your own provider account (BYOK) | Underlying host, plus a fee on credit purchases or the 5% BYOK fee | Follows whichever host it routes to |
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 The distinction people miss is path 2 vs path 3. Both put the charge on a cloud bill. Only path 2 hands rate-setting to the cloud; path 3 keeps the model vendor's own per-token economics — including negotiated private-offer discounts — and merely reports usage to the marketplace as an aggregated unit line item.
 
 Anthropic's first-party API also offers `inference_geo: "us"` on Claude 4.6+ for US-only inference at a **1.1x multiplier** — the first-party equivalent of a cloud residency scope.
@@ -104,6 +106,8 @@ Microsoft's own framework:
 OpenRouter's documented value proposition is **provider abstraction and routing flexibility, not necessarily lower cost**. Default routing load-balances toward lowest price across whichever hosts serve a model, with configurable sort by price/throughput/latency, quantization filters, and ZDR / data-collection-deny constraints for compliance-sensitive routing.
 
 **BYOK is the lever** for "single-vendor pricing plus the routing, fallback, and observability layer": you pay the underlying provider's own rate plus **5%** (with a plan-based free allowance in list-price inference cost: pay-as-you-go $25,000/month), instead of drawing on shared capacity.
+
+Prices checked 2026-12-25: https://openrouter.ai/pricing
 
 What an aggregator gives that a cloud cannot: cross-vendor failover, per-request model selection, one usage and cost surface across vendors, and quantization/retention filters as request parameters.
 

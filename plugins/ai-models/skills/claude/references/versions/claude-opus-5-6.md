@@ -28,6 +28,8 @@ Canonical model ID: `claude-opus-5-6`
 - $4 input / $20 output per million tokens; cache writes $5 (5 minutes) / $8 (1 hour); cache read $0.20; Batch 50% off. Same rates as Opus 5.5.
 - Fast mode is offered only on Google Cloud (Anthropic managed at $8/$40; Google managed at Google's price). On other platforms `speed: "fast"` returns an error; Opus 5.5 keeps fast mode there.
 
+Prices checked 2026-12-26: https://platform.claude.com/docs/en/about-claude/pricing
+
 > Source: https://platform.claude.com/docs/en/about-claude/pricing
 > Source: https://platform.claude.com/docs/en/build-with-claude/fast-mode
 

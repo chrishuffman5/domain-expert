@@ -342,6 +342,8 @@ EXEC sp_set_data_processed_limit
 SELECT * FROM sys.dm_external_data_processed;
 ```
 
+Prices checked 2026-12-26 (East US): https://prices.azure.com/api/retail/prices
+
 **Cost optimization checklist:**
 1. Always use Parquet/Delta Lake (never CSV for analytics)
 2. SELECT only needed columns (never SELECT *)

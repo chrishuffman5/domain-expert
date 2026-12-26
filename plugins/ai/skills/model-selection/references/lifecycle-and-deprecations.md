@@ -136,6 +136,8 @@ Terminology: "deprecation" is the retirement process itself. Once announced, a m
 
 `gpt-5.5`, `gpt-5.5-pro`, `gpt-5.4-pro`, `gpt-5.6-sol/terra/luna`, `gpt-oss-120b`, `gpt-oss-20b` have no deprecation row; `gpt-5.2` and `gpt-5.4` carry only the EU-residency / fast-tier feature deprecation above. `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6-sol` dropped off the models index in favor of `gpt-6.3-astra` / `gpt-6.2-sol` but have no deprecation row. The `gpt-5.6-sol` $4/$20 promo ended 2026-11-30; the page shows $5/$30 again (a price change, not a deprecation).
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 ## Google: lifecycle and deprecations (2026-12-25)
 
 > Source: https://aistudio.google.com/docs/deprecations, https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/changelog and https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/model-versions (fetched 2026-12-14)

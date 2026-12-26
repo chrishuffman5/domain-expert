@@ -37,6 +37,8 @@ These are not Llama checkpoints and have no downloadable weights. Prices are USD
 | [`muse-spark-1.3`](references/versions/muse-spark-1-3.md) | General agentic and coding work | $1.25 / $0.15 / $4.25; 1,048,576 context |
 | [`muse-ember-1.1`](references/versions/muse-ember-1-1.md) (2026-12-07) | High-volume, low-cost multimodal work | $0.07 / $0.002 / $0.35; context not stated |
 
+Prices checked 2026-12-26: https://dev.meta.ai/docs/pricing-rate-limits
+
 > Source: https://dev.meta.ai/docs/models.md ; https://dev.meta.ai/docs/pricing-rate-limits ; https://dev.meta.ai/resources/blog/build-with-muse-ember-1-1
 
 ## Llama 4 Scout: long-context caveat

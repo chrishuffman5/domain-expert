@@ -1,5 +1,7 @@
 # GPT-5.6 Sol
 
+Prices checked (this file, unless noted) 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 **Canonical ID:** `gpt-5.6-sol`  
 **Family:** `gpt`  
 **Provider:** OpenAI  
@@ -28,7 +30,7 @@ These fields reflect the catalog snapshot. Unknown or missing values should stay
 
 ## Price and availability conditions
 
-Promotional $4 input / $0.40 cached / $20 output per MTok through 2026-11-30 per the pricing and model pages (the 2026-08-21 changelog said 'at least through November 21, 2026'); launch price $5/$0.50/$30
+$5 input / $0.50 cached / $30 output per MTok (Standard, prompts <=272K); cache write $6.25 (30 min) or $12.50 (12 h); over 272K $10 / $1 / $45. The $4 / $0.40 / $20 promotion ended 2026-11-30.
 
 Read this alongside the provider's current pricing page and model availability before making a deployment decision. Promotional prices, cached-token rates, long-context pricing, service tiers, regional surcharges and project eligibility can change the effective cost. No rate should be carried over from a sibling model.
 

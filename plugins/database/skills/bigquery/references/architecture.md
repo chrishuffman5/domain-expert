@@ -132,6 +132,8 @@ Capacitor is BigQuery's proprietary columnar file format:
 | Time travel | Historical snapshots (2-7 days configurable) | Billed as active storage |
 | Fail-safe | 7-day recovery after time travel expires | No additional charge but consumes storage |
 
+Prices checked 2026-12-26: https://cloud.google.com/bigquery/pricing
+
 ### Time Travel and Snapshots
 
 Time travel allows querying a table's state at any point in the past:

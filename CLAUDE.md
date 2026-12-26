@@ -37,6 +37,8 @@ docs/    evals/                     ← eval dashboard and harness (repo-level)
 - Directives over essays ("Always X. Never Y." + short why), outcomes + constraints over rigid step lists, no no-op filler lines.
 - Each plugin's `evals/trigger-evals.json` keeps one positive and one near-miss negative prompt per skill; add a case when adding or renaming a skill. New or changed descriptions must pass trigger vetting first: prompts in human and agent wording, routed against every skill's description (`skill-builder`'s `references/trigger-vetting.md`). There is no fixed description length; each phrase must earn its place in that test.
 
+- Every price carries the date it was checked against the vendor and the vendor's URL: `Prices checked YYYY-MM-DD: <url>` after the block, or `Prices checked (this file, unless noted) …` under the H1. Never put a new date on a figure that was not rechecked; give the date it was last read.
+
 **Agents**
 - Each domain plugin ships `<domain>-specialist.md` with a knowledge map of its own `skills/` tree (paths relative to the plugin root). Cross-domain task agents live only in `domain-expert-core` and must not hardcode other plugins' file paths — they delegate to domain specialists or degrade gracefully.
 

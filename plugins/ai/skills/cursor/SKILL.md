@@ -274,6 +274,8 @@ Plans changed (docs.grok.com/build/agents-window/models-and-pricing, grok.com/pr
 
 **Max Mode** extends a model's context window beyond the default and applies **only to legacy request-based plans**, billed at API rate **+20%**. Some current capabilities (for example Fast mode and 1M context on Claude Opus 5.6) require Max Mode on those legacy plans. On Teams/Enterprise the surcharge is the **Grok Build Token Rate** of $0.25 per million tokens on eligible third-party requests. Regional data residency adds a 10% uplift.
 
+Prices checked 2026-12-25: https://docs.grok.com/build/agents-window/models-and-pricing
+
 For cross-vendor model capability comparison and tier choice, defer to `model-selection`. Plan tiers and per-model rates as of 2026-12-25 are in `references/models-and-pricing.md`.
 
 ## Enterprise and privacy

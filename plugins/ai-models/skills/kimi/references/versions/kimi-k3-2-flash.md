@@ -31,6 +31,8 @@ Canonical model ID: `kimi-k3.2-flash`
 - Price: Per MTok: uncached input $0.30, output $1.20, cached input $0.006 (quickstart page); flat across the context window.
 - Once generally available the docs require a top-up of at least $1; rate limits depend on cumulative top-up tier.
 
+Prices checked 2026-12-25: https://platform.moonshot.ai/docs/guide/kimi-k3-2-flash-quickstart
+
 > Source: https://platform.moonshot.ai/docs/guide/kimi-k3-2-flash-quickstart
 
 > Source: https://platform.moonshot.ai/docs/pricing/chat

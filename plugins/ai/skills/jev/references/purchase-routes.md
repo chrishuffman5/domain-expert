@@ -32,6 +32,8 @@ For generic gateway mechanics unrelated to jev, use `inference-providers`. Cloud
 | Zuplo | `jev/jev-latest`, `jev/jev-1.13.0`, `jev/jev-preview` | yes / not listed | `/v1/systemone` on your app URL | app API key + stored key | BYOK; catalog cost headers | not stated | never falls back |
 | Pydantic AI Gateway | `jev-latest` | via alias | `https://gateway-us.pydantic.dev/proxy/typesafe/v1/systemone` | gateway key + stored TypeSafe key | BYOK; metered | not stated | input guardrails; no streaming |
 
+Prices checked 2026-12-26: https://docs.typesafe.ai/models (direct rate). Reseller rows are the 2026-11-13 snapshot; see each section below for its source.
+
 "?" means the fetched page names no 1.14 id. Prices are list prices shown on the provider's page; none publishes a jev-specific rate limit.
 
 ## Cloudflare Workers AI
@@ -41,6 +43,8 @@ For generic gateway mechanics unrelated to jev, use `inference-providers`. Cloud
 > Source: https://developers.cloudflare.com/ai/models/?provider=typesafe
 
 Two live cards: `typesafe/jev` (version 1.13) and `typesafe/jev-1.14.0` (1.14, Box beta). Both show $0.042 per 1M input, $0 cached, $0 output, 32,000 context, third-party, ZDR "Yes". No card or pricing page ties jev to Neurons, Workers Paid or Unified Billing credits, and none states a rate limit or release date. **Never state a Cloudflare billing path.** Full transport detail: `cloudflare-workers-ai.md`.
+
+Prices checked 2026-12-21: https://developers.cloudflare.com/ai/models/typesafe/jev/
 
 ## Vercel AI Gateway
 
@@ -81,6 +85,8 @@ curl https://ai-gateway.vercel.sh/typesafe/v1/systemone \
 - Box is rejected with 400 on 1.13. Scores varied run to run (1.21 vs 1.17 in OpenRouter's own test), so threshold on bands.
 - The model page `openrouter.ai/typesafe/jev-1.14` returned 404 at fetch time.
 
+Prices checked 2026-10-16 (last read): https://openrouter.ai/blog/insights/what-is-jev/
+
 ## LiteLLM (BYOK, self-hosted)
 
 > Source: https://docs.litellm.ai/docs/pass_through/typesafe
@@ -97,6 +103,8 @@ curl https://ai-gateway.vercel.sh/typesafe/v1/systemone \
 > Source: https://docs.digitalocean.com/products/inference/details/pricing/
 
 `POST https://inference.do-ai.run/v1/systemone`, model `typesafe-jev-1.13.0` (no 1.14 id documented), Bearer model access key. Not OpenAI-compatible; no streaming; no image input; 64K / 32K limits. Pricing row "Jev": $0.042 per 1M input, output N/A, tier Standard. A qualifying account tier is required. EU data residency is not currently available through DigitalOcean. Governed by TypeSafe's MCA.
+
+Prices checked 2026-12-26: https://docs.digitalocean.com/products/inference/details/pricing/
 
 ## Databricks
 
@@ -136,6 +144,8 @@ Zero-config from Netlify Functions: `@typesafe-ai/sdk` with no key, provider con
 - **ZenMux**: `typesafe/jev-1.13`, `typesafe/jev-1.14`, $0.042 per 1M input; no endpoint on the page.
 - **Runware**: "Available via compatible API" for Jev 1.13; id, price and endpoint not captured.
 - **Lava**: forward proxy to `api.typesafe.ai/v1/systemone`, managed (Lava keys) or unmanaged mode; markup not stated.
+
+Prices checked 2026-11-13 (last read): https://llmgateway.io/providers/typesafe, https://zenmux.ai/typesafe
 
 ## BYOK gateways
 
@@ -185,7 +195,7 @@ Not a sales route: Modal reportedly ran jev inference for TypeSafe but does not 
 
 The AWS Marketplace look-alike listing is not linked; its details are [UNVERIFIED].
 
-- **AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive) is not TypeSafe's Jev.** It is a self-hosted AMI/CloudFormation stack on a g6e GPU in your own account (OpenAI-compatible API plus `/v1/decide`), described as an Apache-2.0 base with a decision LoRA head, priced at a 5-day free trial then $0.02/hour plus AWS infrastructure. The listing never mentions TypeSafe [UNVERIFIED]. Never present it as jev on AWS.
+- **AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive) is not TypeSafe's Jev.** It is a self-hosted AMI/CloudFormation stack on a g6e GPU in your own account (OpenAI-compatible API plus `/v1/decide`), described as an Apache-2.0 base with a decision LoRA head, billed hourly after a trial, plus AWS infrastructure. The listing never mentions TypeSafe [UNVERIFIED]. Never present it as jev on AWS.
 - **Never use the `jevai[.]info` endpoint.** A community article POSTs to a `/v1/systemone` path on `jevai[.]info`, a non-TypeSafe domain. The official endpoint is `https://api.typesafe.ai`. Sending a key or data there would hand both to an unknown party.
 - On AWS today, call jev as an external HTTPS dependency (for example from Lambda) to `api.typesafe.ai`; a community review notes there is no PrivateLink or VPC endpoint [UNVERIFIED].
 

@@ -22,8 +22,10 @@ Canonical model ID: `gemini-4-neon`
 
 ## Price and billing conditions
 
-- Standard $3 / $15 per 1M input / output tokens. Other tiers: unknown.
+- Per 1M input / output tokens: Standard $3 / $15 (implicit cache $0.15); Batch and Flex $1.50 / $7.50; Priority $5.40 / $27. No free tier.
 - Treat rates as provider- and tier-specific; confirm current terms before budgeting.
+
+Prices checked 2026-12-26: https://aistudio.google.com/docs/pricing
 
 ## Selection tradeoffs
 

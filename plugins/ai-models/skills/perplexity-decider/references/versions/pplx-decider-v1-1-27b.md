@@ -1,5 +1,7 @@
 # Perplexity Decider 27B (`pplx-decider-v1.1-27b`)
 
+Prices checked (this file, unless noted) 2026-12-26: https://docs.perplexity.ai/docs/getting-started/pricing
+
 Status: superseded as of 2026-12-14 (still served). Perplexity's docs now list `pplx-decider-v1.3` (27B) and `pplx-decider-flash-v1.3` (4B) as current, with `pplx-decider-latest` selecting v1.3; v1.2 (27B and flash) was added in October 2026 and v1.3 in November 2026. SOURCE CONFLICT: the Perplexity pricing and models pages (2026-12-14) now list `pplx-decider-v1.1-27b` as a legacy alias of `pplx-decider-v1-27b` (same $0.02 rate), while the October changelog entry described v1.1 as replacing v1 and the Hugging Face org still lists `pplx-decider-v1.1-27b` as its own repository. Treat the ID as a still-served legacy name and do not assume it maps to v1.2 (a changelog correction says it does not). Original status text follows. Canonical ID: `pplx-decider-v1.1-27b`. The October changelog says v1.1 replaces `pplx-decider-v1-27b`; the older ID remains available at the same published input price in the pricing table. Use the versioned ID for reproducible selection and recheck status before deployment.
 
 ## What it returns

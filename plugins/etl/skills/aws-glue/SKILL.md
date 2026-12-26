@@ -6,6 +6,8 @@ license: MIT
 
 # AWS Glue
 
+Prices checked (this file, unless noted) 2026-12-26 (AWS price list, us-east-1): https://aws.amazon.com/glue/pricing/
+
 This skill covers AWS Glue, Amazon's fully managed, serverless data integration service. AWS Glue is a managed service -- the runtime evolves through versioned releases (current: Glue 6.1 with Spark 4.1.3; jobs created without a version get 6.0). It provides deep knowledge of:
 
 - Data Catalog (centralized Hive-compatible metadata repository, databases, tables, partitions, connections)
@@ -116,7 +118,7 @@ Crawlers can run on-demand, on a cron schedule, or event-driven via EventBridge.
 
 **Auto Scaling** (Glue 3.0+): Dynamically adjusts worker count based on workload parallelism. Set max workers; Glue optimizes per stage.
 
-**Flex Execution**: 34% cost reduction ($0.29/DPU-hr vs $0.44) for non-urgent batch jobs that can tolerate delayed start times. Glue 3.0+ Spark batch jobs on G.1X or G.2X only.
+**Flex Execution**: 34% cost reduction ($0.203 vs $0.308 per DPU-hour on Glue 6.0+, $0.29 vs $0.44 on earlier versions) for non-urgent batch jobs that can tolerate delayed start times. Glue 3.0+ Spark batch jobs on G.1X or G.2X only.
 
 ### Job Bookmarks
 
@@ -176,9 +178,12 @@ Built on Spark Structured Streaming:
 
 | Component | Unit | Rate (US East) |
 |---|---|---|
-| ETL Jobs (Standard) | DPU-hour | $0.44 |
-| ETL Jobs (Flex) | DPU-hour | $0.29 |
-| Interactive Sessions | DPU-hour | $0.44 |
+| ETL Jobs (Standard), Glue 6.0+ | DPU-hour | $0.308 x86, $0.277 Graviton |
+| ETL Jobs (Flex), Glue 6.0+ | DPU-hour | $0.203 |
+| Interactive Sessions, Glue 6.0+ | DPU-hour | $0.308 x86, $0.277 Graviton |
+| ETL Jobs (Standard), Glue 5.x and earlier | DPU-hour | $0.44 |
+| ETL Jobs (Flex), Glue 5.x and earlier | DPU-hour | $0.29 |
+| Interactive Sessions, Glue 5.x and earlier | DPU-hour | $0.44 |
 | Data Catalog Storage | Per 100K objects/month | $1.00 (first 1M free) |
 | Crawlers | DPU-hour | $0.44 |
 | DataBrew jobs | Node-hour | $0.48 |
@@ -186,7 +191,7 @@ Built on Spark Structured Streaming:
 
 Billing: per-second with 1-minute minimum (Glue 2.0+).
 
-AWS announced a 30% lower price with Glue 6.0, and up to 40% lower cost on 6.1 (Graviton) than on 6.0 x86. Always read the rate for the job's Glue version on the pricing page (https://aws.amazon.com/glue/pricing/) before estimating 6.x cost.
+Glue 6.0+ lists 30% below earlier versions, and Graviton (6.1) another 10% below x86 per DPU-hour. AWS claims up to 40% lower total cost on 6.1 than on 6.0 x86. Always use the rate for the job's Glue version.
 
 ## Anti-Patterns
 

@@ -94,6 +94,8 @@ English is the primary training language and TypeSafe says it currently has the 
 
 The official model page lists input at $0.042 per million tokens and says output tokens are free. `jev-1.16.0` has an introductory rate of $0.021 through 2026-12-31 (UTC); budget at $0.042 from 2027-01-01. The US-only endpoint `api.us.typesafe.ai` costs 1.1 times the model rate. The same page describes organization-level rate limits, with custom or enterprise limits available. Recheck current terms and account limits during implementation planning; this skill's snapshot is not a quote or guarantee of capacity.
 
+Prices checked 2026-12-26: https://docs.typesafe.ai/models
+
 Public model-level request volume, token volume, active-user counts, or downloads were not found in inspected official materials. TypeSafe publishes qualitative company and case-study material, but that is not comparable usage telemetry. Jev is present in the curated catalog as a requested specialist typed-decision model, not because it was measured among the globally most used models.
 
 Use Jev when a typed semantic decision fits the problem and the provider's hosted service, language support, data requirements, and price are acceptable. Use TabPFN or TabICL for supervised tabular rows; use ordinary classifiers or calibrated tree ensembles as local baselines; use a generative model when the needed output is text. Selection should follow a benchmark on the target distribution, not category prestige.

@@ -208,5 +208,7 @@ PROVISIONING -> STAGING -> RUNNING -> STOPPING -> TERMINATED -> (start again)
 |-------|-----|-------|-----|
 | On-demand | Per-second billing | Per-second billing | Per-second billing |
 | Commitment | Reserved Instances, Savings Plans | Reserved VM Instances, savings plan for compute | Committed Use Discounts (CUDs) |
-| Preemptible | Spot Instances (~70% discount) | Spot VMs (~80% discount) | Spot VMs (~60-80% discount) |
+| Preemptible | Spot Instances (up to 90% off) | Spot VMs (variable price by region and size) | Spot VMs (up to 91% off) |
 | Sustained use | None (use RI/SP) | None | Sustained Use Discounts, automatic, on N1, N2, N2D, C2, M1 and M2 only |
+
+Prices checked 2026-12-07: https://aws.amazon.com/ec2/spot/pricing/; 2026-12-26: https://cloud.google.com/spot-vms

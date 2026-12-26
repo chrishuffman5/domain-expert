@@ -28,6 +28,8 @@ Pricing for `gpt-realtime-2.1` and `gpt-realtime-2.1-mini` is in `models-and-pri
 
 Audio tokens run $32/MTok in and $64/MTok out on `gpt-realtime-2.1`. Estimate realtime cost from expected audio minutes, then convert — reasoning about it in text-token terms will understate it badly.
 
+Prices checked 2026-12-25: https://developers.openai.com/api/docs/pricing
+
 ## GPT-Live
 
 > Source: https://developers.openai.com/api/docs/guides/live

@@ -1,5 +1,7 @@
 # Azure Synapse Analytics Diagnostics Reference
 
+Prices checked (this file, unless noted) 2026-12-26 (East US): https://prices.azure.com/api/retail/prices
+
 ## Dedicated SQL Pool DMVs
 
 ### Query Execution Analysis
