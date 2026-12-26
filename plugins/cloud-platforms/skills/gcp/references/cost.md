@@ -1,6 +1,6 @@
 # GCP Cost Optimization Reference
 
-> Verify at https://cloud.google.com/pricing.
+> Prices are us-central1 list prices, on demand unless noted. Each priced section names the date and the Google page it was read from. Monthly figures are hourly rates x 730. Recheck before quoting.
 
 ## 1. GCP's Unique Cost Advantages
 
@@ -24,11 +24,13 @@ Compute bills per second (1-minute minimum for VMs).
 
 ### Free Tier
 
+> Values use list prices as of 2026-12-26: https://cloud.google.com/products/compute/pricing/general-purpose, https://cloud.google.com/bigquery/pricing, https://cloud.google.com/storage/pricing, https://cloud.google.com/pubsub/pricing, https://cloud.google.com/kubernetes-engine/pricing
+
 | Service | Free Amount | Monthly Value |
 |---------|-------------|---------------|
-| e2-micro VM | 1 per month (US regions) | ~$4-5 |
+| e2-micro VM | 1 per month (US regions) | ~$6.10 |
 | Cloud Run functions | 2M invocations | Significant |
-| BigQuery | 1 TiB queries + 10 GiB storage | ~$6.25 |
+| BigQuery | 1 TiB queries + 10 GiB storage | ~$6.45 |
 | Cloud Storage | 5 GB Standard (us-west1, us-central1, us-east1) | ~$0.10 |
 | Firestore | 50K reads, 20K writes/day | Significant |
 | Cloud Run | 2M requests | Significant |
@@ -139,7 +141,7 @@ Key-value pairs on resources (e.g., `team:data-platform`, `env:production`):
 2. Spot pods for fault-tolerant workloads (60-91% savings).
 3. Standard: right-size nodes, cluster autoscaler, VPA.
 4. GKE cost allocation per namespace/team.
-5. Consolidate into fewer clusters (saves about $73/mo management fee per cluster, Autopilot included).
+5. Consolidate into fewer clusters (each cluster removed saves its management fee, Autopilot included).
 
 ---
 
@@ -156,8 +158,8 @@ Key-value pairs on resources (e.g., `team:data-platform`, `env:production`):
 
 ### Where GCP Is Typically More Expensive
 
-- **Network egress:** Premium Tier $0.08-0.23/GiB; compare with AWS and Azure list prices for the same path.
-- **GKE cluster fee:** $0.10/hr in both modes (AKS has a free control-plane tier).
+- **Network egress:** Premium Tier $0.08-0.23/GiB; compare with AWS and Azure list prices for the same path. As of 2026-12-26: https://cloud.google.com/vpc/network-pricing
+- **GKE cluster fee:** $0.10/hr in both modes (AKS has a free control-plane tier). As of 2026-12-26: https://cloud.google.com/kubernetes-engine/pricing
 - **Spanner:** higher entry cost than a single-instance relational service.
 - **Object storage cold retrieval:** Fees can add up.
 

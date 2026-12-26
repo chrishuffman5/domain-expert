@@ -47,6 +47,8 @@ Strict ordering no longer forces you off FIFO at scale. High throughput mode rai
 
 ### Pricing model
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSQueueService/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/sqs/pricing/, https://aws.amazon.com/sqs/faqs/, https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-pricing.html (official)
 
 SQS bills per request (each 64 KB of payload counts as one) plus data transfer. In us-east-1, after 1 million free requests a month: **Standard $0.40 per million, FIFO $0.50 per million** for the first 100 billion, falling to $0.30/$0.40 for the next 100 billion and $0.24/$0.35 above that. Fair-queue requests are listed separately at $0.10 per million.
@@ -67,6 +69,8 @@ Set `MessageGroupId` on standard-queue sends as a tenant identifier so one noisy
 ---
 
 ## SNS
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonSNS/current/us-east-1/index.csv
 
 > Source: https://docs.aws.amazon.com/general/latest/gr/sns.html and https://aws.amazon.com/sns/faqs/ (official)
 
@@ -90,6 +94,8 @@ EventBridge custom-bus publishing is billed per million events; **same-account d
 
 ### Capacity and limits (confirmed)
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonKinesis/current/us-east-1/index.csv
+
 - One shard: **1 MB/s and 1,000 records/second in, 2 MB/s out.**
 - Record size: 1 MiB by default, up to **10 MiB** when the stream is configured for it.
 - Retention: **24 hours minimum, 8,760 hours (365 days) maximum.**
@@ -98,6 +104,8 @@ EventBridge custom-bus publishing is billed per million events; **same-account d
 - Enhanced Fan-Out (provisioned): **$0.015 per consumer-shard-hour plus $0.013/GB retrieved.** Dedicated 2 MB/s per consumer instead of a shared 2 MB/s. Worth it only above two consumers per shard.
 
 ### On-Demand Advantage mode
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonKinesis/current/us-east-1/index.csv
 
 A third capacity mode with lower per-GB rates — **$0.032/GB in and $0.016/GB out** versus $0.08/$0.04 for standard On-Demand — in exchange for a **25 MB/s minimum throughput commitment on both ingest and retrieval**. Evaluate it before defaulting a sustained high-volume stream to standard On-Demand or to Provisioned.
 
@@ -117,6 +125,8 @@ Provisioned remains cheaper than standard On-Demand for predictable throughput; 
 ---
 
 ## Cost Shape at Volume
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSEvents/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonSNS/current/us-east-1/index.csv
 
 > Source: https://aws.amazon.com/sns/faqs/, https://aws.amazon.com/eventbridge/pricing/, https://aws.amazon.com/kinesis/data-streams/pricing/ (official)
 

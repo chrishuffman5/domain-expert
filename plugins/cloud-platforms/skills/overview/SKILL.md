@@ -187,6 +187,8 @@ For complete tables, load `references/service-mapping.md`. Key equivalences:
 
 ### Pricing Model Differences
 
+> Prices as of 2026-12-26: AWS https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.csv (2026-12-25), Azure https://azure.microsoft.com/en-us/pricing/details/bandwidth/ and https://prices.azure.com/api/retail/prices, Google Cloud https://cloud.google.com/vpc/network-pricing
+
 | Mechanism | AWS | Azure | GCP |
 |-----------|-----|-------|-----|
 | Auto-discount | -- | -- | SUDs: up to 30%, older series only (N1, N2, N2D, C2, M1, M2) |
@@ -195,7 +197,7 @@ For complete tables, load `references/service-mapping.md`. Key equivalences:
 | BYOL savings | Dedicated Hosts | Hybrid Benefit (Windows Server, SQL Server) | Sole-tenant nodes |
 | Custom machine types | -- | -- | Yes, on supported series |
 | Spot/preemptible | Up to 90% (2-min warning) | Up to 90% (30-sec) | Up to 91% (30-sec) |
-| Cross-zone, same region | $0.01/GB each direction | No rate listed | $0.01/GiB |
+| Cross-zone, same region | $0.01/GB each direction | None on the pricing page; $0.01/GB meter in the price list | $0.01/GiB |
 | Internet egress (first paid tier) | $0.09/GB | $0.087/GB | $0.12/GiB (Premium), $0.085/GiB (Standard) |
 
 **Key insight:** AWS and GCP charge for cross-zone traffic within a region, which compounds for distributed architectures. GCP's Sustained Use Discounts need no commitment but do not apply to current series such as E2, N4, C3 and C4, so plan on CUDs there.

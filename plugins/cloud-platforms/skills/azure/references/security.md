@@ -1,12 +1,14 @@
 # Azure Security Reference
 
-> Prices are US East, pay-as-you-go unless noted. Verify at https://azure.microsoft.com/pricing/.
+> Prices are US East, pay-as-you-go, checked 2026-12-26 against the Azure Retail Prices API: https://prices.azure.com/api/retail/prices. Monthly figures are the hourly rate x 730. Prices change: query the API again before quoting one.
 
 ## 1. Microsoft Entra ID (Formerly Azure AD)
 
 ### License Tiers
 
-| Feature | Free | P1 ($6/user/mo) | P2 ($9/user/mo) |
+> Prices as of 2026-12-26 (Entra Suite: $12/user/mo): https://www.microsoft.com/en-us/security/business/microsoft-entra-pricing
+
+| Feature | Free | P1 ($7/user/mo) | P2 ($10/user/mo) |
 |---------|------|-----------------|-----------------|
 | Basic SSO, MFA (security defaults) | Yes | Yes | Yes |
 | **Conditional Access** | No | Yes | Yes |
@@ -60,6 +62,8 @@ Customer-facing identity (not employee):
 
 ### SKU Comparison
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Key Vault': https://prices.azure.com/api/retail/prices
+
 | Feature | Standard | Premium |
 |---------|----------|---------|
 | Software-protected keys | Yes | Yes |
@@ -68,8 +72,11 @@ Customer-facing identity (not employee):
 
 ### Pricing
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Key Vault': https://prices.azure.com/api/retail/prices
+
 - Secret operations: $0.03/10K transactions.
-- RSA 2048 key operations: $0.03/10K (Standard) or $1/10K (Premium HSM).
+- RSA 2048 key operations: $0.03/10K. Other key types: $0.15/10K.
+- HSM-protected keys (Premium): $1 per RSA 2048 key per month, $5 per key per month for other types (first volume tier), plus operations.
 - Typical app with 1M secret reads/month: ~$3.
 
 ### Best Practices
@@ -97,16 +104,18 @@ Pulls secret at runtime via managed identity. No secrets in App Settings, ARM te
 
 ### Workload Protection Plans
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Microsoft Defender for Cloud': https://prices.azure.com/api/retail/prices
+
 | Plan | Cost (approx) | What It Protects |
 |------|---------------|-----------------|
 | **Free tier** | $0 | Security recommendations, Secure Score, asset inventory |
-| **Defender for Servers P1** | $5/server/mo | MDE integration, FIM |
-| **Defender for Servers P2** | $15/server/mo | P1 + vulnerability assessment, JIT access, 500 MB/day logs |
-| **Defender for Containers** | $7/vCore/mo | AKS/EKS/GKE runtime, image scanning, admission control |
-| **Defender for Storage** | $10/storage acct/mo | Malware scanning, anomaly detection |
-| **Defender for SQL** | $15/instance/mo | SQL injection, vulnerability assessment |
-| **Defender for Key Vault** | $0.02/10K transactions | Unusual access patterns |
-| **Defender CSPM** | $5/server/mo (also billed on storage accounts, databases, serverless and container resources) | Attack path analysis, cloud security graph |
+| **Defender for Servers P1** | ~$4.91/server/mo | MDE integration, FIM |
+| **Defender for Servers P2** | ~$14.60/server/mo | P1 + vulnerability assessment, JIT access, 500 MB/day logs |
+| **Defender for Containers** | ~$6.87/vCore/mo | AKS/EKS/GKE runtime, image scanning, admission control |
+| **Defender for Storage** | ~$10/storage acct/mo; malware scanning +$0.15/GB | Malware scanning, anomaly detection |
+| **Defender for SQL** | ~$14.70/instance/mo | SQL injection, vulnerability assessment |
+| **Defender for Key Vault** | ~$0.25/vault/mo | Unusual access patterns |
+| **Defender CSPM** | ~$5.11/server/mo (also billed on storage accounts, databases, serverless and container resources) | Attack path analysis, cloud security graph |
 
 **Always enable free tier.** Servers P1 ($5/mo) is cost-effective for MDE integration. Enable selectively by risk profile: Servers and SQL first, then containers, then storage.
 
@@ -120,12 +129,14 @@ Defender for Storage with malware scanning can be expensive for high-volume blob
 
 ### Azure Bastion
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Bastion': https://prices.azure.com/api/retail/prices
+
 | SKU | Cost/mo | Features |
 |-----|---------|----------|
 | Developer | Free | One VM connection at a time, no VNet peering; not for production |
-| Basic | ~$140 | 2 instances (about 40 RDP / 80 SSH sessions) |
-| Standard | ~$215 | Native client, shareable links, scales to 50 instances |
-| Premium | ~$430 | Session recording, private-only |
+| Basic | ~$139 | 2 instances (about 40 RDP / 80 SSH sessions) |
+| Standard | ~$212 | Native client, shareable links, scales to 50 instances |
+| Premium | ~$329 | Session recording, private-only |
 
 Developer for small dev/test. Basic for most production. Standard for native client needs.
 
@@ -209,8 +220,10 @@ Policies and RBAC cascade to child subscriptions. Use Azure Landing Zones (ALZ) 
 
 ### Microsoft Sentinel (SIEM/SOAR)
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Sentinel': https://prices.azure.com/api/retail/prices
+
 - Use it in the Microsoft Defender portal: Azure portal support ends after 2027-03-31.
-- Pay-as-you-go: ~$2.46/GB. 100 GB/day commitment: ~$1.96/GB (20% savings).
+- Pay-as-you-go: $4.30/GB. 100 GB/day commitment: $296/day, ~$2.96/GB (31% savings). 50 GB/day commitment: ~$161/day.
 - **Free sources:** Azure Activity Logs, Office 365 audit logs, Defender alerts.
-- **Cost optimization:** Filter noise before ingestion. Basic table plan ($0.60/GB) for verbose logs. Move to long-term retention after 90 days.
+- **Cost optimization:** Filter noise before ingestion. Basic Logs ($1.00/GB) or the data lake tier ($0.05/GB ingestion) for verbose logs. Move to long-term retention after 90 days.
 - Adopt when you have a dedicated security operations team. Defender alerts + Log Analytics may suffice for smaller teams.

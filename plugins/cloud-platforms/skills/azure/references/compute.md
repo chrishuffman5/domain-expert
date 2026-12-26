@@ -1,6 +1,6 @@
 # Azure Compute Reference
 
-> Prices are US East, pay-as-you-go unless noted. Verify at https://azure.microsoft.com/pricing/.
+> Prices are US East, pay-as-you-go, checked 2026-12-26 against the Azure Retail Prices API: https://prices.azure.com/api/retail/prices. Monthly figures are the hourly rate x 730. Prices change: query the API again before quoting one.
 
 ## 1. Virtual Machines
 
@@ -43,13 +43,15 @@ Azure's Arm64 VMs based on Microsoft's custom Cobalt processors (Dpsv6 is Cobalt
 
 ### Disk Selection
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices
+
 | Disk Type | IOPS (max) | Throughput | Cost (1 TiB, approx) | Use Case |
 |-----------|-----------|------------|----------------------|----------|
-| **Standard HDD** | 500 | 60 MB/s | ~$40/mo | Backups, archives, dev/test cold storage |
-| **Standard SSD** | 6,000 | 750 MB/s | ~$77/mo | Dev/test, lightly used production |
+| **Standard HDD** | 500 | 60 MB/s | ~$41/mo (S30) | Backups, archives, dev/test cold storage |
+| **Standard SSD** | 6,000 | 750 MB/s | ~$77/mo (E30) | Dev/test, lightly used production |
 | **Premium SSD v2** | 80K (configurable) | 2,000 MB/s | ~$82/mo base + IOPS/throughput | Production databases (sweet spot) |
 | **Premium SSD (P-series)** | 20,000 | 900 MB/s | ~$135/mo (P30 1 TiB) | General production |
-| **Ultra Disk** | 400,000 | 10,000 MB/s | ~$135/mo + IOPS/throughput | SAP HANA, top-tier databases |
+| **Ultra Disk** | 400,000 | 10,000 MB/s | ~$123/mo + IOPS/throughput | SAP HANA, top-tier databases |
 
 **Premium SSD v2** is the sweet spot for most production -- independently tune IOPS and throughput. Often 30-50% cheaper than P-series for equivalent performance. Premium SSD v2 and Ultra Disk cannot be OS disks: use P-series or Standard SSD for OS disks. Standard HDD OS disks retire 2028-09-08.
 
@@ -57,11 +59,13 @@ Azure's Arm64 VMs based on Microsoft's custom Cobalt processors (Dpsv6 is Cobalt
 
 ### Availability Options
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Bandwidth': https://prices.azure.com/api/retail/prices
+
 | Option | SLA | Cost Impact |
 |--------|-----|-------------|
 | Single VM (Premium SSD) | 99.9% | Baseline |
 | Availability Set | 99.95% | Free (VM cost only, legacy) |
-| Availability Zones | 99.99% | Cross-zone egress ~$0.01/GB |
+| Availability Zones | 99.99% | Bandwidth page lists no charge; price list carries a $0.01/GB inter-zone meter |
 | VMSS across zones | 99.99% | Same as zones + scale costs |
 
 Always deploy production across Availability Zones. Availability Sets are legacy.
@@ -77,6 +81,8 @@ Up to **90% discount** on spare capacity. Evicted with 30 seconds notice.
 
 ### Reserved Instances (RIs)
 
+> Discounts as of 2026-12-26: https://prices.azure.com/api/retail/prices (serviceName 'Virtual Machines', East US). Refund limit: https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/exchange-and-refund-azure-reservations
+
 | Term | Discount vs PAYG | Flexibility |
 |------|--------------------|-------------|
 | 1-year | ~30-40% | Exchange for same or higher value RI |
@@ -90,7 +96,7 @@ Instance size flexibility: D4sv5 RI covers 2x D2sv5 or 0.5x D8sv5 within same se
 
 Alternative to RIs with more flexibility:
 
-- Commit to fixed hourly spend (e.g., $10/hr) for 1 or 3 years.
+- Commit to fixed hourly spend (for example, 10 US dollars per hour) for 1 or 3 years.
 - Applies automatically to eligible compute (VMs, Dedicated Host, App Service, Container Apps, Container Instances, Functions Premium).
 - **Compute savings plan** spans all regions, all VM series, all OS. Maximum flexibility.
 - Usually a smaller discount than an equivalent RI, but far more flexible. Use when workloads change frequently. Savings plans cannot be canceled or refunded.
@@ -110,14 +116,16 @@ Analyzes 7 days of CPU/memory utilization:
 
 ### Plan Tiers
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure App Service': https://prices.azure.com/api/retail/prices (per instance)
+
 | Tier | Key Features | Monthly Cost (approx) |
 |------|--------------|----------------------|
 | **Free (F1)** | Shared, 60 min/day, no custom TLS | $0 |
-| **Basic (B1-B3)** | Dedicated, TLS, manual scale | $55-220 |
-| **Standard (S1-S3)** | Auto-scale (10 instances), 5 slots | $70-280 |
-| **Premium v3 (P0v3-P3v3, memory-optimized Pmv3)** | 20 slots, 30 instances, zone redundancy | $120-480 (P1v3-P3v3) |
-| **Premium v4 (P0v4-P3v4, P1mv4-P5mv4)** | Faster CPUs, NVMe local storage; no stable outbound IPs (add NAT Gateway); no Windows containers; select regions | See pricing page |
-| **Isolated v2 (I1v2 and up; ASE v3)** | Full ASE network isolation | $350-1400 |
+| **Basic (B1-B3)** | Dedicated, TLS, manual scale | Linux ~$12-49; Windows ~$55-219 |
+| **Standard (S1-S3)** | Auto-scale (10 instances), 5 slots | Linux ~$69-277; Windows ~$73-292 |
+| **Premium v3 (P0v3-P3v3, memory-optimized Pmv3)** | 20 slots, 30 instances, zone redundancy | Linux ~$57-453; Windows ~$115-920 (P0v3-P3v3) |
+| **Premium v4 (P0v4-P3v4, P1mv4-P5mv4)** | Faster CPUs, NVMe local storage; no stable outbound IPs (add NAT Gateway); no Windows containers; select regions | Linux ~$53-426; Windows ~$87-695 (P0v4-P3v4) |
+| **Isolated v2 (I1v2 and up; ASE v3)** | Full ASE network isolation | Linux ~$282-1,127; Windows ~$399-1,597 (I1v2-I3v2) |
 
 **Standard** covers small production -- auto-scale + deployment slots. Use Premium v3/v4 for performance or high scale, Isolated v2 only for strict compliance. ASE v1 and v2 are retired (2024-08-31).
 
@@ -148,6 +156,8 @@ Cost hierarchy (lowest to highest for equivalent workloads): App Service <= Cont
 
 ### Hosting Plans
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Functions': https://prices.azure.com/api/retail/prices
+
 | Plan | Billing | Cold Start | VNet | Scale Limit |
 |------|---------|------------|------|-------------|
 | **Flex Consumption** (serverless default, Linux) | Executions + instance memory time, plus always-ready | Reduced; always-ready instances | Yes | 1,000 instances |
@@ -156,7 +166,7 @@ Cost hierarchy (lowest to highest for equivalent workloads): App Service <= Cont
 | **Consumption** (legacy) | Per-execution + GB-s | Yes (1-10s) | No | Windows 200, Linux 100 |
 
 - **Flex Consumption** for new serverless apps. Instance sizes 512 MB, 2,048 MB (default) or 4,096 MB; default regional quota 250 cores per subscription across all Flex apps.
-- **Premium** when you need larger instances (14 GB RAM), continuous execution, or custom Linux containers. Minimum ~$150/mo.
+- **Premium** when you need larger instances (14 GB RAM), continuous execution, or custom Linux containers. Minimum ~$158/mo (one EP1).
 - **Dedicated** when you have spare App Service plan capacity -- marginal zero cost.
 - **Consumption** only for existing apps or Windows-specific dependencies. Linux Consumption retires 2028-09-30 and gets no new language versions; migrate to Flex. Timeout is 5 minutes by default, 10 maximum. First 1M executions and 400K GB-s free.
 
@@ -179,13 +189,15 @@ State backend: use the **Durable Task Scheduler** (managed, recommended). With t
 
 ### Tier Selection
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Kubernetes Service': https://prices.azure.com/api/retail/prices
+
 | Tier | Control Plane Cost | SLA |
 |------|-------------------|-----|
 | **Free** | $0 | No financially backed SLA; up to 1,000 nodes, recommended under 10 |
 | **Standard** | ~$73/mo | 99.95% (AZ) / 99.9%, up to 5,000 nodes |
-| **Premium** | ~$146/mo | As Standard, plus 24-month LTS |
+| **Premium** | ~$438/mo ($0.60/hr) | As Standard, plus 24-month LTS |
 
-Free for dev/test. Standard for production. Premium only for LTS or extended maintenance windows. Consider **AKS Automatic** (preconfigured, Standard tier) as the default for new production clusters unless you need control over node and cluster configuration.
+Free for dev/test. Standard for production. Premium only for LTS: it costs six times Standard. Consider **AKS Automatic** (preconfigured, Standard tier; control plane $0.16/hr, ~$117/mo) as the default for new production clusters unless you need control over node and cluster configuration.
 
 ### Node Pool Strategy
 
@@ -247,18 +259,22 @@ Combine HPA + Cluster Autoscaler for elastic scaling. Use KEDA for event-driven 
 
 Serverless GPUs (scale-to-zero) run on Consumption GPU profiles in select regions.
 
-Consumption pricing: ~$62/mo (1 vCPU 24/7), ~$8/mo (1 GiB 24/7). First 180K vCPU-seconds and 360K GiB-seconds free.
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Container Apps': https://prices.azure.com/api/retail/prices
+
+Consumption pricing: ~$63/mo (1 vCPU active 24/7), ~$8/mo (1 GiB 24/7). First 180K vCPU-seconds and 360K GiB-seconds free.
 
 ### Cost Comparison (Single Service, 24/7)
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Container Apps', 'Azure App Service', 'Functions', 'Azure Kubernetes Service', 'Virtual Machines': https://prices.azure.com/api/retail/prices
 
 | Service | Config | Monthly Cost |
 |---------|--------|--------------|
 | Functions Consumption (legacy) | 100K exec/month | $0 (free tier) |
 | Container Apps Consumption | 0.5 vCPU / 1 GiB | ~$39 |
-| App Service Basic B1 | 1 vCPU / 1.75 GiB | ~$55 |
-| App Service Standard S1 | 1 vCPU / 1.75 GiB | ~$70 |
-| Functions Premium EP1 | 1 vCPU / 3.5 GiB | ~$150 |
-| Container Apps Dedicated | D4 profile | ~$200 |
-| AKS (2-node D2sv5 + Standard) | 2 vCPU / 8 GiB | ~$220 |
+| App Service Basic B1 | 1 vCPU / 1.75 GiB | ~$12 Linux; ~$55 Windows |
+| App Service Standard S1 | 1 vCPU / 1.75 GiB | ~$69 Linux; ~$73 Windows |
+| Functions Premium EP1 | 1 vCPU / 3.5 GiB | ~$158 |
+| Container Apps Dedicated | D4 profile | ~$298 (~$225 + $73 plan management) |
+| AKS (2-node D2sv5 + Standard) | 2 vCPU / 8 GiB per node | ~$213 |
 
 For always-on services, App Service is often cheapest. For variable workloads, Container Apps Consumption or Functions Flex Consumption wins.

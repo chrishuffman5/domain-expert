@@ -170,21 +170,25 @@
 
 ### Network Egress Pricing
 
+> Prices as of 2026-12-26: AWS https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.csv (2026-12-25), Azure https://azure.microsoft.com/en-us/pricing/details/bandwidth/ and https://prices.azure.com/api/retail/prices, Google Cloud https://cloud.google.com/vpc/network-pricing
+
 | Tier | AWS | Azure | GCP |
 |------|-----|-------|-----|
 | Free egress/month | 100 GB | 100 GB | 200 GiB (Standard Tier); 1 GiB (Premium Tier) |
 | First paid tier | $0.09/GB | $0.087/GB (Microsoft network) / $0.08/GB (ISP routing) | $0.12/GiB (Premium) / $0.085/GiB (Standard) |
-| Same-region cross-zone | $0.01/GB each direction | No rate listed on the bandwidth pricing page | $0.01/GiB |
+| Same-region cross-zone | $0.01/GB each direction | None on the pricing page; $0.01/GB meter in the price list | $0.01/GiB |
 
 **Key insight:** AWS and GCP both charge for cross-zone traffic within a region, which compounds for chatty distributed architectures. Sources: https://cloud.google.com/vpc/network-pricing, https://azure.microsoft.com/en-us/pricing/details/bandwidth/
 
 ### Storage Pricing (Hot Tier)
 
+> Prices as of 2026-12-26, US regions, single-region redundancy (Azure LRS): AWS https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.csv (2026-12-25), Azure https://prices.azure.com/api/retail/prices, Google Cloud https://cloud.google.com/storage/pricing
+
 | Metric | AWS S3 Standard | Azure Blob Hot | GCP Standard |
 |--------|----------------|----------------|--------------|
-| Storage per GB-month | $0.023 | $0.018 | $0.020 |
-| Reads (per 1K) | $0.0004 | See pricing page (quoted per 10K) | $0.0004 (Class B) |
-| Writes (per 1K) | $0.005 | See pricing page (quoted per 10K) | $0.005 (Class A) |
+| Storage per GB-month | $0.023 | $0.0208 | $0.020 |
+| Reads (per 1K) | $0.0004 | $0.0004 | $0.0004 (Class B) |
+| Writes (per 1K) | $0.005 | $0.005 | $0.005 (Class A) |
 
 ### Support Plan Comparison
 
@@ -198,9 +202,11 @@ Percentages are tiered: the first rate applies to the first spend band and falls
 | Mission-critical | Unified Operations $50K/mo or 10% falling to 5% | Unified Enterprise | Premium |
 | Fastest critical response | Check the plan page | 1 hour (Standard, ProDirect); 15 minutes (Unified, Sev 1) | 1 hour (Enhanced); 15 minutes (Premium) |
 
-Sources: https://aws.amazon.com/premiumsupport/pricing/, https://azure.microsoft.com/en-us/support/plans, https://cloud.google.com/support
+Prices as of: AWS 2026-12-25, https://aws.amazon.com/premiumsupport/pricing/; Azure 2026-10-27, https://azure.microsoft.com/en-us/support/plans; Google Cloud 2026-12-26, https://cloud.google.com/support
 
 ### Free Tier Comparison
+
+> Offers as of 2026-12-25 (AWS) and 2026-12-26 (Google Cloud): https://aws.amazon.com/free/, https://cloud.google.com/free
 
 | Aspect | AWS | Azure | GCP |
 |--------|-----|-------|-----|

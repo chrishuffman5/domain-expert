@@ -10,6 +10,8 @@
 
 ### Amazon Athena
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonAthena/current/us-east-1/index.csv
+
 > Source: https://docs.aws.amazon.com/athena/latest/ug/what-is.html, https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html, https://aws.amazon.com/athena/pricing/ (official)
 
 "Amazon Athena is an interactive query service that makes it easy to analyze data directly in Amazon Simple Storage Service (Amazon S3) using standard SQL." No loading step, no infrastructure. Athena also runs Apache Spark notebooks serverlessly. Supported inputs: CSV, JSON, and columnar formats such as Parquet and ORC.
@@ -91,6 +93,8 @@ Provisioned sizing formula: `shards = ceiling(max(write_KiB/1024, read_KiB/2048)
 
 ### Amazon Data Firehose
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonKinesisFirehose/current/us-east-1/index.csv (Snowflake rate as of 2026-12-23: https://aws.amazon.com/firehose/pricing/)
+
 > Source: https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html and https://aws.amazon.com/firehose/pricing/ (official)
 
 "You configure your data producers to send data to Amazon Data Firehose, and it automatically delivers the data to the destination that you specified." Optional inline transformation (typically Lambda) before delivery.
@@ -140,6 +144,8 @@ Quoted directly: **"If you are new to streaming technologies, use Kinesis Data S
 **Cost trap AWS calls out explicitly:** an EMR cluster in a private subnet **without an S3 VPC endpoint incurs NAT Gateway charges for all S3 traffic between the cluster and its data** — the same NAT pitfall covered in `references/cost.md`, and it is expensive at data-lake volumes. Spot instances can reduce EMR cost to "as low as a tenth of on-demand pricing in some cases."
 
 ### Amazon Quick (formerly QuickSight)
+
+> Prices as of 2026-12-15: https://aws.amazon.com/quick/quicksight/pricing/
 
 > Source: https://docs.aws.amazon.com/quicksight/latest/user/welcome.html, https://docs.aws.amazon.com/quicksight/latest/user/spice.html, https://aws.amazon.com/quick/quicksight/pricing/ (official)
 

@@ -16,7 +16,7 @@ This skill covers Microsoft Azure across all service categories: deep knowledge 
 - Data platform (Data Factory, Microsoft Fabric, Synapse Analytics, Event Hubs, Service Bus, Event Grid)
 - Cost optimization (Hybrid Benefit, Reserved Instances, Savings Plans, Dev/Test pricing, right-sizing)
 
-Every recommendation addresses the tradeoff triangle: **performance**, **cost**, and **operational complexity**. Prices are US East unless noted.
+Every recommendation addresses the tradeoff triangle: **performance**, **cost**, and **operational complexity**. Prices are US East, checked 2026-12-26 against the Azure Retail Prices API (https://prices.azure.com/api/retail/prices); before quoting one, query it again, for example `https://prices.azure.com/api/retail/prices?$filter=serviceName eq 'Azure Bastion' and armRegionName eq 'eastus'`.
 
 ## How to Approach Tasks
 
@@ -48,12 +48,14 @@ When you receive a request:
 
 Azure offers five primary compute models. Choose based on team expertise, workload pattern, and cost tolerance:
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure App Service', 'Azure Container Apps', 'Azure Kubernetes Service', 'Virtual Machines': https://prices.azure.com/api/retail/prices
+
 | Model | Best For | Scale-to-Zero | Ops Complexity | Starting Cost |
 |-------|----------|---------------|----------------|---------------|
-| **App Service** | Web apps/APIs without K8s complexity | No (always-on) | Low | ~$55/mo (B1) |
+| **App Service** | Web apps/APIs without K8s complexity | No (always-on) | Low | ~$12/mo (B1 Linux; ~$55 Windows) |
 | **Azure Functions** | Event-driven, sporadic execution | Yes (Flex Consumption) | Lowest | Free tier available |
 | **Container Apps** | Microservices, event-driven containers | Yes (Consumption) | Low-Medium | ~$39/mo (always-on) |
-| **AKS** | Complex container orchestration, full K8s control | No | High (lower with AKS Automatic) | ~$220/mo (2-node) |
+| **AKS** | Complex container orchestration, full K8s control | No | High (lower with AKS Automatic) | ~$213/mo (2-node) |
 | **Virtual Machines** | Full OS control, legacy apps, GPU, SAP | No | Medium-High | Varies by size (burstable B v2 is lowest) |
 
 **Decision shortcuts:**
@@ -83,6 +85,8 @@ Azure offers five primary compute models. Choose based on team expertise, worklo
 
 ### Service Category Routing
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Front Door Service', 'Application Gateway', 'Traffic Manager', 'VPN Gateway', 'ExpressRoute', 'Event Grid': https://prices.azure.com/api/retail/prices
+
 **Storage selection:**
 - Need SMB/NFS file shares? Azure Files.
 - Need hierarchical namespace for analytics? Data Lake Storage Gen2.
@@ -98,9 +102,9 @@ Azure offers five primary compute models. Choose based on team expertise, worklo
 
 **Networking selection:**
 - Multi-region web app? Front Door (Standard ~$35/mo, global L7, CDN, WAF).
-- Regional web app with WAF? Application Gateway v2 (~$175/mo).
-- DNS-level routing for non-HTTP? Traffic Manager (~$0.75/M queries).
-- On-premises connectivity? VPN Gateway (~$140/mo) for most; ExpressRoute (~$655/mo+) for latency-sensitive or compliance.
+- Regional web app with WAF? Application Gateway WAF_v2 (~$263/mo plus capacity units).
+- DNS-level routing for non-HTTP? Traffic Manager ($0.54/M queries).
+- On-premises connectivity? VPN Gateway (VpnGw1AZ ~$153/mo) for most; ExpressRoute (~$700/mo+ and carrier charges) for latency-sensitive or compliance.
 
 **Messaging selection:**
 - High-throughput streaming (>10K events/sec)? Event Hubs.
@@ -111,6 +115,8 @@ Azure offers five primary compute models. Choose based on team expertise, worklo
 
 ## Top 10 Cost Rules
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Log Analytics', 'Virtual Machines': https://prices.azure.com/api/retail/prices
+
 1. **Scale to zero when possible.** Functions Flex Consumption, Container Apps Consumption, and Azure SQL Serverless avoid idle cost entirely.
 2. **Reserve predictable workloads.** 1-year RIs save 30-40%; 3-year RIs save 55-65%. Savings plans (compute, databases) offer more flexibility with less discount. Reservations bought from 2027-02-01 for savings-plan-eligible services cannot be exchanged.
 3. **Use Spot VMs for fault-tolerant work.** Up to 90% discount for batch, CI/CD, and scale-out tiers.
@@ -120,9 +126,11 @@ Azure offers five primary compute models. Choose based on team expertise, worklo
 7. **Use Dev/Test subscriptions.** Free Windows licensing and reduced rates for non-production.
 8. **Set lifecycle policies on Blob Storage.** Hot to Cool after 30 days, Cold after 90, Archive after 180.
 9. **Pause everything possible.** Synapse dedicated SQL pools, AKS dev clusters, dev/test VMs on schedules.
-10. **Monitor Log Analytics ingestion.** Chatty AKS clusters generate 50-100 GB/day at $2.76/GB. Use the Basic or Auxiliary table plan, sampling, and daily caps.
+10. **Monitor Log Analytics ingestion.** Chatty AKS clusters generate 50-100 GB/day at $2.30/GB. Use the Basic or Auxiliary table plan, sampling, and daily caps.
 
 ## Common Pitfalls
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Firewall', 'Azure Cosmos DB', 'Storage', 'Azure Synapse Analytics', 'Virtual Network', 'Log Analytics', 'Azure App Service': https://prices.azure.com/api/retail/prices
 
 **1. Forgetting Azure Firewall runs 24/7 at $912/month**
 Azure Firewall bills $1.25/hr even with zero traffic. Use NSGs (free) for basic filtering. Deploy Azure Firewall only when you need threat intelligence, TLS inspection, or FQDN filtering.
@@ -131,10 +139,10 @@ Azure Firewall bills $1.25/hr even with zero traffic. Use NSGs (free) for basic 
 Provisioning 50,000 RU/s "just in case" costs $2,920/mo. Use Autoscale mode, set max RU/s to anticipated peak, and monitor actual consumption. Serverless is best for dev/test.
 
 **3. Premium SSD on dev/test VMs**
-P30 (1 TiB) costs ~$123-135/mo vs E30 Standard SSD at $77/mo. Across 20 dev VMs that wastes ~$920 or more per month. Script Standard SSD for all non-production.
+P30 (1 TiB) costs ~$135/mo vs E30 Standard SSD at $77/mo. Across 20 dev VMs that wastes ~$1,167 per month. Script Standard SSD for all non-production.
 
 **4. Synapse dedicated SQL pools running 24/7**
-DW1000c at $8,640/mo running 24/7 vs $3,168/mo for business hours only. Automate pause/resume with Azure Automation. Never leave pools running overnight for dev.
+DW1000c costs ~$11,023/mo running 24/7 vs ~$3,986/mo for 12 hours on 22 days. Automate pause/resume with Azure Automation. Never leave pools running overnight for dev.
 
 **5. Not using managed identities**
 Service principal secrets leak, expire, and require rotation. Managed identities are free, auto-rotated, and work with `DefaultAzureCredential`. Use them for all Azure-hosted workloads.
@@ -143,32 +151,38 @@ Service principal secrets leak, expire, and require rotation. Managed identities
 Service Endpoints are free but route over public IP space. Private Endpoints ($7.30/mo each) provide true VNet-private access. Required for compliance and on-prem connectivity to PaaS.
 
 **7. Log Analytics ingestion without caps**
-Application Insights without sampling on high-traffic apps can cost $500-1,000/mo. Enable adaptive sampling, set daily caps, and use the Basic table plan ($0.65/GB) for verbose telemetry.
+Application Insights without sampling on high-traffic apps can cost $500-1,000/mo (about 7-14 GB/day). Enable adaptive sampling, set daily caps, and use the Basic table plan ($0.50/GB) for verbose telemetry.
 
 **8. Single-region deployment without considering zones**
-Availability Zones provide 99.99% SLA (the bandwidth pricing page lists no inter-zone transfer rate). Always deploy production across zones. Availability Sets are legacy.
+Availability Zones provide 99.99% SLA (the bandwidth pricing page lists no inter-zone charge, but the price list still carries a $0.01/GB inter-zone meter: check the bill). Always deploy production across zones. Availability Sets are legacy.
 
 **9. Using an App Service Environment when Premium v3/v4 suffices**
-Isolated v2 (ASE v3) starts at $350/mo and goes much higher. Premium v3 or v4 with zone redundancy meets most compliance needs at $120-480/mo. Only use ASE for strict network isolation requirements.
+Isolated v2 (ASE v3) starts at ~$282/mo (I1v2 Linux; ~$399 Windows) and goes much higher. Premium v3 or v4 with zone redundancy meets most compliance needs at ~$107-453/mo per Linux instance (P1v4 to P3v3). Only use ASE for strict network isolation requirements.
 
 **10. Not tagging resources for cost allocation**
 Without consistent tags (CostCenter, Environment, Owner, Application), cost attribution in multi-team environments is impossible. Enforce via Azure Policy with Deny effect.
 
 ## Reference Architecture Patterns
 
-### Cost-Optimized Web Application (~$125-175/month plus cache)
-Front Door Standard (~$35/mo) -> App Service S1 (~$70/mo) -> Azure SQL Serverless (~$5-50/mo) -> Azure Managed Redis, Balanced B0 (price not included above; check pricing) -> Key Vault (~$3/mo)
+### Cost-Optimized Web Application (~$125-170/month)
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Front Door Service', 'Azure App Service', 'SQL Database', 'Redis Cache', 'Key Vault': https://prices.azure.com/api/retail/prices
 
-### Production Microservices (~$1,400-1,800/month)
-Front Door Premium (~$330/mo) -> AKS Standard (~$73/mo control plane) -> 3x D4sv5 RI nodes (~$300/mo) + 2x Spot nodes (~$60/mo) -> Azure SQL Elastic Pool GP 4 vCore (~$440/mo) -> Azure Managed Redis (price not included above; check pricing)
+Front Door Standard (~$35/mo) -> App Service S1 Linux (~$69/mo) -> Azure SQL Serverless (~$5-50/mo, about 5-48 active hours at 2 vCores) -> Azure Managed Redis, Balanced B0 without HA (~$12/mo) -> Key Vault (~$3/mo)
+
+### Production Microservices (~$1,500/month before traffic)
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Front Door Service', 'Azure Kubernetes Service', 'Virtual Machines', 'SQL Database', 'Redis Cache': https://prices.azure.com/api/retail/prices
+
+Front Door Premium (~$330/mo) -> AKS Standard (~$73/mo control plane) -> 3x D4sv5 1-year RI nodes (~$260/mo) + 2x Spot nodes (~$59/mo) -> Azure SQL Elastic Pool GP 4 vCore (~$736/mo) -> Azure Managed Redis, Balanced B1 with HA (~$47/mo)
 
 ### Enterprise Hub-Spoke Infrastructure (~$1,200/month before workloads)
-Hub VNet: Azure Firewall Standard (~$912/mo) + VPN Gateway VpnGw1AZ (~$140/mo) + Bastion Basic (~$140/mo) + Private DNS Zones (~$5/mo). Spokes: Peering (per-GB charge in both directions) + NSGs (free) + Private Endpoints (~$7.30/mo each).
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Firewall', 'VPN Gateway', 'Azure Bastion', 'Azure DNS', 'Virtual Network': https://prices.azure.com/api/retail/prices
+
+Hub VNet: Azure Firewall Standard (~$912/mo) + VPN Gateway VpnGw1AZ (~$153/mo) + Bastion Basic (~$139/mo) + 10 Private DNS Zones (~$5/mo). Spokes: Peering ($0.01/GB in each direction within a region) + NSGs (free) + Private Endpoints (~$7.30/mo each).
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Azure; anything else needs owner vetting.
 - Vendor: Microsoft
-- Domains: `learn.microsoft.com`, `azure.microsoft.com`, `techcommunity.microsoft.com/blog`, `support.microsoft.com`, `www.microsoft.com`, `azure.github.io`
+- Domains: `learn.microsoft.com`, `azure.microsoft.com`, `prices.azure.com`, `techcommunity.microsoft.com/blog`, `support.microsoft.com`, `www.microsoft.com`, `azure.github.io`
 - Key pages: https://learn.microsoft.com/en-us/azure/security/fundamentals/encryption-overview, https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy, https://learn.microsoft.com/azure/key-vault/managed-hsm/about-keys, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
 
 ## Post-Quantum Cryptography (PQC)

@@ -1,10 +1,12 @@
 # Azure Networking Reference
 
-> Prices are US East, pay-as-you-go unless noted. Verify at https://azure.microsoft.com/pricing/.
+> Prices are US East, pay-as-you-go, checked 2026-12-26 against the Azure Retail Prices API: https://prices.azure.com/api/retail/prices. Monthly figures are the hourly rate x 730. Prices change: query the API again before quoting one.
 
 ## 1. VNet Architecture
 
 ### Hub-Spoke Topology
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Firewall', 'Virtual WAN': https://prices.azure.com/api/retail/prices
 
 The recommended enterprise network topology on Azure:
 
@@ -21,9 +23,9 @@ The recommended enterprise network topology on Azure:
    Spoke 1 (Prod) Spoke 2 (Dev) Spoke 3 (DMZ)
 ```
 
-- **Hub:** Centralized firewall, VPN/ExpressRoute gateway, Bastion, shared DNS. Azure Firewall Standard ~$912/mo + $0.016/GB; Premium ~$1,825/mo (TLS inspection, IDPS).
+- **Hub:** Centralized firewall, VPN/ExpressRoute gateway, Bastion, shared DNS. Azure Firewall Standard ~$912/mo + $0.016/GB; Premium ~$1,278/mo (TLS inspection, IDPS).
 - **Spokes:** Workload VNets peered to hub. Inter-spoke and outbound traffic routes through hub firewall via UDRs.
-- **Alternative:** Azure Virtual WAN for >30 spokes or multi-region automated routing (~$547/mo per hub + $0.02/GB transit).
+- **Alternative:** Azure Virtual WAN for >30 spokes or multi-region automated routing (~$183/mo per hub + $0.02/GB processed; VPN, ExpressRoute and firewall units are extra).
 
 ### VNet Peering
 
@@ -36,14 +38,18 @@ Peering is non-transitive: Spoke A <-> Hub <-> Spoke B requires hub firewall/NVA
 
 ### Private Endpoints
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Virtual Network': https://prices.azure.com/api/retail/prices
+
 Project Azure PaaS services (Storage, SQL, Key Vault) into your VNet with a private IP:
 
-- **Cost:** $0.01/hr per endpoint (~$7.30/mo) + data processing rates.
+- **Cost:** $0.01/hr per endpoint (~$7.30/mo) + $0.01/GB processed in each direction.
 - **Security:** Eliminates public internet exposure. Traffic stays on Microsoft backbone.
 - **DNS:** Requires Private DNS Zones for `*.privatelink.<service>.net`. Centralize in hub VNet linked to all spokes.
 - **When to use:** Any PaaS service accessed from VNet resources in production. Non-negotiable for compliance.
 
 ### Service Endpoints vs Private Endpoints
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Virtual Network': https://prices.azure.com/api/retail/prices
 
 | Aspect | Service Endpoints | Private Endpoints |
 |--------|------------------|-------------------|
@@ -108,13 +114,15 @@ Source: https://learn.microsoft.com/en-us/azure/nat-gateway/nat-sku
 
 ### Cost
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Application Gateway', 'Azure Front Door Service', 'Traffic Manager': https://prices.azure.com/api/retail/prices
+
 | Service | Fixed Cost/mo | Variable |
 |---------|-------------|----------|
-| App Gateway v2 Standard | ~$175 | $6/CU/month |
-| App Gateway v2 WAF | ~$262 | $9/CU/month |
-| Front Door Standard | ~$35 | $0.01-$0.065/GB |
-| Front Door Premium | ~$330 | Higher per-GB + Private Link |
-| Traffic Manager | $0.54/endpoint/mo | $0.75/M DNS queries |
+| App Gateway v2 Standard | ~$146 | ~$5.84/CU/month |
+| App Gateway v2 WAF | ~$263 | ~$10.51/CU/month |
+| Front Door Standard | ~$35 | Egress $0.0825/GB for the first 10 TB, falling with volume; $0.009/10K requests (zone 1) |
+| Front Door Premium | ~$330 | Same egress rates as Standard; adds WAF managed rules and Private Link |
+| Traffic Manager | $0.36 per Azure endpoint, $0.54 per external endpoint | $0.54/M DNS queries (first 1B, then $0.375) |
 
 ### When to Use Each
 
@@ -131,16 +139,20 @@ Dedicated private connectivity from on-premises to Azure:
 
 ### Cost Structure
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'ExpressRoute': https://prices.azure.com/api/retail/prices (zone 1)
+
 | Component | Cost (approx) |
 |-----------|---------------|
 | Circuit (1 Gbps, metered) | ~$436/mo |
-| Circuit (1 Gbps, unlimited data) | ~$1,700/mo |
-| VNet Gateway (ErGw1Az) | ~$219/mo |
-| VNet Gateway (ErGw3Az, high perf) | ~$1,314/mo |
+| Circuit (1 Gbps, unlimited data) | ~$5,700/mo |
+| VNet Gateway (ErGw1Az) | ~$264/mo |
+| VNet Gateway (ErGw3Az, high perf) | ~$1,570/mo |
 | Outbound data (metered) | $0.025/GB |
-| **Total minimum** | **~$655/mo + carrier charges** |
+| **Total minimum** | **~$700/mo + carrier charges** |
 
 ### ExpressRoute vs Site-to-Site VPN
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'ExpressRoute', 'VPN Gateway': https://prices.azure.com/api/retail/prices
 
 | Aspect | ExpressRoute | VPN |
 |--------|-------------|-----|
@@ -148,9 +160,9 @@ Dedicated private connectivity from on-premises to Azure:
 | Bandwidth | 50 Mbps - 100 Gbps | Up to 10 Gbps |
 | Latency | Predictable, low | Variable |
 | Reliability | SLA 99.95% | Best-effort |
-| Cost | $655+/mo + carrier | ~$140/mo (VpnGw1AZ) |
+| Cost | $700+/mo + carrier | ~$153/mo (VpnGw1AZ) |
 
-VPN is 5-10x cheaper and sufficient for most small/medium workloads. ExpressRoute justified for:
+VPN costs about a fifth as much before carrier charges and is sufficient for most small/medium workloads. ExpressRoute justified for:
 - Latency-sensitive apps (SAP, real-time databases).
 - Bandwidth >10 Gbps.
 - Compliance prohibiting public internet transit.
@@ -158,11 +170,15 @@ VPN is 5-10x cheaper and sufficient for most small/medium workloads. ExpressRout
 
 ### ExpressRoute Global Reach
 
-Connect two on-prem sites via Microsoft backbone. ~$0.05/GB additional.
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'ExpressRoute': https://prices.azure.com/api/retail/prices (zone 1)
+
+Connect two on-prem sites via Microsoft backbone. $0.02/GB in each direction plus a monthly add-on (~$436 on a 1 Gbps circuit).
 
 ---
 
 ## 4. DDoS Protection
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure DDOS Protection': https://prices.azure.com/api/retail/prices
 
 | Tier | Cost | Protection |
 |------|------|------------|
@@ -179,11 +195,17 @@ Connect two on-prem sites via Microsoft backbone. ~$0.05/GB additional.
 ## 5. Azure DNS
 
 ### Public Zones
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure DNS': https://prices.azure.com/api/retail/prices
+
 - $0.50/month per zone + $0.40 per million queries.
 - Alias records for Azure resources (auto-updates, no dangling DNS).
 
 ### Private DNS Zones
-- $0.25/month per zone + $0.40 per million queries.
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure DNS': https://prices.azure.com/api/retail/prices
+
+- $0.50/month per zone + $0.40 per million queries.
 - Essential for Private Endpoint resolution.
 - **Pattern:** Host in hub VNet, link to all spokes. Centralizes management.
-- With custom DNS servers: configure conditional forwarders for `*.privatelink.*` to 168.63.129.16 or use Azure DNS Private Resolver ($0.18/hr inbound + $0.09/hr outbound).
+- With custom DNS servers: configure conditional forwarders for `*.privatelink.*` to 168.63.129.16 or use Azure DNS Private Resolver ($180/mo per inbound and per outbound endpoint, $2.50/mo per forwarding ruleset).

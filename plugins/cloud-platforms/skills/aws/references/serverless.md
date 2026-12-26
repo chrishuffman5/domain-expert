@@ -89,6 +89,8 @@ Account-level default throttle is 10,000 requests per second, configurable per r
 
 ## Step Functions
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonStates/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/step-functions/pricing/ (official)
 
 | Aspect | Standard | Express |
@@ -118,6 +120,8 @@ EventBridge is the default event router on AWS: content-based filtering on any J
 
 ### Enhanced and classic custom buses
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSEvents/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/about-aws/whats-new/2026/09/eventbridge-relaunches-custom-event-buses/ and https://aws.amazon.com/eventbridge/pricing/ (official)
 
 Custom buses come in two kinds. The **enhanced custom event bus** (September 2026, 14 Regions at launch) adds native strict ordering, content-based deduplication, retention of 24 hours extendable to 1 year, a Subscriber resource for filtering and delivery, and cross-account sharing through AWS RAM. It bills by data: ingress $0.18/GB (first 5,000 GB/month), egress $0.05/GB, extra retention $0.08/GB-month. The earlier kind is now **custom event bus - classic**, billed per event, with unchanged APIs. Evaluate the enhanced bus first for new high-volume or ordered workloads in supported Regions. The rules, targets, archive, and per-event figures below describe classic buses.
@@ -137,6 +141,8 @@ Custom buses come in two kinds. The **enhanced custom event bus** (September 202
 - **API Destinations** — the supported way to target arbitrary public or private HTTP endpoints from a rule, billed per million events.
 
 ### Archive and replay — two separate charges
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSEvents/current/us-east-1/index.csv
 
 Archive **processing** (writing events into the archive) and archive **storage** are billed separately, and storage is roughly 4x cheaper per GB than the processing rate. Collapsing them into one "$0.10/GB stored" figure overstates the standing cost of retention by a wide margin. Archive only what you would actually replay, and set a finite retention period.
 

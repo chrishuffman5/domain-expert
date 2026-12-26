@@ -1,6 +1,6 @@
 # Azure Cost Optimization Reference
 
-> Prices are US East, pay-as-you-go unless noted. Verify at https://azure.microsoft.com/pricing/.
+> Prices are US East, pay-as-you-go, checked 2026-12-26 against the Azure Retail Prices API: https://prices.azure.com/api/retail/prices. Monthly figures are the hourly rate x 730. Prices change: query the API again before quoting one.
 
 ## 1. Cost Management Tools
 
@@ -20,6 +20,8 @@ Automated recommendations:
 ---
 
 ## 2. Reserved Instances and Savings Plans
+
+> Refund limit and exchange policy as of 2026-12-25: https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/exchange-and-refund-azure-reservations
 
 | Mechanism | Commitment | Discount | Flexibility |
 |---|---|---|---|
@@ -45,7 +47,9 @@ Use existing on-premises licenses on Azure:
 - **SQL scope:** vCore provisioned compute only (not DTU or serverless). Savings: 30% or more.
 - **Linux:** SUSE and Red Hat subscriptions portable to Azure.
 
-**AHB stacks with RIs.** AHB removes the Windows licence charge and the RI discounts base compute. Example: D4sv5 base compute $140/mo PAYG -> ~$84/mo with RI (a Windows VM without AHB also pays the licence charge).
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Virtual Machines': https://prices.azure.com/api/retail/prices
+
+**AHB stacks with RIs.** AHB removes the Windows licence charge and the RI discounts base compute. Example: D4sv5 base compute $140/mo PAYG -> ~$87/mo with a 1-year RI or ~$55/mo with a 3-year RI (a Windows VM without AHB also pays the licence charge).
 
 ---
 
@@ -63,8 +67,10 @@ Azure Dev/Test subscriptions provide:
 
 ### Infrastructure
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage', 'Azure Firewall', 'Virtual Network', 'Azure App Service': https://prices.azure.com/api/retail/prices
+
 **Premium SSD on dev/test VMs:**
-P30 (1 TiB) = ~$123-135/mo vs E30 Standard SSD = $77/mo per disk. Across 20 dev VMs = ~$920 or more per month wasted.
+P30 (1 TiB) = ~$135/mo vs E30 Standard SSD = $77/mo per disk. Across 20 dev VMs = ~$1,167 per month wasted.
 Fix: Script Standard SSD for all non-production.
 
 **Forgotten Azure Firewall:**
@@ -76,7 +82,7 @@ P3v3 (8 vCPUs) running where P1v3 (2 vCPUs) suffices costs about four times as m
 Fix: Monitor CPU/memory after deployment.
 
 **Unattached Managed Disks:**
-Persist and bill after VM deletion. Forgotten P50 (4 TiB) = $491/mo.
+Persist and bill after VM deletion. Forgotten P50 (4 TiB) = $496/mo.
 Fix: Azure Advisor flags these. Automate cleanup.
 
 **Unused Public IPs:**
@@ -84,30 +90,34 @@ $3.65/mo each (static). Small per-IP but accumulates.
 
 ### Database
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Cosmos DB', 'SQL Database', 'Azure Synapse Analytics': https://prices.azure.com/api/retail/prices
+
 **Cosmos DB over-provisioned RU/s:**
 50,000 RU/s "just in case" = $2,920/mo. Actual peak 5,000 = $2,628/mo wasted.
 Fix: Use Autoscale. Monitor actual consumption.
 
 **Azure SQL always-on for dev:**
-GP 4-vCore 24/7 = $732/mo. Serverless with auto-pause (30% active) = ~$220-310/mo depending on vCores used.
+GP 4-vCore 24/7 = $736/mo. Serverless with auto-pause (30% active) = ~$230-460/mo depending on vCores used (2-4).
 Fix: Serverless for all non-production.
 
 **Synapse dedicated SQL pools not paused:**
-DW1000c 24/7 = $8,640/mo. Business hours only = $3,168/mo. Savings: $5,472/mo.
+DW1000c 24/7 = ~$11,023/mo. 12 hours on 22 days = ~$3,986/mo. Savings: ~$7,037/mo.
 Fix: Automate pause/resume with Azure Automation.
 
 ### Monitoring and Networking
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Log Analytics', 'Virtual Machines', 'Virtual Network', 'Bandwidth': https://prices.azure.com/api/retail/prices
+
 **Log Analytics ingestion:**
-$2.76/GB after the first 5 GB per month free. Chatty AKS: 50-100 GB/day = ~$4,100-8,300/mo.
-Fix: Send only necessary logs. Move verbose tables to the Basic ($0.65/GB, per-query charge) or Auxiliary plan (no alerts). Set daily caps.
+$2.30/GB after the first 5 GB per month free. Chatty AKS: 50-100 GB/day = ~$3,450-6,900/mo.
+Fix: Send only necessary logs. Move verbose tables to the Basic ($0.50/GB, per-query charge) or Auxiliary plan ($0.05/GB, no alerts). Set daily caps.
 
 **Application Insights over-sampling:**
-High-traffic app without sampling: $500-1,000/mo.
+High-traffic app without sampling: $500-1,000/mo (about 7-14 GB/day).
 Fix: Enable adaptive sampling. Set daily cap.
 
 **AKS dev clusters running 24/7:**
-3-node D4sv5 = $438/mo.
+3-node D4sv5 = $420/mo plus the control plane tier.
 Fix: AKS cluster start/stop. Scale node pools to 0 after hours.
 
 **Private Endpoints accumulating:**
@@ -115,7 +125,7 @@ $7.30/mo each. 20 endpoints = $146/mo.
 Fix: Audit quarterly. Remove for decommissioned services.
 
 **Cross-region bandwidth:**
-10 TB/mo between US regions = $200-870.
+10 TB/mo between US regions = ~$205 ($0.02/GB within North America).
 Fix: Co-locate dependent services. Use CDN. Cache aggressively.
 
 ---
@@ -153,17 +163,19 @@ Without consistent tagging, cost attribution in multi-team environments is impos
 
 ## 8. Pricing Quick Reference
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage', 'SQL Database', 'Azure Cosmos DB', 'Redis Cache', 'Azure Data Factory v2', 'Azure Synapse Analytics', 'Event Hubs', 'Service Bus': https://prices.azure.com/api/retail/prices
+
 | Service | Dev/Test | Monthly | Production | Monthly |
 |---------|----------|---------|------------|---------|
-| Blob Storage | 100 GB LRS Hot | $1.80 | 10 TB ZRS Hot + lifecycle | $208 |
-| Azure Files | 100 GB Hot | $2.55 | 1 TiB Premium | $164 |
-| Managed Disk | 256 GB Standard SSD | $19 | 512 GB Premium SSD v2 | $42+ |
-| Azure SQL | GP Serverless 2 vCore | $15-50 | Hyperscale 8 vCore RI | $1,400 |
-| Cosmos DB | Serverless <500K RU/mo | $5-15 | Autoscale 10K max RU/s | $525 |
-| Azure Managed Redis | Balanced B0 | See pricing page | Balanced, HA enabled | See pricing page |
-| Data Factory | 10 pipelines, Copy only | $5-20 | 100 pipelines + Flows | $200-500 |
-| Synapse | Serverless SQL 1 TB/mo | $5 | DW1000c 12hr/22 days | $3,168 |
+| Blob Storage | 100 GB LRS Hot | $2.08 | 10 TB ZRS Hot, before lifecycle | ~$266 |
+| Azure Files | 100 GB Hot | $2.87 | 1 TiB Premium | $164 |
+| Managed Disk | 256 GB Standard SSD | $19 | 512 GB Premium SSD v2 | ~$41 + IOPS/throughput above baseline |
+| Azure SQL | GP Serverless 2 vCore | ~$16-52 (15-50 active hours) | Hyperscale 8 vCore 1-yr RI | ~$693 + storage |
+| Cosmos DB | Serverless <500K RU/mo | under $1 + storage | Autoscale 10K max RU/s, 60% average | ~$525 |
+| Azure Managed Redis | Balanced B0, no HA | ~$12 | Balanced B5, HA enabled | ~$228 |
+| Data Factory | 3,000 activity runs + 20 DIU-hours | ~$8 | 30,000 runs + 100 DIU-hours + 30 h of 8-vCore data flow | ~$121 |
+| Synapse | Serverless SQL 1 TB/mo | $5 | DW1000c 12hr/22 days | ~$3,986 |
 | Event Hubs | Basic 1 TU | $11 | Standard 5 TU | $110 |
-| Service Bus | Standard light | $10 | Premium 1 MU | $740 |
+| Service Bus | Standard light | $10 | Premium 1 MU | ~$677 |
 
 Excludes data transfer, support plans, and monitoring.

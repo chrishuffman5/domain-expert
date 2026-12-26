@@ -1,6 +1,6 @@
 # GCP Compute Reference
 
-> Prices are us-central1, on-demand unless noted. Verify at https://cloud.google.com/pricing.
+> Prices are us-central1 list prices, on demand unless noted. Each priced section names the date and the Google page it was read from. Monthly figures are hourly rates x 730. Recheck before quoting.
 
 ## 1. Compute Engine (IaaS VMs)
 
@@ -25,10 +25,12 @@ Specify vCPU and memory instead of a predefined size (`--custom-cpu`, `--custom-
 
 ### Pricing Reference (on-demand, per hour)
 
-- e2-medium (2 vCPU, 4 GB): ~$0.034
-- n2-standard-8 (8 vCPU, 32 GB): ~$0.388
-- c3-standard-8 (8 vCPU, 32 GB): ~$0.408
-- a2-highgpu-1g (12 vCPU, 85 GB, 1xA100): ~$3.67
+> Prices as of 2026-12-26: https://cloud.google.com/products/compute/pricing/general-purpose, https://cloud.google.com/products/compute/pricing/accelerator-optimized
+
+- e2-medium (2 vCPU, 4 GB): $0.0335
+- n2-standard-8 (8 vCPU, 32 GB): $0.3885
+- c3-standard-8 (8 vCPU, 32 GB): $0.4032
+- a2-highgpu-1g (12 vCPU, 85 GB, 1xA100): $3.6734
 
 ### Sustained Use Discounts (SUDs)
 
@@ -91,6 +93,8 @@ Single instance handles up to **1000 concurrent requests** (configurable 1-1000)
 
 ### Billing Modes and Pricing (Tier 1, us-central1; billed in 100 ms increments)
 
+> Prices as of 2026-12-26: https://cloud.google.com/run/pricing
+
 | Mode | vCPU-second | GiB-second | Requests | Free per month |
 |------|-------------|------------|----------|----------------|
 | Request-based services | $0.000024 | $0.0000025 | $0.40/M | 180K vCPU-s, 360K GiB-s, 2M requests |
@@ -151,11 +155,15 @@ Pricing: functions deployed on Cloud Run bill at Cloud Run rates. Functions free
 
 ### Autopilot Pricing
 
+> Prices as of 2026-12-26: https://cloud.google.com/kubernetes-engine/pricing
+
 - vCPU: $0.0445/hr (regular), $0.0133/hr (Spot)
 - Memory: $0.0049225/GiB-hr (regular), $0.0014767/GiB-hr (Spot)
 - Cluster management fee: $0.10/hr, the same as Standard. Some hardware-specific compute classes bill by node instead.
 
 ### Standard Pricing
+
+> Prices as of 2026-12-26: https://cloud.google.com/kubernetes-engine/pricing
 
 - Cluster management: $0.10/hr per cluster (about $73/mo); $74.40 monthly free-tier credit per billing account for zonal and Autopilot clusters. Extended-support versions add $0.50/hr.
 - Nodes: standard Compute Engine pricing.
@@ -167,7 +175,7 @@ Pricing: functions deployed on Cloud Run bill at Cloud Run rates. Functions free
 3. **GKE cost allocation:** Track costs per namespace, label, team.
 4. **Cluster autoscaler + VPA:** Right-size pods and nodes.
 5. **Node auto-provisioning:** Optimal VM sizes for pending pods.
-6. **Multi-tenant clusters:** Share instead of one-cluster-per-team (save $73/mo per cluster).
+6. **Multi-tenant clusters:** Share instead of one-cluster-per-team (each cluster removed saves its management fee, see Standard Pricing).
 
 ### GKE Networking
 
