@@ -45,6 +45,8 @@ Route out of this skill entirely when the request is CLI mechanics (`aws-cli` in
 
 ## Compute Decision Tree
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEKS/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/eks/pricing/ and https://aws.amazon.com/about-aws/whats-new/2024/12/amazon-eks-auto-mode/ (official)
 
 ```
@@ -109,6 +111,8 @@ Block storage attached to an instance -> EBS gp3 (never gp2)
 
 ## Top Cost Optimization Rules
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSComputeOptimizer/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/ec2/instance-types/graviton/, https://aws.amazon.com/savingsplans/compute-pricing/, https://aws.amazon.com/compute-optimizer/pricing/, https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-allocation-strategies.html, https://aws.amazon.com/vpc/pricing/ (official)
 
 1. **Graviton by default.** AWS states up to 20% lower cost versus comparable x86, with up to 30-40% better performance on compute-bound workloads and up to 60% less energy. Use Graviton5 (`9g`: M9g/C9g since June 2026, R9g August, T9g November, X9g December) where the Region offers it; otherwise Graviton4 (`8g`: M8g/C8g/R8g).
@@ -123,6 +127,8 @@ Block storage attached to an instance -> EBS gp3 (never gp2)
 10. **Spot for interruption-tolerant work.** Up to 90% off. Diversify across 6+ instance types and all AZs; use `price-capacity-optimized` (AWS's balanced modern default) or `capacity-optimized`.
 
 ## Common Pitfalls
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/us-east-1/index.csv
 
 > Source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html, https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/, https://aws.amazon.com/about-aws/whats-new/2024/11/amazon-dynamo-db-reduces-prices-on-demand-throughput-global-tables (official)
 
@@ -153,6 +159,8 @@ Block storage attached to an instance -> EBS gp3 (never gp2)
 | Use | **Default for EC2/Fargate/Lambda**; Database SP (1-year, latest instance generations and serverless) when the engine or family may change | **Redshift** (no SP option), older database instance generations, or a deeper discount on a stable database shape |
 
 ### ECS vs EKS
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEKS/current/us-east-1/index.csv
 
 > Source: https://aws.amazon.com/eks/pricing/ (official)
 
@@ -251,6 +259,8 @@ The seven migration strategies are **retire, retain, rehost, relocate, repurchas
 
 ## Analytics Baseline
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonAthena/current/us-east-1/index.csv
+
 > Source: https://docs.aws.amazon.com/decision-guides/latest/analytics-on-aws-how-to-choose/analytics-on-aws-how-to-choose.html (official)
 
 ```
@@ -265,6 +275,8 @@ Consume:    Amazon Quick (formerly QuickSight, SPICE)  |  OpenSearch Service (se
 Selection shortcuts: new to streaming -> Kinesis Data Streams; prefer open source / already on Kafka -> MSK; no consumer application to write, just land the data -> Data Firehose. Custom code across the Hadoop ecosystem -> EMR; serverless catalog-centric ETL -> Glue. Detail in `references/analytics.md`.
 
 ## Monthly Cost Anchors
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonElastiCache/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEKS/current/us-east-1/index.csv. On-demand hourly rate x 730.
 
 > Source: https://aws.amazon.com/pricing/ (official). Every figure below is PRICE-VOLATILE — anchors for sizing conversations, not quotes.
 
@@ -287,7 +299,7 @@ Selection shortcuts: new to streaming -> Kinesis Data Streams; prefer open sourc
 ## Official Vendor Sources
 Cite and fetch only these domains for AWS; anything else needs owner vetting.
 - Vendor: Amazon Web Services (Amazon)
-- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `www.aboutamazon.com`
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `pricing.us-east-1.amazonaws.com` (public price list, one CSV per service), `www.aboutamazon.com`
 - Key pages: https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html, https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/, https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
 
 ## Post-Quantum Cryptography (PQC)

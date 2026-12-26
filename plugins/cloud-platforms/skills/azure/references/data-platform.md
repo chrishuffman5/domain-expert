@@ -1,6 +1,6 @@
 # Azure Data Platform Reference
 
-> Prices are US East, pay-as-you-go unless noted. Verify at https://azure.microsoft.com/pricing/.
+> Prices are US East, pay-as-you-go, checked 2026-12-26 against the Azure Retail Prices API: https://prices.azure.com/api/retail/prices. Monthly figures are the hourly rate x 730. Prices change: query the API again before quoting one.
 
 ## 1. Azure Data Factory
 
@@ -8,24 +8,30 @@ Cloud ETL/ELT orchestration with 100+ connectors. Data Factory in Microsoft Fabr
 
 ### Pricing Components
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Data Factory v2': https://prices.azure.com/api/retail/prices
+
 | Component | Unit | Cost |
 |-----------|------|------|
-| Activity/pipeline runs | Per 1,000 | $1.00 |
+| Activity/pipeline runs | Per 1,000 | $1.00 ($1.50 on self-hosted IR) |
 | Data movement (Azure IR) | Per DIU-hour | $0.25 |
 | Data movement (Self-hosted IR) | Per hour | $0.10 |
-| Mapping Data Flow | Per vCore-hour | $0.256 |
-| Data Flow debug | Per vCore-hour | $0.256 (8-core min = $2.05/hr) |
+| Mapping Data Flow | Per vCore-hour | $0.273 (General Purpose) |
+| Data Flow debug | Per vCore-hour | $0.273 (8-core min = $2.19/hr) |
 
 ### Integration Runtimes
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Data Factory v2': https://prices.azure.com/api/retail/prices
+
 - **Azure IR:** Managed compute. Auto-resolving or fixed region. Cloud-to-cloud.
 - **Self-Hosted IR:** On your machine/VM. Required for on-prem data, private networks. No ADF compute charge (you pay for the VM).
-- **Azure-SSIS IR:** Managed SSIS for legacy packages. ~$0.84/hr for 2 vCores.
+- **Azure-SSIS IR:** Managed SSIS for legacy packages. ~$0.68/hr for a Standard D2 v3 node (2 vCores).
 
 ### Mapping Data Flows vs Copy Activity
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Data Factory v2': https://prices.azure.com/api/retail/prices
+
 - **Copy Activity:** Move data as-is. DIU-based pricing. No transformation.
-- **Mapping Data Flows:** Spark-based visual transforms. $0.256/vCore-hour (min 8 cores = $2.05/hr).
+- **Mapping Data Flows:** Spark-based visual transforms. $0.273/vCore-hour (min 8 cores = $2.19/hr).
 - Use Copy for extract-load. Use Data Flows only for transformation logic. For sustained complex transforms, Synapse Spark or Databricks is often cheaper.
 
 ### Data Factory vs Synapse Pipelines
@@ -40,38 +46,48 @@ Unified analytics: SQL warehousing, Spark processing, and data integration. For 
 
 ### Components and Pricing
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Synapse Analytics': https://prices.azure.com/api/retail/prices
+
 | Component | Model | Cost | Auto-pause |
 |-----------|-------|------|------------|
-| Dedicated SQL Pool | DWU-hours | $1.20/hr per 100 DWU (DW100c) | Manual only |
-| Serverless SQL Pool | Per TB scanned | $5.00/TB (first 1 TB/mo free) | Always on (per-query) |
-| Spark Pool | vCore-hours | $0.16/vCore-hr | Yes (5-min default) |
+| Dedicated SQL Pool | DWU-hours | $1.51/hr per 100 DWU (DW100c) | Manual only |
+| Serverless SQL Pool | Per TB scanned | $5.00/TB | Always on (per-query) |
+| Spark Pool | vCore-hours | $0.138/vCore-hr (memory optimized) | Yes (5-min default) |
 
 ### Dedicated SQL Pools
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Synapse Analytics': https://prices.azure.com/api/retail/prices
+
 - DWU bundles compute, memory, IO. Range: DW100c to DW30000c.
 - Scale up/down in ~5 minutes. Pause when not in use -- pay only storage ($23/TB/month).
-- Cost example: DW1000c x 12 hrs/day x 22 days = ~$3,168/mo. Pausing nights/weekends saves ~60%.
+- Cost example: DW1000c x 12 hrs/day x 22 days = ~$3,986/mo against ~$11,023 running 24/7, a saving of ~64%.
 
 ### Serverless SQL Pool
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Synapse Analytics': https://prices.azure.com/api/retail/prices
+
 - Query Parquet, CSV, JSON, Delta Lake in Data Lake Gen2 directly.
-- $5/TB scanned. First 1 TB/month free.
+- $5/TB scanned.
 - **Cost optimization:** Store data in Parquet with proper partitioning. Reduces scanned data by 90-99% vs CSV.
 
 ### Spark Pools
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Synapse Analytics': https://prices.azure.com/api/retail/prices
+
 - Auto-pause (default 5 min idle), auto-scale. Delta Lake built-in.
 - Use the Spark 3.5 runtime: 3.4 support ended 2026-03-31.
-- $0.16/vCore-hour. Medium node (8 vCores) = $1.28/hr.
+- $0.138/vCore-hour (memory optimized). Medium node (8 vCores) = $1.10/hr.
 
 ### Synapse vs Databricks
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Azure Synapse Analytics', 'Azure Databricks': https://prices.azure.com/api/retail/prices
 
 | Factor | Synapse | Databricks |
 |--------|---------|------------|
 | Primary workload | SQL analytics, BI | Data engineering, ML, streaming |
 | Integration | Tight Azure (Power BI, ADF) | Multi-cloud, open ecosystem |
 | ML/AI | Basic (SparkML) | MLflow, Feature Store, Model Serving |
-| Spark cost | $0.16/vCore-hr (auto-pause) | ~$0.20-0.40/DBU total |
+| Spark cost | $0.138/vCore-hr (auto-pause) | Premium tier: $0.30/DBU Jobs, $0.55 All-purpose, $0.70 Serverless SQL; classic compute adds the VM charge |
 
 Synapse for existing estates (Fabric for new SQL analytics). Databricks for data engineering, ML, and multi-cloud.
 
@@ -79,13 +95,15 @@ Synapse for existing estates (Fabric for new SQL analytics). Databricks for data
 
 ## 3. Event Hubs (Streaming Ingestion)
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Event Hubs': https://prices.azure.com/api/retail/prices
+
 High-throughput real-time event streaming:
 
 | Tier | Unit | $/unit/hr | Throughput | Max Partitions |
 |------|------|-----------|------------|----------------|
 | Basic | TU | $0.015 | 1 TU, 1 consumer group | 32 |
 | Standard | TU | $0.030 | 1-40 TU, 20 consumer groups, 7-day retention | 32 |
-| Premium | PU | $1.653 | 1-16 PU (~5-10 TU/PU) | 100 |
+| Premium | PU | $1.027 | 1-16 PU (~5-10 TU/PU) | 100 |
 | Dedicated | CU | ~$6.849 | 1+ CU, unlimited | 1024 |
 
 1 TU = ingress 1 MB/s or 1,000 events/s; egress 2 MB/s or 4,096 events/s. Maximum retention: Basic 1 day, Standard 7, Premium and Dedicated 90.
@@ -98,6 +116,8 @@ High-throughput real-time event streaming:
 
 ## 4. Service Bus (Enterprise Messaging)
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Service Bus': https://prices.azure.com/api/retail/prices
+
 | Feature | Basic | Standard | Premium |
 |---------|-------|----------|---------|
 | Queues | Yes | Yes | Yes |
@@ -106,7 +126,7 @@ High-throughput real-time event streaming:
 | Transactions | No | Yes | Yes |
 | Duplicate detection | No | Yes | Yes |
 | Max message size | 256 KB | 256 KB | 100 MB (AMQP; 1 MB over HTTP or per batch) |
-| Pricing | $0.05/M ops | $0.0135/hr + $0.01/M ops | $1.014/MU/hr |
+| Pricing | $0.05/M ops | ~$10/mo base incl. 13M ops, then $0.80/M | $0.9275/MU/hr (~$677/mo) |
 
 Key vs Event Hubs:
 - **Service Bus:** Message locking, completion, scheduling, dead-lettering, duplicate detection.
@@ -115,6 +135,8 @@ Key vs Event Hubs:
 ---
 
 ## 5. Event Grid (Event Routing)
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Event Grid': https://prices.azure.com/api/retail/prices
 
 Lightweight pub/sub for reactive architectures. Two tiers: **Basic** (push delivery; custom, system and partner topics, domains) and **Standard** (namespaces with MQTT broker, pull delivery, push to Event Hubs, up to 7-day retention).
 

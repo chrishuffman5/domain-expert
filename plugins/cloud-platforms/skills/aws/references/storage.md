@@ -12,6 +12,8 @@ Current class list, all confirmed as named: S3 Standard, S3 Standard-IA, S3 One 
 
 ### Decision Tree
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.csv
+
 ```
 Access pattern known?
   Frequent ------------------------- S3 Standard (~$0.023/GB-mo)

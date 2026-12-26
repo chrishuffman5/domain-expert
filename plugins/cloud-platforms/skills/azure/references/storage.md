@@ -1,6 +1,6 @@
 # Azure Storage Reference
 
-> Prices are US East, pay-as-you-go unless noted. Verify at https://azure.microsoft.com/pricing/.
+> Prices are US East, pay-as-you-go, checked 2026-12-26 against the Azure Retail Prices API: https://prices.azure.com/api/retail/prices. Monthly figures are the hourly rate x 730. Prices change: query the API again before quoting one.
 
 ## 1. Blob Storage
 
@@ -8,20 +8,24 @@ Azure's foundational object storage. Data Lake Storage, static websites, and bac
 
 ### Access Tiers
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices (LRS, flat namespace)
+
 | Tier | Storage $/GB/mo | Read $/10K | Write $/10K | Min Retention | Retrieval $/GB |
 |------|----------------|------------|-------------|---------------|----------------|
-| Hot | $0.018 | $0.004 | $0.05 | None | None |
-| Cool | $0.01 | $0.01 | $0.10 | 30 days | $0.01 |
-| Cold | $0.0036 | $0.01 | $0.18 | 90 days | $0.02 |
-| Archive | $0.00099 | $5.00 | $0.10 | 180 days | $0.022 |
+| Hot | $0.0208 | $0.004 | $0.05 | None | None |
+| Cool | $0.0152 | $0.01 | $0.10 | 30 days | $0.01 |
+| Cold | $0.0036 | $0.10 | $0.18 | 90 days | $0.03 |
+| Archive | $0.00099 | $5.00 | $0.10 | 180 days | $0.02 |
 
 Early deletion penalty: Deleting before minimum retention charges for remaining days.
 
 ### Archive Rehydration
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices
+
 Archive blobs are offline. To read, you must rehydrate:
 - **Standard:** Up to 15 hours. No priority fee.
-- **High-priority:** Under 1 hour for objects <10 GB. ~$0.10/GB premium.
+- **High-priority:** Under 1 hour for objects <10 GB. $0.10/GB plus $50 per 10K reads.
 - Rehydrate by changing tier (in-place) or copying to Hot/Cool blob.
 
 ### Tier Strategy
@@ -40,14 +44,16 @@ Automate tier transitions with JSON rules:
 
 ### Redundancy Options
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices
+
 | Type | Copies | Regions | Storage $/GB/mo (Hot) | Use Case |
 |------|--------|---------|----------------------|----------|
-| LRS | 3, 1 DC | 1 | $0.018 | Dev/test, reproducible data |
-| ZRS | 3, 3 AZs | 1 | $0.021 | Production single-region HA |
-| GRS | 6 | 2 | $0.036 | DR (secondary not readable) |
-| RA-GRS | 6, readable secondary | 2 | $0.047 | DR with read failover |
-| GZRS | 6 (3 zones + 3 secondary) | 2 | $0.044 | Maximum durability + zone HA |
-| RA-GZRS | GZRS + readable secondary | 2 | $0.050 | Maximum protection |
+| LRS | 3, 1 DC | 1 | $0.0208 | Dev/test, reproducible data |
+| ZRS | 3, 3 AZs | 1 | $0.026 | Production single-region HA |
+| GRS | 6 | 2 | $0.0458 | DR (secondary not readable) |
+| RA-GRS | 6, readable secondary | 2 | $0.0589 | DR with read failover |
+| GZRS | 6 (3 zones + 3 secondary) | 2 | $0.0468 | Maximum durability + zone HA |
+| RA-GZRS | GZRS + readable secondary | 2 | $0.0585 | Maximum protection |
 
 **Strategic guidance:** LRS for dev/test. ZRS for production. GRS/RA-GRS for compliance and DR. GZRS/RA-GZRS for mission-critical (2-3x LRS cost).
 
@@ -63,19 +69,21 @@ For compliance (SEC 17a-4, HIPAA, FINRA):
 Hierarchical namespace (HNS) enabled on Blob Storage:
 - POSIX-like directory operations, ACLs at directory level.
 - Required for Synapse, Databricks, and big data workloads.
-- ~5-10% storage premium over standard Blob.
+- About 1% storage premium over standard Blob in Hot LRS (2026-12-26, Azure Retail Prices API: https://prices.azure.com/api/retail/prices).
 - HNS cannot be disabled once enabled -- plan at account creation.
 - Enable for analytics/Spark workloads. Standard Blob for pure application storage.
 
 ### Blob Cost Optimization
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices
+
 **Right-sizing redundancy by data class:**
 - Application logs: LRS + lifecycle to Archive after 30 days (~$0.001/GB/mo after archival).
-- User uploads: ZRS Hot, lifecycle to Cool after 60 days (~$0.02/GB/mo initially).
-- Compliance archives: GRS Archive + immutable policy (~$0.002/GB/mo with geo-redundancy).
+- User uploads: ZRS Hot, lifecycle to Cool after 60 days (~$0.026/GB/mo initially).
+- Compliance archives: GRS Archive + immutable policy (~$0.003/GB/mo with geo-redundancy).
 
 **Reserved capacity:**
-- 1-year: ~20-38% savings. 3-year: ~30-48% savings.
+- 100 TiB Hot LRS: ~16% savings (1-year), ~33% (3-year). Cool: ~18% / ~34%. Archive: ~11% / ~18%.
 - Minimum 100 TiB/month (Hot/Cool). Applies only to storage capacity, not transactions.
 
 ---
@@ -86,14 +94,16 @@ Managed file shares via SMB 3.x and NFS 4.1.
 
 ### Tiers
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices (LRS)
+
 Use the **provisioned v2** model (SSD or HDD) for new shares: storage, IOPS and throughput are provisioned separately and you pay for what you provision. The older models remain:
 
 | Tier | Media | Protocol | Storage $/GB/mo | Billing Model |
 |------|-------|----------|----------------|---------------|
 | Premium (provisioned v1) | SSD | SMB + NFS | $0.16 (provisioned) | Provisioned capacity; IOPS scale with size |
 | Transaction Optimized | HDD | SMB only | $0.06 | Pay-as-you-go |
-| Hot | HDD | SMB only | $0.026 | Pay-as-you-go |
-| Cool | HDD | SMB only | $0.015 | Pay-as-you-go |
+| Hot | HDD | SMB only | $0.0287 | Pay-as-you-go |
+| Cool | HDD | SMB only | $0.0228 | Pay-as-you-go |
 
 | Storage account limit | SSD v2 | HDD v2 | SSD v1 | HDD pay-as-you-go |
 |---|---|---|---|---|
@@ -111,13 +121,15 @@ Extends Azure Files to on-premises Windows Servers:
 
 ### Files vs Blob Decision
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices
+
 | Requirement | Azure Files | Blob Storage |
 |---|---|---|
 | SMB/NFS protocol | Yes | No (REST/SDK only) |
 | POSIX semantics | NFS shares only | No |
 | Object storage | No | Yes |
 | Lifecycle tiering | No | Yes |
-| Cost per GB (standard) | $0.015-$0.06 | $0.001-$0.018 |
+| Cost per GB (standard) | $0.023-$0.06 | $0.001-$0.021 |
 
 Use Azure Files for file system semantics (legacy apps, config, shared logs). Use Blob for everything else.
 
@@ -127,13 +139,15 @@ Use Azure Files for file system semantics (legacy apps, config, shared logs). Us
 
 ### Disk Types
 
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices
+
 | Type | IOPS (max) | Throughput | $/GB/mo (256 GiB) | Use Case |
 |------|-----------|------------|-------------------|----------|
 | Standard HDD | 500 | 60 MiB/s | ~$0.04 | Dev/test, non-critical |
 | Standard SSD | 6,000 | 750 MiB/s | ~$0.075 | Web servers, light workloads |
-| Premium SSD (P-series) | 20,000 | 900 MiB/s | ~$0.14 | Production databases |
-| Premium SSD v2 | 80,000 | 2,000 MB/s | ~$0.082 + IOPS | Flexible production (sweet spot) |
-| Ultra Disk | 400,000 | 10,000 MB/s | ~$0.12 + IOPS | SAP HANA, top-tier databases |
+| Premium SSD (P-series) | 20,000 | 900 MiB/s | ~$0.13-0.15 | Production databases |
+| Premium SSD v2 | 80,000 | 2,000 MB/s | ~$0.080 + IOPS/throughput above baseline | Flexible production (sweet spot) |
+| Ultra Disk | 400,000 | 10,000 MB/s | ~$0.12 + IOPS/throughput | SAP HANA, top-tier databases |
 
 ### Premium SSD v2 vs P-series
 
@@ -162,5 +176,7 @@ All managed disks encrypted at rest (256-bit AES) by default:
 | Web/app tier | Standard SSD or Premium SSD v2 | Balance cost and latency |
 | Production databases | Premium SSD v2 or Ultra | Decouple IOPS from capacity |
 | SAP HANA | Ultra Disk | Sub-ms latency, highest IOPS |
+
+> Prices as of 2026-12-26: Azure Retail Prices API, East US, pay-as-you-go, serviceName 'Storage': https://prices.azure.com/api/retail/prices
 
 **Snapshots:** Incremental, $0.05/GB/month. 1 TiB disk with 10% daily change ~$5/mo.

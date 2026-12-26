@@ -71,6 +71,8 @@ ABAC scales better than per-ARN policies: tag principals and resources, write po
 
 ## KMS
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/awskms/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/kms/pricing/ and https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html (official)
 
 | Key type | Monthly | API | Use |
@@ -92,6 +94,8 @@ ABAC scales better than per-ARN policies: tag principals and resources, write po
 
 ## Secrets Manager vs Parameter Store
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSystemsManager/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/secrets-manager/pricing/, https://aws.amazon.com/systems-manager/pricing/, https://docs.aws.amazon.com/general/latest/gr/ssm.html (official)
 
 | Feature | Secrets Manager | Parameter Store Standard | Parameter Store Advanced |
@@ -109,6 +113,8 @@ ABAC scales better than per-ARN policies: tag principals and resources, write po
 ---
 
 ## S3 Encryption Strategy
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/awskms/current/us-east-1/index.csv
 
 > Source: https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-bucket-encryption.html (official)
 
@@ -137,6 +143,8 @@ ABAC scales better than per-ARN policies: tag principals and resources, write po
 
 ## GuardDuty
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonGuardDuty/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/guardduty/pricing/ (official)
 
 GuardDuty's foundational sources — CloudTrail management events, VPC Flow Logs, and Route 53 Resolver DNS query logs — are consumed automatically as independent streams the moment it is enabled; you do not configure them.
@@ -162,6 +170,8 @@ Three of these are **metric changes, not price drift** — DNS logs, Lambda Prot
 
 ## Security Hub
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecurityHub/current/us-east-1/index.csv and https://aws.amazon.com/security-hub/pricing/
+
 > Source: https://aws.amazon.com/security-hub/pricing/ and https://aws.amazon.com/about-aws/whats-new/2026/12/security-hub-core-capabilities-no-cost/ (official)
 
 **Two products share the name.** **AWS Security Hub** is the unified layer over findings; **Security Hub CSPM** is the standards-and-controls posture service. As of December 2026 they bill as follows:
@@ -181,6 +191,8 @@ Standards guidance is unchanged: enable **AWS Foundational Security Best Practic
 
 ## AWS Config
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSConfig/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/config/pricing/ (official)
 
 - **Continuous recording configuration items: $0.003 per item.**
@@ -197,6 +209,8 @@ Useful managed rules: `s3-bucket-public-read-prohibited`, `restricted-ssh`, `enc
 ---
 
 ## AWS WAF
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/awswaf/current/us-east-1/index.csv
 
 > Source: https://aws.amazon.com/waf/pricing/ (official)
 

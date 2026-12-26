@@ -8,6 +8,8 @@
 
 ## VPC Architecture
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/vpc/pricing/ (official)
 
 **Multi-AZ is mandatory.** Deploy across 2+ AZs (3 preferred). Cross-AZ data transfer within a Region is **$0.01/GB in each direction ($0.02/GB round trip)** — trivial next to the risk of a single-AZ outage.
@@ -29,6 +31,8 @@ Plan CIDRs before deployment: overlapping ranges permanently block VPC peering a
 ---
 
 ## NAT Gateway Economics
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv
 
 > Source: https://aws.amazon.com/vpc/pricing/ (official)
 
@@ -58,6 +62,8 @@ Plan CIDRs before deployment: overlapping ranges permanently block VPC peering a
 
 ### Interface endpoints (PrivateLink)
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv
+
 - Available for 100+ services (ECR, CloudWatch, SQS, SNS, KMS, Secrets Manager, SSM, STS, and more).
 - **$0.01/hour per endpoint ENI** — one ENI per subnet/AZ the endpoint is deployed into, so roughly **$7.30/month per AZ**.
 - Data processing is **tiered**: $0.01/GB for the first 1 PB per month per Region, $0.006/GB for the next 4 PB, $0.004/GB beyond 5 PB.
@@ -65,6 +71,8 @@ Plan CIDRs before deployment: overlapping ranges permanently block VPC peering a
 Prioritize by traffic volume: ECR image pulls, CloudWatch logs and metrics, and SSM are usually the top three.
 
 ### Other endpoint types worth knowing
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv
 
 - **Gateway Load Balancer endpoints** — how consumers attach to a provider's GWLB for inline appliance inspection. Billed separately from the GWLB itself ($0.01/hour plus $0.0035/GB).
 - **Resource endpoints** — privately reach a specific shared resource (a database, an EC2 instance, an IP, or a domain-name target) in another VPC **without a load balancer**. A meaningfully simpler cross-account access pattern than standing up an NLB-backed endpoint service.
@@ -186,6 +194,8 @@ Virtual interface types: **public** (AWS public endpoints), **transit** (to a Tr
 
 ### Pricing
 
+> Prices as of 2026-12-25: https://aws.amazon.com/route53/pricing/
+
 - Hosted zones: **$0.50/month for the first 25, $0.10/month after.**
 - Queries: **$0.40 per million standard**; **$0.60 per million latency-based**; **$0.70 per million geolocation and geoproximity** (those two share a tier — do not group geolocation with latency). Standard queries drop to $0.20/M above 1 billion per month.
 - **Alias records to AWS resources are free.** Always use Alias over CNAME — no query charge and it works at the zone apex.
@@ -213,6 +223,8 @@ CloudFront now offers **flat-rate monthly plans (Free / Pro / Business / Premium
 
 ### Invalidation and caching
 
+> Prices as of 2026-12-23: https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/
+
 - **First 1,000 invalidation paths per month are free per account**, then $0.005 per path. **Tag invalidation paths count against the same 1,000-path allowance** — CloudFront supports cache-tag-based invalidation as well as URL paths, and the two share one free-tier pool.
 - Prefer **versioned filenames** (`app.v2.3.js`) to invalidation: instant and free.
 - Minimize cache-key components for hit ratio; use cache policies rather than legacy forwarding settings.
@@ -222,6 +234,8 @@ CloudFront now offers **flat-rate monthly plans (Free / Pro / Business / Premium
 ---
 
 ## Load Balancing
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv
 
 > Source: https://aws.amazon.com/elasticloadbalancing/pricing/, https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html, https://docs.aws.amazon.com/elasticloadbalancing/latest/network/network-load-balancers.html (official)
 
@@ -237,6 +251,8 @@ CloudFront now offers **flat-rate monthly plans (Free / Pro / Business / Premium
 GWLB consumers additionally pay for the **GWLB endpoint** ($0.01/hour plus $0.0035/GB) — a distinct line item from the GWLB itself.
 
 ### Cross-zone load balancing
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.csv
 
 - **ALB:** on by default, no extra charge, and **cannot be disabled at the load-balancer level** (only per target group).
 - **NLB:** `load_balancing.cross_zone.enabled` defaults to **false**. Enabling it incurs standard cross-AZ data transfer at $0.01/GB, which is usually worth paying for even distribution.

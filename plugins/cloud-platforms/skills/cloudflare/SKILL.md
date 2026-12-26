@@ -43,6 +43,8 @@ For `cf` and Wrangler commands and configuration files, use the `cf-cli` skill i
 
 ### Compute Selection
 
+> Prices as of 2026-12-24: https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/reference/pricing/
+
 | Option | Best for | Main limits | Plan |
 |---|---|---|---|
 | **Workers** | APIs, web apps, middleware, glue | 128 MB memory; CPU 10 ms Free, 30 s default and 5 min maximum Paid | Free, Paid |
@@ -191,6 +193,8 @@ For `cf` and Wrangler commands and configuration files, use the `cf-cli` skill i
 - Fix: write to R2, D1 or Durable Object storage. Snapshots are still in beta.
 
 ## Cost Rules
+
+> Prices as of 2026-12-24: https://developers.cloudflare.com/workers/platform/pricing/, https://developers.cloudflare.com/r2/pricing/, https://developers.cloudflare.com/kv/platform/pricing/, https://developers.cloudflare.com/d1/platform/pricing/, https://developers.cloudflare.com/durable-objects/platform/pricing/, https://developers.cloudflare.com/queues/platform/pricing/, https://developers.cloudflare.com/observability/pricing/
 
 1. **Budget from Workers Paid**: $5 per month minimum, with 10M requests and 30M CPU-ms included. Then $0.30 per million requests and $0.02 per million CPU-ms.
 2. **Serve static files as static assets.** Those requests are free and unlimited unless Workers Caching is enabled, which bills them at the request rate. Requests that run the Worker are not, even on a cache hit.

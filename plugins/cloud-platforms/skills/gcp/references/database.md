@@ -1,12 +1,14 @@
 # GCP Database Reference
 
-> Prices are us-central1 unless noted. Verify at https://cloud.google.com/pricing.
+> Prices are us-central1 list prices, on demand unless noted. Each priced section names the date and the Google page it was read from. Monthly figures are hourly rates x 730. Recheck before quoting.
 
 ## 1. BigQuery (Serverless Data Warehouse)
 
 GCP's strongest strategic asset. Fully serverless -- no clusters or nodes to manage. Built on Google's Dremel technology. Scales from bytes to petabytes.
 
 ### Pricing Models
+
+> Prices as of 2026-12-26: https://cloud.google.com/bigquery/pricing
 
 | Model | Cost | Best For |
 |-------|------|----------|
@@ -21,6 +23,8 @@ GCP's strongest strategic asset. Fully serverless -- no clusters or nodes to man
 
 ### Cost Optimization (Critical)
 
+> Prices as of 2026-12-26: https://cloud.google.com/bigquery/pricing
+
 1. **Partitioning:** By date/timestamp. Queries scan only relevant partitions. 90%+ scan reduction. Always partition large tables.
 2. **Clustering:** Sort within partitions by 4 frequently-filtered columns. Combine: partition on date, cluster on customer_id, region.
 3. **SELECT only needed columns.** BigQuery is columnar -- SELECT * scans every column.
@@ -31,6 +35,8 @@ GCP's strongest strategic asset. Fully serverless -- no clusters or nodes to man
 8. **Batch vs streaming loads:** Batch loads from Cloud Storage are free. Stream with the Storage Write API ($0.025/GiB, first 2 TiB/month free); legacy streaming inserts cost $0.01 per 200 MiB. Always batch when latency allows.
 
 ### Storage Pricing
+
+> Prices as of 2026-12-26: https://cloud.google.com/bigquery/pricing
 
 - Active logical: about $0.023/GiB/month
 - Long-term logical (90+ days unmodified): about $0.016/GiB/month (automatic)
@@ -67,7 +73,9 @@ MySQL (8.0, 8.4, 9.7; 5.7 legacy), PostgreSQL (up to 18), SQL Server (2017-2025)
 
 ### Pricing
 
-- Instance: db-f1-micro (~$7.67/mo) to db-custom-96 (~$4,800/mo).
+> Prices as of 2026-12-26, Enterprise edition: https://cloud.google.com/sql/pricing
+
+- Instance: db-f1-micro (~$7.67/mo) to a 96 vCPU / 360 GiB instance (~$4,730/mo). Dedicated cores: $0.0413/vCPU-hr + $0.007/GiB-hr. Enterprise Plus (N2): $0.0537 and $0.0091.
 - Storage: SSD $0.170/GB/mo, HDD $0.090/GB/mo.
 - HA: doubles instance + storage cost (synchronous standby).
 - Read replicas: same pricing as primary.
@@ -86,6 +94,8 @@ Secure IAM-authenticated connection without IP allowlists or SSL cert management
 ---
 
 ## 3. AlloyDB for PostgreSQL
+
+> Prices as of 2026-12-26: https://cloud.google.com/alloydb/pricing
 
 Google-built storage engine, PostgreSQL-compatible:
 - Google positions it as several times faster than standard PostgreSQL for transactional and analytical work; benchmark your own workload.
@@ -109,6 +119,8 @@ Google-built storage engine, PostgreSQL-compatible:
 - Auto-sharding by primary key.
 
 ### Pricing
+
+> Prices as of 2026-12-26: https://cloud.google.com/spanner/pricing
 
 | Edition (regional, us-central1) | Node-hour | About per node-month |
 |---------|-----------|----------------|
@@ -144,10 +156,12 @@ Interfaces: GoogleSQL (richer) and PostgreSQL (compatibility mode).
 
 ### Pricing (Standard edition, per operation)
 
-- Reads: $0.06/100K
-- Writes: $0.18/100K
-- Deletes: $0.02/100K
-- Storage: $0.18/GB/month
+> Prices as of 2026-12-26: https://cloud.google.com/firestore/pricing
+
+- Reads: $0.03/100K
+- Writes: $0.09/100K
+- Deletes: $0.01/100K
+- Storage: about $0.15/GiB/month
 
 **Free tier per day:** 50K reads, 20K writes, 20K deletes, 1 GB storage.
 
@@ -161,6 +175,8 @@ Interfaces: GoogleSQL (richer) and PostgreSQL (compatibility mode).
 ---
 
 ## 6. Bigtable (Wide-Column NoSQL)
+
+> Prices as of 2026-12-26: https://cloud.google.com/bigtable/pricing
 
 - Managed HBase-compatible wide-column store.
 - Single-digit millisecond latency at any scale.
@@ -179,7 +195,7 @@ Interfaces: GoogleSQL (richer) and PostgreSQL (compatibility mode).
 - **Redis Cluster:** sharded managed Redis.
 - **Redis** (`gcloud redis instances`): 1-300 GB, Standard (HA) or Basic (no HA).
 - **Memcached:** up to 5 TB.
-- Pricing: $0.016-0.049/GB/hr.
+- Pricing (Memorystore for Redis, falling with size): Basic $0.049 to $0.016/GiB-hr, Standard (HA) $0.064 to $0.03/GiB-hr. As of 2026-12-26: https://cloud.google.com/memorystore/redis/pricing
 - For: caching, session storage, leaderboards, real-time analytics.
 
 ---

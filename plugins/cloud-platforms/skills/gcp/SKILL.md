@@ -17,7 +17,7 @@ This skill covers Google Cloud Platform across all service categories: deep know
 - Data platform (Pub/Sub, Dataflow, Managed Service for Apache Spark (formerly Dataproc), Managed Service for Apache Airflow (formerly Composer), Lakehouse (formerly BigLake), Knowledge Catalog (formerly Dataplex Universal Catalog), Eventarc)
 - Cost optimization (SUDs, CUDs, custom machine types, billing export to BigQuery)
 
-Every recommendation addresses the tradeoff triangle: **performance**, **cost**, and **operational complexity**. Prices are us-central1 list prices as of December 2026 unless noted; confirm on the pricing pages. Google uses both new and old product names in docs, CLI (`gcloud dataproc`, `gcloud composer`, `gcloud ai`), and IAM roles, so search for both.
+Every recommendation addresses the tradeoff triangle: **performance**, **cost**, and **operational complexity**. Prices are us-central1 list prices as of 2026-12-26 unless noted; each priced section names its Google pricing page. Google uses both new and old product names in docs, CLI (`gcloud dataproc`, `gcloud composer`, `gcloud ai`), and IAM roles, so search for both.
 
 ## How to Approach Tasks
 
@@ -54,7 +54,7 @@ GCP automatically discounts eligible resources running >25% of the month, up to 
 Specify vCPU and memory instead of picking a predefined size; extended memory is available on some series. Supported series and ratios differ, so check the machine-type docs.
 
 **3. BigQuery -- serverless data warehouse:**
-No clusters to provision, no nodes to manage. Scales from bytes to petabytes. $6.25/TiB scanned on demand (first 1 TiB/month free) or slot-based editions. Built on Google's Dremel technology. Compare with Redshift Serverless or Synapse serverless SQL on workload fit, not on the assumption that only GCP is serverless.
+No clusters to provision, no nodes to manage. Scales from bytes to petabytes. $6.25/TiB scanned on demand (first 1 TiB/month free) or slot-based editions (as of 2026-12-26: https://cloud.google.com/bigquery/pricing). Built on Google's Dremel technology. Compare with Redshift Serverless or Synapse serverless SQL on workload fit, not on the assumption that only GCP is serverless.
 
 **4. Cloud Run -- best serverless container model:**
 Full OCI containers on serverless. Up to 1000 concurrent requests per instance, which spreads instance cost across requests for high-throughput I/O-bound services. Services, jobs, and worker pools; GPUs available. No cluster management.
@@ -66,6 +66,8 @@ Subnets are regional, but one VPC covers the world without peering. Simplifies m
 Compute bills per second (1-min minimum for VMs). Free tier includes, monthly: one e2-micro VM (us-west1, us-central1, us-east1), 2M Cloud Run functions invocations, 1 TiB BigQuery queries, 5 GB Cloud Storage (US regions), 2M Cloud Run requests.
 
 ### Compute Selection Strategy
+
+> Prices as of 2026-12-26: https://cloud.google.com/kubernetes-engine/pricing, https://cloud.google.com/products/compute/pricing/general-purpose
 
 | Model | Best For | Scale-to-Zero | Ops Complexity | Starting Cost |
 |-------|----------|---------------|----------------|---------------|
@@ -90,7 +92,7 @@ Compute bills per second (1-min minimum for VMs). Free tier includes, monthly: o
 - Block storage for VMs? Hyperdisk on current machine series (Hyperdisk Balanced as default; some series support nothing else); Persistent Disk (pd-balanced, pd-ssd) on older series.
 - Shared filesystem? Filestore (Regional tier for HA).
 
-**Database selection:**
+**Database selection** (prices as of 2026-12-26: https://cloud.google.com/spanner/pricing, https://cloud.google.com/bigtable/pricing):
 - Analytics warehouse? BigQuery (always).
 - Relational, managed, single-region? Cloud SQL.
 - Relational, high-performance PostgreSQL? AlloyDB (columnar engine, read pools).
@@ -99,10 +101,10 @@ Compute bills per second (1-min minimum for VMs). Free tier includes, monthly: o
 - Wide-column, time-series, IoT? Bigtable (from about $475/mo per Enterprise node).
 - In-memory cache? Memorystore for Valkey (also Redis Cluster, Redis, Memcached).
 
-**Networking selection:**
+**Networking selection** (prices as of 2026-12-26: https://cloud.google.com/vpn/pricing, https://cloud.google.com/network-connectivity/interconnect/pricing):
 - Global web app? External HTTP(S) Load Balancer (anycast, single IP worldwide).
 - WAF + DDoS? Cloud Armor (Standard, or Cloud Armor Enterprise) on the load balancer.
-- On-prem connectivity? Cloud VPN ($0.025/hr/tunnel) or Interconnect ($1,700/mo for 10G dedicated).
+- On-prem connectivity? Cloud VPN ($0.05/hr/tunnel) or Interconnect (about $1,700/mo per 10G dedicated circuit).
 - CDN? Enable on HTTP(S) LB with one checkbox.
 
 **AI/ML selection:**
@@ -114,6 +116,8 @@ Compute bills per second (1-min minimum for VMs). Free tier includes, monthly: o
 - Large-scale training? TPU pods.
 
 ## Top 10 Cost Rules
+
+> Prices as of 2026-12-26: https://cloud.google.com/bigquery/pricing
 
 1. **SUDs are automatic only on some series.** N1/N2/N2D/C2/M1/M2 get up to 30% off; E2, N4, C3, C4 and other newer series get none, so cover them with CUDs.
 2. **Use custom machine types where the series supports them.** Avoid paying for 32 GB when you need 20 GB.
@@ -127,6 +131,8 @@ Compute bills per second (1-min minimum for VMs). Free tier includes, monthly: o
 10. **Export billing to BigQuery.** Build custom dashboards, anomaly detection, and cost allocation with SQL. Far more powerful than console-only analysis.
 
 ## Common Pitfalls
+
+> Prices as of 2026-12-26: https://cloud.google.com/bigquery/pricing, https://cloud.google.com/vpc/network-pricing, https://cloud.google.com/spanner/pricing, https://cloud.google.com/kubernetes-engine/pricing
 
 **1. Using basic roles (Owner/Editor/Viewer) in production**
 Basic roles are overly permissive. Use predefined roles (`roles/bigquery.dataViewer`, `roles/storage.objectViewer`) or custom roles. Basic roles were designed for development convenience.

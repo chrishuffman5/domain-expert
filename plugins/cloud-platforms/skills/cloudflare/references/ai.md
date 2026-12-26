@@ -20,6 +20,8 @@ Read this when designing inference, retrieval, agents or model governance on Clo
 
 ## Workers AI
 
+> Prices as of 2026-12-24: https://developers.cloudflare.com/workers-ai/platform/pricing/
+
 > Source: https://developers.cloudflare.com/workers-ai/platform/pricing/
 
 - Priced in neurons: $0.011 per 1,000. Both Free and Paid plans get 10,000 neurons per day at no charge.
@@ -71,6 +73,8 @@ Put AI Gateway in front of every production model call. It adds logs, caching, r
 - Gateways per account: 10 on Free, 20 on Paid. Use one per application or environment, not one per customer.
 
 ## AI Search
+
+> Prices as of 2026-12-24: https://developers.cloudflare.com/ai-search/platform/limits-pricing/
 
 > Source: https://developers.cloudflare.com/ai-search/
 

@@ -26,6 +26,8 @@ Principle 5 is the tagging strategy — see `references/tagging-governance.md` f
 
 ### Cost Explorer
 
+> Prices as of 2026-12-21: https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/
+
 > Source: https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html and https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/ (official)
 
 Free in the console. Once enabled it cannot be disabled. View up to 13 months of history and forecast up to 18 months, by service, account, tag, Region, or instance type, with Savings Plans and reservation-utilization reporting.
@@ -38,6 +40,8 @@ Cost Explorer now embeds **Amazon Q Developer** for natural-language cost questi
 
 ### AWS Budgets
 
+> Prices as of 2026-12-25: https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/
+
 > Source: https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/ (official)
 
 **Budget monitoring and alerting is free and unlimited.** Only **Budget Actions** are metered: "Your first two action-enabled budgets are free... each subsequent action-enabled budget will incur a **$0.10 daily cost**."
@@ -45,6 +49,8 @@ Cost Explorer now embeds **Amazon Q Developer** for natural-language cost questi
 Two corrections at once versus older material: the rate is **$0.10/day, not $0.01/day**, and the free/paid split applies **only to action-enabled budgets** — plain cost and usage alerts never cost anything regardless of how many you create. Create alert budgets liberally; ration Budget Actions (auto-stop EC2, apply an IAM deny policy) to the few places automated enforcement is genuinely wanted.
 
 ### Compute Optimizer
+
+> Prices as of 2026-12-12: https://aws.amazon.com/compute-optimizer/pricing/
 
 > Source: https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html and https://aws.amazon.com/compute-optimizer/pricing/ (official)
 
@@ -55,6 +61,8 @@ Two corrections at once versus older material: the rate is **$0.10/day, not $0.0
 That coverage matters for the traps below: idle RDS, oversized ElastiCache, and DynamoDB capacity-mode choices now all have a native recommendation path rather than requiring a hand-built CloudWatch threshold review.
 
 ### Trusted Advisor
+
+> Prices as of 2026-12-25: https://aws.amazon.com/premiumsupport/pricing/
 
 > Source: https://docs.aws.amazon.com/awssupport/latest/user/support-plans-eos.html, https://aws.amazon.com/premiumsupport/plans/, https://aws.amazon.com/blogs/aws/new-and-enhanced-aws-support-plans-add-ai-capabilities-to-expert-guidance/ (official)
 
@@ -112,6 +120,8 @@ Organization-wide S3 visibility: bucket sizes, access patterns, cost efficiency.
 
 ### Networking — usually the biggest surprise
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/vpc/pricing/ and https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/ (official)
 
 - **NAT Gateway:** $0.045/hour (**$32.85/month**) plus **$0.045/GB** processed. One terabyte per month through a single NAT Gateway is $45 of data processing on top of $32.85 of standing charge. Fix with free S3/DynamoDB gateway endpoints and interface endpoints for high-volume services.
@@ -125,6 +135,8 @@ Organization-wide S3 visibility: bucket sizes, access patterns, cost efficiency.
 - **Unattached EBS volumes.** Billed at full rate. Find them with `scripts/03-idle-resource-scan.sh` and set `DeleteOnTermination` appropriately at launch.
 
 ### Storage and data
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/us-east-1/index.csv
 
 > Source: https://aws.amazon.com/dynamodb/pricing/on-demand/ and https://aws.amazon.com/about-aws/whats-new/2024/11/amazon-dynamo-db-reduces-prices-on-demand-throughput-global-tables (official)
 
@@ -164,6 +176,8 @@ All figures are PRICE-VOLATILE illustrations of *shape* — which line dominates
 
 ### Web application stack (~$580/mo on-demand; commitments lower the compute, database, and cache lines)
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonElastiCache/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.csv
+
 ```
 Compute   2x m7g.large Multi-AZ                $119
 ALB       base + LCU                            $26
@@ -179,6 +193,8 @@ Dominant lever: the database and cache pair, then the commitment discount.
 
 ### Serverless API (~$14/mo)
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonApiGateway/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/us-east-1/index.csv
+
 ```
 Lambda      2M invocations, 256 MB, 200 ms       $2
 API Gateway HTTP API, 2M requests                $2
@@ -190,6 +206,8 @@ CloudWatch                                       $5
 Dominant lever: CloudWatch, which is easy to overlook at this scale.
 
 ### Data pipeline (~$340/mo)
+
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonKinesis/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonAthena/current/us-east-1/index.csv, https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/us-east-1/index.csv
 
 ```
 Kinesis     2 shards provisioned                $22
@@ -211,7 +229,7 @@ Dominant lever: Lambda duration (roughly 60% of the total). Second lever: log vo
 
 **Storage and data** — all gp2 migrated to gp3; lifecycle policies on every bucket; EFS lifecycle extended through Archive, not stopping at IA; unattached EBS deleted; DynamoDB capacity mode reviewed; CloudWatch Logs retention set; Aurora I/O mode evaluated.
 
-**Security** — KMS key types matched to requirement and **rotation cost budgeted at ~$3/month per rotated CMK**; S3 Bucket Keys enabled with SSE-KMS; secrets and parameters cached in the application; Parameter Store Standard for non-secret configuration; GuardDuty protection plans chosen deliberately; Config recording scoped to governed resource types.
+**Security** — KMS key types matched to requirement and **rotation cost budgeted at ~$3/month per rotated CMK** (as of 2026-12-25: https://aws.amazon.com/kms/pricing/); S3 Bucket Keys enabled with SSE-KMS; secrets and parameters cached in the application; Parameter Store Standard for non-secret configuration; GuardDuty protection plans chosen deliberately; Config recording scoped to governed resource types.
 
 ## Sources
 

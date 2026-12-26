@@ -1,6 +1,6 @@
 # GCP Networking Reference
 
-> Prices are us-central1 unless noted. Verify at https://cloud.google.com/pricing.
+> Prices are us-central1 list prices, on demand unless noted. Each priced section names the date and the Google page it was read from. Monthly figures are hourly rates x 730. Recheck before quoting.
 
 ## 1. VPC Architecture
 
@@ -29,6 +29,7 @@ Private endpoints for Google APIs and services:
 
 Managed NAT gateway for outbound internet from private VMs:
 - No gateway VMs or proxies to manage.
+- Prices as of 2026-12-26: https://cloud.google.com/nat/pricing
 - Public NAT: $0.0014 per VM-hour up to 32 VMs, then $0.044/hr flat per gateway; $0.045/GiB processed (both directions); $0.005/hr per external IP.
 - Private NAT: $0.045/hr per gateway + $0.045/GiB.
 
@@ -64,7 +65,11 @@ Managed NAT gateway for outbound internet from private VMs:
 
 ### Pricing
 
-- Billed for forwarding rules (hourly) plus data processing (about $0.008-$0.012/GB); check the load balancing pricing page.
+> Prices as of 2026-12-26: https://cloud.google.com/load-balancing/pricing
+
+- Forwarding rules: $0.025/hr covers the first five, then $0.01/hr each (global and regional rules are counted separately, per project).
+- Data processing: $0.008/GiB inbound and $0.008/GiB outbound.
+- Internal Application LB: $0.025/hr per proxy instance plus $0.008/GiB processed.
 
 ---
 
@@ -74,7 +79,7 @@ Managed NAT gateway for outbound internet from private VMs:
 - Cache modes: USE_ORIGIN_HEADERS, FORCE_CACHE_ALL, CACHE_ALL_STATIC.
 - Signed URLs and signed cookies for access control.
 - Media CDN: separate product for large-scale media delivery.
-- Pricing: $0.02-0.08/GB cache egress, $0.0075/10K lookups.
+- Pricing (North America and Europe): cache egress $0.08/GiB for the first 10 TiB, falling to $0.02/GiB above 1,000 TiB; other regions cost more. Cache fill from $0.01/GiB; lookups $0.0075 per 10,000. As of 2026-12-26: https://cloud.google.com/cdn/pricing
 
 ---
 
@@ -84,8 +89,8 @@ Edge security at Cloud Load Balancing:
 - Preconfigured WAF rules (OWASP Top 10), custom rules (CEL).
 - Adaptive Protection: ML-based L7 DDoS auto-detection.
 - Rate limiting, bot management, geo-blocking.
-- Pricing: $0.75/policy/month + $0.60/M requests + $1.00/M requests (Adaptive).
-- **Cloud Armor Enterprise** (formerly Managed Protection Plus): subscription tier (about $3,000/month) with DDoS response support and bill protection; also check its pay-as-you-go option.
+- Standard pricing: $5/policy/month, $1/rule/month, $0.75/M requests on global policies ($0.60/M regional). As of 2026-12-26: https://cloud.google.com/armor/pricing
+- **Cloud Armor Enterprise** (formerly Managed Protection Plus): policies, rules and requests included. Paygo is about $200/month per project with 2 protected resources; Annual is about $3,000/month per billing account with 100 protected resources, and adds DDoS response support and bill protection. Extra resources: about $200/month (Paygo) or $30/month (Annual). A per-GiB data processing fee applies to both.
 
 ---
 
@@ -94,7 +99,7 @@ Edge security at Cloud Load Balancing:
 - 100% uptime SLA (anycast, globally distributed).
 - Public and private zones. DNSSEC support.
 - DNS policies: inbound/outbound forwarding, response policies (DNS firewall).
-- Pricing: $0.20/zone/month + $0.40/M queries (first 1B), $0.20/M after.
+- Pricing: $0.20/zone/month (first 25 zones, then $0.10) + $0.40/M queries (first 1B), $0.20/M after. As of 2026-12-26: https://cloud.google.com/dns/pricing
 
 ---
 
@@ -102,18 +107,20 @@ Edge security at Cloud Load Balancing:
 
 ### Cloud Interconnect
 
+> Prices as of 2026-12-26: https://cloud.google.com/network-connectivity/interconnect/pricing, https://cloud.google.com/vpc/network-pricing
+
 | Type | Bandwidth | Cost |
 |------|-----------|------|
-| Dedicated | 10/100 Gbps physical | $1,700/mo (10G) + VLAN $0.05/hr |
-| Partner | 50 Mbps-50 Gbps via provider | Provider pricing + VLAN $0.05/hr |
+| Dedicated | 10/100/400 Gbps physical | about $1,700/mo per 10G circuit ($2.328/hr), about $17,000/mo per 100G ($23.28/hr) + VLAN attachment $0.10/hr up to 10 Gbps |
+| Partner | 50 Mbps-50 Gbps via provider | Provider pricing + VLAN attachment $0.054/hr (50 Mbps), $0.278/hr (1 Gbps), $2.36/hr (10 Gbps) |
 
-Reduced egress: ~$0.02/GB vs about $0.12/GiB for the first TiB of Premium Tier internet egress.
+Reduced egress: $0.02/GiB within North America vs $0.12/GiB for the first TiB of Premium Tier internet egress.
 
 ### Cloud VPN
 
 - **HA VPN:** 99.99% SLA, 2 tunnels (active-active), BGP. Up to 3 Gbps/tunnel.
 - Classic VPN: deprecated; use HA VPN.
-- Pricing: $0.025/hr per tunnel + standard egress.
+- Pricing: $0.05/hr per tunnel (an HA pair is about $73/month) + standard egress. As of 2026-12-26: https://cloud.google.com/vpn/pricing
 - HA VPN over Interconnect: encrypted traffic on dedicated connection.
 
 ### Network Service Tiers
@@ -121,10 +128,13 @@ Reduced egress: ~$0.02/GB vs about $0.12/GiB for the first TiB of Premium Tier i
 - **Premium (default):** Google's global backbone, nearest edge POP, lowest latency.
 - **Standard:** Public internet, regional POP, lower egress price ($0.085/GiB vs $0.12/GiB at the first paid tier to North America) with 200 GiB/month free.
 - Choose Standard only for cost-sensitive, latency-tolerant workloads.
+- Prices as of 2026-12-26: https://cloud.google.com/vpc/network-pricing
 
 ---
 
 ## 7. Egress Pricing (Critical Cost Factor)
+
+> Prices as of 2026-12-26: https://cloud.google.com/vpc/network-pricing, https://cloud.google.com/network-connectivity/interconnect/pricing
 
 Price the exact source and destination; rates vary by continent and monthly volume:
 
@@ -137,6 +147,6 @@ Price the exact source and destination; rates vary by continent and monthly volu
 | Inter-region, cross-continent | $0.05-0.08 (South America $0.14) |
 | Internet (Premium Tier) | $0.08-0.23 |
 | Internet (Standard Tier) | $0.045-0.085 after 200 GiB/month free |
-| Interconnect egress | $0.02-0.05 |
+| Interconnect egress | $0.02 in North America and within Europe; about $0.04-0.13 in other regions |
 
 Mitigation: Cloud CDN for static content, Standard Tier for tolerant workloads, Interconnect for high-volume, keep traffic in same zone when possible.

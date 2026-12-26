@@ -131,7 +131,7 @@ Shared infrastructure (networking, monitoring, security tools, K8s clusters) is 
 ### Exchange and Modification
 
 - **AWS:** Convertible RIs can be exchanged; Savings Plans cannot be modified but are inherently flexible, and cover compute, SageMaker AI, and managed databases
-- **Azure:** reservations can be refunded up to USD 50,000 per rolling 12 months, and scope can be changed. Reservations bought from February 1, 2027 for services covered by savings plans cannot be exchanged. Savings plans cannot be canceled
+- **Azure:** reservations can be refunded up to USD 50,000 per rolling 12 months, and scope can be changed. Reservations bought from February 1, 2027 for services covered by savings plans cannot be exchanged. Savings plans cannot be canceled (refund limit as of 2026-12-25: https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/exchange-and-refund-azure-reservations)
 - **GCP:** CUDs cannot be canceled; resource-based CUDs are tied to a region and can be shared across projects; flexible CUDs follow spend across regions, series, GKE and Cloud Run
 
 ### Monitoring Utilization

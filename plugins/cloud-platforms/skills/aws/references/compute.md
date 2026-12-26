@@ -122,6 +122,8 @@ Cold-start levers in priority order: `arm64` plus a smaller deployment package -
 
 ## ECS vs EKS
 
+> Prices as of 2026-12-25, us-east-1: AWS Price List https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEKS/current/us-east-1/index.csv
+
 > Source: https://aws.amazon.com/eks/pricing/ and https://aws.amazon.com/about-aws/whats-new/2024/12/amazon-eks-auto-mode/ (official)
 
 | Factor | ECS | EKS |
@@ -173,6 +175,8 @@ Mixed-instances policy for cost: On-Demand base capacity for the minimum healthy
 ---
 
 ## Right-Sizing Methodology
+
+> Prices as of 2026-12-12: https://aws.amazon.com/compute-optimizer/pricing/
 
 > Source: https://aws.amazon.com/compute-optimizer/pricing/ and https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html (official)
 

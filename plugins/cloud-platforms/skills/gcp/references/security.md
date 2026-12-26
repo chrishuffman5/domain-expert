@@ -1,6 +1,6 @@
 # GCP Security Reference
 
-> Verify current pricing at https://cloud.google.com/pricing.
+> Prices are us-central1 list prices, on demand unless noted. Each priced section names the date and the Google page it was read from. Monthly figures are hourly rates x 730. Recheck before quoting.
 
 ## 1. IAM (Identity and Access Management)
 
@@ -63,7 +63,7 @@ Centralized secret storage with versioning and access control:
 - Every access logged in Cloud Audit Logs.
 - Rotation: manual, or automated by handling Pub/Sub rotation notifications with Cloud Run functions.
 - Free tier: 6 active versions, 10K access operations per month.
-- Pricing: $0.03/10K access + $0.06/active secret version/month.
+- Pricing: $0.03/10K access + $0.06/active secret version/month. As of 2026-12-26: https://cloud.google.com/secret-manager/pricing
 - Secret versions: immutable, enable/disable/destroy independently.
 
 ---
@@ -91,11 +91,13 @@ Do not adopt: it shuts down May 21, 2027, and remaining organizations move to Pr
 
 ## 5. Cloud KMS (Key Management)
 
+> Prices as of 2026-12-26: https://cloud.google.com/kms/pricing
+
 | Protection | Key Version $/mo | Operation $/10K |
 |-----------|-----------------|-----------------|
 | Software | $0.06 | $0.03 |
-| Cloud HSM (FIPS 140-2 L3) | $1.00 | HSM rates |
-| External (Cloud EKM) | External pricing | External rates |
+| Cloud HSM (FIPS 140-2 L3) | $1.00 (AES-256, HMAC, RSA 2048); $2.50 for the first 2,000 RSA 3072/4096 and EC versions, then $1.00 | $0.03 (AES-256, HMAC, RSA 2048); $0.15 (RSA 3072/4096, EC) |
+| External (Cloud EKM) | $3.00 | $0.03 |
 
 - CMEK: use KMS keys with GCP services (BigQuery, GCS, Compute Engine).
 - Autokey: auto-create and manage CMEK keys per resource (reduces sprawl).
@@ -117,7 +119,7 @@ Context-aware access to applications without VPN:
 - **Encryption at rest:** Default (Google-managed), CMEK, CSEK (customer-supplied raw key).
 - **Encryption in transit:** TLS for all APIs. BoringSSL for inter-service on Google's network.
 - **Confidential Computing:** Confidential VMs (AMD SEV), Confidential GKE Nodes (memory encrypted at hardware level).
-- **DLP:** Discover, classify, redact sensitive data. $1.00-3.00/GB inspection, $1.00/GB de-identification.
+- **DLP (Sensitive Data Protection):** Discover, classify, redact sensitive data. Per GiB after the first free GiB each month: storage inspection $1.00 falling to $0.60; content API inspection $3.00 falling to $2.00; content de-identification $2.00 falling to $1.00. As of 2026-12-26: https://cloud.google.com/sensitive-data-protection/pricing
 
 ---
 
